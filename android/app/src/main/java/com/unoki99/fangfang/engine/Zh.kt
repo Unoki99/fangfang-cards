@@ -919,6 +919,15 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     fun entry(k: String): ZhEntry? = index[k]?.let { entries[it] }
     /** whether the dictionary has the word (as written; 瑞典語 / 英語: in small letters, or one of its forms) */
     fun has(w: String): Boolean = wordIndices(w).isNotEmpty()
+    /** 華語: a word's 注音 from the dictionary: the word's own entry, else each character's first reading (null: a
+     *  character it doesn't have, or no 漢字) */
+    fun guessZhuyin(w: String): List<String>? {
+        val hans = w.codePoints().toArray().map { String(Character.toChars(it)) }
+        if (hans.isEmpty() || hans.any { !Zhuyin.isHan(it.codePointAt(0)) }) return null
+        byHan[w]?.firstOrNull { it < entries.size && entries[it].tw.size == hans.size && !entries[it].own }?.let { return entries[it].tw }
+        return hans.map { ch -> byHan[ch]?.firstOrNull { it < entries.size && entries[it].tw.size == 1 && !entries[it].own }?.let { entries[it].tw[0] } ?: return null }
+    }
+
     /** the entries of a word (as written, or in 正體; 瑞典語 / 英語: in small letters, or the word it's a form of: ran → run) */
     fun wordIndices(w: String): List<Int> {
         byHan[w]?.let { return it }

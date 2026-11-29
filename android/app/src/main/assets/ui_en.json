@@ -1974,5 +1974,6 @@
  "選一張照片": "Choose a photo",
  "拿掉照片": "Remove the photo",
  "照片顯示多少：{0}%": "How much of the photo shows: {0}%",
- "電腦裡的一張照片當整個 App 的背景，蓋在主題上面。顯示得少一點，字比較好讀。": "A picture from your computer as the whole app's background, over the theme. Showing less of it keeps the text easier to read."
+ "電腦裡的一張照片當整個 App 的背景，蓋在主題上面。顯示得少一點，字比較好讀。": "A picture from your computer as the whole app's background, over the theme. Showing less of it keeps the text easier to read.",
+ "拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改": "Pinyin (chi1 fan4, chīfàn, tones optional) or zhuyin; filled in from the dictionary, and can be changed"
 }

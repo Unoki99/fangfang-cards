@@ -19,6 +19,7 @@ import com.unoki99.fangfang.Prefs
 import com.unoki99.fangfang.Store
 import com.unoki99.fangfang.engine.ZhDict
 import com.unoki99.fangfang.engine.ZhOwnWords
+import com.unoki99.fangfang.engine.Zhuyin
 import com.unoki99.fangfang.tr
 import com.unoki99.fangfang.engine.plain
 
@@ -79,13 +80,23 @@ fun AddZhOwnDialog(z: ZhDict, word0: String = "", reading0: String = "", meaning
     var meaning by remember { mutableStateOf(meaning0) }
     var example by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
+    // 華語: the reading filled in by itself from the dictionary (the word's own, else each character's), in 拼音 or
+    // 注音 as the app shows them; changed with the word until you edit it
+    var autoReading by remember { mutableStateOf("") }
+    LaunchedEffect(word) {
+        if (lang != 1) return@LaunchedEffect
+        val r = reading.trim()
+        if (r.isNotEmpty() && r != autoReading) return@LaunchedEffect
+        val s = z.guessZhuyin(word.trim())?.let { syl -> if (Prefs.zhRom.value == 1) syl.joinToString(" ") else syl.joinToString(" ") { Zhuyin.pinyin(it) } } ?: ""
+        reading = s; autoReading = s
+    }
     val hint = when (lang) {
         2 -> tr("粵拼，要有聲調數字：sik6 faan6")
         3 -> tr("客語拼音，要有聲調類別的數字：siid8 fan3")
         4 -> tr("かな（可以不填，詞是かな的話）")
         5 -> ""
         6 -> tr("IPA 讀音（可以不填）")
-        else -> tr("拼音（chi1 fan4、chīfàn，聲調可以不打）或注音")
+        else -> tr("拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改")
     }
     val parsed = remember(word, reading) {
         val w = word.trim()

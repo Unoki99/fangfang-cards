@@ -84,6 +84,20 @@ enum ZhOwnWords {
 }
 
 extension ZhDict {
+    /// 華語: a word's 注音 from the dictionary: the word's own entry, else each character's first reading (nil: a
+    /// character it doesn't have, or no 漢字)
+    func guessZhuyin(_ w: String) -> [String]? {
+        let hans = w.filter { $0.unicodeScalars.first.map(Zhuyin.isHan) ?? false }.map(String.init)
+        guard !hans.isEmpty, hans.count == w.count else { return nil }
+        if let i = byHan[w]?.first(where: { $0 < entries.count && entries[$0].tw.count == hans.count && !entries[$0].own }) { return entries[i].tw }
+        var out: [String] = []
+        for ch in hans {
+            guard let i = byHan[ch]?.first(where: { $0 < entries.count && entries[$0].tw.count == 1 && !entries[$0].own }) else { return nil }
+            out.append(entries[i].tw[0])
+        }
+        return out
+    }
+
     /// 華語: 拼音 (chi1 fan4, chīfàn, chifan) or 注音 (ㄔ ㄈㄢˋ) → 注音 syllables, one a character. A syllable without
     /// a tone takes the character's own reading with those letters (飯 fan → ㄈㄢˋ); 5 or 0 = light tone.
     func zhuyin(_ typed: String, han: [String]) -> [String]? {
@@ -264,8 +278,22 @@ struct AddZhOwnSheet: View {
     @State private var meaning = ""
     @State private var example = ""
     @State private var problem: String?
+    /// 華語: the reading filled in by itself from the dictionary (changed with the word, until you edit it)
+    @State private var autoReading = ""
 
     private var lang: Int { dict.lang }
+
+    /// 華語: the word's reading from the dictionary (the word's own, else each character's), in 拼音 or 注音 as the
+    /// app shows them; only while the reading is empty or still the one filled in
+    private func fillReading() {
+        guard lang == 1 else { return }
+        let r = reading.trimmingCharacters(in: .whitespaces)
+        guard r.isEmpty || r == autoReading else { return }
+        let s = dict.guessZhuyin(word.trimmingCharacters(in: .whitespaces)).map { syl in
+            store.zhRom == 1 ? syl.joined(separator: " ") : syl.map { Zhuyin.pinyin($0) }.joined(separator: " ")
+        } ?? ""
+        reading = s; autoReading = s
+    }
     private var readingHint: String {
         switch lang {
         case 2: return tr("粵拼，要有聲調數字：sik6 faan6")
@@ -273,7 +301,7 @@ struct AddZhOwnSheet: View {
         case 4: return tr("かな（可以不填，詞是かな的話）")
         case 5: return ""
         case 6: return tr("IPA 讀音（可以不填）")
-        default: return tr("拼音（chi1 fan4、chīfàn，聲調可以不打）或注音")
+        default: return tr("拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改")
         }
     }
 
@@ -304,7 +332,8 @@ struct AddZhOwnSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button(tr("加入")) { add() }.disabled(word.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
-        .onAppear { if word.isEmpty { word = word0; reading = reading0; meaning = meaning0 } }
+        .onAppear { if word.isEmpty { word = word0; reading = reading0; meaning = meaning0; fillReading() } }
+        .onChange(of: word) { fillReading() }
     }
 
     private var parsed: [String]? {
