@@ -23,13 +23,26 @@ enum Gemini {
         let m = (UserDefaults.standard.string(forKey: modelKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return models.contains(where: { $0.0 == m }) ? m : defaultModel
     }
-    /// turned on, with a key
-    static var on: Bool { UserDefaults.standard.bool(forKey: onKey) && !key.isEmpty }
+    /// which AI answers: 0 Gemini (with your key, over the internet), 1 Apple 智慧 (on the device, offline too)
+    static let sourceKey = "aiSource"
+    static var useApple: Bool { UserDefaults.standard.integer(forKey: sourceKey) == 1 }
+    /// its name, where it's said who answered
+    static var name: String { useApple ? tr("Apple 智慧") : "Gemini" }
+    /// ready to ask: Gemini with a key, or Apple 智慧 on this device
+    static func ready(apple: Bool, key: String) -> Bool { apple ? AppleAI.available : !key.trimmingCharacters(in: .whitespaces).isEmpty }
+    /// turned on, and ready
+    static var on: Bool { UserDefaults.standard.bool(forKey: onKey) && ready(apple: useApple, key: key) }
 
-    enum Failure: Error { case noKey, http(Int, String), empty }
+    enum Failure: Error, Equatable { case noKey, http(Int, String), empty }
 
     /// one question; the answer is JSON (an object)
     static func ask(_ prompt: String) async throws -> [String: Any] {
+        // (Apple 智慧: the same question on the device; its answer read the same way)
+        if useApple {
+            let text = try await AppleAI.ask(prompt)
+            guard let j = jsonObject(text) else { throw Failure.empty }
+            return j
+        }
         guard !key.isEmpty else { throw Failure.noKey }
         let name = model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? defaultModel
         guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/" + name + ":generateContent") else { throw Failure.empty }
@@ -60,7 +73,22 @@ enum Gemini {
         return j
     }
 
+    /// the JSON object in an answer (sometimes with words or a ``` block around it)
+    static func jsonObject(_ t0: String) -> [String: Any]? {
+        let t = t0.replacingOccurrences(of: "```json", with: "").replacingOccurrences(of: "```", with: "")
+        if let j = try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] { return j }
+        guard let a = t.firstIndex(of: "{"), let b = t.lastIndex(of: "}"), a < b else { return nil }
+        return try? JSONSerialization.jsonObject(with: Data(t[a...b].utf8)) as? [String: Any]
+    }
+
     static func message(_ e: Error) -> String {
+        if let a = e as? AppleAI.Failure {
+            switch a {
+            case .unavailable(let why): return why
+            case .failed(let m): return tr("Apple 智慧沒有回答。") + (m.isEmpty ? "" : "\n" + m)
+            }
+        }
+        if useApple, e as? Failure == .empty { return tr("Apple 智慧的回答讀不懂，再試一次。") }
         guard let f = e as? Failure else { return tr("連不到 Gemini：") + e.localizedDescription }
         switch f {
         case .noKey: return tr("還沒有 Gemini 的 API 金鑰：設定 → 詞典 → Gemini。")
@@ -188,6 +216,7 @@ enum Gemini {
 
 struct GeminiSettingsSection: View {
     @AppStorage(Gemini.onKey) private var on = false
+    @AppStorage(Gemini.sourceKey) private var source = 0
     @AppStorage(Gemini.keyKey) private var key = ""
     @AppStorage(Gemini.modelKey) private var model = ""
     @State private var testing = false
@@ -195,19 +224,29 @@ struct GeminiSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle(tr("用 Gemini 幫忙"), isOn: $on)
-            SecureField(tr("API 金鑰"), text: $key)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            let current = Gemini.models.contains(where: { $0.0 == model }) ? model : Gemini.defaultModel
-            Picker(tr("模型"), selection: Binding(get: { current }, set: { model = $0 })) {
-                ForEach(Gemini.models, id: \.0) { Text($0.1).tag($0.0) }
+            Toggle(tr("用 AI 幫忙"), isOn: $on)
+            Picker(tr("用哪個 AI"), selection: $source) {
+                Text(tr("Gemini（網路）")).tag(0)
+                Text(tr("Apple 智慧（裝置上）")).tag(1)
             }
-            Button(testing ? tr("試試看中…") : tr("試試看")) { test() }.disabled(testing || key.isEmpty)
+            if source == 1 {
+                if let why = AppleAI.whyNot { Text(why).ffFont(.footnote).foregroundStyle(T.rustInk) }
+                else { Text(tr("可以用：在這台裝置上回答，不用網路。")).ffFont(.footnote).foregroundStyle(T.greenInk) }
+            } else {
+                SecureField(tr("API 金鑰"), text: $key)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                let current = Gemini.models.contains(where: { $0.0 == model }) ? model : Gemini.defaultModel
+                Picker(tr("模型"), selection: Binding(get: { current }, set: { model = $0 })) {
+                    ForEach(Gemini.models, id: \.0) { Text($0.1).tag($0.0) }
+                }
+            }
+            Button(testing ? tr("試試看中…") : tr("試試看")) { test() }
+                .disabled(testing || !Gemini.ready(apple: source == 1, key: key))
             if let result { Text(result).ffFont(.footnote).foregroundStyle(T.muted) }
         } header: {
-            Text("Gemini")
+            Text(tr("AI 查詞"))
         } footer: {
-            Text(tr("用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，Gemini 改你的句子。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。"))
+            Text(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，AI 改你的句子。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
         }
     }
 
@@ -239,16 +278,17 @@ struct GeminiSuggestSection: View {
     var prefetch: (([String]) async -> Void)? = nil
     @AppStorage(Gemini.onKey) private var on = false
     @AppStorage(Gemini.keyKey) private var key = ""
+    @AppStorage(Gemini.sourceKey) private var source = 0
     @State private var got: Gemini.Suggestion?
     @State private var gotFor = ""
     @State private var failed: String?
     @State private var asking = false
 
     var body: some View {
-        if on && !key.isEmpty {
+        if on && Gemini.ready(apple: source == 1, key: key) {
             Section {
                 if asking && gotFor != query {
-                    HStack(spacing: 8) { ProgressView(); Text(tr("問 Gemini 中…")).foregroundStyle(T.muted) }
+                    HStack(spacing: 8) { ProgressView(); Text(source == 1 ? tr("問 Apple 智慧中…") : tr("問 Gemini 中…")).foregroundStyle(T.muted) }
                 } else if let failed {
                     Text(failed).ffFont(.footnote).foregroundStyle(T.rustInk)
                 } else if let g = got, gotFor == query {
@@ -293,7 +333,7 @@ struct GeminiSuggestSection: View {
                             }
                         }
                     }
-                    if g.words.isEmpty { Text(tr("Gemini 也不知道。")).foregroundStyle(T.muted) }
+                    if g.words.isEmpty { Text(source == 1 ? tr("Apple 智慧也不知道。") : tr("Gemini 也不知道。")).foregroundStyle(T.muted) }
                     if let t = g.term, let addTerm {
                         Button { addTerm(t) } label: {
                             Label(tr("把「\(t.h)」加到自訂（\(t.pinyin)）"), systemImage: "plus.circle").foregroundStyle(T.ownInk)
@@ -301,10 +341,10 @@ struct GeminiSuggestSection: View {
                     }
                 }
             } header: {
-                Text(tr("Gemini 猜你要找的詞")).textCase(nil)
+                Text(source == 1 ? tr("Apple 智慧猜你要找的詞") : tr("Gemini 猜你要找的詞")).textCase(nil)
             } footer: {
-                Text(addOwn == nil ? tr("Gemini 猜的，不是詞典的內容：點一個詞，再用詞典查。")
-                     : tr("Gemini 猜的，不是詞典的內容：點一個詞，再用詞典查。詞典沒有的詞，按旁邊的＋存成自訂詞（意思先填你查的「\(query)」）。"))
+                Text(addOwn == nil ? tr("AI 猜的，不是詞典的內容：點一個詞，再用詞典查。")
+                     : tr("AI 猜的，不是詞典的內容：點一個詞，再用詞典查。詞典沒有的詞，按旁邊的＋存成自訂詞（意思先填你查的「\(query)」）。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
             .task(id: query) { await run() }
