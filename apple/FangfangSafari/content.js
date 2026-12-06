@@ -1795,16 +1795,36 @@
 
     // ── pinch zoom (iPhone, iPad): the card stays its own size, in the part of the page shown. The card's layer
     // covers just what's shown, made 1/zoom as big, so inside it everything is laid out as if not zoomed ──
+    // (where the page's top left corner is, as the screen counts it: measured, so it's right however the browser counts)
+    let zoomProbe = null;
+    let curZoom = { s: 1, x: 0, y: 0 };
     function zoomFrame() {
         const vv = window.visualViewport;
         const s = vv && vv.scale > 1.01 && fsTarget() === document.documentElement ? vv.scale : 1;
-        if (host) {
-            if (s === 1) { if (host.style.transform) host.style.cssText = ""; }
-            else host.style.cssText = `position:fixed;left:${vv.offsetLeft}px;top:${vv.offsetTop}px;width:${vv.width * s}px;height:${vv.height * s}px;` +
-                `transform:scale(${1 / s});transform-origin:0 0;z-index:2147483647;pointer-events:none;margin:0;padding:0;border:0;`;
+        if (s === 1) {
+            if (host && host.style.transform) host.style.cssText = "";
+            curZoom = { s: 1, x: 0, y: 0 };
+            return { s: 1, x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
         }
-        return s === 1 ? { s: 1, x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }
-            : { s, x: vv.offsetLeft, y: vv.offsetTop, w: vv.width * s, h: vv.height * s };
+        const w = vv.width * s, h = vv.height * s;
+        if (!zoomProbe || !zoomProbe.isConnected) {
+            zoomProbe = document.createElement("div");
+            zoomProbe.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;visibility:hidden;pointer-events:none;";
+            document.documentElement.appendChild(zoomProbe);
+        }
+        const origin = zoomProbe.getBoundingClientRect();
+        // the part of the page shown, as the screen counts it
+        const x = vv.pageLeft + origin.left, y = vv.pageTop + origin.top;
+        if (host) {
+            host.style.cssText = `position:fixed;left:0px;top:0px;width:${w}px;height:${h}px;` +
+                `transform:scale(${1 / s});transform-origin:0 0;z-index:2147483647;pointer-events:none;margin:0;padding:0;border:0;`;
+            // (where "fixed at 0, 0" really ends up differs between browsers: measured, then moved onto what's shown)
+            const at = host.getBoundingClientRect();
+            host.style.left = (x - at.left) + "px";
+            host.style.top = (y - at.top) + "px";
+        }
+        curZoom = { s, x, y };
+        return { s, x, y, w, h };
     }
     // (a place on the page, as the card's layer counts it)
     const inFrame = (r, z) => z.s === 1 ? r : {
@@ -1898,14 +1918,15 @@
         grip.addEventListener("pointerdown", e => {
             e.preventDefault(); e.stopPropagation();
             const b = card.getBoundingClientRect();
-            start = { x: e.clientX, y: e.clientY, w: b.width, h: b.height, l: b.left, t: b.top, side: grip.className.split(" ")[1] };
+            start = { x: e.clientX, y: e.clientY, w: card.offsetWidth, h: card.offsetHeight, l: parseFloat(card.style.left) || b.left, t: parseFloat(card.style.top) || b.top, side: grip.className.split(" ")[1] };
             grip.setPointerCapture(e.pointerId);
         });
         grip.addEventListener("pointermove", e => {
             if (!start) return;
             e.preventDefault(); e.stopPropagation();
-            const vw = window.innerWidth, vh = window.innerHeight;
-            const dx = e.clientX - start.x, dy = e.clientY - start.y;
+            const zs = curZoom.s;
+            const vw = window.innerWidth * zs, vh = window.innerHeight * zs;
+            const dx = (e.clientX - start.x) * zs, dy = (e.clientY - start.y) * zs;
             const right = start.side[1] === "r", bottom = start.side[0] === "b";
             const w = Math.max(220, Math.min(vw - 16, start.w + (right ? dx : -dx)));
             const h = Math.max(120, Math.min(vh - 16, start.h + (bottom ? dy : -dy)));
@@ -1917,8 +1938,7 @@
         const end = e => {
             if (!start) return;
             e.stopPropagation();
-            const b = card.getBoundingClientRect();
-            prefs.w = Math.round(b.width); prefs.h = Math.round(b.height);
+            prefs.w = Math.round(card.offsetWidth); prefs.h = Math.round(card.offsetHeight);
             start = null;
             savePrefs();
         };
