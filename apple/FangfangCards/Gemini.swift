@@ -321,7 +321,7 @@ struct GeminiSuggestSection: View {
                                         Image(systemName: "magnifyingglass").foregroundStyle(T.btnInk)
                                     }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.fangPlain)
                                 // (not in the dictionary: kept as your own word, meaning what you searched)
                                 if let addOwn {
                                     Button { addOwn(w) } label: {

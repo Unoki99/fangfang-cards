@@ -184,7 +184,7 @@ struct ToneView: View {
                 VStack(spacing: 12) {
                     ForEach(q.options) { o in
                         Button { pick(o, q) } label: { optionLabel(o, q) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                             .disabled(chosen != nil)
                     }
                 }

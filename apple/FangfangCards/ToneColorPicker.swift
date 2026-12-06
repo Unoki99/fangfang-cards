@@ -81,7 +81,7 @@ struct ToneColorPicker: View {
                             .frame(maxWidth: .infinity, minHeight: 58)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                         .accessibilityLabel(name(t))
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
@@ -166,7 +166,7 @@ struct ToneColorPicker: View {
                 .frame(width: 31, height: 31)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(picked ? .isSelected : [])
     }

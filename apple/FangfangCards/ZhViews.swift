@@ -116,13 +116,13 @@ struct ZhLookupPane: View {
         if !dict.isJa && !dict.isSv {
             t.append(AnyView(NavigationLink {
                 RadicalPage(isChar: { dict.byHan[$0] != nil }) { query += $0 }
-            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.buttonStyle(.plain)))
+            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.buttonStyle(.fangPlain)))
         }
-        t.append(AnyView(NavigationLink(value: ZhClassRef()) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.plain)))
-        t.append(AnyView(NavigationLink(value: ZhCompareRef()) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.plain)))
+        t.append(AnyView(NavigationLink(value: ZhClassRef()) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)))
+        t.append(AnyView(NavigationLink(value: ZhCompareRef()) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)))
         if dict.isJa {
-            t.append(AnyView(NavigationLink { JaParticlesPage() } label: { TileLabel(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")) }.buttonStyle(.plain)))
-            t.append(AnyView(NavigationLink { JaLabPage(dict: dict, start: nil) } label: { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.buttonStyle(.plain)))
+            t.append(AnyView(NavigationLink { JaParticlesPage() } label: { TileLabel(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")) }.buttonStyle(.fangPlain)))
+            t.append(AnyView(NavigationLink { JaLabPage(dict: dict, start: nil) } label: { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.buttonStyle(.fangPlain)))
         }
         // 華語: the words of the 讀音 chosen: 國語用詞 (only 臺灣 uses them), 普通話用詞 (only 大陸), 四川話的詞
         let spec = [1, 2, ZhDict.sichuanSpec][min(max(store.zhPlace, 0), 2)]
@@ -131,12 +131,12 @@ struct ZhLookupPane: View {
                 TileLabel(icon: spec == ZhDict.sichuanSpec ? "mountain.2" : "character.book.closed",
                           title: spec == 1 ? trs("國語用詞") : spec == 2 ? trs("普通話用詞") : trs("四川話的詞"),
                           count: dict.specWords(spec).count, cap: 1_000_000)
-            }.buttonStyle(.plain)))
+            }.buttonStyle(.fangPlain)))
         }
         // 依常用度列出: the words by how common they are (the dictionary's order)
         t.append(AnyView(NavigationLink(value: ZhFreqRef()) {
             TileLabel(icon: FrequencyRing.icon, title: trs("依常用度列出"))
-        }.buttonStyle(.plain)))
+        }.buttonStyle(.fangPlain)))
         return t
     }
 
@@ -555,6 +555,11 @@ struct ZhEntryBody: View {
                 if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
                     MeaningsOverview(zh: zhShort, zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs)
                 }
+                // 華語: a character of the word that has several readings (多音字): each reading and what it means
+                if dict.lang == 1 && entry.h.count >= 2 {
+                    let multi = dict.multiReadings(entry)
+                    if !multi.isEmpty { MultiReadingBox(dict: dict, items: multi) }
+                }
                 // 粵語: the 華語 word(s) with the same meaning
                 if !entry.eq.isEmpty && !dict.isSv {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -579,7 +584,7 @@ struct ZhEntryBody: View {
                     if entry.own { OwnChip() }
                     ForEach(entry.pos, id: \.self) { p in
                         NavigationLink(value: ZhClassRef(cls: p)) { InfoChip.yellow(p) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                     }
                     if entry.h.count == 1, let l = Shuowen.liushu(entry.h) { InfoChip.yellow(tr("六書：") + l) }
                     if let a = entry.alt, a != entry.h {
@@ -599,7 +604,7 @@ struct ZhEntryBody: View {
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(Capsule().fill(T.fn.opacity(0.8)))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -725,7 +730,7 @@ struct ZhEntryBody: View {
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(fill.opacity(0.5)))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
             }
@@ -742,7 +747,7 @@ struct ZhEntryBody: View {
                 .background(Capsule().fill(on ? T.olive : T.fn.opacity(0.8)))
                 .overlay(Capsule().stroke(on ? T.oliveEdge : T.fnEdge, lineWidth: 1.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
     }
 
     private var star: some View { CardMarkButtons(key: entry.k) }
@@ -1048,7 +1053,7 @@ struct ZhConvertPane: View {
                 Button { copy(i) } label: {
                     Image(systemName: copied == i ? "checkmark" : "doc.on.doc").foregroundStyle(T.muted)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
             }
             if i == 0 {
                 // the 漢字: each word can be tapped to see it (it swells when pressed or under the pointer;
@@ -1406,4 +1411,84 @@ enum InfoChip {
     static func yellow(_ t: String) -> Chip { Chip(text: t, fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk) }
     static func pink(_ t: String) -> Chip { Chip(text: t, fill: T.pink, edge: T.pinkEdge, ink: T.pinkInk) }
     static func grey(_ t: String) -> Chip { Chip(text: t, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
+}
+
+
+// MARK: - 多音字 (華語)
+
+extension ZhDict {
+    /// the characters of a word that are read more than one way (多音字): each reading of the character, the one
+    /// this word uses marked
+    func multiReadings(_ e: ZhEntry) -> [(ch: String, used: String, readings: [ZhEntry])] {
+        let chars = e.h.map(String.init)
+        var out: [(ch: String, used: String, readings: [ZhEntry])] = []
+        var seen = Set<String>()
+        for (i, ch) in chars.enumerated() where seen.insert(ch).inserted {
+            guard let ch0 = ch.unicodeScalars.first, Zhuyin.isHan(ch0) else { continue }
+            var byReading: [String: ZhEntry] = [:]
+            var order: [String] = []
+            for j in byHan[ch] ?? [] where j < entries.count {
+                let c = entries[j]
+                guard c.h == ch, c.tw.count == 1, !c.own, let zy = c.tw.first else { continue }
+                // (a light-tone reading only as part of words: not one of its own)
+                if byReading[zy] == nil { byReading[zy] = c; order.append(zy) }
+            }
+            guard order.count >= 2 else { continue }
+            let used = chars.count == e.tw.count ? e.tw[i] : ""
+            out.append((ch, used, order.compactMap { byReading[$0] }))
+        }
+        return out
+    }
+}
+
+/// 多音字: a red box with each reading of the word's characters that are read more than one way, and their
+/// meanings (in the language chosen for meanings); the reading this word uses in bold
+struct MultiReadingBox: View {
+    let dict: ZhDict
+    let items: [(ch: String, used: String, readings: [ZhEntry])]
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Chip(text: tr("多音字"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk)
+            ForEach(items, id: \.ch) { it in
+                HStack(alignment: .top, spacing: 12) {
+                    Text(it.ch).scaledFont(30, weight: .semibold).foregroundStyle(T.glyph)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(it.readings, id: \.k) { r in
+                            let on = r.tw.first == it.used
+                            NavigationLink(value: ZhKey(k: r.k)) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(dict.reading(r.tw, store.zhRom)).latFont(on ? 17 : 15)
+                                        .fontWeight(on ? .bold : .regular)
+                                        .foregroundStyle(on ? T.greenInk : T.greenInk.opacity(0.75))
+                                    Text(meaning(r)).ffFont(.subheadline).foregroundStyle(on ? T.glyph : T.glyph.opacity(0.8))
+                                        .multilineTextAlignment(.leading)
+                                    if on { Text(tr("這個詞")).ffFont(.caption2, .semibold).foregroundStyle(T.rustInk) }
+                                }
+                            }
+                            .buttonStyle(.fangPlain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(T.rust.opacity(0.35)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.rustEdge, lineWidth: 1.5))
+    }
+
+    /// a reading's meanings, short: English when 主要解釋 is English, else its first Chinese ones
+    private func meaning(_ r: ZhEntry) -> String {
+        if ZhMeaning.english(1), !r.enList.isEmpty { return r.enList.prefix(3).joined(separator: "; ") }
+        let zh = r.senses.prefix(2).compactMap { s -> String? in
+            var t = s.text.components(separatedBy: "\n").first ?? s.text
+            if let x = t.range(of: "。") { t = String(t[..<x.lowerBound]) }
+            t = t.trimmingCharacters(in: .whitespaces)
+            if t.count > 24 { t = String(t.prefix(23)) + "…" }
+            return t.isEmpty ? nil : t
+        }
+        return zh.isEmpty ? r.enList.prefix(3).joined(separator: "; ") : zh.joined(separator: "；")
+    }
 }

@@ -371,7 +371,7 @@ struct StudyView: View {
         LazyVGrid(columns: cols, spacing: 12) {
             ForEach(q.options) { o in
                 Button { pick(o, in: q) } label: { optionLabel(o, q) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .disabled(chosen != nil)
             }
         }

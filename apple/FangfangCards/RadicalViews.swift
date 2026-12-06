@@ -104,7 +104,7 @@ private struct RadicalMap: View {
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(i.map { Rainbow.edge($0) } ?? T.fnEdge, lineWidth: i == nil ? 1 : 2))
                                     .contentShape(RoundedRectangle(cornerRadius: 10))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                             .disabled(off)
                             .accessibilityLabel(tr("部首 \(r.radical)"))
                             .accessibilityAddTraits(i != nil ? .isSelected : [])
@@ -189,7 +189,7 @@ private struct RadicalCombine: View {
                                 .overlay(Capsule().stroke(Rainbow.edge(i), lineWidth: 2))
                                 .foregroundStyle(Rainbow.ink(i))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                             .accessibilityLabel(tr("拿掉 \(r)"))
                         }
                     }
@@ -238,7 +238,7 @@ private struct RadicalCombine: View {
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(T.fnEdge, lineWidth: 1))
                                     .contentShape(RoundedRectangle(cornerRadius: 10))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -293,7 +293,7 @@ private struct RadicalChars: View {
                                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(T.fnEdge, lineWidth: 1))
                                         .contentShape(RoundedRectangle(cornerRadius: 10))
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.fangPlain)
                             }
                         }
                     }

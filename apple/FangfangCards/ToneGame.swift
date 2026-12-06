@@ -157,7 +157,7 @@ struct ToneGameView: View {
                                 Text(name(t)).ffFont(.caption2).foregroundStyle(T.muted)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
                 if !picked.isEmpty {

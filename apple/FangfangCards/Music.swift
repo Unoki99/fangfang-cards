@@ -130,7 +130,7 @@ struct MediaTabs: View {
                     .background(Capsule().fill(T.fn))
                     .overlay(Capsule().stroke(T.fnEdge, lineWidth: 2))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
                 .padding(.horizontal).padding(.bottom, 6)
             }
             .navigationDestination(isPresented: $lyrics.pageOpen) {
@@ -151,7 +151,7 @@ struct MediaSources: View {
             Button { YtPlayer.shared.show() } label: {
                 sourceRow("play.rectangle.fill", "YouTube", yt.open ? yt.now?.title : nil, Color(hex: 0xff6b6b))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             if showAppleMusic {
                 NavigationLink { MusicView().appBackground().navigationTitle("Apple Music").navigationBarTitleDisplayMode(.inline) } label: {
                     sourceRow("music.note", "Apple Music", songs.song?.trackName, Color(hex: 0xff8cc6))
@@ -263,7 +263,7 @@ struct MusicView: View {
                     Button { library.toggleSave(s) } label: {
                         Image(systemName: library.isSaved(s) ? "bookmark.fill" : "bookmark").font(.system(size: 22))
                     }
-                    .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                    .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .accessibilityLabel(library.isSaved(s) ? tr("取消收藏") : trSaveVerb())
                 }
                 .padding(.vertical, 4)
@@ -282,7 +282,7 @@ struct MusicView: View {
                         .accessibilityLabel(tr("下一首"))
                     Spacer()
                 }
-                .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                 SongProgress()
                 if player.mode == .preview, let w = player.why {
                     Text(w).ffFont(.caption).foregroundStyle(T.muted)

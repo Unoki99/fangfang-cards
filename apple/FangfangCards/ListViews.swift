@@ -91,7 +91,7 @@ struct UnknownView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())          // the whole row, not only the word
                     }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                         .swipeActions(edge: .leading) {
                             Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
                                 .tint(T.btnEdge)
@@ -141,10 +141,14 @@ struct UnknownView: View {
     }
 }
 
-/// 熟悉: known words. Review them as cards; swiping left sends a word back to 不熟.
+/// 熟悉: known words (a list, or reviewed as cards: swiping left sends a word back to 不熟); 練習中: the words learned in
+/// practice that their reviews haven't made sure of yet; 學習進度.
 struct KnownView: View {
     @EnvironmentObject var store: Store
+    /// 0 熟悉, 1 練習中, 2 學習進度
     @State private var mode = 0
+    /// 熟悉: 0 列表, 1 卡片複習
+    @State private var knownSub = 0
     @State private var reviewKeys: [String] = []
     @State private var pos = 0
     @State private var detail: Card?
@@ -153,14 +157,23 @@ struct KnownView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $mode) {
-                Text(tr("卡片複習")).tag(0)
-                Text(tr("列表")).tag(1)
+                Text(tr("熟悉")).tag(0)
+                Text(tr("練習中")).tag(1)
                 if store.isZh ? !store.topics.isEmpty : !store.freqTopics.isEmpty { Text(tr("學習進度")).tag(2) }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal).padding(.top, 8)
+            if mode == 0 {
+                Picker("", selection: $knownSub) {
+                    Text(tr("列表")).tag(0)
+                    Text(tr("卡片複習")).tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal).padding(.top, 6)
+                .frame(maxWidth: 420)
+            }
 
-            if mode == 2 { HSKProgressView() } else if mode == 0 { review } else { list }
+            if mode == 2 { HSKProgressView() } else if mode == 1 { learningList } else if knownSub == 1 { review } else { list }
         }
         .appBackground()
 
@@ -172,7 +185,7 @@ struct KnownView: View {
         guard pos < reviewKeys.count else { return [] }
         var out: [Card] = []
         for k in reviewKeys[pos...] {
-            if let c = store.byKey[k], store.status(c) == 1 { out.append(c) }
+            if let c = store.byKey[k], store.status(c) == 1, !store.isLearning(c.k) { out.append(c) }
             if out.count == 4 { break }
         }
         return out
@@ -203,8 +216,12 @@ struct KnownView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// 熟悉's words: not the ones still 練習中
+    private var knownOnly: [Card] { store.knownCards.filter { !store.isLearning($0.k) } }
+
     private var list: some View {
-        let cards = store.knownCards.filter { matches($0, query) }
+        let all = knownOnly
+        let cards = all.filter { matches($0, query) }
         return List {
             // the search under 卡片複習 / 列表 (not above them, where .searchable puts it)
             Section {
@@ -218,12 +235,12 @@ struct KnownView: View {
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
-            Section(tr("熟悉的詞（\(store.knownCount)）")) {
+            Section(tr("熟悉的詞（\(all.count)）")) {
                 ForEach(cards) { c in
                     Button { detail = c } label: {
                         WordRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                         .swipeActions(edge: .trailing) {
                             Button { store.mark(c, known: false, undoable: false) } label: { Label(tr("不熟"), systemImage: "xmark") }
                                 .tint(T.rustEdge)
@@ -236,8 +253,58 @@ struct KnownView: View {
     }
 
     private func shuffle() {
-        reviewKeys = store.knownCards.map(\.k).shuffled()
+        reviewKeys = knownOnly.map(\.k).shuffled()
         pos = 0
+    }
+
+    /// 練習中: learned in practice, still coming back for reviews; the soonest first
+    private var learningList: some View {
+        let all = store.knownCards.filter { store.isLearning($0.k) }
+            .sorted { (store.progress.srs[$0.k]?.first ?? 0) < (store.progress.srs[$1.k]?.first ?? 0) }
+        let cards = all.filter { matches($0, query) }
+        let now = Date().timeIntervalSince1970
+        return List {
+            Section {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
+                    TextField(tr("漢字、羅馬字或意思"), text: $query)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
+                        .clearButton($query)
+                }
+            }
+            .listRowBackground(T.fn.opacity(0.7))
+            Section {
+                if all.isEmpty {
+                    Text(tr("在「不熟」練習學會的詞會先放在這裡，複習幾次、記熟了，就會到「熟悉」。")).foregroundStyle(T.muted)
+                }
+                ForEach(cards) { c in
+                    Button { detail = c } label: {
+                        HStack {
+                            WordRow(card: c).frame(maxWidth: .infinity, alignment: .leading)
+                            // (when it comes back for a review)
+                            let at = store.progress.srs[c.k]?.first ?? 0
+                            let days = Int(((at - now) / 86_400).rounded(.up))
+                            Text(days <= 0 ? tr("今天複習") : tr("\(days) 天後複習"))
+                                .ffFont(.caption).foregroundStyle(days <= 0 ? T.rustInk : T.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.fangPlain)
+                    .swipeActions(edge: .trailing) {
+                        Button { store.mark(c, known: false, undoable: false) } label: { Label(tr("不熟"), systemImage: "xmark") }
+                            .tint(T.rustEdge)
+                    }
+                }
+            } header: {
+                Text(tr("練習中的詞（\(all.count)）"))
+            } footer: {
+                Text(tr("在「不熟」練習學會的詞：會再回來複習，隔三個星期以上才回來的話，就算記熟了，移到「熟悉」。"))
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func advance(past card: Card) {
@@ -317,7 +384,7 @@ struct GamePicker: View {
                             .overlay(RoundedRectangle(cornerRadius: 16).stroke(g.enabled ? T.btnEdge : T.fnEdge, lineWidth: 1.5))
                             .contentShape(RoundedRectangle(cornerRadius: 16))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                         .disabled(!g.enabled)
                     }
                 }
@@ -355,7 +422,7 @@ struct PracticeTile: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(quiet ? T.fnEdge : (enabled ? T.btnEdge : T.fnEdge), lineWidth: 1.5))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .disabled(!enabled)
     }
 }
@@ -469,7 +536,7 @@ struct PracticeScopeMenu: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .sheet(isPresented: $groupsOpen) { VideoGroupsView().environmentObject(store) }
             .sheet(item: $csvFile) { f in ShareSheet(url: f.url) }
             .sheet(item: $scopeSheet) { sh in

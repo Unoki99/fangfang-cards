@@ -61,7 +61,7 @@ struct WordPickRow: View {
                             .foregroundStyle(on ? Rainbow.ink(i) : T.glyph)
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .accessibilityLabel(w)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }

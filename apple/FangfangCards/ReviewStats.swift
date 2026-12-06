@@ -61,7 +61,7 @@ struct ReviewBar: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
         }
         .ffFont(.subheadline)
         .padding(.horizontal, 12)
@@ -358,12 +358,13 @@ struct ProfileView: View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
-                    tile(tr("認識的詞"), "checkmark.seal") { wordsTile }
-                    if store.isZh || !store.freqTopics.isEmpty { tile(levelTitle, FrequencyRing.icon) { levelTile } }
+                    // (studying first, then the videos, the levels last)
                     tile(tr("最近 30 天的練習"), "graduationcap") { practiceTile }
-                    tile(tr("聽的時間"), "headphones") { listenTile }
-                    tile(tr("影片懂多少"), "play.rectangle") { videoTile }
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }
+                    tile(tr("認識的詞"), "checkmark.seal") { wordsTile }
+                    tile(tr("影片懂多少"), "play.rectangle") { videoTile }
+                    tile(tr("聽的時間"), "headphones") { listenTile }
+                    if store.isZh || !store.freqTopics.isEmpty { tile(levelTitle, FrequencyRing.icon) { levelTile } }
                 }
                 .padding()
                 .frame(maxWidth: 1100)
@@ -421,7 +422,8 @@ struct ProfileView: View {
                         Text(trs(Lang.names[l])).ffFont(.subheadline, .semibold).frame(width: 60, alignment: .leading)
                         SplitPotionBar(known: Double(known[l]) / Double(known[l] + unknown[l]), unknown: Double(unknown[l]) / Double(known[l] + unknown[l]),
                                        label: Lang.names[l], tint: levelColor(l + 1))
-                        Text("\(known[l])／\(unknown[l])").ffFont(.caption).monospacedDigit().foregroundStyle(T.muted)
+                        // (熟悉 of the words you've met: 熟悉 + 不熟)
+                        Text("\(known[l])／\(known[l] + unknown[l])").ffFont(.caption).monospacedDigit().foregroundStyle(T.muted)
                     }
                 }
             }
@@ -609,15 +611,7 @@ struct ProfileView: View {
             } else {
                 // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
                 let last = Array(rows.suffix(40))
-                HStack(alignment: .bottom, spacing: 3) {
-                    ForEach(last.indices, id: \.self) { i in
-                        let r = last[i]
-                        let v = r.pct ?? Double(r.k) / Double(max(1, r.n))
-                        RoundedRectangle(cornerRadius: 2).fill(levelColor(Int(v * 7) + 1)).opacity(r.pct == nil ? 0.45 : 1)
-                            .frame(maxWidth: .infinity).frame(height: max(3, 70 * v))
-                    }
-                }
-                .frame(height: 70, alignment: .bottom)
+                VideoBars(values: last.map { r in (r.pct ?? Double(r.k) / Double(max(1, r.n)), r.pct == nil, r.name) })
                 ForEach(Array(rows.suffix(6).reversed().enumerated()), id: \.offset) { _, r in
                     HStack {
                         Text(r.name).ffFont(.caption).lineLimit(1)
@@ -644,5 +638,75 @@ struct ProfileView: View {
             big("\(mature)", trs("記熟了"), T.oliveInk)
             big("\(due)", trs("要複習"), T.pinkInk)
         }
+    }
+}
+
+
+/// 影片懂多少's bars: each video how much of it you understood, with lines at 25 / 50 / 75 / 100 % and a dashed one at
+/// the average; the pointer over a bar (or a tap) shows its %
+struct VideoBars: View {
+    /// how much (0–1), whether only picked words count (paler), the video's name
+    let values: [(Double, Bool, String)]
+    @State private var on: Int?
+    private let h: CGFloat = 110
+
+    var body: some View {
+        let avg = values.isEmpty ? 0 : values.map(\.0).reduce(0, +) / Double(values.count)
+        HStack(alignment: .bottom, spacing: 6) {
+            // (the scale)
+            ZStack(alignment: .topTrailing) {
+                ForEach([1.0, 0.75, 0.5, 0.25], id: \.self) { v in
+                    Text("\(Int(v * 100))%").font(.system(size: 9, weight: .medium)).monospacedDigit().foregroundStyle(T.muted)
+                        .offset(y: h * (1 - v) - 6)
+                }
+            }
+            .frame(width: 30, height: h, alignment: .topTrailing)
+            ZStack(alignment: .bottomLeading) {
+                // (lines at each quarter)
+                ForEach([1.0, 0.75, 0.5, 0.25], id: \.self) { v in
+                    Rectangle().fill(T.muted.opacity(0.22)).frame(height: 1).offset(y: -h * v)
+                }
+                HStack(alignment: .bottom, spacing: 3) {
+                    ForEach(values.indices, id: \.self) { i in
+                        let v = values[i].0
+                        RoundedRectangle(cornerRadius: 2).fill(levelColor(Int(v * 7) + 1)).opacity(values[i].1 ? 0.45 : 1)
+                            .brightness(on == i ? 0.15 : 0)
+                            .frame(maxWidth: .infinity).frame(height: max(3, h * v))
+                            .overlay(alignment: .top) {
+                                if on == i {
+                                    Text("\(Int((v * 100).rounded()))%")
+                                        .font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(T.glyph)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Capsule().fill(T.fn))
+                                        .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1))
+                                        .fixedSize()
+                                        .offset(y: -22)
+                                }
+                            }
+                            .contentShape(Rectangle().inset(by: -2))
+                            .onHover { inside in if inside { on = i } else if on == i { on = nil } }
+                            .onTapGesture { on = on == i ? nil : i }
+                            .accessibilityLabel(values[i].2)
+                            .accessibilityValue("\(Int((v * 100).rounded()))%")
+                            .zIndex(on == i ? 1 : 0)
+                    }
+                }
+                .frame(height: h, alignment: .bottom)
+                // (the average: dashed, with its %)
+                if !values.isEmpty {
+                    ZStack(alignment: .trailing) {
+                        Rectangle().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(T.btnInk.opacity(0.9)).frame(height: 1.5)
+                        Text(trs("平均") + " \(Int((avg * 100).rounded()))%")
+                            .font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(T.btnInk)
+                            .padding(.horizontal, 4).background(Capsule().fill(T.fn.opacity(0.9)))
+                            .offset(y: -10)
+                    }
+                    .offset(y: -h * avg)
+                    .allowsHitTesting(false)
+                }
+            }
+            .frame(height: h, alignment: .bottom)
+        }
+        .padding(.top, 18)
     }
 }

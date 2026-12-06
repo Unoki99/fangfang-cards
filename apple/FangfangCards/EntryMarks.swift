@@ -37,14 +37,14 @@ struct CardMarkButtons: View {
                           systemImage: st == 2 ? "star.fill" : "star")
                         .modifier(MarkCapsule(on: st == 2, fill: T.rust, edge: T.rustEdge, ink: T.rustInk))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
                 // 認識
                 Button { withAnimation(.snappy) { store.toggleKnown(key) } } label: {
                     Label(st == 1 ? (charCard ? trs("漢字卡：熟悉") : trs("熟悉")) : trs("認識"),
                           systemImage: st == 1 ? "checkmark.circle.fill" : "checkmark.circle")
                         .modifier(MarkCapsule(on: st == 1, fill: T.green, edge: T.greenEdge, ink: T.greenInk))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
                 .accessibilityHint(st == 1 ? tr("再按一下拿回新詞") : tr("把這個詞標成熟悉"))
             }
         }

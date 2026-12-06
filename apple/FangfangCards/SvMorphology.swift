@@ -531,7 +531,7 @@ struct SvWordExtras: View {
                             } else {
                                 if i > 0 && ms[i - 1].kind != .space { Text("+").ffFont(.subheadline).foregroundStyle(T.muted) }
                                 Button { open = m } label: { part(m, ms) }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.fangPlain)
                             }
                         }
                     }
@@ -644,7 +644,7 @@ struct SvMorphemeSheet: View {
             if let e = dict.svEntries(m.word).first { meaning(e) }
         } else {
             ForEach(es.prefix(3), id: \.k) { e in
-                NavigationLink(value: ZhKey(k: e.k)) { meaning(e) }.buttonStyle(.plain)
+                NavigationLink(value: ZhKey(k: e.k)) { meaning(e) }.buttonStyle(.fangPlain)
             }
         }
     }
@@ -711,7 +711,7 @@ struct SvMorphemeSheet: View {
                             .padding(.horizontal, 9).padding(.vertical, 4)
                             .background(RoundedRectangle(cornerRadius: 9).fill(T.fn.opacity(0.8)))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
             }
@@ -894,7 +894,7 @@ struct SvConvertPane: View {
                     Button { UIPasteboard.general.string = plain(i); flash(i) } label: {
                         Image(systemName: copied == i ? "checkmark" : "doc.on.doc").foregroundStyle(T.muted)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 }
             }
             content()
@@ -999,7 +999,7 @@ struct SvConvertPane: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 }
             }
         }
@@ -1486,7 +1486,7 @@ struct SvCompoundBlock: View {
                         .background(RoundedRectangle(cornerRadius: 10).fill(T.fn.opacity(0.8)))
                         .contentShape(RoundedRectangle(cornerRadius: 10))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 }
             }
             // each prefix, suffix and ending added, what it does, and what the word is then

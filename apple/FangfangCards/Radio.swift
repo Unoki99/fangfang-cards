@@ -1012,7 +1012,7 @@ struct RadioView: View {
                     Button { radio.toggle(s) } label: {
                         Image(systemName: radio.isOn ? "stop.circle.fill" : "play.circle.fill").font(.system(size: 34))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .foregroundStyle(T.btnInk)
                 }
                 .padding(.vertical, 4)
@@ -1101,7 +1101,7 @@ struct RadioSearchView: View {
                                     .overlay(Capsule().stroke(lang == l ? T.btnInk : T.fnEdge, lineWidth: 1))
                                     .foregroundStyle(lang == l ? T.btnInk : T.glyph)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                     .padding(.vertical, 2)

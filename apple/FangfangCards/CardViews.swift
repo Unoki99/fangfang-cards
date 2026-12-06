@@ -102,7 +102,7 @@ struct WordCard: View {
                         .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
                 }
-                .buttonStyle(.plain)   // frosted, so it doesn't stretch while the card moves
+                .buttonStyle(.fangPlain)   // frosted, so it doesn't stretch while the card moves
             }
         }
         .padding(compact ? 12 : 20)

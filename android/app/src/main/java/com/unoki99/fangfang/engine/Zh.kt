@@ -919,6 +919,26 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     fun entry(k: String): ZhEntry? = index[k]?.let { entries[it] }
     /** whether the dictionary has the word (as written; 瑞典語 / 英語: in small letters, or one of its forms) */
     fun has(w: String): Boolean = wordIndices(w).isNotEmpty()
+    /** a character of a word read more than one way (多音字): each reading's entry, and the one the word uses */
+    class MultiReading(val ch: String, val used: String, val readings: List<ZhEntry>)
+    fun multiReadings(e: ZhEntry): List<MultiReading> {
+        val chars = e.h.codePoints().toArray().map { String(Character.toChars(it)) }
+        val out = ArrayList<MultiReading>()
+        val seen = HashSet<String>()
+        chars.forEachIndexed { i, ch ->
+            if (!seen.add(ch) || !Zhuyin.isHan(ch.codePointAt(0))) return@forEachIndexed
+            val byReading = LinkedHashMap<String, ZhEntry>()
+            for (j in byHan[ch] ?: emptyList<Int>()) {
+                if (j >= entries.size) continue
+                val c = entries[j]
+                if (c.h != ch || c.tw.size != 1 || c.own) continue
+                byReading.getOrPut(c.tw[0]) { c }
+            }
+            if (byReading.size >= 2) out.add(MultiReading(ch, if (chars.size == e.tw.size) e.tw[i] else "", byReading.values.toList()))
+        }
+        return out
+    }
+
     /** 華語: a word's 注音 from the dictionary: the word's own entry, else each character's first reading (null: a
      *  character it doesn't have, or no 漢字) */
     fun guessZhuyin(w: String): List<String>? {

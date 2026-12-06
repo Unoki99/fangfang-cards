@@ -286,7 +286,7 @@ struct ScrambleView: View {
                                 // done: the card opens its word; before: it goes back down
                                 if done { if let k = key(of: t, in: p) { tapped = DictKey(k: k) } } else { take(t) }
                             } label: { tileView(t, wrong: wrongAt(p, i), right: done) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.fangPlain)
                                 .matchedGeometryEffect(id: t.id, in: ns)
                         }
                         if done && !p.end.isEmpty {
@@ -305,7 +305,7 @@ struct ScrambleView: View {
                     FlowLayout(spacing: 8, lineSpacing: 10) {
                         ForEach(pool) { t in
                             Button { put(t) } label: { tileView(t, wrong: false, right: false) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.fangPlain)
                                 .matchedGeometryEffect(id: t.id, in: ns)
                         }
                     }

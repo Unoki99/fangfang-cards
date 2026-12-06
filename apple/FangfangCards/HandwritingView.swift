@@ -350,7 +350,7 @@ private struct HandwritingSetup: View {
                                     .background(RoundedRectangle(cornerRadius: 10).fill(on ? T.blue.opacity(0.6) : T.fn.opacity(0.4)))
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? T.blueEdge : T.fnEdge, lineWidth: 1))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                             .accessibilityLabel(ch)
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }
@@ -770,7 +770,7 @@ struct PenSettings: View {
                                     .frame(maxWidth: .infinity, minHeight: 36)
                                     .contentShape(Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                             .glassChip(selected: on)
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }
@@ -1186,7 +1186,7 @@ struct CharWordsList: View {
                             Button { openZh = ZhKey(k: dict.entries[i].k) } label: {
                                 ZhWordRow(dict: dict, entry: dict.entries[i], meanings: 2).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                     .listRowBackground(T.fn.opacity(0.7))
@@ -1198,7 +1198,7 @@ struct CharWordsList: View {
                 Section(ws.isEmpty ? trs("沒有找到有這個字的詞") : tr("有「\(ch)」的詞（\(ws.count)）")) {
                     ForEach(ws, id: \.k) { c in
                         Button { openCard = c } label: { CharWordCardRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                     }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
@@ -1299,7 +1299,7 @@ struct MeaningSwitch: View {
             .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1.5))
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(english ? trs("解釋：英文") : trs("解釋：華語"))
     }
 }
@@ -1348,7 +1348,7 @@ struct KnowCharButton: View {
             .scaleEffect(pop ? 1.12 : 1)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(known ? trs("我會了（再點一下：不熟）") : trs("我會這個字"))
         .accessibilityAddTraits(known ? .isSelected : [])
     }
@@ -1435,7 +1435,7 @@ struct InkColorPicker: View {
             .frame(maxWidth: .infinity, minHeight: 36)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .glassChip(selected: on)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -1463,7 +1463,7 @@ struct InkColorPicker: View {
                 .frame(width: 31, height: 31)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
@@ -1475,7 +1475,7 @@ struct InkColorPicker: View {
 struct GlassGroup<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 8) { content } } else { content }
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 8) { content }.environment(\.noHoverGlow, true) } else { content }
     }
 }
 
@@ -1663,7 +1663,7 @@ struct WordWriteArea: View {
                             Text(tr("第 \(i + 1) 個字")).ffFont(.caption).foregroundStyle(T.muted)
                             if !drawings[i].strokes.isEmpty {
                                 Button { clear(i) } label: { Image(systemName: "eraser").ffFont(.caption) }
-                                    .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                                    .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                                     .accessibilityLabel(tr("清掉"))
                             }
                         }
@@ -1937,7 +1937,7 @@ struct FreeWritingView: View {
                         .onChange(of: text) { page = 0 }
                     if !text.isEmpty {
                         Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.muted) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                     }
                 }
                 .padding(.horizontal)

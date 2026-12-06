@@ -663,7 +663,8 @@
         ensureHost();
         unmark();
         if (!len || !node.isConnected) return;
-        const rects = [...wordRange(node, off, len).getClientRects()].filter(b => b.width > 0 && b.height > 0);
+        const z = zoomFrame();
+        const rects = [...wordRange(node, off, len).getClientRects()].filter(b => b.width > 0 && b.height > 0).map(b => inFrame(b, z));
         marks = document.createElement("div");
         marks.className = "marks";
         for (const b of rects) {
@@ -1378,7 +1379,7 @@
            browser lay out the whole page again, which on long pages, Wikipedia or YouTube's comments, made it slow) */
         :host { all: initial; position: fixed !important; left: 0 !important; top: 0 !important; width: 0 !important;
             height: 0 !important; overflow: visible !important; z-index: 2147483647 !important; contain: style; }
-        .card { position: fixed; z-index: 2147483647; contain: layout style; width: max-content; max-width: min(360px, calc(100vw - 16px));
+        .card { position: fixed; z-index: 2147483647; contain: layout style; pointer-events: auto; width: max-content; max-width: min(360px, calc(100vw - 16px));
             max-height: min(70vh, 540px); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
             background: rgba(30, 31, 35, 0.97); color: #f2f2f2; border: 1.5px solid #4b4b4e;
             border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.45);
@@ -1791,6 +1792,29 @@
     let closeTimer = 0, closing = false;
     /// the card is on the screen (and not on its way out)
     function isOpen() { return !!card && card.style.display !== "none" && !closing; }
+
+    // ── pinch zoom (iPhone, iPad): the card stays its own size, in the part of the page shown. The card's layer
+    // covers just what's shown, made 1/zoom as big, so inside it everything is laid out as if not zoomed ──
+    function zoomFrame() {
+        const vv = window.visualViewport;
+        const s = vv && vv.scale > 1.01 && fsTarget() === document.documentElement ? vv.scale : 1;
+        if (host) {
+            if (s === 1) { if (host.style.transform) host.style.cssText = ""; }
+            else host.style.cssText = `position:fixed;left:${vv.offsetLeft}px;top:${vv.offsetTop}px;width:${vv.width * s}px;height:${vv.height * s}px;` +
+                `transform:scale(${1 / s});transform-origin:0 0;z-index:2147483647;pointer-events:none;margin:0;padding:0;border:0;`;
+        }
+        return s === 1 ? { s: 1, x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }
+            : { s, x: vv.offsetLeft, y: vv.offsetTop, w: vv.width * s, h: vv.height * s };
+    }
+    // (a place on the page, as the card's layer counts it)
+    const inFrame = (r, z) => z.s === 1 ? r : {
+        left: (r.left - z.x) * z.s, right: (r.right - z.x) * z.s, top: (r.top - z.y) * z.s, bottom: (r.bottom - z.y) * z.s,
+        width: r.width * z.s, height: r.height * z.s };
+    if (window.visualViewport) {
+        const again = () => { if (isOpen()) place(); else if (host && host.style.transform) zoomFrame(); };
+        window.visualViewport.addEventListener("resize", again, { passive: true });
+        window.visualViewport.addEventListener("scroll", again, { passive: true });
+    }
     function show(rect, spot, content) {
         ensureHost();
         // (a video full screen: the card goes inside it, or it couldn't be seen)
@@ -1816,7 +1840,10 @@
     // the card's size (as resized, or by its words) and place (next to the word, or a corner of the screen)
     function place() {
         if (!card || card.style.display === "none") return;
-        const vw = window.innerWidth, vh = window.innerHeight;
+        // (pinch-zoomed: laid out in the layer that covers what's shown, as if not zoomed)
+        const z = zoomFrame();
+        const vw = z.w, vh = z.h;
+        const shownR = shownRect ? inFrame(shownRect, z) : null;
         card.style.visibility = "hidden";
         card.style.left = "0px"; card.style.top = "0px";
         body.style.zoom = String(prefs.font || 1);        // (the letters bigger or smaller; the card follows)
@@ -1825,7 +1852,7 @@
         card.style.maxWidth = prefs.w ? "none" : (corner ? "min(900px, calc(100vw - 16px))" : "");
         card.style.height = prefs.h ? Math.min(prefs.h, vh - 16) + "px" : "";
         card.style.maxHeight = prefs.h ? "none" : "";
-        const w = card.offsetWidth, rect = shownRect || { left: 8, top: 8, bottom: 8 };
+        const w = card.offsetWidth, rect = shownR || { left: 8, top: 8, bottom: 8 };
         const pos = prefs.pos || "word";
         let h = card.offsetHeight;
         let left, top;
@@ -1846,7 +1873,7 @@
             left = pos[1] === "l" ? 12 : vw - w - 12;
             top = pos[0] === "t" ? 12 : vh - h - 12;
             // the word is under where the card would be: the other side of the screen (top ↔ bottom, else left ↔ right)
-            const over = (l, t) => shownRect && shownRect.right > l && shownRect.left < l + w && shownRect.bottom > t && shownRect.top < t + h;
+            const over = (l, t) => shownR && shownR.right > l && shownR.left < l + w && shownR.bottom > t && shownR.top < t + h;
             if (over(left, top)) {
                 const t2 = pos[0] === "t" ? vh - h - 12 : 12;
                 if (!over(left, t2)) top = t2;
@@ -1856,8 +1883,8 @@
         card.style.left = Math.max(8, left) + "px"; card.style.top = Math.max(8, top) + "px";
         // (the animation grows out of the word: from the card's edge next to it)
         const cl = Math.max(8, left), ct = Math.max(8, top);
-        const above = shownRect && ct + h <= shownRect.top + 2;
-        const wx = shownRect ? Math.min(Math.max((shownRect.left + shownRect.right) / 2 - cl, 12), w - 12) : w / 2;
+        const above = shownR && ct + h <= shownR.top + 2;
+        const wx = shownR ? Math.min(Math.max((shownR.left + shownR.right) / 2 - cl, 12), w - 12) : w / 2;
         card.style.transformOrigin = (pos === "word" ? wx + "px " : (pos[1] === "l" ? "0 " : "100% ")) + (above || (pos !== "word" && pos[0] === "b") ? "100%" : "0");
         card.style.setProperty("--ff-dy", (above || (pos !== "word" && pos[0] === "b")) ? "6px" : "-6px");
         // the corner to drag: the one away from the screen's corner the card is in (next to a word: bottom right)

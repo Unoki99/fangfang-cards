@@ -1171,7 +1171,7 @@ struct LyricsEditButton: View {
                     }
                 } else if plain {
                     Button { if let onOpen { onOpen(s) } else { open = true } } label: { Image(systemName: "pencil.and.list.clipboard").toolCircle() }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                 } else {
                     Button { open = true } label: { Image(systemName: "pencil.and.list.clipboard") }
                         .softButton()

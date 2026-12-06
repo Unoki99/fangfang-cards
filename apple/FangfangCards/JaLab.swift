@@ -63,7 +63,7 @@ struct JaWordExtras: View {
                 NavigationLink { JaLabPage(dict: dict, start: entry) } label: {
                     TileLabel(icon: "slider.horizontal.3", title: trs("在實驗室組合這個詞"))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
             }
         }
     }
@@ -100,7 +100,7 @@ struct JaKanjiRow: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .sheet(isPresented: $open) { ZhCharSheet(dict: dict, ch: ch).environmentObject(store) }
         }
     }
@@ -199,7 +199,7 @@ struct JaParticlesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Button { quiz = true } label: { TileLabel(icon: "puzzlepiece", title: trs("助詞練習")) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 map
                 ForEach(JaParticles.groups, id: \.0) { g in
                     let ps = JaParticles.all.filter { $0.group == g.0 }
@@ -242,7 +242,7 @@ struct JaParticlesPage: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
             .contentShape(RoundedRectangle(cornerRadius: 14))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
     }
 
     /// 用法地圖: one sentence, each particle under it with what it does; then the order of a sentence
@@ -261,7 +261,7 @@ struct JaParticlesPage: View {
                                 Text(trs(Self.role(p.p))).ffFont(.caption2).foregroundStyle(T.muted)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     } else {
                         VStack(spacing: 2) {
                             Text(JaInk.attributed([piece])).scaledFont(24)
@@ -282,7 +282,7 @@ struct JaParticlesPage: View {
                                     .background(Capsule().fill(T.fn))
                                     .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                         Spacer(minLength: 0)
                     }
@@ -557,7 +557,7 @@ struct JaLabPage: View {
                                     .background(Capsule().fill(word == w ? T.btn : T.fn.opacity(0.8)))
                                     .overlay(Capsule().stroke(word == w ? T.btnEdge : T.fnEdge, lineWidth: 1.5))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -576,7 +576,7 @@ struct JaLabPage: View {
                                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
                                 .contentShape(RoundedRectangle(cornerRadius: 12))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
             }
@@ -823,7 +823,7 @@ struct JaLabPage: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
             if let k = w.key, let e = dict.entry(k) {
                 NavigationLink(value: ZhKey(k: e.k)) { TileLabel(icon: "character.book.closed", title: tr("在詞典看「\(e.h)」")) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
             }
         }
     }

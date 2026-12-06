@@ -357,7 +357,7 @@ struct HSKProgressView: View {
                 }
                 if store.isZh {
                     NavigationLink(value: LevelRoute.chars) { charMeter }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                 }
                 // 台語: 常用詞 and 常用字, 500 a group
                 // (台語: the characters first, then the words)
@@ -403,10 +403,10 @@ struct HSKProgressView: View {
                             if picked.contains(t.id) { picked.remove(t.id) } else { picked.insert(t.id) }
                             confirming = false
                         } label: { row }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     } else {
                         NavigationLink(value: LevelRoute.level(t.id, t.name)) { row }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                     }
                 }
                 if !store.isZh {

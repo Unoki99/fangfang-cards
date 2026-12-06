@@ -128,7 +128,7 @@ struct PlayButton: View {
                               edge: bad ? T.rustEdge : T.btnEdge)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("播放"))
     }
 }

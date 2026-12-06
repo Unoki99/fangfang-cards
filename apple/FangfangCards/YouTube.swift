@@ -654,7 +654,7 @@ struct YtHost: View {
             }
             .accessibilityLabel(tr("關閉 YouTube"))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .foregroundStyle(T.btnInk)
         .padding(.horizontal, 10)
         .background(T.fn.opacity(0.9))
@@ -685,7 +685,7 @@ struct YtHost: View {
             Image(systemName: icon).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
     }
 }
@@ -707,7 +707,7 @@ struct YtMusicSection: View {
                     Button { yt.togglePause() } label: {
                         Image(systemName: yt.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 36))
                     }
-                    .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                    .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                 }
                 Button { LyricsBridge.showInConvert() } label: { Label(tr("歌詞"), systemImage: "music.note.list") }

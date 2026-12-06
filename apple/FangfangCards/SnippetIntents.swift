@@ -216,7 +216,7 @@ struct LookUpSnippetView: View {
                             .background(RoundedRectangle(cornerRadius: 10).fill(l == lang || lang < 0 ? c.fill : c.fill.opacity(0.35)))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(c.edge, lineWidth: l == lang ? 2.5 : 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 }
             }
         }

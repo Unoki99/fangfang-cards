@@ -147,7 +147,7 @@ struct TappableHeadword: View {
                 if chars.count > 1, i < targets.count, let k = targets[i] {
                     // the whole character is the button
                     Button { onTap(k) } label: { t.contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .accessibilityHint("看這個字")
                 } else {
                     t

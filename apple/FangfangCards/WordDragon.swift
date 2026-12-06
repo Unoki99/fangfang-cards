@@ -261,7 +261,7 @@ struct WordDragonView: View {
                                     .padding(.horizontal, 12).padding(.vertical, 4)
                                     .background(Capsule().fill(T.fn))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -279,7 +279,7 @@ struct WordDragonView: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.75)))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 Button { submit() } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 34)) }
-                    .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                    .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             HStack {

@@ -362,7 +362,7 @@ struct CoopView: View {
                                     .background(RoundedRectangle(cornerRadius: 12).fill(picked == o.h ? T.blue : T.fn))
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(picked == o.h ? T.blueEdge : .clear, lineWidth: 2))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                 default:

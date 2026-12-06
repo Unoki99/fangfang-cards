@@ -136,7 +136,7 @@ struct SenseCopyButton: View {
                 .background(Circle().fill(done ? T.green : T.fn.opacity(0.8)))
                 .overlay(Circle().stroke(done ? T.greenEdge : T.fnEdge, lineWidth: 1.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(done ? trs("已複製") : trs("複製這個意思"))
     }
 }
@@ -268,7 +268,7 @@ struct SenseCopySettings: View {
                         .background(Capsule().fill(T.fn))
                         .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
             }
         }
         .padding(.vertical, 2)
@@ -335,7 +335,7 @@ struct ZhSenseCopyButton: View {
                 .background(Circle().fill(done ? T.green : T.fn.opacity(0.8)))
                 .overlay(Circle().stroke(done ? T.greenEdge : T.fnEdge, lineWidth: 1.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(done ? trs("已複製") : trs("複製這個意思"))
     }
 }

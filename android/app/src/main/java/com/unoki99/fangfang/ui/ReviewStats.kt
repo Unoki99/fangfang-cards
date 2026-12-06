@@ -4,6 +4,8 @@ import com.unoki99.fangfang.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -197,12 +199,13 @@ fun ProfileScreen(onClose: () -> Unit) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                 val cols = maxOf(1, minOf(3, (maxWidth.value / 340f).toInt()))
                 val tiles = buildList<Pair<String, @Composable () -> Unit>> {
-                    add(tr("認識的詞") to { WordsTile() })
-                    if (Store.isZh || Store.freqTopics.isNotEmpty()) add(levelTitle() to { LevelTile() })
+                    // (studying first, then the videos, the levels last)
                     add(tr("最近 30 天的練習") to { PracticeTile() })
-                    add(tr("聽的時間") to { ListenTile() })
-                    add(tr("影片懂多少") to { VideoTile() })
                     add(tr("複習") to { ReviewTile() })
+                    add(tr("認識的詞") to { WordsTile() })
+                    add(tr("影片懂多少") to { VideoTile() })
+                    add(tr("聽的時間") to { ListenTile() })
+                    if (Store.isZh || Store.freqTopics.isNotEmpty()) add(levelTitle() to { LevelTile() })
                 }
                 Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     for (row in tiles.chunked(cols)) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -244,7 +247,7 @@ private fun WordsTile() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(tr(Lang.names[l]), ff(FF.Subheadline, FontWeight.SemiBold), T.glyph, Modifier.widthIn(min = 52.dp))
             Box(Modifier.weight(1f)) { SplitPotionBar(known[l] / t, unknown[l] / t, levelColor(l + 1), 18.dp, tr(Lang.names[l])) }
-            Txt("${known[l]}／${unknown[l]}", ff(FF.Caption), T.muted)
+            Txt("${known[l]}／${known[l] + unknown[l]}", ff(FF.Caption), T.muted)
         }
     }
 }
@@ -386,13 +389,7 @@ private fun VideoTile() {
     }.sortedBy { it.date }
     if (rows.isEmpty()) { Txt(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」，就會有每個影片你懂多少。"), ff(FF.Footnote), T.muted); return }
     // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
-    Row(Modifier.fillMaxWidth().height(70.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        for (r in rows.takeLast(40)) {
-            val v = r.pct ?: (r.k.toDouble() / maxOf(1, r.n))
-            Box(Modifier.weight(1f).height(maxOf(3.0, 70 * v).dp).clip(RoundedCornerShape(2.dp))
-                .background(levelColor((v * 7).toInt() + 1).copy(alpha = if (r.pct == null) 0.45f else 1f)))
-        }
-    }
+    VideoBars(rows.takeLast(40).map { r -> Triple(r.pct ?: (r.k.toDouble() / maxOf(1, r.n)), r.pct == null, r.name) })
     val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
     for (r in rows.takeLast(6).asReversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(r.name, ff(FF.Caption), T.glyph, Modifier.weight(1f), maxLines = 1)
@@ -413,5 +410,51 @@ private fun ReviewTile() {
         Big("${srs.size}", tr("在複習裡"))
         Big("${srs.count { it.value[1] >= SRS.MATURE_DAYS }}", tr("記熟了"), T.oliveInk)
         Big("${srs.count { it.value[0] <= now && p.status[it.key] == 1 }}", tr("要複習"), T.pinkInk)
+    }
+}
+
+
+/** 影片懂多少's bars: each video how much of it you understood, with lines at 25 / 50 / 75 / 100 % and a dashed one at
+ *  the average; the pointer over a bar (or a click) shows its % */
+@Composable
+private fun VideoBars(values: List<Triple<Double, Boolean, String>>) {
+    val h = 110.dp
+    var on by remember { mutableStateOf<Int?>(null) }
+    val avg = if (values.isEmpty()) 0.0 else values.sumOf { it.first } / values.size
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // (the scale)
+        Box(Modifier.width(32.dp).height(h)) {
+            for (v in listOf(1.0, 0.75, 0.5, 0.25))
+                Txt("${(v * 100).toInt()}%", ff(FF.Caption2), T.muted, Modifier.align(Alignment.TopEnd).offset(y = h * (1 - v).toFloat() - 7.dp))
+        }
+        Box(Modifier.weight(1f).height(h)) {
+            for (v in listOf(1.0, 0.75, 0.5, 0.25))
+                Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.BottomStart).offset(y = -h * v.toFloat()).background(T.muted.copy(alpha = 0.22f)))
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                values.forEachIndexed { i, (v, paler, name) ->
+                    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val hovered by src.collectIsHoveredAsState()
+                    LaunchedEffect(hovered) { if (hovered) on = i else if (on == i) on = null }
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().height(maxOf(3.0, 110 * v).dp).clip(RoundedCornerShape(2.dp))
+                            .background(levelColor((v * 7).toInt() + 1).copy(alpha = if (paler) 0.45f else 1f))
+                            .hoverable(src).clickable { on = if (on == i) null else i })
+                        if (on == i) Txt("${Math.round(v * 100)}%", ff(FF.Caption2, FontWeight.Bold), T.glyph,
+                            Modifier.offset(y = -(h * v.toFloat()) - 4.dp).wrapContentWidth(unbounded = true)
+                                .clip(RoundedCornerShape(50)).background(T.fn).border(1.dp, T.fnEdge, RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp))
+                    }
+                }
+            }
+            // (the average: dashed, with its %)
+            if (values.isNotEmpty()) {
+                val ink = T.btnInk
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomStart).offset(y = -h * avg.toFloat())) {
+                    drawLine(ink, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 3f,
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+                }
+                Txt(tr("平均") + " ${Math.round(avg * 100)}%", ff(FF.Caption2, FontWeight.Bold), T.btnInk,
+                    Modifier.align(Alignment.BottomEnd).offset(y = -h * avg.toFloat() - 4.dp).clip(RoundedCornerShape(50)).background(T.fn.copy(alpha = 0.9f)).padding(horizontal = 4.dp))
+            }
+        }
     }
 }

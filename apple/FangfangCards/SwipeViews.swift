@@ -637,7 +637,7 @@ extension UIResponder {
 struct GlassBar: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            GlassEffectContainer { content.glassEffect(.regular, in: Capsule()) }
+            GlassEffectContainer { content.glassEffect(.regular, in: Capsule()) }.environment(\.noHoverGlow, true)
         } else {
             content
                 .background(Capsule().fill(.ultraThinMaterial))

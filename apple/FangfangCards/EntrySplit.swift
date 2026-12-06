@@ -32,7 +32,7 @@ struct EntryLink<V: Hashable, Label: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .listRowBackground(on ? T.btn.opacity(0.55) : nil)
         } else {
             NavigationLink(value: value) { label() }

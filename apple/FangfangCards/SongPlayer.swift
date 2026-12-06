@@ -703,7 +703,7 @@ struct SongPlayerBar: View {
                     Spacer(minLength: 4)
                     if player.queue.count > 1 {
                         Button { player.previous() } label: { Image(systemName: "backward.fill").frame(width: 24, height: 28) }
-                            .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                            .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(tr("上一首"))
                     }
                     Button { player.togglePause() } label: {
@@ -713,7 +713,7 @@ struct SongPlayerBar: View {
                     .accessibilityLabel(player.playing ? tr("暫停") : tr("播放"))
                     if player.queue.count > 1 {
                         Button { player.next() } label: { Image(systemName: "forward.fill").frame(width: 24, height: 28) }
-                            .buttonStyle(.plain).foregroundStyle(player.hasNext ? T.btnInk : T.muted)
+                            .buttonStyle(.fangPlain).foregroundStyle(player.hasNext ? T.btnInk : T.muted)
                             .disabled(!player.hasNext)
                             .accessibilityLabel(tr("下一首"))
                     }
@@ -725,7 +725,7 @@ struct SongPlayerBar: View {
                         .softButton()
                         .accessibilityLabel(tr("音樂"))
                     Button { player.stop() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).foregroundStyle(T.muted)
+                        .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("停止播放"))
                 }
                 if player.mode == .preview, let w = player.why {

@@ -223,7 +223,7 @@ struct RomButton: View {
         } label: {
             capsule
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("切換羅馬字"))
     }
 
@@ -237,7 +237,7 @@ struct RomButton: View {
             }
             .accessibilityLabel(tr("切換羅馬字"))
             #if targetEnvironment(macCatalyst)
-            .buttonStyle(.plain)          // Mac: the same one-tap capsule as on the phone, not a toolbar button
+            .buttonStyle(.fangPlain)          // Mac: the same one-tap capsule as on the phone, not a toolbar button
             .fixedSize()
             #endif
             PlaceMenu()
@@ -426,7 +426,7 @@ struct PlaceMenu: View {
         .accessibilityLabel(tr("腔口"))
         #if targetEnvironment(macCatalyst)
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .menuIndicator(.hidden)
         .fixedSize()
         #endif
@@ -844,7 +844,7 @@ struct ClearButton: ViewModifier {
                 .imageScale(.medium)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("清除"))
     }
 }

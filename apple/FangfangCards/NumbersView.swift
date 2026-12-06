@@ -223,13 +223,13 @@ private struct MathGame: View {
                         Text(tr("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)
                             .background(Capsule().fill(T.btn)).foregroundStyle(T.btnInk)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 } else {
                     Button { check() } label: {
                         Text(tr("確認答案")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)
                             .background(Capsule().fill(T.btn)).foregroundStyle(T.btnInk)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 Text(tr("算數：加 ka、減 kiám、乘 sîng、除 tû。答案用上面選的拼音打，可以不打聲調、不分開音節。")).ffFont(.caption).foregroundStyle(T.muted)
@@ -303,7 +303,7 @@ private struct BaiBunGame: View {
                                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.75)))
                                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(border(i), lineWidth: 2))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                         .disabled(picked != nil)
                     }
                     if picked != nil {
@@ -312,7 +312,7 @@ private struct BaiBunGame: View {
                             Text(tr("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)
                                 .background(Capsule().fill(T.btn)).foregroundStyle(T.btnInk)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
                 Text(tr("白：算數、數量；一、二在量詞和百、千、萬前面講「一 tsi̍t」「兩 nn̄g」（十以上還是講二）。文：電話號碼、年紀、固定的講法（四季）。")).ffFont(.caption).foregroundStyle(T.muted)

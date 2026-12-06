@@ -72,6 +72,8 @@ fun EntrySheetRoot(d: Dict, key: String) {
 @Composable
 fun DictEntryBody(d: Dict, key: String) {
     val nav = LocalNav.current
+    // (單詞比較: a 近義 / 反義 word opens in the second window)
+    val compareOpen = LocalCompareOpen.current
     val rom = Prefs.rom.value; val place = Prefs.place.value
     val tk = textKey()
     val han = Dict.hanOf(key)
@@ -213,7 +215,7 @@ fun DictEntryBody(d: Dict, key: String) {
                         val ss = d.senses(b.key)
                         val s = ss.getOrNull(b.sense) ?: ss.firstOrNull()
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f))
-                            .clickable { nav.push(Route.Entry(b.key)) }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            .clickable { compareOpen?.invoke(b.key) ?: nav.push(Route.Entry(b.key)) }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (b.syn) Chip(tr("近"), T.blue, T.blueEdge, T.blueInk) else Chip(tr("反"), T.rust, T.rustEdge, T.rustInk)
                                 Txt(Dict.hanOf(b.key), ff(FF.Headline), T.glyph)
@@ -308,12 +310,14 @@ private fun SenseBlock(d: Dict, key: String, s: DictSense) {
 private fun LinkChips(d: Dict, name: String, keys: List<String>, fill: Color, edge: Color, ink: Color) {
     if (keys.isEmpty()) return
     val nav = LocalNav.current
+    // (單詞比較: the second window)
+    val compareOpen = LocalCompareOpen.current
     val rom = Prefs.rom.value; val place = Prefs.place.value
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(name, fill, edge, ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (k in keys) {
-                Row(Modifier.clip(CircleShape).background(fill.copy(alpha = 0.5f)).clickable { nav.push(Route.Entry(k)) }
+                Row(Modifier.clip(CircleShape).background(fill.copy(alpha = 0.5f)).clickable { compareOpen?.invoke(k) ?: nav.push(Route.Entry(k)) }
                     .padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt(Dict.hanOf(k), ff(FF.Subheadline), T.glyph)
                     Txt(d.wordText(k, rom, place).annotated(ink), lat(13f), ink)
@@ -839,6 +843,10 @@ fun ComparePage(d: Dict, onBack: () -> Unit) {
     }
 }
 
+/** 單詞比較: a 近義 / 反義 word tapped in an entry there opens in the second window (null: its own page) */
+val LocalCompareOpen = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+
 @Composable
 private fun ComparePane(d: Dict, slot: com.unoki99.fangfang.Pref<String>, hint: String) {
     var query by remember { mutableStateOf("") }
@@ -860,7 +868,10 @@ private fun ComparePane(d: Dict, slot: com.unoki99.fangfang.Pref<String>, hint: 
                 items(found) { k -> Box(Modifier.background(T.fn).clickable { slot.value = k; query = "" }) { DictRow(d, k) } }
             }
         } else if (key.isNotEmpty() && (d.raw.defs.m[key] != null || d.baseKeys.contains(key) || d.isUser(key))) {
-            Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(horizontal = 16.dp)) { DictEntryBody(d, key); Spacer(Modifier.height(30.dp)) }
+            // (a 近義 / 反義 word tapped: opened in the second window)
+            CompositionLocalProvider(LocalCompareOpen provides { k -> Prefs.compareB.value = k }) {
+                Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(horizontal = 16.dp)) { DictEntryBody(d, key); Spacer(Modifier.height(30.dp)) }
+            }
         } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt(tr("查一個詞，選它。"), ff(FF.Body), T.muted) }
     }
 }

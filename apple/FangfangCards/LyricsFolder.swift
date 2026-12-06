@@ -280,7 +280,7 @@ struct LyricsFileMenu: View {
         } label: {
             Image(systemName: "square.and.arrow.up").toolCircle()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("分享"))
         .sheet(item: $share) { ShareSheet(url: $0.url) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "lrc") ?? .plainText, .plainText, .text]) { r in

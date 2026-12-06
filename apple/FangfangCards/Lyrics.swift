@@ -693,7 +693,7 @@ struct LyricsWindow: View {
                 Button { lyrics.keepSimplified.toggle() } label: {
                     Text(lyrics.keepSimplified ? "簡" : "繁").ffFont(.subheadline, .bold).toolCircle()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
                 .accessibilityLabel(tr("簡體或繁體"))
             }
             // (the readings side: off makes a long song lighter on memory)
@@ -701,20 +701,20 @@ struct LyricsWindow: View {
                 Text(tr("讀音")).ffFont(.caption, .semibold).opacity(readings ? 1 : 0.4)
                     .padding(.horizontal, 8).frame(minHeight: 34).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .accessibilityLabel(readings ? tr("關掉讀音那一邊") : tr("打開讀音那一邊"))
-            LyricsGlowToggle(circle: true).buttonStyle(.plain)
+            LyricsGlowToggle(circle: true).buttonStyle(.fangPlain)
             // (歌的語言: the lyrics read in the language the song is sung in)
             SongLanguageMenu(song: h)
             // (the song playing in 音樂: lyrics of your own, or these timed again)
             LyricsEditButton(plain: true) { editorSong = $0 }
             if lyrics.timed {
                 Button { lineList = true } label: { Image(systemName: "list.number").toolCircle() }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .accessibilityLabel(tr("跳到哪一行"))
                 // 卡拉 OK: the whole screen the lyrics, line by line
                 Button { karaokeOpen = true } label: { Image(systemName: "music.mic").toolCircle() }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .accessibilityLabel(tr("卡拉 OK"))
             }
             // (速度: the song's, Apple Music's or YouTube's)
@@ -723,7 +723,7 @@ struct LyricsWindow: View {
             // (分享: 打開 LRC 檔, 分享 LRC 檔)
             LyricsFileMenu(hit: h)
             Button { picking = true } label: { Image(systemName: "text.magnifyingglass").toolCircle() }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
                 .accessibilityLabel(tr("找別的歌詞"))
         }
         .foregroundStyle(T.btnInk)
@@ -1006,7 +1006,7 @@ struct SaveSongButton: View {
                 .font(.system(size: size))
                 .foregroundStyle(saved ? T.btnInk : (can ? T.glyph : T.muted.opacity(0.5)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .disabled(!can)
         .accessibilityLabel(saved ? tr("從我的歌拿掉") : tr("存到我的歌"))
     }
@@ -1253,7 +1253,7 @@ struct LyricsNudge: View {
                     .frame(minWidth: 50, maxWidth: .infinity, minHeight: 34)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .accessibilityLabel(tr("對時還原"))
             step("+¼", 0.25, tr("歌詞早四分之一秒"))
             step("+1", 1, tr("歌詞早一秒"))
@@ -1276,7 +1276,7 @@ struct LyricsNudge: View {
                 .frame(minWidth: 34, maxWidth: .infinity, minHeight: 34)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(name)
     }
     private func icon(_ name: String, _ label: String, _ action: @escaping () -> Void) -> some View {
@@ -1285,7 +1285,7 @@ struct LyricsNudge: View {
                 .frame(minWidth: 34, maxWidth: .infinity, minHeight: 34)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
     }
 }
@@ -1358,26 +1358,26 @@ struct LyricsFloat: View {
                     if songs.active {
                         // (音樂's songs: the one before (or back to the start of this one) and the next in the list)
                         Button { songs.previous() } label: { Image(systemName: "backward.fill") }
-                            .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                            .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(tr("上一首"))
                         Button { songs.togglePause() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill") }
-                            .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                            .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))
                         Button { songs.next() } label: { Image(systemName: "forward.fill") }
-                            .buttonStyle(.plain).foregroundStyle(songs.hasNext ? T.btnInk : T.muted.opacity(0.4))
+                            .buttonStyle(.fangPlain).foregroundStyle(songs.hasNext ? T.btnInk : T.muted.opacity(0.4))
                             .disabled(!songs.hasNext)
                             .accessibilityLabel(tr("下一首"))
                     } else if yt.following {
                         Button { yt.togglePause() } label: { Image(systemName: yt.playing ? "pause.fill" : "play.fill") }
-                            .buttonStyle(.plain).foregroundStyle(T.btnInk)
+                            .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                     }
-                    LyricsGlowToggle().buttonStyle(.plain)
+                    LyricsGlowToggle().buttonStyle(.fangPlain)
                     Button { LyricsBridge.showInConvert() } label: { Image(systemName: "text.alignleft") }
-                        .buttonStyle(.plain).foregroundStyle(T.muted)
+                        .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("打開歌詞"))
                     Button { lyrics.barHiddenFor = h.id } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).foregroundStyle(T.muted)
+                        .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("這首歌不顯示歌詞條"))
                 }
                 .contentShape(Rectangle())
@@ -1814,7 +1814,7 @@ struct SongSpeedMenu: View {
                 .foregroundStyle(now == 1 ? T.btnInk : T.greenInk)
                 .padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("速度"))
     }
 }

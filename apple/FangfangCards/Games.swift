@@ -209,7 +209,7 @@ struct FallingGameView: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.85)))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1.5))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .position(x: d.x, y: d.y)
                 }
                 // pixels flying to the hearts (a wrong tap)

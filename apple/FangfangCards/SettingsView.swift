@@ -69,7 +69,7 @@ struct SettingsView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(topics) { t in
                     NavigationLink { page(t.id).environmentObject(store) } label: { tile(t) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                 }
             }
             .padding()
@@ -191,6 +191,7 @@ private struct LookSettings: View {
     @State private var textSizeDraft: Double?
     @AppStorage(ThemeMotion.key) private var themeMotion = true
     @AppStorage(ThemeMotion.saverKey) private var motionSaver = false
+    @AppStorage(HoverGlow.key) private var hoverGlow = false
     @AppStorage(DictFont.key) private var dictFont = 0
     @State private var fontReady = true
 
@@ -221,8 +222,10 @@ private struct LookSettings: View {
                 .pickerStyle(.menu)
                 Toggle(tr("主題動畫"), isOn: $themeMotion)
                 Toggle(tr("省電動畫"), isOn: $motionSaver).disabled(!themeMotion)
+                // (with a trackpad or mouse: what can be pressed swells a little and lights up under the pointer)
+                Toggle(tr("按得到的地方會發亮"), isOn: $hoverGlow)
             } footer: {
-                Text(tr("關掉的話，主題的背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。省電動畫：雪和花瓣少一半，一秒只畫 12 次（開低耗電模式的時候也會自動這樣）。被別的頁面蓋住的背景不會動。"))
+                Text(tr("關掉的話，主題的背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。省電動畫：雪和花瓣少一半，一秒只畫 12 次（開低耗電模式的時候也會自動這樣）。被別的頁面蓋住的背景不會動。按得到的地方會發亮：用觸控板或滑鼠的時候，游標下按得到的東西會變大一點、亮起來。"))
             }
             // App 圖示: the icons themselves to pick from
             Section {
@@ -243,7 +246,7 @@ private struct LookSettings: View {
                                 }
                                 .frame(width: 74)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                             .accessibilityLabel(trs(icon.1))
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }

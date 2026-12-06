@@ -416,6 +416,11 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
                     if (z.isEn) (if (e.svHideEnglish) emptyList() else e.enList) else if (z.isSv && Prefs.svMeanings.value == 1 && e.svHideEnglish) emptyList() else e.enList,
                     sv = if (z.isEn) e.enSv else emptyList())
             }
+            // 華語: a character of the word that has several readings (多音字): each reading and what it means
+            if (z.lang == 1 && e.h.cps().size >= 2) {
+                val multi = remember(e.k) { z.multiReadings(e) }
+                if (multi.isNotEmpty()) MultiReadingBox(z, multi)
+            }
             // 瑞典語: its Chinese meanings, its parts (tap one), its forms
             if (z.isSv) SvWordExtras(z, e)
             // 粵語: the 華語 word(s) with the same meaning
@@ -1003,4 +1008,38 @@ private fun HakAccentRows(z: ZhDict, e: ZhEntry, rom: Int) {
             }
         }
     }
+}
+
+
+/** 多音字: a red box with each reading of the word's characters that are read more than one way, and their meanings
+ *  (in the language chosen for meanings); the reading this word uses in bold */
+@Composable
+private fun MultiReadingBox(z: ZhDict, items: List<ZhDict.MultiReading>) {
+    val nav = LocalNav.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.rust.copy(alpha = 0.35f))
+        .border(1.5.dp, T.rustEdge, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Chip(tr("多音字"), T.rust, T.rustEdge, T.rustInk)
+        for (it in items) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Txt(it.ch, ff(FF.Title, FontWeight.SemiBold), T.glyph)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (r in it.readings) {
+                    val on = r.tw.firstOrNull() == it.used
+                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { nav.push(Route.ZhEntry(r.k)) }.padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Txt(z.reading(r.tw, Prefs.zhRom.value).annotated(), lat(if (on) 17f else 15f).copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                            if (on) T.greenInk else T.greenInk.copy(alpha = 0.75f))
+                        Txt(multiMeaning(r), ff(FF.Subheadline), if (on) T.glyph else T.glyph.copy(alpha = 0.8f), Modifier.weight(1f, fill = false))
+                        if (on) Txt(tr("這個詞"), ff(FF.Caption2, FontWeight.SemiBold), T.rustInk)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** a reading's meanings, short: English when 主要解釋 is English, else its first Chinese ones */
+private fun multiMeaning(r: ZhEntry): String {
+    if (Prefs.zhEnglish.value && r.enList.isNotEmpty()) return r.enList.take(3).joinToString("; ")
+    val zh = r.senses.take(2).mapNotNull { s -> shortMeaning(s.text).takeIf { it.isNotEmpty() } }
+    return if (zh.isEmpty()) r.enList.take(3).joinToString("; ") else zh.joinToString("；")
 }

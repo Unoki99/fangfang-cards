@@ -834,7 +834,7 @@ struct WordSheet: View {
                                             .foregroundStyle(T.twInk).padding(.horizontal, 12).padding(.vertical, 6)
                                             .background(Capsule().fill(T.twFill)).overlay(Capsule().stroke(T.twEdge, lineWidth: 1.5))
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.fangPlain)
                                     if it.pinned != nil { Button(tr("用設定的腔口")) { withAnimation(.snappy) { model.unpin(index) } } }
                                 }
                                 .sheet(isPresented: $placePick) { placeSheet(pk) }
@@ -869,7 +869,7 @@ struct WordSheet: View {
                                                     .background(Capsule().fill(T.own))
                                                     .overlay(Capsule().stroke(T.ownEdge, lineWidth: 1.5))
                                             }
-                                            .buttonStyle(.plain)
+                                            .buttonStyle(.fangPlain)
                                             .padding(.top, 4)
                                             .sheet(isPresented: $addingOwn) {
                                                 AddOwnWordSheet(dict: dict, han0: h,
@@ -964,7 +964,7 @@ struct WordSheet: View {
                 .background(Capsule().fill(on ? T.twFill : T.fn.opacity(0.6)))
                 .overlay(Capsule().stroke(on ? T.twEdge : Color.clear, lineWidth: 1.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
     }
 
     private func optText(_ o: Opt, _ mode: Int) -> AttributedString {
@@ -1007,7 +1007,7 @@ struct WordSheet: View {
                                     Image(systemName: "chevron.right.circle").ffFont(.title3).foregroundStyle(T.muted)
                                         .padding(6).contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.fangPlain)
                             }
                         }
                         .padding(.vertical, 6).padding(.horizontal, 10)
@@ -1017,7 +1017,7 @@ struct WordSheet: View {
                             // (the word in the text replaced by this one)
                             row.onTapGesture { withAnimation(.snappy) { _ = model.replaceWord(index, with: Dict.hanOf(w.key)) } }
                         } else {
-                            NavigationLink(value: DictKey(k: w.key)) { row }.buttonStyle(.plain)
+                            NavigationLink(value: DictKey(k: w.key)) { row }.buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -1083,7 +1083,7 @@ struct WordSheet: View {
                     .padding(.vertical, 6).padding(.horizontal, 10)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.fangPlain)
                 .background(RoundedRectangle(cornerRadius: 12).fill(i == it.sel ? T.btn.opacity(0.6) : T.fn.opacity(0.6)))
             }
         }
@@ -1107,6 +1107,8 @@ struct DictEntryView: View {
 struct DictEntryBody: View {
     let dict: Dict
     let key: String
+    /// 單詞比較: a 近義 / 反義 word tapped opens in the second window
+    @Environment(\.compareOpen) private var compareOpen
     @AppStorage(ToneColors.key) private var toneSys = 0
     @AppStorage(ToneColors.marksKey) private var toneMarks = false
     @EnvironmentObject var store: Store
@@ -1202,7 +1204,7 @@ struct DictEntryBody: View {
                 if han.count == 1, let l = Shuowen.liushu(han) { InfoChip.yellow(tr("六書：") + l) }
                 ForEach(categories, id: \.self) { i in
                     NavigationLink(value: CatRef(i: i)) { InfoChip.pink(tr("分類：") + (dict.raw.cats?[i] ?? "")) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                 }
                 if dict.subst.contains(key) { Chip(text: tr("替"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk) }
                 if let t = dict.raw.typ[key], t > 0, let types = dict.raw.types, t < types.count, t != 1 {
@@ -1253,7 +1255,7 @@ struct DictEntryBody: View {
                 .background(Capsule().fill(on ? T.olive : T.fn.opacity(0.8)))
                 .overlay(Capsule().stroke(on ? T.oliveEdge : T.fnEdge, lineWidth: 1.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
     }
 
     private var star: some View { CardMarkButtons(key: key) }
@@ -1297,7 +1299,7 @@ struct DictEntryBody: View {
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(T.twFill.opacity(0.6)))
                             if let k, dict.raw.defs.m[k] != nil {
-                                NavigationLink(value: DictKey(k: k)) { label }.buttonStyle(.plain)
+                                NavigationLink(value: DictKey(k: k)) { label }.buttonStyle(.fangPlain)
                             } else {
                                 label
                             }
@@ -1320,7 +1322,7 @@ struct DictEntryBody: View {
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(Capsule().fill(T.pink.opacity(0.6)))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
             }
@@ -1476,16 +1478,18 @@ struct DictEntryBody: View {
                     let ss = dict.senses(b.key)
                     let s = ss.indices.contains(b.sense) ? ss[b.sense] : ss.first
                     VStack(alignment: .leading, spacing: 4) {
-                        NavigationLink(value: DictKey(k: b.key)) {
-                            HStack(spacing: 6) {
-                                Chip(text: b.syn ? tr("近") : tr("反"), fill: b.syn ? T.blue : T.rust,
-                                     edge: b.syn ? T.blueEdge : T.rustEdge, ink: b.syn ? T.blueInk : T.rustInk)
-                                Text(Dict.hanOf(b.key)).ffFont(.headline).foregroundStyle(T.glyph)
-                                Text(dict.wordText(b.key, rom, place)).latFont(15).foregroundStyle(T.greenInk)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(T.muted)
-                            }
+                        let head = HStack(spacing: 6) {
+                            Chip(text: b.syn ? tr("近") : tr("反"), fill: b.syn ? T.blue : T.rust,
+                                 edge: b.syn ? T.blueEdge : T.rustEdge, ink: b.syn ? T.blueInk : T.rustInk)
+                            Text(Dict.hanOf(b.key)).ffFont(.headline).foregroundStyle(T.glyph)
+                            Text(dict.wordText(b.key, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(T.muted)
                         }
-                        .buttonStyle(.plain)
+                        if let compareOpen {
+                            Button { compareOpen(b.key) } label: { head }.buttonStyle(.fangPlain)
+                        } else {
+                            NavigationLink(value: DictKey(k: b.key)) { head }.buttonStyle(.fangPlain)
+                        }
                         if let s {
                             Text((b.syn ? "" : trs("（反義）")) + s.text).ffFont(.body).foregroundStyle(T.glyph.opacity(0.9))
                         }
@@ -1504,20 +1508,23 @@ struct DictEntryBody: View {
                 Chip(text: name, fill: fill, edge: edge, ink: ink)
                 FlowLayout(spacing: 6) {
                     ForEach(keys, id: \.self) { k in
-                        NavigationLink(value: DictKey(k: k)) {
-                            HStack(spacing: 4) {
-                                Text(Dict.hanOf(k)).foregroundStyle(T.glyph)
-                                Text(dict.wordText(k, rom, place)).latFont(13).foregroundStyle(ink)
-                                // (a word only some places say: which)
-                                if let ps = dict.raw.loc?[k], !ps.isEmpty {
-                                    Text(dict.placeNames(ps)).ffFont(.caption2).foregroundStyle(T.muted)
-                                }
+                        let chip = HStack(spacing: 4) {
+                            Text(Dict.hanOf(k)).foregroundStyle(T.glyph)
+                            Text(dict.wordText(k, rom, place)).latFont(13).foregroundStyle(ink)
+                            // (a word only some places say: which)
+                            if let ps = dict.raw.loc?[k], !ps.isEmpty {
+                                Text(dict.placeNames(ps)).ffFont(.caption2).foregroundStyle(T.muted)
                             }
-                            .ffFont(.subheadline)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill(fill.opacity(0.5)))
                         }
-                        .buttonStyle(.plain)
+                        .ffFont(.subheadline)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(fill.opacity(0.5)))
+                        // (單詞比較: opens in the second window, beside this one)
+                        if let compareOpen {
+                            Button { compareOpen(k) } label: { chip }.buttonStyle(.fangPlain)
+                        } else {
+                            NavigationLink(value: DictKey(k: k)) { chip }.buttonStyle(.fangPlain)
+                        }
                     }
                 }
             }
@@ -2155,22 +2162,22 @@ struct LookupPane: View {
         var t: [AnyView] = [
             AnyView(NavigationLink {
                 RadicalPage(isChar: { dict.hanMap[$0] != nil }) { query += $0 }
-            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.buttonStyle(.plain)),
-            AnyView(NavigationLink(value: MoreRoute.classes) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.plain)),
-            AnyView(NavigationLink(value: MoreRoute.compare) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.plain)),
-            AnyView(NavigationLink(value: MoreRoute.japanese) { TileLabel(icon: "globe.asia.australia", title: trs("日語借詞")) }.buttonStyle(.plain)),
+            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.buttonStyle(.fangPlain)),
+            AnyView(NavigationLink(value: MoreRoute.classes) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)),
+            AnyView(NavigationLink(value: MoreRoute.compare) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)),
+            AnyView(NavigationLink(value: MoreRoute.japanese) { TileLabel(icon: "globe.asia.australia", title: trs("日語借詞")) }.buttonStyle(.fangPlain)),
         ]
         // (with a 腔口 chosen: the words that place uses and (almost) no other does: 鹿港偏好用詞)
         if place >= 0, place < dict.raw.places.count {
             t.append(AnyView(NavigationLink(value: MoreRoute.placeWords(place)) {
                 TileLabel(icon: "mappin.and.ellipse", title: PlaceWordsPage.title(dict, place),
                           count: PlaceWordsPage.words(dict, place).count, cap: 1_000_000)
-            }.buttonStyle(.plain)))
+            }.buttonStyle(.fangPlain)))
         }
         // 依常用度列出: the words by how common they are (the 台語 cards' order)
         t.append(AnyView(NavigationLink(value: TwFreqRef()) {
             TileLabel(icon: FrequencyRing.icon, title: trs("依常用度列出"))
-        }.buttonStyle(.plain)))
+        }.buttonStyle(.fangPlain)))
         return t
     }
 
@@ -2285,13 +2292,13 @@ struct LookupPane: View {
                             NavigationLink(value: MoreRoute.sentences(title: tr("台語句子裡有「\(words)」"), hits: r.sentences)) {
                                 TileLabel(icon: "text.quote", title: tr("句子裡有「\(words)」"), count: r.sentences.count, cap: 300)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                         if !r.contains.isEmpty {
                             NavigationLink(value: MoreRoute.keys(title: tr("台語詞裡有「\(query)」"), keys: r.contains)) {
                                 TileLabel(icon: "character.textbox", title: tr("詞裡有「\(query)」"), count: r.contains.count, cap: 80)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                         if !r.places.isEmpty {
                             NavigationLink(value: MoreRoute.places(groups: r.places.map { e in
@@ -2299,19 +2306,19 @@ struct LookupPane: View {
                             })) {
                                 TileLabel(icon: "map", title: trs("各地講法"), count: r.places.count, cap: 6)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                         if !r.gloss.isEmpty {
                             NavigationLink(value: MoreRoute.keys(title: tr("華語意思有「\(query)」"), keys: r.gloss)) {
                                 TileLabel(icon: "text.magnifyingglass", title: tr("華語意思有「\(query)」"), count: r.gloss.count, cap: 60)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                         if !r.defs.isEmpty {
                             NavigationLink(value: MoreRoute.keys(title: tr("解釋裡有「\(query)」"), keys: r.defs)) {
                                 TileLabel(icon: "book", title: tr("解釋裡有「\(query)」"), count: r.defs.count, cap: 60)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -2619,7 +2626,7 @@ struct ExampleBlock: View {
                         .overlay(Capsule().stroke(T.pinkEdge, lineWidth: 1.5))
                     }
                     .menuStyle(.button)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .fixedSize()
                 }
             }
@@ -2801,7 +2808,7 @@ struct SentencesPage: View {
                 }
                 .ffFont(.caption)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .padding(.top, 2)
         }
         .padding(12)
@@ -3318,7 +3325,7 @@ struct PronunciationPane: View {
                         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.35)))
                         .contentShape(RoundedRectangle(cornerRadius: 16))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 }
             }
             .padding()
@@ -3575,6 +3582,15 @@ extension Dict {
 
 // MARK: - 單詞比較
 
+private struct CompareOpenKey: EnvironmentKey { static let defaultValue: ((String) -> Void)? = nil }
+extension EnvironmentValues {
+    /// 單詞比較: where a 近義 / 反義 word tapped in an entry opens (the second window), instead of a page of its own
+    var compareOpen: ((String) -> Void)? {
+        get { self[CompareOpenKey.self] }
+        set { self[CompareOpenKey.self] = newValue }
+    }
+}
+
 /// two words next to each other (iPad / Mac: left and right; iPhone: top and bottom)
 struct ComparePage: View {
     let dict: Dict
@@ -3637,6 +3653,8 @@ struct ComparePane: View {
                 .scrollContentBackground(.hidden)
             } else if !key.isEmpty, dict.raw.defs.m[key] != nil || dict.baseKeys.contains(key) || dict.isUser(key) {
                 ScrollView { DictEntryBody(dict: dict, key: key).dictFontArea().padding(.horizontal).padding(.bottom) }
+                    // (a 近義 / 反義 word tapped: opened in the second window)
+                    .environment(\.compareOpen, { k in UserDefaults.standard.set(k, forKey: "compareB") })
             } else {
                 Text(tr("查一個詞，選它。")).foregroundStyle(T.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -3681,7 +3699,7 @@ struct SenseSaveButton: View {
                 .background(Circle().fill(on ? T.blue : T.fn.opacity(0.8)))
                 .overlay(Circle().stroke(on ? T.blueEdge : T.fnEdge, lineWidth: 1.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .accessibilityLabel(on ? trs("取消收藏這個意思") : trs("收藏這個意思"))
     }
 }
@@ -4139,7 +4157,7 @@ struct TwPlaceRows: View {
             Button { onPick(p) } label: {
                 v.padding(6).background(RoundedRectangle(cornerRadius: 10).fill(lit.map { $0.opacity(0.16) } ?? (mine ? T.twFill.opacity(0.35) : T.fn.opacity(0.45))))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
         } else { v }
     }
 }
@@ -4168,7 +4186,7 @@ struct SwipePages<A: View, B: View>: View {
                             .padding(.horizontal, 10).padding(.vertical, 4)
                             .background(Capsule().fill(page == i ? T.twFill : T.fn.opacity(0.6)))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                 }
                 Spacer()
                 ForEach(titles.indices, id: \.self) { i in

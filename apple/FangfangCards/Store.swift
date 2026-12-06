@@ -1196,6 +1196,11 @@ final class Store: ObservableObject {
         guard let s = progress.srs[k], s.count >= 2, s[1] >= 1 else { return false }
         return s[0] <= t
     }
+    /// 練習中: a word learned in practice that its reviews haven't made sure of yet (back in less than three weeks)
+    func isLearning(_ k: String) -> Bool {
+        guard progress.status[k] == 1, let s = progress.srs[k], s.count >= 2, s[1] >= 1 else { return false }
+        return s[1] < SRS.matureDays
+    }
     /// the days until a word comes back (nil: not scheduled)
     func reviewDays(_ c: Card) -> Int? {
         guard progress.status[c.k] == 1, let s = progress.srs[c.k], s.count >= 2, s[1] >= 1 else { return nil }

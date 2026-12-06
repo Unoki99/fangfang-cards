@@ -568,7 +568,7 @@ struct ToneMenu: View {
         .accessibilityLabel(tr("聲調顏色"))
         #if targetEnvironment(macCatalyst)
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .menuIndicator(.hidden)
         .fixedSize()
         #endif

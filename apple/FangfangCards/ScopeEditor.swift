@@ -117,7 +117,7 @@ struct ScopeEditor: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.fangPlain)
         .listRowBackground(on ? T.green.opacity(0.35) : T.fn.opacity(0.7))
     }
 }

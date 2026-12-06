@@ -123,7 +123,7 @@ struct WeekPicker: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
@@ -191,7 +191,7 @@ struct LevelWordsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.fangPlain)
                     .swipeActions(edge: .leading) {
                         Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.btnEdge)
                     }

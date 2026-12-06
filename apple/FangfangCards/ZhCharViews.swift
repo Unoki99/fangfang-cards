@@ -137,7 +137,7 @@ struct ZhCharBody: View {
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(Capsule().fill(T.fn.opacity(0.8)))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                 }
             }
@@ -322,7 +322,7 @@ struct CharMeaningGame: View {
                                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.75)))
                                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(edge(i), lineWidth: 2))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                         .disabled(picked != nil)
                     }
                     if picked != nil {
@@ -333,7 +333,7 @@ struct CharMeaningGame: View {
                             Text(tr("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)
                                 .background(Capsule().fill(T.btn)).foregroundStyle(T.btnInk)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.fangPlain)
                     }
                     Text(tr("好玩的：答對答錯都不會改字是熟悉還是不熟。常用的字出現得比較多。")).ffFont(.caption).foregroundStyle(T.muted)
                 }

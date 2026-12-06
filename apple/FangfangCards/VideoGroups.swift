@@ -134,7 +134,7 @@ struct VideoGroupsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.fangPlain)
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) { store.removeFromGroup(g, key: k) } label: { Label(tr("移出詞組"), systemImage: "minus.circle") }
             }

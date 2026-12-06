@@ -131,8 +131,8 @@ extension View {
                                 fallback: Color = T.fn, edge: Color = T.fnEdge) -> some View {
         modifier(GlassSurface(shape: shape, tint: tint, interactive: interactive, fallback: fallback, edge: edge))
     }
-    func prominentButton(_ tint: Color = T.btnEdge) -> some View { modifier(ProminentButton(tint: tint)) }
-    func softButton() -> some View { modifier(SoftButton()) }
+    func prominentButton(_ tint: Color = T.btnEdge) -> some View { modifier(ProminentButton(tint: tint)).hoverGlow() }
+    func softButton() -> some View { modifier(SoftButton()).hoverGlow() }
     /// the moving colour background that the glass refracts
     func appBackground() -> some View { background { AppBackground() } }
 }
