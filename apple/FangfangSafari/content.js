@@ -13,7 +13,8 @@
     const alive = () => document.documentElement.dataset.ffGen === GEN;
 
     const DWELL = 60;             // ms the Pencil stays on a character before the card shows (none when it's already showing)
-    const HIDE = 900;             // ms after leaving the word and the card before the card goes
+    const HIDE = 900;             // ms the card waits when the pointer is on its way from the word to the card
+    const LEAVE = 450;            // ms after the pointer leaves the word (not towards the card) before the card goes
     const MAXLEN = 12;
     const isHan = cp => (cp >= 0x3400 && cp <= 0x9fff) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0x20000 && cp <= 0x3ffff);
     // 瑞典語: a letter of a Latin-script word (a-z, å, ä, ö, é…)
@@ -1795,8 +1796,8 @@
 
     // ── pinch zoom (iPhone, iPad): the card stays its own size, in the part of the page shown. The card's layer
     // covers just what's shown, made 1/zoom as big, so inside it everything is laid out as if not zoomed ──
-    // (where the page's top left corner is, as the screen counts it: measured, so it's right however the browser counts)
-    let zoomProbe = null;
+    // (the layer is a part of the page, put over the part shown: the page's words and the layer are then counted the
+    // same way, so the card lands next to its word however the browser counts the zoomed screen)
     let curZoom = { s: 1, x: 0, y: 0 };
     function zoomFrame() {
         const vv = window.visualViewport;
@@ -1807,21 +1808,12 @@
             return { s: 1, x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
         }
         const w = vv.width * s, h = vv.height * s;
-        if (!zoomProbe || !zoomProbe.isConnected) {
-            zoomProbe = document.createElement("div");
-            zoomProbe.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;visibility:hidden;pointer-events:none;";
-            document.documentElement.appendChild(zoomProbe);
-        }
-        const origin = zoomProbe.getBoundingClientRect();
-        // the part of the page shown, as the screen counts it
-        const x = vv.pageLeft + origin.left, y = vv.pageTop + origin.top;
+        let x = vv.offsetLeft, y = vv.offsetTop;
         if (host) {
-            host.style.cssText = `position:fixed;left:0px;top:0px;width:${w}px;height:${h}px;` +
+            host.style.cssText = `position:absolute;left:${vv.pageLeft}px;top:${vv.pageTop}px;width:${w}px;height:${h}px;` +
                 `transform:scale(${1 / s});transform-origin:0 0;z-index:2147483647;pointer-events:none;margin:0;padding:0;border:0;`;
-            // (where "fixed at 0, 0" really ends up differs between browsers: measured, then moved onto what's shown)
             const at = host.getBoundingClientRect();
-            host.style.left = (x - at.left) + "px";
-            host.style.top = (y - at.top) + "px";
+            x = at.left; y = at.top;
         }
         curZoom = { s, x, y };
         return { s, x, y, w, h };
@@ -1830,8 +1822,17 @@
     const inFrame = (r, z) => z.s === 1 ? r : {
         left: (r.left - z.x) * z.s, right: (r.right - z.x) * z.s, top: (r.top - z.y) * z.s, bottom: (r.bottom - z.y) * z.s,
         width: r.width * z.s, height: r.height * z.s };
+    let vvAt = "";            // (where the zoomed screen was when the card opened)
     if (window.visualViewport) {
-        const again = () => { if (isOpen()) place(); else if (host && host.style.transform) zoomFrame(); };
+        const again = () => {
+            if (isOpen() && hoverSpot && shownSpot === hoverSpot && !subsCard()) {
+                // (a card opened by hovering: the page moved under the pointer, so the pointer is off its word)
+                const vv = window.visualViewport, now = vv.offsetLeft + "," + vv.offsetTop + "," + vv.scale.toFixed(3);
+                if (vvAt && vvAt !== now) { vvAt = now; clearTimeout(dwellTimer); lastSpot = ""; hitBox = null; hideSoon(LEAVE); return; }
+                vvAt = now;
+            }
+            if (isOpen()) place(); else if (host && host.style.transform) zoomFrame();
+        };
         window.visualViewport.addEventListener("resize", again, { passive: true });
         window.visualViewport.addEventListener("scroll", again, { passive: true });
     }
@@ -1848,6 +1849,7 @@
         if (opening) card.classList.add("off");
         card.style.display = "flex";
         shownRect = rect;
+        vvAt = window.visualViewport ? window.visualViewport.offsetLeft + "," + window.visualViewport.offsetTop + "," + window.visualViewport.scale.toFixed(3) : "";
         place();
         if (opening || spot !== shownSpot) shownAt = Date.now();
         shownSpot = spot;
@@ -1957,11 +1959,34 @@
         clearTimeout(closeTimer);
         closeTimer = setTimeout(() => { if (closing) { card.style.display = "none"; closing = false; } }, 200);
     }
-    function hideSoon() {
+    function hideSoon(ms) {
         clearTimeout(hideTimer);
         if (subsCard()) return;                    // (a subtitle word's card: not closed by the pointer moving)
-        if (isOpen() && !card.querySelector(".set")) hideTimer = setTimeout(hide, HIDE);
+        if (isOpen() && !card.querySelector(".set")) hideTimer = setTimeout(hide, ms || HIDE);
     }
+    /// the pointer between the word and the card (on its way to the card's buttons): a band widening from the word
+    /// to the card's near edge
+    function towardsCard(x, y) {
+        if (!isOpen() || !marks) return false;
+        const rs = [...marks.children].map(m => m.getBoundingClientRect()).filter(b => b.width);
+        if (!rs.length) return false;
+        const wd = { left: Math.min(...rs.map(b => b.left)), right: Math.max(...rs.map(b => b.right)),
+            top: Math.min(...rs.map(b => b.top)), bottom: Math.max(...rs.map(b => b.bottom)) };
+        const c = card.getBoundingClientRect();
+        const pad = 14;
+        let t;
+        if (c.top >= wd.bottom - 4) {                               // (the card under the word)
+            if (y < wd.top - pad || y > c.top + pad) return false;
+            t = Math.max(0, Math.min(1, (y - wd.bottom) / Math.max(1, c.top - wd.bottom)));
+        } else if (c.bottom <= wd.top + 4) {                        // (over it)
+            if (y > wd.bottom + pad || y < c.bottom - pad) return false;
+            t = Math.max(0, Math.min(1, (wd.top - y) / Math.max(1, wd.top - c.bottom)));
+        } else return x >= Math.min(wd.left, c.left) - pad && x <= Math.max(wd.right, c.right) + pad
+            && y >= Math.min(wd.top, c.top) - pad && y <= Math.max(wd.bottom, c.bottom) + pad;
+        const l = (wd.left - pad) + (c.left - (wd.left - pad)) * t, r = (wd.right + pad) + (c.right - (wd.right + pad)) * t;
+        return x >= l && x <= r;
+    }
+    let hoverSpot = "";           // (the card that hovering opened)
     const inCard = e => host && e.composedPath && e.composedPath().includes(host);
     /// the pointer over the subtitle panel (its words open with a tap or a click there, never by hovering)
     function overSubs(e) {
@@ -2103,7 +2128,12 @@
         // (瑞典語: a Latin letter, the whole word around it)
         // (a Latin word: 瑞典語, and English → the Chinese languages)
         const lat = hit && !isHan(hit.cp) && (prefs.sv || prefs.eng) && isLat(hit.cp) ? latWordAt(hit.node, hit.off) : null;
-        if (!hit || (!isHan(hit.cp) && !lat)) { clearTimeout(dwellTimer); lastSpot = ""; hideSoon(); return; }
+        if (!hit || (!isHan(hit.cp) && !lat)) {
+            clearTimeout(dwellTimer); lastSpot = "";
+            // (off the word: the card goes soon, or after a while when the pointer is on its way to the card)
+            hideSoon(towardsCard(e.clientX, e.clientY) ? HIDE : LEAVE);
+            return;
+        }
         const spot = lat ? "w" + lat.start + ":" + lat.text + "@" + Math.round(hit.rect.top) : hit.off + "@" + Math.round(hit.rect.left) + "," + Math.round(hit.rect.top);
         if (spot === shownSpot) { clearTimeout(hideTimer); return; }
         if (spot === lastSpot) return;
@@ -2116,15 +2146,25 @@
             });
         } else prefetch(hit.cp);
         const go = () => {
+            hoverSpot = spot;
             if (lat) { lookup(lat.text, hit.rect, spot, { node: hit.node, off: lat.start }, true); return; }
             const text = textFrom(hit.node, hit.off);
             if (text) lookup(text, hit.rect, spot, { node: hit.node, off: hit.off });
         };
-        // (moving along a line with the card showing: the next word at once)
-        if (isOpen()) go(); else dwellTimer = setTimeout(go, DWELL);
+        // (moving along a line with the card showing: the next word at once; but crossing other words on the way
+        // from the word to the card, the card stays a moment, so its buttons can be reached)
+        if (isOpen()) {
+            if (towardsCard(e.clientX, e.clientY)) { clearTimeout(hideTimer); dwellTimer = setTimeout(go, HIDE); }
+            else go();
+        } else dwellTimer = setTimeout(go, DWELL);
     }
 
     document.addEventListener("pointerleave", e => { if (e.pointerType === "pen") { clearTimeout(dwellTimer); lastSpot = ""; } }, true);
+    // (the mouse off the page altogether: a card it opened goes)
+    document.addEventListener("mouseout", e => {
+        if (e.relatedTarget || !isOpen() || shownSpot !== hoverSpot) return;
+        clearTimeout(dwellTimer); lastSpot = ""; hitBox = null; hideSoon(LEAVE);
+    }, true);
     document.addEventListener("pointerdown", e => { if (!inCard(e)) { clearTimeout(dwellTimer); hide(); } }, true);
     window.addEventListener("scroll", e => {
         if (host && e.target === host) return;          // (scrolling inside the card)
