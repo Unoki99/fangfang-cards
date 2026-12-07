@@ -244,10 +244,16 @@ private fun WordsTile() {
     Row { Big("${known.sum()}", tr("熟悉")); Big("${unknown.sum()}", tr("不熟"), T.oliveInk); Big("${p.saved.values.count { it > 0 }}", tr("收藏"), T.blueInk) }
     for (l in 0 until n) if (known[l] + unknown[l] > 0) {
         val t = (known[l] + unknown[l]).toDouble()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt(tr(Lang.names[l]), ff(FF.Subheadline, FontWeight.SemiBold), T.glyph, Modifier.widthIn(min = 52.dp))
-            Box(Modifier.weight(1f)) { SplitPotionBar(known[l] / t, unknown[l] / t, levelColor(l + 1), 18.dp, tr(Lang.names[l])) }
-            Txt("${known[l]}／${known[l] + unknown[l]}", ff(FF.Caption), T.muted)
+        // (every potion as long: the name and the % each in a column of its own width; under the potion, the words)
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt(tr(Lang.names[l]), ff(FF.Subheadline, FontWeight.SemiBold), T.glyph, Modifier.width(60.dp).padding(top = 2.dp))
+            Column(Modifier.weight(1f)) {
+                SplitPotionBar(known[l] / t, unknown[l] / t, levelColor(l + 1), 18.dp, tr(Lang.names[l]))
+                Txt(tr("熟悉 {0}・不熟 {1}", known[l], unknown[l]), ff(FF.Caption2), T.muted)
+            }
+            // (熟悉 of the words you've met: 熟悉 + 不熟)
+            Txt("${Math.round(known[l] / t * 100)}%", ff(FF.Subheadline, FontWeight.SemiBold), T.glyph,
+                Modifier.width(48.dp).padding(top = 2.dp))
         }
     }
 }

@@ -418,12 +418,21 @@ struct ProfileView: View {
             }
             ForEach(Lang.names.indices, id: \.self) { l in
                 if known[l] + unknown[l] > 0 {
-                    HStack {
+                    // (every potion as long: the name and the % each in a column of its own width; under the
+                    // potion, the words themselves)
+                    let all = known[l] + unknown[l]
+                    HStack(alignment: .top, spacing: 10) {
                         Text(trs(Lang.names[l])).ffFont(.subheadline, .semibold).frame(width: 60, alignment: .leading)
-                        SplitPotionBar(known: Double(known[l]) / Double(known[l] + unknown[l]), unknown: Double(unknown[l]) / Double(known[l] + unknown[l]),
-                                       label: Lang.names[l], tint: levelColor(l + 1))
+                            .padding(.top, 7)
+                        VStack(alignment: .leading, spacing: 0) {
+                            SplitPotionBar(known: Double(known[l]) / Double(all), unknown: Double(unknown[l]) / Double(all),
+                                           label: Lang.names[l], tint: levelColor(l + 1))
+                            Text(tr("熟悉 \(known[l])・不熟 \(unknown[l])")).ffFont(.caption2).monospacedDigit().foregroundStyle(T.muted)
+                        }
                         // (熟悉 of the words you've met: 熟悉 + 不熟)
-                        Text("\(known[l])／\(known[l] + unknown[l])").ffFont(.caption).monospacedDigit().foregroundStyle(T.muted)
+                        Text("\(Int((Double(known[l]) / Double(all) * 100).rounded()))%").ffFont(.subheadline, .semibold).monospacedDigit()
+                            .frame(width: 48, alignment: .trailing)
+                            .padding(.top, 7)
                     }
                 }
             }
