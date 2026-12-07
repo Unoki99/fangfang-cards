@@ -202,7 +202,7 @@ struct FallingGameView: View {
                             if m == 0 {
                                 KaitiText(text: d.card.h, size: 34, color: T.glyph)
                             } else {
-                                Text(reading(d.card)).latFont(20).foregroundStyle(T.greenInk)
+                                Text(reading(d.card)).latFont(20).foregroundStyle(T.readingInk)
                             }
                         }
                         .padding(.horizontal, 12).padding(.vertical, 6)
@@ -245,7 +245,7 @@ struct FallingGameView: View {
                     Group {
                         if let t = game.target {
                             if m == 0 {
-                                Text(reading(t)).latFont(26).foregroundStyle(T.greenInk)
+                                Text(reading(t)).latFont(26).foregroundStyle(T.readingInk)
                             } else {
                                 KaitiText(text: t.h, size: 40, color: T.glyph)
                             }

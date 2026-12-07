@@ -83,7 +83,7 @@ struct JaKanjiRow: View {
                     Text(dict.hanText(ch, [], base: T.glyph)).scaledFont(40, weight: .semibold).toneGlow()
                     VStack(alignment: .leading, spacing: 4) {
                         if let r = c.readings.first {
-                            Text(dict.reading([r.zy], store.zhRom)).latFont(15).foregroundStyle(T.greenInk).lineLimit(2)
+                            Text(dict.reading([r.zy], store.zhRom)).latFont(15).foregroundStyle(T.readingInk).lineLimit(2)
                             Text(r.defs.filter { !$0.text.hasPrefix("例：") }.prefix(4).map(\.text).joined(separator: ", "))
                                 .ffFont(.subheadline).foregroundStyle(T.glyph).lineLimit(2)
                         }
@@ -176,9 +176,9 @@ struct JaConjugationBlock: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 if hasKanji, let r {
                     Text(store.zhRom == 0 ? AttributedString(JaKana.romaji(r.text)) : JaInk.attributed(r.pieces))
-                        .latFont(13).foregroundStyle(T.greenInk).lineLimit(1).minimumScaleFactor(0.6)
+                        .latFont(13).foregroundStyle(T.readingInk).lineLimit(1).minimumScaleFactor(0.6)
                 } else if store.zhRom == 0 {
-                    Text(JaKana.romaji(ch.text)).latFont(13).foregroundStyle(T.greenInk).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(JaKana.romaji(ch.text)).latFont(13).foregroundStyle(T.readingInk).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
             .padding(10)
@@ -788,7 +788,7 @@ struct JaLabPage: View {
                 }
                 if let r = reading { Text(Self.joined(Self.segments(r))).scaledFont(big ? 22 : 18).toneGlow() }
                 // rōmaji, a hyphen between the parts: tabe-rare-ru
-                Text(readSegs.map { JaKana.romaji($0) }.joined(separator: "-")).latFont(17).foregroundStyle(T.greenInk)
+                Text(readSegs.map { JaKana.romaji($0) }.joined(separator: "-")).latFont(17).foregroundStyle(T.readingInk)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Chip(text: tr("英"), fill: T.fn, edge: T.fnEdge, ink: T.muted)
                     Text(JaEnglish.compose(en, c.ops)).ffFont(.body, .semibold).foregroundStyle(T.glyph)

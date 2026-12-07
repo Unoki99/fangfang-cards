@@ -144,7 +144,7 @@ struct ScrambleView: View {
             let ps = x.w.map { ZhDict.pieces(x.h, $0) } ?? d.convertPieces(x.h)
             var tiles: [Tile] = [], n = 0
             for p in ps where p.tw != nil {
-                tiles.append(Tile(id: tiles.count, han: d.sentenceHan([p], store.zhPlace, base: T.blueInk),
+                tiles.append(Tile(id: tiles.count, han: d.sentenceHan([p], store.zhPlace, base: T.linkInk),
                                   rom: d.sentence([p], store.zhRom, store.zhPlace), reading: readingMode, start: n, count: p.text.count))
                 n += p.text.count
             }
@@ -357,11 +357,11 @@ struct ScrambleView: View {
     private func tileView(_ t: Tile, wrong: Bool, right: Bool) -> some View {
         VStack(spacing: 3) {
             if readingMode {
-                Text(colorless(t.rom, T.greenInk)).latFont(19).toneGlow()
+                Text(colorless(t.rom, T.readingInk)).latFont(19).toneGlow()
                     .padding(.vertical, 4)
             } else {
                 Text(colorless(t.han, T.glyph)).ffFont(.title3, .semibold).toneGlow()
-                Text(colorless(t.rom, T.greenInk)).latFont(14).toneGlow()
+                Text(colorless(t.rom, T.readingInk)).latFont(14).toneGlow()
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)

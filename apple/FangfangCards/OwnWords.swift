@@ -106,7 +106,7 @@ struct OwnPane: View {
     private func row(_ k: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(Dict.hanOf(k)).scaledFont(20, weight: .semibold).foregroundStyle(T.ownInk)
-            Text(dict.codes(Dict.codesOf(k), TwRom.lat(rom), -1)).latFont(16).foregroundStyle(T.greenInk)
+            Text(dict.codes(Dict.codesOf(k), TwRom.lat(rom), -1)).latFont(16).foregroundStyle(T.readingInk)
             Text(dict.codes(Dict.codesOf(k), 3, -1)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
             // (its meaning, if you gave it one)
             let m = store.ownInfo(k).meaning
@@ -165,8 +165,8 @@ struct AddOwnWordSheet: View {
                             Text(han.trimmingCharacters(in: .whitespaces)).scaledFont(24, weight: .semibold).foregroundStyle(T.ownInk)
                             OwnChip()
                         }
-                        Text(dict.codes(cs, 0, -1)).latFont(17).foregroundStyle(T.greenInk)
-                        Text(dict.codes(cs, 1, -1) + "　" + dict.codes(cs, 2, -1)).latFont(14).foregroundStyle(T.greenInk.opacity(0.8))
+                        Text(dict.codes(cs, 0, -1)).latFont(17).foregroundStyle(T.readingInk)
+                        Text(dict.codes(cs, 1, -1) + "　" + dict.codes(cs, 2, -1)).latFont(14).foregroundStyle(T.readingInk.opacity(0.8))
                         Text(dict.codes(cs, 3, -1)).foregroundStyle(T.purpleInk)
                     case .problem(let msg):
                         Text(msg).ffFont(.footnote).foregroundStyle(T.muted)

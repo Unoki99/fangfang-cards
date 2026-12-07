@@ -295,7 +295,7 @@ struct ZhWordRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(dict.hanText(entry.h, entry.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-                Text(dict.reading(entry.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.greenInk)
+                Text(dict.reading(entry.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
                 if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
                 if entry.own { OwnChip() }
                 // 四川話: where the reading is from (no box: Wiktionary)
@@ -444,7 +444,7 @@ struct ZhEntryBody: View {
                     }
                     let r = dict.reading(syl, store.zhRom)
                     if !r.characters.isEmpty {
-                        Text(r).toneGlow().latFont(22).foregroundStyle(T.greenInk).textSelection(.enabled)
+                        Text(r).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
                     }
                     // (found through the English of a 華語 word: a guess)
                     if let v = SvVia.found[entry.k] {
@@ -464,7 +464,7 @@ struct ZhEntryBody: View {
                     .toneGlow().fixedSize()
                 let wrapped = TappableHeadword(text: dict.hanText(entry.h, syl, base: T.glyph), targets: charKeys(syl), size: 32, wrap: true) { tapped = ZhKey(k: $0) }
                     .toneGlow()
-                let reading = Text(dict.reading(syl, store.zhRom)).toneGlow().latFont(22).foregroundStyle(T.greenInk).textSelection(.enabled)
+                let reading = Text(dict.reading(syl, store.zhRom)).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 12) {
                         head
@@ -600,7 +600,7 @@ struct ZhEntryBody: View {
                     FlowLayout(spacing: 6) {
                         ForEach(others, id: \.k) { o in
                             NavigationLink(value: ZhKey(k: o.k)) {
-                                Text(dict.reading(o.syl(store.zhPlace), store.zhRom)).latFont(15).foregroundStyle(T.greenInk)
+                                Text(dict.reading(o.syl(store.zhPlace), store.zhRom)).latFont(15).foregroundStyle(T.readingInk)
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(Capsule().fill(T.fn.opacity(0.8)))
                             }
@@ -742,10 +742,10 @@ struct ZhEntryBody: View {
         return Button { withAnimation(.snappy) { store.toggleSaved(entry.k) } } label: {
             Label(on ? trs("已收藏") : trSaveVerb(), systemImage: on ? "bookmark.fill" : "bookmark")
                 .ffFont(.subheadline, .semibold)
-                .foregroundStyle(on ? T.oliveInk : T.glyph)
+                .foregroundStyle(on ? T.saveInk : T.glyph)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Capsule().fill(on ? T.olive : T.fn.opacity(0.8)))
-                .overlay(Capsule().stroke(on ? T.oliveEdge : T.fnEdge, lineWidth: 1.5))
+                .background(Capsule().fill(on ? T.saveFill : T.fn.opacity(0.8)))
+                .overlay(Capsule().stroke(on ? T.saveEdge : T.fnEdge, lineWidth: 1.5))
         }
         .buttonStyle(.fangPlain)
     }
@@ -794,12 +794,12 @@ struct ZhExampleBlock: View {
                 // the same as the 台語 sentences: each word its own taller box (a bigger place to tap), a little apart
                 // swells when pressed or under the pointer; hold and slide to swell the word under the finger
                 let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
-                SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.blueInk), keys[i] != nil, false, 0) },
+                SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.linkInk), keys[i] != nil, false, 0) },
                            lineSpacing: -4, vPad: 7, hPad: gap ? 2 : 0) { i in
                     if let k = keys[i] { tapped = ZhKey(k: k) }
                 }
                 .ffFont(.body)
-                Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(15).toneGlow().foregroundStyle(T.greenInk).textSelection(.enabled)
+                Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(15).toneGlow().foregroundStyle(T.readingInk).textSelection(.enabled)
                 TranslationLine(sentence: ex.h)
                 if !ex.src.isEmpty { Text(ex.src).ffFont(.caption).foregroundStyle(T.muted) }
             }
@@ -895,7 +895,7 @@ struct ZhSavedPane: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(dict.hanText(e.h, e.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-                Text(dict.reading(e.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.greenInk)
+                Text(dict.reading(e.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
                 Spacer(minLength: 0)
                 Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.blueInk)
             }
@@ -906,8 +906,8 @@ struct ZhSavedPane: View {
             ForEach(Array(m.ex.prefix(3).enumerated()), id: \.offset) { _, x in
                 let ps = ZhDict.pieces(x)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(dict.sentenceHan(ps, store.zhPlace, base: T.blueInk)).ffFont(.subheadline).toneGlow()
-                    Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(14).toneGlow().foregroundStyle(T.greenInk)
+                    Text(dict.sentenceHan(ps, store.zhPlace, base: T.linkInk)).ffFont(.subheadline).toneGlow()
+                    Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(14).toneGlow().foregroundStyle(T.readingInk)
                 }
                 .padding(.leading, 18)
             }
@@ -1301,10 +1301,10 @@ struct HakAccentRows: View {
                     VStack(alignment: .center, spacing: 2) {
                         Chip(text: trs(Lang.hakAccents[a]), fill: mine ? T.hakFill : T.fn, edge: mine ? T.hakEdge : T.fnEdge, ink: mine ? T.hakInk : T.muted)
                         if a < acc.count, let syl = acc[a] {
-                            Text(dict.reading(syl, store.zhRom)).latFont(15).foregroundStyle(T.greenInk)
+                            Text(dict.reading(syl, store.zhRom)).latFont(15).foregroundStyle(T.readingInk)
                         } else if mine && entry.hakGuess {
                             // (put together from how this accent reads each character)
-                            Text(dict.reading(entry.tw, store.zhRom)).latFont(15).foregroundStyle(T.greenInk)
+                            Text(dict.reading(entry.tw, store.zhRom)).latFont(15).foregroundStyle(T.readingInk)
                             Text(tr("推測")).ffFont(.caption2).foregroundStyle(T.muted)
                         } else if let w = entry.otherWords[a] {
                             Text(tr("說「\(w)」")).ffFont(.caption).foregroundStyle(T.glyph)
@@ -1406,7 +1406,7 @@ struct ZhPlaceRows: View {
                         Chip(text: trs(Lang.zhPlaceNames[i]), fill: mine ? T.blue : T.fn, edge: mine ? T.blueEdge : T.fnEdge, ink: mine ? T.blueInk : T.muted)
                         if i == 2, let k = SichuanChip.kind(entry.sc == nil ? nil : entry.scKind) { SichuanChip(kind: k, small: true) }
                     }
-                    Text(dict.reading(s, store.zhRom)).latFont(15).foregroundStyle(T.greenInk)
+                    Text(dict.reading(s, store.zhRom)).latFont(15).foregroundStyle(T.readingInk)
                 }
             }
         }

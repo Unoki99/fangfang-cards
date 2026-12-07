@@ -89,7 +89,7 @@ fun PlaceWordsPage(d: Dict, place: Int, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Txt(w.han, sz(18f, FontWeight.SemiBold), T.glyph)
-                if (w.codes.isNotEmpty()) Txt(d.codes(w.codes, rom, place), lat(15f), T.greenInk)
+                if (w.codes.isNotEmpty()) Txt(d.codes(w.codes, rom, place), lat(15f), T.readingInk)
             }
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(tr("華"), T.blue, T.blueEdge, T.blueInk)

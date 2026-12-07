@@ -299,7 +299,7 @@ fun YtLyricsScreen() {
                         if (on) SungLine(line, st.endOf(i), pos, 26f)
                         else Box(Modifier.graphicsLayer { alpha = 0.55f }) { LyricWords(line.text.trim(), 19f, T.glyph) }
                         if (showReadings) readings[line.text.trim()]?.let {
-                            Box(Modifier.graphicsLayer { alpha = if (on) 1f else 0.55f }) { Txt(it, lat(if (on) 15f else 13f), T.greenInk) }
+                            Box(Modifier.graphicsLayer { alpha = if (on) 1f else 0.55f }) { Txt(it, lat(if (on) 15f else 13f), T.readingInk) }
                         }
                     }
                 }
@@ -587,7 +587,7 @@ internal fun ReadingMenu(w: LyricWord, onClose: () -> Unit) {
                 text = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Txt(han, sz(18f, FontWeight.SemiBold), T.glyph)
-                        Txt(reading, lat(15f), T.greenInk)
+                        Txt(reading, lat(15f), T.readingInk)
                     }
                 },
                 leadingIcon = { Icon(if (j == w.chosen) Icons.Filled.RadioButtonChecked else Icons.Filled.RadioButtonUnchecked, null,
@@ -763,7 +763,7 @@ private fun FloatLines(at: Int, pos: Double, size: Float, showRd: Boolean) {
         if (l == null || text.isEmpty()) Txt("♪", sz(size), T.muted)
         else SungLine(l, st.endOf(at), pos, size, ball = false)
         // (everything wraps onto the next line at the window's edge, never cut off)
-        if (rd != null) Txt(rd, lat(size * 0.6f), T.greenInk)
+        if (rd != null) Txt(rd, lat(size * 0.6f), T.readingInk)
         next?.let { Box(Modifier.graphicsLayer { alpha = 0.5f }) { LyricWords(lines[it].text.trim(), size * 0.68f, T.glyph) } }
     }
 }
@@ -1208,7 +1208,7 @@ private fun YtKaraoke() {
                         if (showRd) {
                             val zk = listOf(Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
                             val rd = remember(l.text, zk, Store.lang, LyricPicks.lang, LyricPicks.version) { lyricReading(l.text.trim()) }
-                            rd?.let { Text(it, style = lat(size * 0.5f), color = T.greenInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                            rd?.let { Text(it, style = lat(size * 0.5f), color = T.readingInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                         }
                     }
                     var shown = 0

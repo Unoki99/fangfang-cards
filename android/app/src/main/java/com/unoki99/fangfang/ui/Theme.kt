@@ -131,6 +131,27 @@ object T {
     val ownInk get() = CustomColors.c("own.i", P.now.ownInk)
     val own get() = CustomColors.c("own.f", P.now.own)
     val ownEdge get() = CustomColors.c("own.e", P.now.ownEdge)
+    // (single things, each chosen on its own in 按鈕與標示的顏色; unless chosen, the colour of their kind)
+    private fun role(id: String, part: String, base: Color): Color = CustomColors.map["$id.$part"]?.let { hex(it) } ?: base
+    /** 熟悉 / 認識: the button, the stamp and the glow when swiping, its label */
+    val knownFill get() = role("known", "f", blue); val knownEdge get() = role("known", "e", blueEdge); val knownInk get() = role("known", "i", blueInk)
+    /** 不熟: the button, the stamp and the glow when swiping, its label */
+    val unknownFill get() = role("unknown", "f", rust); val unknownEdge get() = role("unknown", "e", rustEdge); val unknownInk get() = role("unknown", "i", rustInk)
+    /** 答對: the right answer in a quiz, "答對了" */
+    val correctFill get() = role("correct", "f", green); val correctEdge get() = role("correct", "e", greenEdge); val correctInk get() = role("correct", "i", greenInk)
+    /** 答錯: the wrong answer picked, "答錯了" */
+    val wrongFill get() = role("wrong", "f", rust); val wrongEdge get() = role("wrong", "e", rustEdge); val wrongInk get() = role("wrong", "i", rustInk)
+    /** 學會了: a round done, words learned */
+    val doneInk get() = role("done", "i", greenInk)
+    /** 收藏: the save button once saved */
+    val saveFill get() = role("save", "f", olive); val saveEdge get() = role("save", "e", oliveEdge); val saveInk get() = role("save", "i", oliveInk)
+    /** 譯: the translate button of example sentences, and the translation */
+    val transFill get() = role("trans", "f", olive); val transEdge get() = role("trans", "e", oliveEdge); val transInk get() = role("trans", "i", oliveInk)
+    /** readings (皓羅, 拼音…) under the words */
+    val readingInk get() = role("reading", "i", greenInk)
+    /** the words of a sentence that can be tapped */
+    val linkInk get() = role("link", "i", blueInk)
+
     // (台語's places: its green, as on iOS)
     val placeFill = Color(0xFF1D4630)
     val placeEdge = Color(0xFF3FAE66)

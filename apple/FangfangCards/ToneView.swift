@@ -207,7 +207,7 @@ struct ToneView: View {
         let isRight = o == q.answer
         let isPicked = chosen == o
         return HStack {
-            Text(o.rom[min(max(rom, 0), 2)]).latFont(28).foregroundStyle(T.greenInk)
+            Text(o.rom[min(max(rom, 0), 2)]).latFont(28).foregroundStyle(T.readingInk)
             Spacer()
             if answered {
                 Text(store.isYue ? tr("第 \(o.tone) 聲　\(YUE_TONE_NAMES[o.tone] ?? "")") : store.isZh ? (o.tone == 0 ? trs("輕聲") : tr("第 \(o.tone) 聲　\(ZH_TONE_NAMES[o.tone] ?? "")")) : "\(o.tone)　\(TONE_NAMES[o.tone] ?? "")")
@@ -246,7 +246,7 @@ struct ToneView: View {
                     Text(ok ? trs("答對了！") : trs("答錯了")).ffFont(.headline).foregroundStyle(ok ? T.greenInk : T.rustInk)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(q.card.h).ffFont(.title2, .medium).foregroundStyle(T.blueInk)
-                        Text(q.answer.rom[min(max(rom, 0), 2)]).latFont(22).foregroundStyle(T.greenInk)
+                        Text(q.answer.rom[min(max(rom, 0), 2)]).latFont(22).foregroundStyle(T.readingInk)
                         Text(q.card.zy()).foregroundStyle(T.purpleInk)
                     }
                     if store.isYue {

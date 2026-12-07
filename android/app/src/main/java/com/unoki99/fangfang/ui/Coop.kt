@@ -393,7 +393,7 @@ fun CoopScreen(onClose: () -> Unit) {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn).padding(10.dp)) {
                             Txt(tr("答案（不要給 {0} 看）", q.from), ff(FF.Caption), T.muted)
                             Txt(q.word, ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
-                            if (q.reading.isNotEmpty()) Txt(q.reading, lat(18f), T.greenInk)
+                            if (q.reading.isNotEmpty()) Txt(q.reading, lat(18f), T.readingInk)
                         }
                         if (q.submitted) {
                             Txt(tr("{0} 的答案", q.from), ff(FF.Subheadline, FontWeight.SemiBold), T.muted)
@@ -411,7 +411,7 @@ fun CoopScreen(onClose: () -> Unit) {
             for (r in link.results.reversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Txt(if (r.right) "✓" else "✗", ff(FF.Body, FontWeight.Bold), if (r.right) T.greenInk else T.rustInk)
                 Txt(r.word, ff(FF.Title3, FontWeight.SemiBold), T.glyph)
-                if (r.reading.isNotEmpty()) Txt(r.reading, lat(14f), T.greenInk)
+                if (r.reading.isNotEmpty()) Txt(r.reading, lat(14f), T.readingInk)
                 Spacer(Modifier.weight(1f))
                 Txt(r.who + if (r.right) "　+${r.points}" else "", ff(FF.Caption), T.muted)
             }

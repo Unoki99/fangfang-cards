@@ -80,11 +80,11 @@ struct PracticeSwipeView: View {
 
     private var summary: some View {
         VStack(spacing: 16) {
-            Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(T.greenInk)
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(T.doneInk)
             Text(tr("這一輪練完了")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
             Text(tr("會 \(right)・不會 \(wrong)")).ffFont(.body).foregroundStyle(T.muted)
             if learned > 0 {
-                Text(tr("\(learned) 個詞學會了，放到「熟悉」，過幾天會再出來複習。")).ffFont(.subheadline).foregroundStyle(T.greenInk)
+                Text(tr("\(learned) 個詞學會了，放到「熟悉」，過幾天會再出來複習。")).ffFont(.subheadline).foregroundStyle(T.doneInk)
                     .multilineTextAlignment(.center)
             }
             HStack(spacing: 12) {

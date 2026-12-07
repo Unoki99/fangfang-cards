@@ -69,9 +69,9 @@ struct SwipeStack: View {
         return Text(right ? trs("認識") : trs("不熟"))
             .ffFont(.title, .heavy)
             .padding(.horizontal, 16).padding(.vertical, 6)
-            .foregroundStyle(right ? T.blueInk : T.rustInk)
-            .background(RoundedRectangle(cornerRadius: 12).fill((right ? T.blue : T.rust).opacity(0.9)))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(right ? T.blueEdge : T.rustEdge, lineWidth: 3))
+            .foregroundStyle(right ? T.knownInk : T.unknownInk)
+            .background(RoundedRectangle(cornerRadius: 12).fill((right ? T.knownFill : T.unknownFill).opacity(0.9)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(right ? T.knownEdge : T.unknownEdge, lineWidth: 3))
             .rotationEffect(.degrees(right ? -10 : 10))
             .padding(.top, 24)
             .opacity(amount)
@@ -184,7 +184,7 @@ struct CardPicture {
     @MainActor private static func tones(_ card: Card, _ store: Store) -> [SIMD3<Float>] {
         guard ToneColors.system != 0 else { return [] }
         var ts: [SIMD3<Float>] = []
-        let han = store.cardHan(card, UserDefaults.standard.object(forKey: "place") as? Int ?? -1, base: T.blueInk)
+        let han = store.cardHan(card, UserDefaults.standard.object(forKey: "place") as? Int ?? -1, base: T.linkInk)
         for run in han.runs {
             guard let fg = run.swiftUI.foregroundColor else { continue }
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -301,7 +301,7 @@ struct SwipeButtons: View {
     var body: some View {
         HStack(spacing: 22) {
             // (← → on a keyboard: ArrowKeys on the deck, which comes before iPadOS's own use of the arrows)
-            round("xmark", leftLabel, T.rust, T.rustEdge, T.rustInk, onLeft)
+            round("xmark", leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
             if let onUndo {
                 Button(action: onUndo) {
                     Image(systemName: "arrow.uturn.backward")
@@ -314,7 +314,7 @@ struct SwipeButtons: View {
                 .keyboardShortcut("z", modifiers: .command)
                 .accessibilityLabel(tr("復原"))
             }
-            round("checkmark", rightLabel, T.blue, T.blueEdge, T.blueInk, onRight)
+            round("checkmark", rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
         }
         // one piece of Liquid Glass across the three
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -671,16 +671,16 @@ struct CharSideCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: small ? 8 : 14) {
             VStack(spacing: 4) {
-                Text(store.cardHan(card, place, base: T.blueInk)).toneGlow()
+                Text(store.cardHan(card, place, base: T.linkInk)).toneGlow()
                     .scaledFont(small ? 38 : 56, weight: .medium)
                     // (瑞典語: a word, not a character)
                     .lineLimit(1).minimumScaleFactor(0.35)
-                Text(store.cardRom(card, rom, place)).latFont(small ? 15 : 20).toneGlow().foregroundStyle(T.greenInk)
+                Text(store.cardRom(card, rom, place)).latFont(small ? 15 : 20).toneGlow().foregroundStyle(T.readingInk)
                     .lineLimit(1).minimumScaleFactor(0.5)
                 // the character card's place now
                 switch store.status(card) {
-                case 1?: Chip(text: tr("熟悉"), fill: T.blue, edge: T.blueEdge, ink: T.blueInk)
-                case 2?: Chip(text: tr("不熟"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk)
+                case 1?: Chip(text: tr("熟悉"), fill: T.knownFill, edge: T.knownEdge, ink: T.knownInk)
+                case 2?: Chip(text: tr("不熟"), fill: T.unknownFill, edge: T.unknownEdge, ink: T.unknownInk)
                 default: EmptyView()
                 }
             }

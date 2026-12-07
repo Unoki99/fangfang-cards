@@ -282,7 +282,7 @@ struct StudyView: View {
                         Spacer()
                         if let a = c.audio { PlayButton(path: a, size: 44) }
                     }
-                    Text(store.cardRom(c, rom, place)).latFont(24).foregroundStyle(T.greenInk)
+                    Text(store.cardRom(c, rom, place)).latFont(24).foregroundStyle(T.readingInk)
                 case .listen:
                     label(trs("聽發音，選出正確的詞"))
                     HStack {
@@ -295,7 +295,7 @@ struct StudyView: View {
                     label(trs("例句填空"))
                     if let x = q.example {
                         Text(x.bh ?? x.h).ffFont(.title3).foregroundStyle(T.blueInk)
-                        if let br = store.blankRom(c, x, rom, place) { Text(br).latFont(17).foregroundStyle(T.greenInk) }
+                        if let br = store.blankRom(c, x, rom, place) { Text(br).latFont(17).foregroundStyle(T.readingInk) }
                         // (a sentence you saved the word from yourself: its second-language line when it's from a
                         // video's subtitles, and the video)
                         if !x.z.isEmpty { Text(x.z).ffFont(.subheadline).foregroundStyle(T.muted) }
@@ -321,7 +321,7 @@ struct StudyView: View {
                     let clues = writeClues(c)
                     if clues.meaning { meaningLine(c, hide: true) }
                     HStack(spacing: 12) {
-                        if clues.reading { Text(store.cardRom(c, rom, place)).latFont(24).foregroundStyle(T.greenInk) }
+                        if clues.reading { Text(store.cardRom(c, rom, place)).latFont(24).foregroundStyle(T.readingInk) }
                         Spacer()
                         if clues.audio, let a = c.audio { PlayButton(path: a, size: 40) }
                     }
@@ -381,28 +381,28 @@ struct StudyView: View {
         let answered = chosen != nil
         let isRight = o == q.card
         let isPicked = chosen == o
-        let fill: Color = answered && isRight ? T.green : (answered && isPicked ? T.rust : T.key)
-        let edge: Color = answered && isRight ? T.greenEdge : (answered && isPicked ? T.rustEdge : T.keyEdge)
+        let fill: Color = answered && isRight ? T.correctFill : (answered && isPicked ? T.wrongFill : T.key)
+        let edge: Color = answered && isRight ? T.correctEdge : (answered && isPicked ? T.wrongEdge : T.keyEdge)
         return VStack(spacing: 4) {
             switch q.kind {
             case .wordToMeaning:
                 Text(meaning(o).t).foregroundStyle(T.glyph).lineLimit(3).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             case .romanization:
-                Text(store.cardRom(o, rom, place)).latFont(22).foregroundStyle(T.greenInk)
+                Text(store.cardRom(o, rom, place)).latFont(22).foregroundStyle(T.readingInk)
             default:
                 Text(o.h).scaledFont(30, weight: .medium).foregroundStyle(T.blueInk)
                     .lineLimit(1).minimumScaleFactor(0.5)
                 if answered {
-                    Text(store.cardRom(o, rom, place)).latFont(14).foregroundStyle(T.greenInk)
+                    Text(store.cardRom(o, rom, place)).latFont(14).foregroundStyle(T.readingInk)
                 }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 64)
         .glassSurface(RoundedRectangle(cornerRadius: 18),
-                      tint: answered && isRight ? T.greenEdge.opacity(0.75)
-                          : (answered && isPicked ? T.rustEdge.opacity(0.75) : T.key.opacity(0.35)),
+                      tint: answered && isRight ? T.correctEdge.opacity(0.75)
+                          : (answered && isPicked ? T.wrongEdge.opacity(0.75) : T.key.opacity(0.35)),
                       interactive: !answered,
                       fallback: fill, edge: edge)
         .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -484,7 +484,7 @@ struct StudyView: View {
             Panel {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ok ? (learned.contains(c) ? (store.reviewDays(c).map { tr("答對了！\($0) 天後再複習") } ?? trs("答對了！學會了")) : trs("答對了！")) : trs("答錯了"))
-                        .ffFont(.headline).foregroundStyle(ok ? T.greenInk : T.rustInk)
+                        .ffFont(.headline).foregroundStyle(ok ? T.correctInk : T.wrongInk)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         // (寫字題: the word in the 楷體 chosen for writing)
                         if q.kind == .write {
@@ -492,7 +492,7 @@ struct StudyView: View {
                         } else {
                             Text(c.h).ffFont(.title, .medium).foregroundStyle(T.blueInk)
                         }
-                        Text(store.cardRom(c, rom, place)).latFont(20).foregroundStyle(T.greenInk)
+                        Text(store.cardRom(c, rom, place)).latFont(20).foregroundStyle(T.readingInk)
                         Text(store.cardZy(c, place)).foregroundStyle(T.purpleInk).hongimLine()
                         Spacer()
                         if let a = c.audio { PlayButton(path: a, size: 34) }
@@ -507,12 +507,12 @@ struct StudyView: View {
                     }
                     if q.kind == .fillBlank, let x = q.example {
                         Text(store.exampleHan(c, x, place)).padding(.top, 4)
-                        Text(store.exampleRom(c, x, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                        Text(store.exampleRom(c, x, rom, place)).latFont(15).foregroundStyle(T.readingInk)
                     }
                     // 寫字題: an example sentence with the word
                     if q.kind == .write, let x = c.d.lazy.flatMap({ $0.x }).first {
                         Text(store.exampleHan(c, x, place)).padding(.top, 4)
-                        Text(store.exampleRom(c, x, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                        Text(store.exampleRom(c, x, rom, place)).latFont(15).foregroundStyle(T.readingInk)
                         if !x.z.isEmpty { Text(x.z).ffFont(.footnote).foregroundStyle(T.muted) }
                     }
                 }
@@ -536,13 +536,13 @@ struct StudyView: View {
         return ScrollView {
             VStack(spacing: 18) {
                 Text(tr("期末測驗")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
-                Text(tr("\(Int((score * 100).rounded())) 分")).ffFont(.title, .bold).foregroundStyle(score >= 0.8 ? T.greenInk : T.rustInk)
+                Text(tr("\(Int((score * 100).rounded())) 分")).ffFont(.title, .bold).foregroundStyle(score >= 0.8 ? T.correctInk : T.wrongInk)
                 PotionBar(value: score, height: 24, showMarks: false, label: trs("分數"))
                 Text(tr("答對 \(right) 個，答錯 \(wrong) 個")).foregroundStyle(T.muted)
                 if !missed.isEmpty {
                     Panel {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(tr("答錯的詞：")).ffFont(.headline).foregroundStyle(T.rustInk)
+                            Text(tr("答錯的詞：")).ffFont(.headline).foregroundStyle(T.wrongInk)
                             ForEach(missed) { WordRow(card: $0) }
                         }
                     }
@@ -578,7 +578,7 @@ struct StudyView: View {
                 if !learned.isEmpty {
                     Panel {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(tr("學會了，移到「熟悉」：")).ffFont(.headline).foregroundStyle(T.greenInk)
+                            Text(tr("學會了，移到「熟悉」：")).ffFont(.headline).foregroundStyle(T.doneInk)
                             ForEach(learned) { WordRow(card: $0) }
                         }
                     }

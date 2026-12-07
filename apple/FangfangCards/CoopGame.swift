@@ -411,7 +411,7 @@ struct CoopView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tr("答案（不要給 \(q.from) 看）")).ffFont(.caption).foregroundStyle(T.muted)
                     Text(q.word).scaledFont(36, weight: .bold).foregroundStyle(T.glyph)
-                    if !q.reading.isEmpty { Text(q.reading).latFont(18).foregroundStyle(T.greenInk) }
+                    if !q.reading.isEmpty { Text(q.reading).latFont(18).foregroundStyle(T.readingInk) }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -475,7 +475,7 @@ struct CoopView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: r.right ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(r.right ? T.greenInk : T.rustInk)
                     Text(r.word).scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
-                    if !r.reading.isEmpty { Text(r.reading).latFont(14).foregroundStyle(T.greenInk) }
+                    if !r.reading.isEmpty { Text(r.reading).latFont(14).foregroundStyle(T.readingInk) }
                     Spacer()
                     Text(r.who + (r.right ? "　+\(r.points)" : "")).ffFont(.caption).foregroundStyle(T.muted)
                 }

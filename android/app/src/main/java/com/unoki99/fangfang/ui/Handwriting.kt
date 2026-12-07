@@ -424,7 +424,7 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (reading != null) Txt(reading, lat(24f), T.greenInk)
+                if (reading != null) Txt(reading, lat(24f), T.readingInk)
                 for ((n, d) in defs.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (defs.size > 1) NumBadge(n + 1)
                     if (d.first.isNotEmpty()) Chip(d.first)
@@ -619,7 +619,7 @@ private fun CharWordCardRow(c: Card) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(c.h, sz(20f, FontWeight.SemiBold), T.blueInk)
-            Txt(remember(c.k, tk, rom, place) { Store.cardRom(c, rom, place).annotated() }, lat(16f), T.greenInk, maxLines = 1)
+            Txt(remember(c.k, tk, rom, place) { Store.cardRom(c, rom, place).annotated() }, lat(16f), T.readingInk, maxLines = 1)
         }
         val ds = c.d.take(2)
         for ((i, d) in ds.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1016,7 +1016,7 @@ fun WordWriteScreen(card: Card, onClose: () -> Unit) {
                     Text(if (hidden) "？".repeat(card.h.codePointCount(0, card.h.length)) else card.h,
                         style = sz(56f, FontWeight.Medium).copy(fontFamily = Kai.family), color = T.blueInk)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Txt(Store.cardRom(card, Prefs.rom.value, Prefs.place.value).annotated(), lat(22f), T.greenInk)
+                        Txt(Store.cardRom(card, Prefs.rom.value, Prefs.place.value).annotated(), lat(22f), T.readingInk)
                         val (p, t) = Store.practiceMeaning(card)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (p.isNotEmpty()) Chip(p)
@@ -1218,7 +1218,7 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(if (answered) c.h else "＿＿＿＿", style = sz(46f, FontWeight.Medium).copy(fontFamily = Kai.family),
                             color = if (!answered) T.muted else if (wasRight) T.greenInk else T.rustInk)
-                        if (showReading || answered) Txt(Store.cardRom(c, rom, place).annotated(), lat(20f), T.greenInk)
+                        if (showReading || answered) Txt(Store.cardRom(c, rom, place).annotated(), lat(20f), T.readingInk)
                     }
                     val (p, t) = meaning(c, !answered)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1263,7 +1263,7 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                     Txt(tr("寫錯或不會寫的"), ff(FF.Headline), T.glyph)
                     for (c in missed) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(c.h, style = sz(26f, FontWeight.Medium).copy(fontFamily = Kai.family), color = T.blueInk)
-                        Txt(Store.cardRom(c, rom, place).annotated(), lat(15f), T.greenInk)
+                        Txt(Store.cardRom(c, rom, place).annotated(), lat(15f), T.readingInk)
                     }
                     SoftButton({ Store.addUnknown(missed.map { it.k }); added = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp), enabled = !added) {
                         IconLabel(if (added) Icons.Filled.Check else Icons.Filled.StarBorder, if (added) tr("加好了") else tr("全部加到不熟"), ff(FF.Headline), T.glyph)

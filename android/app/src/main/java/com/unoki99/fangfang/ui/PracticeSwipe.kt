@@ -46,10 +46,10 @@ fun PracticeSwipeScreen(onClose: () -> Unit) {
             }
             queue.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
-                Icon(Icons.Filled.Verified, null, tint = T.greenInk, modifier = Modifier.size(54.dp))
+                Icon(Icons.Filled.Verified, null, tint = T.doneInk, modifier = Modifier.size(54.dp))
                 Txt(tr("這一輪練完了"), ff(FF.Title2, FontWeight.Bold), T.glyph)
                 Txt(tr("會 {0}・不會 {1}", right, wrong), ff(FF.Body), T.muted)
-                if (learned > 0) Txt(tr("{0} 個詞學會了，放到「熟悉」，過幾天會再出來複習。", learned), ff(FF.Subheadline), T.greenInk)
+                if (learned > 0) Txt(tr("{0} 個詞學會了，放到「熟悉」，過幾天會再出來複習。", learned), ff(FF.Subheadline), T.doneInk)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SoftButton(onClick = { build() }, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { IconLabel(Icons.Filled.Refresh, tr("再來一輪"), ff(FF.Subheadline)) }
                     SoftButton(onClick = onClose, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { Txt(tr("結束"), ff(FF.Subheadline), T.glyph) }

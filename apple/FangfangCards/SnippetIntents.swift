@@ -173,7 +173,7 @@ struct LookUpSnippetView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .center, spacing: 8) {
                             Text(row.han).ffFont(.title3, .semibold).foregroundStyle(T.glyph)
-                            Text(row.rom).latFont(16).foregroundStyle(T.greenInk)
+                            Text(row.rom).latFont(16).foregroundStyle(T.readingInk)
                                 .pill(T.greenInk)
                             if !row.zy.characters.isEmpty {
                                 Text(row.zy).ffFont(.footnote).foregroundStyle(T.purpleInk)

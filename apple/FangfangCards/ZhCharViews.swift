@@ -96,7 +96,7 @@ struct ZhCharBody: View {
     private func reading(_ r: ZhChar.Reading) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(dict.reading([r.zy], store.zhRom)).latFont(22).toneGlow().foregroundStyle(T.greenInk)
+                Text(dict.reading([r.zy], store.zhRom)).latFont(22).toneGlow().foregroundStyle(T.readingInk)
                 Text(dict.reading([r.zy], store.zhRom == 0 ? 1 : 0)).ffFont(.subheadline).foregroundStyle(T.purpleInk)
                 if let l = r.label { Chip(text: l, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
                 Spacer(minLength: 4)
@@ -131,7 +131,7 @@ struct ZhCharBody: View {
                         NavigationLink(value: ZhKey(k: c.k)) {
                             HStack(spacing: 4) {
                                 Text(c.h).foregroundStyle(statusInk(c))
-                                Text(store.cardRom(c, 0, -1)).latFont(12).foregroundStyle(T.greenInk.opacity(0.85))
+                                Text(store.cardRom(c, 0, -1)).latFont(12).foregroundStyle(T.readingInk.opacity(0.85))
                             }
                             .ffFont(.subheadline)
                             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -327,7 +327,7 @@ struct CharMeaningGame: View {
                     }
                     if picked != nil {
                         if let z = dict.charIndex[ch].map({ dict.chars[$0] }) {
-                            Text(dict.reading([z.readings[0].zy], store.zhRom)).latFont(20).foregroundStyle(T.greenInk)
+                            Text(dict.reading([z.readings[0].zy], store.zhRom)).latFont(20).foregroundStyle(T.readingInk)
                         }
                         Button { next() } label: {
                             Text(tr("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)

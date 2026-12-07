@@ -848,7 +848,7 @@ struct WordSheet: View {
                                         .scaledFont(30, weight: .semibold)
                                     if it.current.codes != nil {
                                         Text(optText(it.current, 1))
-                                            .latFont(20).foregroundStyle(T.greenInk)
+                                            .latFont(20).foregroundStyle(T.readingInk)
                                         Text(optText(it.current, 2))
                                             .foregroundStyle(T.purpleInk)
                                             .hongimLine()
@@ -988,7 +988,7 @@ struct WordSheet: View {
                                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                                     Text(Dict.hanOf(w.key)).scaledFont(19, weight: .semibold)
                                         .foregroundStyle(Dict.hanOf(w.key) == han ? T.greenInk : T.glyph)
-                                    Text(dict.wordText(w.key, min(max(rom, 0), 2), place)).latFont(16).foregroundStyle(T.greenInk)
+                                    Text(dict.wordText(w.key, min(max(rom, 0), 2), place)).latFont(16).foregroundStyle(T.readingInk)
                                     Spacer(minLength: 0)
                                     PlaceChip(text: w.places.count >= 6 ? trs("多數地方") : dict.placeNames(w.places, most: 4), on: place >= 0 && w.places.contains(place))
                                 }
@@ -1065,7 +1065,7 @@ struct WordSheet: View {
                                 Text(o.han ?? "—").scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
                                 if o.codes != nil {
                                     Text(optText(o, 1))
-                                        .latFont(17).foregroundStyle(T.greenInk)
+                                        .latFont(17).foregroundStyle(T.readingInk)
                                     Text(optText(o, 2))
                                         .ffFont(.footnote).foregroundStyle(T.purpleInk)
                                         .hongimLine()
@@ -1160,7 +1160,7 @@ struct DictEntryBody: View {
             let head = TappableHeadword(text: dict.hanText(key, place, base: dict.isUser(key) ? T.ownInk : T.glyph),
                                         targets: charKeys) { tapped = DictKey(k: $0) }
                 .toneGlow().fixedSize()
-            let reading = Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(22).foregroundStyle(T.greenInk).textSelection(.enabled)
+            let reading = Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 12) {
                     head
@@ -1250,10 +1250,10 @@ struct DictEntryBody: View {
         return Button { withAnimation(.snappy) { store.toggleSaved(key) } } label: {
             Label(on ? trs("已收藏") : trSaveVerb(), systemImage: on ? "bookmark.fill" : "bookmark")
                 .ffFont(.subheadline, .semibold)
-                .foregroundStyle(on ? T.oliveInk : T.glyph)
+                .foregroundStyle(on ? T.saveInk : T.glyph)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Capsule().fill(on ? T.olive : T.fn.opacity(0.8)))
-                .overlay(Capsule().stroke(on ? T.oliveEdge : T.fnEdge, lineWidth: 1.5))
+                .background(Capsule().fill(on ? T.saveFill : T.fn.opacity(0.8)))
+                .overlay(Capsule().stroke(on ? T.saveEdge : T.fnEdge, lineWidth: 1.5))
         }
         .buttonStyle(.fangPlain)
     }
@@ -1380,7 +1380,7 @@ struct DictEntryBody: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     // yellow like 又: another reading, for this meaning
                     Chip(text: ps.map { $0 < dict.raw.places.count ? String(dict.raw.places[$0].prefix(2)) : "" }.joined(separator: "、"))
-                    Text(dict.codes(codes, rom, ps.first ?? -1)).latFont(15).foregroundStyle(T.greenInk)
+                    Text(dict.codes(codes, rom, ps.first ?? -1)).latFont(15).foregroundStyle(T.readingInk)
                     Text(dict.codes(codes, 3, ps.first ?? -1)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                     Text(tr("這個意思")).ffFont(.caption2).foregroundStyle(T.muted)
                 }
@@ -1482,7 +1482,7 @@ struct DictEntryBody: View {
                             Chip(text: b.syn ? tr("近") : tr("反"), fill: b.syn ? T.blue : T.rust,
                                  edge: b.syn ? T.blueEdge : T.rustEdge, ink: b.syn ? T.blueInk : T.rustInk)
                             Text(Dict.hanOf(b.key)).ffFont(.headline).foregroundStyle(T.glyph)
-                            Text(dict.wordText(b.key, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                            Text(dict.wordText(b.key, rom, place)).latFont(15).foregroundStyle(T.readingInk)
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(T.muted)
                         }
                         if let compareOpen {
@@ -2351,7 +2351,7 @@ struct LookupPane: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Dict.hanOf(k)).scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
-                Text(dict.wordText(k, rom, place)).latFont(16).foregroundStyle(T.greenInk)
+                Text(dict.wordText(k, rom, place)).latFont(16).foregroundStyle(T.readingInk)
                 Text(dict.wordText(k, 3, place)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                 if let r = dict.raw.reg[k] { RegChip(reg: r) }
             }
@@ -2463,7 +2463,7 @@ struct PlacesBlockView: View {
                 let content = VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(row.han).scaledFont(18, weight: .semibold).foregroundStyle(T.glyph)
-                        Text(dict.codes(row.codes, rom, -1)).latFont(15).foregroundStyle(T.greenInk)
+                        Text(dict.codes(row.codes, rom, -1)).latFont(15).foregroundStyle(T.readingInk)
                         Text(dict.codes(row.codes, 3, row.places.first ?? -1)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                     }
                     Text(row.places.compactMap { $0 < dict.raw.places.count ? dict.raw.places[$0] : nil }.joined(separator: "、"))
@@ -2491,7 +2491,7 @@ struct PlaceWordRow: View {
         let content = VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(row.han).scaledFont(18, weight: .semibold).foregroundStyle(T.glyph)
-                Text(dict.codes(row.codes, rom, -1)).latFont(15).foregroundStyle(T.greenInk)
+                Text(dict.codes(row.codes, rom, -1)).latFont(15).foregroundStyle(T.readingInk)
                 Text(dict.codes(row.codes, 3, row.places.first ?? -1)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
             }
             Text(row.places.compactMap { $0 < dict.raw.places.count ? dict.raw.places[$0] : nil }.joined(separator: "、"))
@@ -2542,7 +2542,7 @@ struct ExampleBlock: View {
                 } else {
                     Text(e[0]).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 }
-                if e.count > 1 { Text(dict.sentenceText(e[1], rom, place: place, han: e[0], zh: e.count > 2 ? e[2] : nil)).toneGlow().latFont(15).foregroundStyle(T.greenInk).textSelection(.enabled) }
+                if e.count > 1 { Text(dict.sentenceText(e[1], rom, place: place, han: e[0], zh: e.count > 2 ? e[2] : nil)).toneGlow().latFont(15).foregroundStyle(T.readingInk).textSelection(.enabled) }
                 TranslationLine(sentence: e[0])
                 if e.count > 2, !e[2].isEmpty { Text(e[2]).ffFont(.footnote).foregroundStyle(T.muted).textSelection(.enabled) }
             }
@@ -2901,7 +2901,7 @@ struct SavedPane: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Dict.hanOf(k)).scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
-                Text(dict.wordText(k, rom, place)).latFont(16).foregroundStyle(T.greenInk)
+                Text(dict.wordText(k, rom, place)).latFont(16).foregroundStyle(T.readingInk)
                 Text(dict.wordText(k, 3, place)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                 Spacer(minLength: 0)
                 if store.cardStatus(k) == 2 { Image(systemName: "star.fill").ffFont(.caption).foregroundStyle(T.rustInk) }
@@ -2945,7 +2945,7 @@ struct SavedPane: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Dict.hanOf(s.key)).scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
-                Text(dict.wordText(s.key, rom, place)).latFont(16).foregroundStyle(T.greenInk)
+                Text(dict.wordText(s.key, rom, place)).latFont(16).foregroundStyle(T.readingInk)
                 Text(dict.wordText(s.key, 3, place)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                 Spacer(minLength: 0)
                 Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.blueInk)
@@ -2958,11 +2958,11 @@ struct SavedPane: View {
                 }
                 ForEach(Array(m.ex.enumerated()), id: \.offset) { _, x in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(dict.exampleHanText(x[0], x.count > 1 ? x[1] : "", place: place, zh: x.count > 2 ? x[2] : nil, base: T.blueInk))
+                        Text(dict.exampleHanText(x[0], x.count > 1 ? x[1] : "", place: place, zh: x.count > 2 ? x[2] : nil, base: T.linkInk))
                             .ffFont(.subheadline)
                         if x.count > 1 {
                             Text(dict.sentenceText(x[1], rom, place: place, han: x[0], zh: x.count > 2 ? x[2] : nil))
-                                .latFont(14).foregroundStyle(T.greenInk)
+                                .latFont(14).foregroundStyle(T.readingInk)
                         }
                         if x.count > 2, !x[2].isEmpty { Text(x[2]).ffFont(.caption).foregroundStyle(T.muted) }
                     }
@@ -3081,7 +3081,7 @@ struct DictRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(dict.hanText(key, place, base: dict.isUser(key) ? T.ownInk : T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-                Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(16).foregroundStyle(T.greenInk)
+                Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(16).foregroundStyle(T.readingInk)
                 Text(dict.wordText(key, 3, place) + AttributedString(dict.otherSpellings(key, 3, place))).toneGlow().ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                 Spacer(minLength: 0)
                 // (白 / 文 / 俗 / 替 where the places are marked; a 方言詞's places green only when your 腔口 is one)
@@ -3252,7 +3252,7 @@ struct PlacesTable: View {
                             // the 通行 box is written the 通行 way, whichever places share it
                             // (spelled the 通行 way, but with the tones as these places change them)
                             let shownIn = g.codes == main ? -1 : g.places[0]
-                            Text(dict.wordText(key, rom, shownIn, tonesIn: g.places[0])).latFont(17).foregroundStyle(T.greenInk)
+                            Text(dict.wordText(key, rom, shownIn, tonesIn: g.places[0])).latFont(17).foregroundStyle(T.readingInk)
                             Text(dict.wordText(key, 3, shownIn, tonesIn: g.places[0])).ffFont(.subheadline).foregroundStyle(T.purpleInk).hongimLine()
                             if g.guessed { Chip(text: tr("推測"), fill: T.fn, edge: T.fnEdge, ink: T.muted) }
                         }
@@ -3261,7 +3261,7 @@ struct PlacesTable: View {
                         ForEach(also, id: \.self) { x in
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Chip(text: dict.isContraction(x, key) ? tr("合音") : tr("也講"), fill: T.twFill, edge: T.twEdge, ink: T.twInk)
-                                Text(dict.codes(x, rom, g.places[0])).latFont(15).foregroundStyle(T.greenInk)
+                                Text(dict.codes(x, rom, g.places[0])).latFont(15).foregroundStyle(T.readingInk)
                                 Text(dict.codes(x, 3, g.places[0])).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                                 let who = g.places.filter { dict.alsoSaid(key, $0).contains(x) }
                                 if who.count < g.places.count {
@@ -3315,7 +3315,7 @@ struct PronunciationPane: View {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(Dict.hanOf(k)).scaledFont(24, weight: .semibold).foregroundStyle(T.glyph)
                                 Text(tr("通行")).ffFont(.caption).foregroundStyle(T.muted)
-                                Text(dict.word(k, TwRom.lat(rom), -1)).latFont(16).foregroundStyle(T.greenInk)
+                                Text(dict.word(k, TwRom.lat(rom), -1)).latFont(16).foregroundStyle(T.readingInk)
                                 Text(dict.word(k, 3, -1)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
@@ -4015,11 +4015,11 @@ struct PlaceWordsPage: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if colours {
                     Text(dict.hanText(own, place, base: T.glyph)).scaledFont(18, weight: .semibold).toneGlow()
-                    Text(dict.wordText(own, rom, place)).toneGlow().latFont(15).foregroundStyle(T.greenInk)
+                    Text(dict.wordText(own, rom, place)).toneGlow().latFont(15).foregroundStyle(T.readingInk)
                 } else {
                     Text(w.han).scaledFont(18, weight: .semibold).foregroundStyle(T.glyph)
                     if !w.codes.isEmpty {
-                        Text(dict.codes(w.codes, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                        Text(dict.codes(w.codes, rom, place)).latFont(15).foregroundStyle(T.readingInk)
                     }
                 }
             }
@@ -4134,7 +4134,7 @@ struct TwPlaceRows: View {
                 if guessed { Text(tr("推測")).ffFont(.caption2).foregroundStyle(T.muted) }
             }
             if let one {
-                Text(dict.codes(one.code, rom, p)).latFont(15).foregroundStyle(T.greenInk).lineLimit(1)
+                Text(dict.codes(one.code, rom, p)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
                 Text(dict.codes(one.code, 3, p)).ffFont(.caption).foregroundStyle(T.purpleInk).hongimLine().lineLimit(1)
                 if p >= 0, let ck = one.charKey {
                     ForEach(dict.alsoSaid(ck, p), id: \.self) { x in
@@ -4142,10 +4142,10 @@ struct TwPlaceRows: View {
                     }
                 }
             } else if let made {
-                Text(dict.codes(made, rom, p)).latFont(15).foregroundStyle(T.greenInk).lineLimit(1)
+                Text(dict.codes(made, rom, p)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
                 Text(dict.codes(made, 3, p)).ffFont(.caption).foregroundStyle(T.purpleInk).hongimLine().lineLimit(1)
             } else {
-            Text(dict.wordText(key, rom, p)).latFont(15).foregroundStyle(T.greenInk).lineLimit(1)
+            Text(dict.wordText(key, rom, p)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
             Text(dict.wordText(key, 3, p)).ffFont(.caption).foregroundStyle(T.purpleInk).hongimLine().lineLimit(1)
             if p >= 0 {
                 ForEach(dict.alsoSaid(key, p), id: \.self) { x in
@@ -4295,7 +4295,7 @@ struct PlaceSources: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             if let ch { Text(ch).scaledFont(22, weight: .semibold).foregroundStyle(T.glyph) }
-                            Text(dict.codes(dict.sylAt(key, j, -1).code, rom, -1)).latFont(15).foregroundStyle(T.greenInk)
+                            Text(dict.codes(dict.sylAt(key, j, -1).code, rom, -1)).latFont(15).foregroundStyle(T.readingInk)
                             Text(tr("（通行）")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                         ForEach(Self.kinds, id: \.self) { k in
@@ -4334,7 +4334,7 @@ struct PlaceSources: View {
             } else {
                 Chip(text: name, fill: mine ? T.twFill : T.fn, edge: mine ? T.twEdge : T.fnEdge, ink: mine ? T.twInk : T.muted)
             }
-            Text(dict.codes(s.code, rom, p)).latFont(15).foregroundStyle(T.greenInk).lineLimit(1)
+            Text(dict.codes(s.code, rom, p)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
             Text(dict.codes(s.code, 3, p)).ffFont(.caption).foregroundStyle(T.purpleInk).hongimLine().lineLimit(1)
             // where it's from
             Text(s.guessed ? tr("推測") : tr("照字")).ffFont(.caption2)
@@ -4371,7 +4371,7 @@ struct PlaceSources: View {
                 Button { open(k) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(Dict.hanOf(k)).scaledFont(19, weight: .semibold).foregroundStyle(T.glyph)
-                        Text(dict.wordText(k, rom, p)).latFont(14).foregroundStyle(T.greenInk)
+                        Text(dict.wordText(k, rom, p)).latFont(14).foregroundStyle(T.readingInk)
                         if let g = dict.gl[k], !g.isEmpty {
                             Text(g.map { $0.t }.joined(separator: "、")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
                         } else if let t = dict.defText(k) {

@@ -283,10 +283,10 @@ private fun BoxScope.Stamp(dx: Float, leftLabel: String, rightLabel: String) {
     val right = dx > 0
     val amount = (abs(dx) / 110f).coerceIn(0f, 1f)
     if (amount < 0.02f) return
-    Text(if (right) rightLabel else leftLabel, style = ff(FF.Title, FontWeight.ExtraBold), color = if (right) T.blueInk else T.rustInk,
+    Text(if (right) rightLabel else leftLabel, style = ff(FF.Title, FontWeight.ExtraBold), color = if (right) T.knownInk else T.unknownInk,
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp).graphicsLayer { alpha = amount; rotationZ = if (right) -10f else 10f }
-            .background((if (right) T.blue else T.rust).copy(alpha = 0.9f), RoundedCornerShape(12.dp))
-            .border(3.dp, if (right) T.blueEdge else T.rustEdge, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 6.dp))
+            .background((if (right) T.knownFill else T.unknownFill).copy(alpha = 0.9f), RoundedCornerShape(12.dp))
+            .border(3.dp, if (right) T.knownEdge else T.unknownEdge, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 6.dp))
 }
 
 /** blue / rust glow from the side you swipe toward */
@@ -294,7 +294,7 @@ private fun BoxScope.Stamp(dx: Float, leftLabel: String, rightLabel: String) {
 private fun BoxScope.CardLight(swipe: Float) {
     val a = abs(swipe)
     if (a < 0.02f) return
-    val color = if (swipe > 0) T.blueEdge else T.rustEdge
+    val color = if (swipe > 0) T.knownEdge else T.unknownEdge
     Box(Modifier.matchParentSize().clip(RoundedCornerShape(28.dp)).drawWithContent {
         drawRect(Brush.horizontalGradient(
             if (swipe > 0) listOf(Color.Transparent, color.copy(alpha = 0.55f * a)) else listOf(color.copy(alpha = 0.55f * a), Color.Transparent)))
@@ -304,14 +304,14 @@ private fun BoxScope.CardLight(swipe: Float) {
 @Composable
 fun SwipeButtons(leftLabel: String, rightLabel: String, canUndo: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onUndo: (() -> Unit)?) {
     Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(Icons.Filled.Close, leftLabel, T.rust, T.rustEdge, T.rustInk, onLeft)
+        RoundAction(Icons.Filled.Close, leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
         if (onUndo != null) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(T.fn).border(2.dp, T.fnEdge, CircleShape).clickable(enabled = canUndo, onClick = onUndo),
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.Undo, tr("復原"), tint = if (canUndo) T.oliveInk else T.fnEdge)
             }
         }
-        RoundAction(Icons.Filled.Check, rightLabel, T.blue, T.blueEdge, T.blueInk, onRight)
+        RoundAction(Icons.Filled.Check, rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
     }
 }
 
@@ -345,14 +345,14 @@ fun WordCard(card: Card, isTop: Boolean) {
             // 設定 → 卡片先隱藏讀音: tap the card to see it
             if (hideReading) Txt(tr("點一下看讀音"), ff(FF.Subheadline), T.muted, Modifier.weight(1f))
             else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Txt(remember(card.k, tk, dict) { Store.cardRom(card, rom, place).annotated() }, lat(26f), T.greenInk)
+                Txt(remember(card.k, tk, dict) { Store.cardRom(card, rom, place).annotated() }, lat(26f), T.readingInk)
                 if (TwRom.line) Txt(remember(card.k, tk, dict) { Store.cardZy(card, place).annotated() }, sz(18f), T.purpleInk)
                 val also = Store.alsoSaid(card, rom, place).firstOrNull()
                 if (also != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PlaceChip(tr("也講")); Txt(also.first, lat(15f), T.greenInk.copy(alpha = 0.85f))
+                    PlaceChip(tr("也講")); Txt(also.first, lat(15f), T.readingInk.copy(alpha = 0.85f))
                 } else card.o?.firstOrNull()?.let { o ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Chip(o.l); Txt(TwRom.of(o.r, o.z, rom), lat(15f), T.greenInk.copy(alpha = 0.85f))
+                        Chip(o.l); Txt(TwRom.of(o.r, o.z, rom), lat(15f), T.readingInk.copy(alpha = 0.85f))
                     }
                 }
             }
@@ -385,7 +385,7 @@ fun WordCard(card: Card, isTop: Boolean) {
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Txt(remember(card.k, x.n, tk, dict) { Store.exampleHan(card, x, place, T.blueInk.argbInt()).annotated() }, ff(FF.Body), T.blueInk, maxLines = 2)
-                        if (!hideReading) Txt(remember(card.k, x.n, tk, dict) { Store.exampleRom(card, x, rom, place).annotated() }, lat(15f), T.greenInk, maxLines = 2)
+                        if (!hideReading) Txt(remember(card.k, x.n, tk, dict) { Store.exampleRom(card, x, rom, place).annotated() }, lat(15f), T.readingInk, maxLines = 2)
                         Txt(x.z, ff(FF.Footnote), T.muted, maxLines = 2)
                     }
                 }
@@ -449,7 +449,7 @@ private fun CardDetail(card: Card) {
                     CardChips(card, place)
                     card.audio?.let { PlayButton(it, 40.dp) }
                 }
-                Txt(Store.cardRom(card, rom, place).annotated(), lat(24f), T.greenInk)
+                Txt(Store.cardRom(card, rom, place).annotated(), lat(24f), T.readingInk)
                 if (TwRom.line) Txt(Store.cardZy(card, place).annotated(), sz(17f), T.purpleInk)
                 for (o in card.o ?: emptyList()) OtherRow(o.l, TwRom.of(o.r, o.z, rom), com.unoki99.fangfang.engine.EngineSettings.hongim(o.z))
                 Txt(when (Store.status(card)) { 1 -> tr("熟悉"); 2 -> tr("不熟（連續答對 {0} 次）", Store.streak(card)); else -> tr("還沒看過") }, ff(FF.Caption), T.muted)
@@ -460,7 +460,7 @@ private fun CardDetail(card: Card) {
                     PlayButton(Audio.examplePath(x.n), 28.dp)
                     Column {
                         Txt(Store.exampleHan(card, x, place, T.glyph.argbInt()).annotated(), ff(FF.Body))
-                        Txt(Store.exampleRom(card, x, rom, place).annotated(), lat(15f), T.greenInk)
+                        Txt(Store.exampleRom(card, x, rom, place).annotated(), lat(15f), T.readingInk)
                         Txt(x.z, ff(FF.Footnote), T.muted)
                     }
                 }
@@ -485,7 +485,7 @@ fun WordRow(card: Card, streak: Int? = null, goal: Int = 3) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(card.h, ff(FF.Title3, FontWeight.Medium), T.blueInk)
-                Txt(remember(card.k, tk, dict) { Store.cardRom(card, rom, place).annotated() }, lat(16f), T.greenInk, maxLines = 1)
+                Txt(remember(card.k, tk, dict) { Store.cardRom(card, rom, place).annotated() }, lat(16f), T.readingInk, maxLines = 1)
                 if (TwRom.line) Txt(remember(card.k, tk, dict) { Store.cardZy(card, place).annotated() }, ff(FF.Footnote), T.purpleInk, maxLines = 1)
             }
             Txt(Store.practiceMeaning(card).second, ff(FF.Footnote), T.muted, maxLines = 1)   // (主要解釋 = 英文: the English here too)
@@ -777,10 +777,10 @@ private fun CharSideCard(card: Card, small: Boolean) {
         Column(Modifier.widthIn(min = if (small) 48.dp else 70.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(remember(card.k, tk) { Store.cardHan(card, place, T.blueInk.argbInt()).annotated() }, sz(if (small) 38f else 56f, FontWeight.Medium), T.blueInk, maxLines = 1)
-            Txt(remember(card.k, tk) { Store.cardRom(card, rom, place).annotated() }, lat(if (small) 15f else 20f), T.greenInk, maxLines = 1)
+            Txt(remember(card.k, tk) { Store.cardRom(card, rom, place).annotated() }, lat(if (small) 15f else 20f), T.readingInk, maxLines = 1)
             when (Store.status(card)) {
-                1 -> Chip(tr("熟悉"), T.blue, T.blueEdge, T.blueInk)
-                2 -> Chip(tr("不熟"), T.rust, T.rustEdge, T.rustInk)
+                1 -> Chip(tr("熟悉"), T.knownFill, T.knownEdge, T.knownInk)
+                2 -> Chip(tr("不熟"), T.unknownFill, T.unknownEdge, T.unknownInk)
                 else -> {}
             }
         }

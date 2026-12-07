@@ -194,9 +194,9 @@ private struct MathGame: View {
                 .ffFont(.subheadline, .semibold)
                 // the sum, all in spelling (the digits only after answering)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(TwSpell.shared.spell(TwNumbers.say(a), rom)).latFont(24).foregroundStyle(T.greenInk)
+                    Text(TwSpell.shared.spell(TwNumbers.say(a), rom)).latFont(24).foregroundStyle(T.readingInk)
                     Text(TwSpell.shared.spell(Self.ops[op].0, rom)).latFont(20).foregroundStyle(T.muted)
-                    Text(TwSpell.shared.spell(TwNumbers.say(b), rom)).latFont(24).foregroundStyle(T.greenInk)
+                    Text(TwSpell.shared.spell(TwNumbers.say(b), rom)).latFont(24).foregroundStyle(T.readingInk)
                     Text("＝ ?").ffFont(.title2, .bold).foregroundStyle(T.glyph)
                 }
                 .padding(14)
@@ -217,7 +217,7 @@ private struct MathGame: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(result ? tr("答對了！") : tr("不對。")).ffFont(.headline).foregroundStyle(result ? T.blueInk : T.rustInk)
                         Text("\(a) \(Self.ops[op].1) \(b) ＝ \(answer)").ffFont(.subheadline, mono: true).foregroundStyle(T.muted)
-                        Text(TwSpell.shared.spell(TwNumbers.say(answer), rom)).latFont(22).foregroundStyle(T.greenInk)
+                        Text(TwSpell.shared.spell(TwNumbers.say(answer), rom)).latFont(22).foregroundStyle(T.readingInk)
                     }
                     Button { next() } label: {
                         Text(tr("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)

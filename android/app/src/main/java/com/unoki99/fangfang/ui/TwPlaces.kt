@@ -198,7 +198,7 @@ private fun MapSpot(d: Dict, key: String, p: Int, on: Boolean, boxW: Int, boxH: 
     Column(Modifier.offset { IntOffset(lx.roundToInt(), ly.roundToInt()) }.onSizeChanged { lw = it.width },
         horizontalAlignment = if (s.third == -1) Alignment.End else if (s.third == 1) Alignment.Start else Alignment.CenterHorizontally) {
         Txt(tr(name), ff(FF.Caption2, FontWeight.Bold), if (mine) (lit ?: T.twInk) else if (on) T.glyph else T.muted.copy(alpha = 0.6f), maxLines = 1)
-        if (reading.isNotEmpty()) Txt(reading, lat(11f), if (mine) (lit ?: T.twInk) else T.greenInk, maxLines = 1)
+        if (reading.isNotEmpty()) Txt(reading, lat(11f), if (mine) (lit ?: T.twInk) else T.readingInk, maxLines = 1)
     }
 }
 
@@ -258,7 +258,7 @@ fun PlaceSources(d: Dict, key: String) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (ch != null) Txt(ch, ff(FF.Title2, FontWeight.SemiBold), T.glyph)
-                    Txt(d.codes(d.sylAt(key, j, -1).code, rom, -1), lat(15f), T.greenInk)
+                    Txt(d.codes(d.sylAt(key, j, -1).code, rom, -1), lat(15f), T.readingInk)
                     Txt(tr("（通行）"), ff(FF.Caption), T.muted)
                 }
                 for (k in listOf("泉", "混", "漳")) {
@@ -302,7 +302,7 @@ private fun SourcesCell(d: Dict, key: String, j: Int, ch: String?, p: Int, place
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (lit != null) Chip(name, lit.copy(alpha = 0.28f), lit, T.glyph)
         else Chip(name, if (mine) T.twFill else T.fn, if (mine) T.twEdge else T.fnEdge, if (mine) T.twInk else T.muted)
-        Txt(d.codes(s.code, rom, p), lat(15f), T.greenInk, maxLines = 1)
+        Txt(d.codes(s.code, rom, p), lat(15f), T.readingInk, maxLines = 1)
         if (TwRom.line) Txt(d.codes(s.code, 3, p), ff(FF.Caption), T.purpleInk, maxLines = 1)
         // where it's from
         Txt(if (s.guessed) tr("推測") else tr("照字"), ff(FF.Caption2), if (s.guessed) T.rustInk else T.muted)
@@ -327,7 +327,7 @@ private fun SourcesWords(d: Dict, ch: String, p: Int, code: String, rom: Int) {
             Row(Modifier.fillMaxWidth().clickable { nav.push(Route.Entry(k)) }.hand().padding(vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(Dict.hanOf(k), ff(FF.Title3, FontWeight.SemiBold), T.glyph)
-                Txt(d.wordText(k, rom, p).plain(), lat(14f), T.greenInk, maxLines = 1)
+                Txt(d.wordText(k, rom, p).plain(), lat(14f), T.readingInk, maxLines = 1)
                 val g = d.gl[k]
                 val m = if (!g.isNullOrEmpty()) g.joinToString("、") { it.t } else d.defText(k)?.replace("\n", " ")
                 if (m != null) Txt(m, ff(FF.Footnote), T.muted, Modifier.weight(1f), maxLines = 1) else Spacer(Modifier.weight(1f))

@@ -177,7 +177,7 @@ fun FallingGameScreen(onClose: () -> Unit) {
                     .border(1.5.dp, T.fnEdge, RoundedCornerShape(12.dp)).clickable { game.tap(d) }
                     .padding(horizontal = 12.dp, vertical = 6.dp)) {
                     if (m == 0) Text(d.card.h, style = sz(34f).copy(fontFamily = Kai.family), color = T.glyph)
-                    else Txt(reading(d.card), lat(20f), T.greenInk, maxLines = 1)
+                    else Txt(reading(d.card), lat(20f), T.readingInk, maxLines = 1)
                 }
             }
             // score and hearts
@@ -202,7 +202,7 @@ fun FallingGameScreen(onClose: () -> Unit) {
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp).background(T.btnEdge))
                 val t = game.target
                 if (t != null) {
-                    if (m == 0) Txt(reading(t), lat(26f), T.greenInk, maxLines = 1)
+                    if (m == 0) Txt(reading(t), lat(26f), T.readingInk, maxLines = 1)
                     else Text(t.h, style = sz(40f).copy(fontFamily = Kai.family), color = T.glyph)
                 }
             }

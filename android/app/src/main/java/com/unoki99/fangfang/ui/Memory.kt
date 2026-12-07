@@ -147,7 +147,7 @@ fun MemoryScreen(stars: StarField) {
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (c in cards) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Txt(c.h, sz(18f, FontWeight.SemiBold), T.glyph)
-                            Txt(Store.cardRom(c, rom, place).annotated(), lat(15f), T.greenInk)
+                            Txt(Store.cardRom(c, rom, place).annotated(), lat(15f), T.readingInk)
                             Txt(Store.practiceMeaning(c).second, ff(FF.Footnote), T.muted, maxLines = 1)
                         }
                     }
@@ -189,7 +189,7 @@ private fun MemTileView(t: MemTile, open: Boolean, isMatched: Boolean, isWrong: 
         contentAlignment = Alignment.Center) {
         if (showFront) {
             if (t.isHan) Txt(t.text, sz(26f, FontWeight.SemiBold), T.glyph, Modifier.padding(6.dp).graphicsLayer { alpha = if (isMatched) 0.75f else 1f })
-            else Text(t.text, style = lat(17f), color = T.greenInk, textAlign = TextAlign.Center,
+            else Text(t.text, style = lat(17f), color = T.readingInk, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(6.dp).graphicsLayer { alpha = if (isMatched) 0.75f else 1f })
         } else Icon(if (t.isHan) Icons.Filled.Translate else Icons.Filled.TextFields, null, tint = T.blueInk.copy(alpha = 0.7f),
             modifier = Modifier.size(24.dp).graphicsLayer { rotationY = 180f })

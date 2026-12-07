@@ -133,7 +133,7 @@ struct ToneGameView: View {
                     }
                     .background(GeometryReader { g in Color.clear.onAppear { ballsAt = CGPoint(x: g.frame(in: .global).midX, y: g.frame(in: .global).midY) } })
                     if done {
-                        Text(store.cardHan(q.card, place, base: T.blueInk)).scaledFont(40, weight: .medium).toneGlow()
+                        Text(store.cardHan(q.card, place, base: T.linkInk)).scaledFont(40, weight: .medium).toneGlow()
                         Text(store.cardRom(q.card, rom, place)).latFont(18).toneGlow()
                         if let m = q.card.d.first?.t { Text(m).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(2) }
                     }

@@ -194,7 +194,7 @@ fun SvEstimateBlock(z: ZhDict, est: SvEstimate) {
             Txt(SvColors.styledOf(ms, T.glyph.argbInt(), colours).annotated(), lat(26f).copy(fontWeight = FontWeight.SemiBold))
             if (est.cls != SvCls.ANY) Chip(tr(est.cls.label), T.fn, T.fnEdge, T.muted)
         }
-        Txt(SvColors.hyphened(ms, T.greenInk.argbInt(), colours, T.muted.copy(alpha = 0.7f).argbInt()).annotated(), lat(17f))
+        Txt(SvColors.hyphened(ms, T.readingInk.argbInt(), colours, T.muted.copy(alpha = 0.7f).argbInt()).annotated(), lat(17f))
         Txt(est.parts.mapNotNull { p -> if (p.link || p.entry == null) null else z.entries[p.entry].let { e -> val g = z.svGloss(e); e.h + (if (g.isEmpty()) "" else "（$g）") } }
             .joinToString(" ＋ "), ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f))
         for (p in est.parts) {

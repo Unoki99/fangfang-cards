@@ -602,7 +602,7 @@ private struct HandwritingPad: View {
                 .accessibilityLabel(tr("看有「\(ch)」的詞"))
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(i.reading).latFont(24).toneGlow().foregroundStyle(T.greenInk)
+                Text(i.reading).latFont(24).toneGlow().foregroundStyle(T.readingInk)
                 ForEach(Array(i.defs.enumerated()), id: \.offset) { n, d in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if i.defs.count > 1 { NumBadge(n: n + 1) }
@@ -1236,7 +1236,7 @@ struct CharWordCardRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(card.h).scaledFont(20, weight: .semibold).foregroundStyle(T.blueInk)
-                Text(store.cardRom(card, rom, place)).latFont(16).toneGlow().foregroundStyle(T.greenInk).lineLimit(1)
+                Text(store.cardRom(card, rom, place)).latFont(16).toneGlow().foregroundStyle(T.readingInk).lineLimit(1)
                 Spacer(minLength: 0)
             }
             let ds = Array(card.d.prefix(2))
@@ -1766,7 +1766,7 @@ struct WordWriteSheet: View {
                         KaitiText(text: hidden ? String(repeating: "？", count: card.h.count) : card.h, size: 56, color: T.blueInk)
                             .id("\(kaiti)\(fontStyle)")
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(store.cardRom(card, rom, place)).latFont(22).toneGlow().foregroundStyle(T.greenInk)
+                            Text(store.cardRom(card, rom, place)).latFont(22).toneGlow().foregroundStyle(T.readingInk)
                             let m = store.practiceMeaning(card)
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 if !m.p.isEmpty { Chip(text: m.p) }
@@ -2187,7 +2187,7 @@ struct IdiomWriteView: View {
                         HStack(alignment: .center, spacing: 14) {
                             KaitiText(text: answered ? c.h : "＿＿＿＿", size: 46, color: answered ? (wasRight ? T.greenInk : T.rustInk) : T.muted)
                             if showReading || answered {
-                                Text(store.cardRom(c, rom, place)).latFont(20).toneGlow().foregroundStyle(T.greenInk)
+                                Text(store.cardRom(c, rom, place)).latFont(20).toneGlow().foregroundStyle(T.readingInk)
                             }
                             Spacer(minLength: 0)
                         }
@@ -2263,7 +2263,7 @@ struct IdiomWriteView: View {
                         ForEach(missed, id: \.k) { c in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 KaitiText(text: c.h, size: 26, color: T.blueInk)
-                                Text(store.cardRom(c, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                                Text(store.cardRom(c, rom, place)).latFont(15).foregroundStyle(T.readingInk)
                                 Spacer(minLength: 0)
                             }
                         }

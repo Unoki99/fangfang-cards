@@ -1352,14 +1352,14 @@ final class Store: ObservableObject {
     /// a card's example in 漢字; with a place, the words that place says differently are swapped in (pink)
     func exampleHan(_ card: Card, _ x: Example, _ place: Int) -> AttributedString {
         // 瑞典語: each word in its morphemes' colours
-        if card.isZh, let d = zh, d.isSv { return d.svSentence(x.h, hyphens: false, base: T.blueInk) }
-        if let w = x.w, let d = zh { return d.sentenceHan(ZhDict.pieces(x.h, w), Lang.zhPlace, base: T.blueInk) }
+        if card.isZh, let d = zh, d.isSv { return d.svSentence(x.h, hyphens: false, base: T.linkInk) }
+        if let w = x.w, let d = zh { return d.sentenceHan(ZhDict.pieces(x.h, w), Lang.zhPlace, base: T.linkInk) }
         if card.isZh {
-            if let d = zh { return d.sentenceHan(examplePieces(d, card, x.h), Lang.zhPlace, base: T.blueInk) }
+            if let d = zh { return d.sentenceHan(examplePieces(d, card, x.h), Lang.zhPlace, base: T.linkInk) }
             var a = AttributedString(x.h); a.swiftUI.foregroundColor = T.blueInk; return a
         }
         if place >= 0 || ToneColors.system != 0, let d = dict, let e = dictExample(d, card, x) {
-            return d.exampleHanText(e[0], e[1], place: place, zh: e.count > 2 ? e[2] : nil, base: T.blueInk)
+            return d.exampleHanText(e[0], e[1], place: place, zh: e.count > 2 ? e[2] : nil, base: T.linkInk)
         }
         var a = AttributedString(x.h); a.swiftUI.foregroundColor = T.blueInk
         return a

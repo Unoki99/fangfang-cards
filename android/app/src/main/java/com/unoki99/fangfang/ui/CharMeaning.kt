@@ -88,7 +88,7 @@ fun CharMeaningScreen(onClose: () -> Unit) {
             if (picked != null) {
                 val d = z
                 val r = d?.charIndex?.get(ch)?.let { d.chars[it].readings.firstOrNull() }
-                if (d != null && r != null) Txt(d.reading(listOf(r.zy), Prefs.zhRom.value).plain(), lat(20f), T.greenInk)
+                if (d != null && r != null) Txt(d.reading(listOf(r.zy), Prefs.zhRom.value).plain(), lat(20f), T.readingInk)
                 ProminentButton({ next() }, Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(tr("下一題"), style = ff(FF.Headline)) }
             }
             Txt(tr("好玩的：答對答錯都不會改字是熟悉還是不熟。常用的字出現得比較多。"), ff(FF.Caption), T.muted)

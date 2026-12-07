@@ -109,7 +109,7 @@ fun AddZhOwnDialog(z: ZhDict, word0: String = "", reading0: String = "", meaning
                 GameField(word, { word = it }, if (lang == 6) tr("例：doomscroll") else if (lang == 5) tr("例：fika") else tr("例：吃飯"))
                 if (lang != 5) {
                     GameField(reading, { reading = it }, hint, style = lat(17f))
-                    parsed?.let { Txt(z.reading(it, Prefs.zhRom.value).annotated(), lat(16f), T.greenInk) }
+                    parsed?.let { Txt(z.reading(it, Prefs.zhRom.value).annotated(), lat(16f), T.readingInk) }
                 }
                 GameField(meaning, { meaning = it }, tr("意思（可以不填）"))
                 GameField(example, { example = it }, tr("例句（可以不填）"))

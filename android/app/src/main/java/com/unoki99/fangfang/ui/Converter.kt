@@ -559,7 +559,7 @@ fun ConvWordSheet(d: Dict, index: Int) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(o.han ?: "—", sz(20f, FontWeight.SemiBold), T.glyph)
                                 if (o.codes != null) {
-                                    Txt(guessColored(e.wordPieces(o, 1, rom, place)).annotated(), lat(17f), T.greenInk)
+                                    Txt(guessColored(e.wordPieces(o, 1, rom, place)).annotated(), lat(17f), T.readingInk)
                                     Txt(guessColored(e.wordPieces(o, 2, rom, place)).annotated(), ff(FF.Footnote), T.purpleInk)
                                 }
                                 o.label?.let { l -> Chip(l) }
@@ -585,7 +585,7 @@ fun ConvWordSheet(d: Dict, index: Int) {
             else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Txt(e.wordText(it.current, 0, rom, place), sz(30f, FontWeight.SemiBold), T.glyph)
                 if (it.current.codes != null) {
-                    Txt(guessColored(e.wordPieces(it.current, 1, rom, place)).annotated(), lat(20f), T.greenInk)
+                    Txt(guessColored(e.wordPieces(it.current, 1, rom, place)).annotated(), lat(20f), T.readingInk)
                     Txt(guessColored(e.wordPieces(it.current, 2, rom, place)).annotated(), ff(FF.Body), T.purpleInk)
                 }
                 if (k != null && d.isUser(k)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -635,7 +635,7 @@ private fun Sayings(d: Dict, han: String, swapItem: Int) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Txt(Dict.hanOf(k), sz(19f, FontWeight.SemiBold), if (Dict.hanOf(k) == han) T.greenInk else T.glyph)
-                        Txt(d.wordText(k, TwRom.lat(rom), place).annotated(), lat(16f), T.greenInk, Modifier.weight(1f, fill = false), maxLines = 1)
+                        Txt(d.wordText(k, TwRom.lat(rom), place).annotated(), lat(16f), T.readingInk, Modifier.weight(1f, fill = false), maxLines = 1)
                         Spacer(Modifier.weight(1f))
                         PlaceChip(if (ps.size >= 6) tr("多數地方") else d.placeNames(ps, 4))
                     }

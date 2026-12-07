@@ -315,7 +315,7 @@ private fun LyricsScreen() {
                         Prefs.lookupQuery.value = line.trim(); UI.tab = 4; UI.lyricsOpen = false; UI.radioOpen = false
                     }.padding(horizontal = 6.dp, vertical = 4.dp)) {
                         if (PointerUI.mouse) LyricWords(line.trim()) else Txt(line, sz(20f), T.glyph)
-                        if (showReadings) readings[line.trim()]?.let { Txt(it, lat(14f), T.greenInk) }
+                        if (showReadings) readings[line.trim()]?.let { Txt(it, lat(14f), T.readingInk) }
                     }
                 }
                 item { Txt(if (PointerUI.mouse) tr("點一個詞看它的意思；點一行旁邊空的地方，詞典會查那一行的詞。歌詞來自 LRCLIB（lrclib.net），不會存起來。") else tr("點一行，詞典會查那一行的詞。歌詞來自 LRCLIB（lrclib.net），不會存起來。"), ff(FF.Footnote), T.muted, Modifier.padding(top = 10.dp)) }

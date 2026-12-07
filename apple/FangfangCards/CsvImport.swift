@@ -218,7 +218,7 @@ struct CsvImportSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(r.han).scaledFont(19, weight: .semibold).foregroundStyle(T.ownInk)
-                    Text(dict.codes(codes.joined(separator: " "), 0, -1)).latFont(15).foregroundStyle(T.greenInk)
+                    Text(dict.codes(codes.joined(separator: " "), 0, -1)).latFont(15).foregroundStyle(T.readingInk)
                     Text(dict.codes(codes.joined(separator: " "), 3, -1)).ffFont(.footnote).foregroundStyle(T.purpleInk)
                 }
                 if !r.meaning.isEmpty { Text(r.meaning).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.8)).lineLimit(2) }

@@ -72,7 +72,7 @@ fun JaKanjiRow(z: ZhDict, ch: String) {
         Txt(z.hanText(ch, emptyList(), T.glyph.argbInt()).annotated(), sz(40f, FontWeight.SemiBold))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             c.readings.firstOrNull()?.let { r ->
-                Txt(z.reading(listOf(r.zy), Prefs.zhRom.value).annotated(), lat(15f), T.greenInk, maxLines = 2)
+                Txt(z.reading(listOf(r.zy), Prefs.zhRom.value).annotated(), lat(15f), T.readingInk, maxLines = 2)
                 Txt(r.defs.filter { !it.second.startsWith("例：") }.take(4).joinToString(", ") { it.second }, ff(FF.Subheadline), T.glyph, maxLines = 2)
             }
             c.strokes?.let { Txt(tr("{0} 畫", it), ff(FF.Caption), T.muted) }
@@ -120,7 +120,7 @@ fun JaConjugationBlock(e: ZhEntry, cls: JaClass, text: String) {
                         rom == 0 -> AnnotatedString(JaKana.romaji(ch.text))
                         else -> null
                     }
-                    if (sub != null) Txt(sub, lat(13f), T.greenInk, maxLines = 1)
+                    if (sub != null) Txt(sub, lat(13f), T.readingInk, maxLines = 1)
                 }
             }
             @Composable fun group(g: JaGrammar.ConjGroup, cols: Int, m: Modifier) {
@@ -548,7 +548,7 @@ private fun LabPane(z: ZhDict, w: JaLabWord, c: JaGrammar.Chain, rom: Int) {
             }
             if (reading != null) Txt(labJoined(labSegments(reading)).annotated(), sz(if (labBig()) 22f else 18f))
             // rōmaji, a hyphen between the parts: tabe-rare-ru
-            Txt(readSegs.joinToString("-") { JaKana.romaji(it) }, lat(17f), T.greenInk)
+            Txt(readSegs.joinToString("-") { JaKana.romaji(it) }, lat(17f), T.readingInk)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip(tr("英"), T.fn, T.fnEdge, T.muted)
                 Txt(JaEnglish.compose(en, c.ops), ff(FF.Body, FontWeight.SemiBold), T.glyph)

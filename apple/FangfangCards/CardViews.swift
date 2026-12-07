@@ -63,14 +63,14 @@ struct WordCard: View {
             // the word, big in the middle, and how it's read
             Spacer(minLength: 0)
             VStack(spacing: compact ? 4 : 10) {
-                Text(store.cardHan(card, place, base: T.blueInk)).toneGlow()
+                Text(store.cardHan(card, place, base: T.linkInk)).toneGlow()
                     .scaledFont(hanSize, weight: .medium)
                     .lineLimit(1).minimumScaleFactor(0.3)
                 if hideReading && !revealed {
                     // 設定 → 卡片上不顯示讀音: tap the card to see it
                     Text(tr("點一下看讀音")).ffFont(.subheadline).foregroundStyle(T.muted)
                 } else {
-                    Text(store.cardRom(card, rom, place)).latFont(compact ? 22 : 34).toneGlow().foregroundStyle(T.greenInk)
+                    Text(store.cardRom(card, rom, place)).latFont(compact ? 22 : 34).toneGlow().foregroundStyle(T.readingInk)
                         .lineLimit(1).minimumScaleFactor(0.5)
                     if !card.isZh {
                         Text(store.cardZy(card, place)).scaledFont(20).toneGlow().foregroundStyle(T.purpleInk).hongimLine()
@@ -79,12 +79,12 @@ struct WordCard: View {
                     if let x = store.alsoSaid(card, rom, place).first {
                         HStack(spacing: 6) {
                             Chip(text: tr("也講"), fill: T.twFill, edge: T.twEdge, ink: T.twInk)
-                            Text(x.rom).latFont(15).foregroundStyle(T.greenInk.opacity(0.85))
+                            Text(x.rom).latFont(15).foregroundStyle(T.readingInk.opacity(0.85))
                         }
                     } else if let o = card.o?.first {
                         HStack(spacing: 6) {
                             Chip(text: o.l)
-                            Text(rom == 3 ? HongimTone1.apply(o.z) : o.r[min(max(rom, 0), 2)]).latFont(15).foregroundStyle(T.greenInk.opacity(0.85))
+                            Text(rom == 3 ? HongimTone1.apply(o.z) : o.r[min(max(rom, 0), 2)]).latFont(15).foregroundStyle(T.readingInk.opacity(0.85))
                         }
                     }
                 }
@@ -136,7 +136,7 @@ struct CardLight: View {
     let touch: CGPoint?
 
     var body: some View {
-        let color = swipe > 0 ? T.blueEdge : T.rustEdge
+        let color = swipe > 0 ? T.knownEdge : T.unknownEdge
         let a = Double(min(abs(swipe), 1))
         return GeometryReader { g in
             ZStack {
@@ -179,7 +179,7 @@ struct CardDetail: View {
                                 CardChips(card: card, place: place)
                                 if let a = card.audio { PlayButton(path: a, size: 40) }
                             }
-                            Text(store.cardRom(card, rom, place)).latFont(24).foregroundStyle(T.greenInk)
+                            Text(store.cardRom(card, rom, place)).latFont(24).foregroundStyle(T.readingInk)
                             Text(store.cardZy(card, place)).scaledFont(17).foregroundStyle(T.purpleInk).hongimLine()
                             // other readings, and the 通行 one when a place is shown
                             ForEach(Array(store.alsoSaid(card, rom, place).enumerated()), id: \.offset) { _, x in
@@ -222,7 +222,7 @@ struct CardDetail: View {
                                         PlayButton(path: Audio.examplePath(x.n), size: 28)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(store.exampleHan(card, x, place))
-                                            Text(store.exampleRom(card, x, rom, place)).latFont(15).foregroundStyle(T.greenInk)
+                                            Text(store.exampleRom(card, x, rom, place)).latFont(15).foregroundStyle(T.readingInk)
                                             Text(x.z).ffFont(.footnote).foregroundStyle(T.muted)
                                         }
                                     }
@@ -286,7 +286,7 @@ struct WordRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(card.h).ffFont(.title3, .medium).foregroundStyle(T.blueInk)
-                    Text(store.cardRom(card, rom, place)).latFont(16).foregroundStyle(T.greenInk)
+                    Text(store.cardRom(card, rom, place)).latFont(16).foregroundStyle(T.readingInk)
                     Text(store.cardZy(card, place)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
                     // 四川話: where the reading is from (no box: Wiktionary)
                     if card.isZh, store.lang == 1, store.zhPlace == 2, let k = SichuanChip.kind(card.zc == nil ? nil : (card.zcKind ?? 0)) {
@@ -340,7 +340,7 @@ struct OtherRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Chip(text: label)
-            Text(rom).latFont(17).foregroundStyle(T.greenInk)
+            Text(rom).latFont(17).foregroundStyle(T.readingInk)
             Text(zy).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
         }
     }

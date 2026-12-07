@@ -331,7 +331,7 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
                     Txt(c.h, sz(52f, FontWeight.Medium), T.blueInk, Modifier.weight(1f))
                     c.audio?.let { PlayButton(it, 44.dp) }
                 }
-                Txt(Store.cardRom(c, rom, place).annotated(), lat(24f), T.greenInk)
+                Txt(Store.cardRom(c, rom, place).annotated(), lat(24f), T.readingInk)
             }
             QuizKind.LISTEN -> {
                 QLabel(tr("聽發音，選出正確的詞"))
@@ -341,7 +341,7 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
                 QLabel(tr("例句填空")); Spacer(Modifier.height(10.dp))
                 q.example?.let { x ->
                     Txt(x.bh ?: x.h, ff(FF.Title3), T.blueInk)
-                    Store.blankRom(c, x, rom, place)?.let { Txt(it.annotated(), lat(17f), T.greenInk) }
+                    Store.blankRom(c, x, rom, place)?.let { Txt(it.annotated(), lat(17f), T.readingInk) }
                     if (x.z.isNotEmpty()) Txt(x.z, ff(FF.Subheadline), T.muted)
                     // (a sentence you saved the word from yourself: the video it's from)
                     val src = Store.foundSource(x.h)
@@ -363,7 +363,7 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
                 val clues = writeClues(c)
                 if (clues[0]) MeaningLine(c)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (clues[1]) Txt(Store.cardRom(c, rom, place).annotated(), lat(24f), T.greenInk, Modifier.weight(1f))
+                    if (clues[1]) Txt(Store.cardRom(c, rom, place).annotated(), lat(24f), T.readingInk, Modifier.weight(1f))
                     else Spacer(Modifier.weight(1f))
                     if (clues[2]) c.audio?.let { PlayButton(it, 40.dp) }
                 }
@@ -393,18 +393,18 @@ private fun Options(q: Question, chosen: Card?, rom: Int, place: Int, onPick: (C
             for (o in row) {
                 val answered = chosen != null
                 val isRight = o == q.card; val isPicked = chosen == o
-                val fill = if (answered && isRight) T.green else if (answered && isPicked) T.rust else T.key
-                val edge = if (answered && isRight) T.greenEdge else if (answered && isPicked) T.rustEdge else T.keyEdge
+                val fill = if (answered && isRight) T.correctFill else if (answered && isPicked) T.wrongFill else T.key
+                val edge = if (answered && isRight) T.correctEdge else if (answered && isPicked) T.wrongEdge else T.keyEdge
                 Column(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp)).background(fill).border(2.dp, edge, RoundedCornerShape(18.dp))
                     .clickable(enabled = !answered) { onPick(o) }.padding(14.dp),
                     horizontalAlignment = if (q.kind == QuizKind.WORD_TO_MEANING) Alignment.Start else Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
                     when (q.kind) {
                         QuizKind.WORD_TO_MEANING -> Txt(Store.practiceMeaning(o).second, ff(FF.Body), T.glyph, maxLines = 3)
-                        QuizKind.ROMANIZATION -> Txt(Store.cardRom(o, rom, place).annotated(), lat(22f), T.greenInk)
+                        QuizKind.ROMANIZATION -> Txt(Store.cardRom(o, rom, place).annotated(), lat(22f), T.readingInk)
                         else -> {
                             Txt(o.h, sz(30f, FontWeight.Medium), T.blueInk, maxLines = 1)
-                            if (answered) Txt(Store.cardRom(o, rom, place).annotated(), lat(14f), T.greenInk)
+                            if (answered) Txt(Store.cardRom(o, rom, place).annotated(), lat(14f), T.readingInk)
                         }
                     }
                 }
@@ -419,10 +419,10 @@ private fun Feedback(q: Question, ok: Boolean, learnedNow: Boolean, rom: Int, pl
     val c = q.card
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Panel {
-            Txt(if (ok) (if (learnedNow) (Store.reviewDays(c)?.let { tr("答對了！{0} 天後再複習", it) } ?: tr("答對了！學會了")) else tr("答對了！")) else tr("答錯了"), ff(FF.Headline), if (ok) T.greenInk else T.rustInk)
+            Txt(if (ok) (if (learnedNow) (Store.reviewDays(c)?.let { tr("答對了！{0} 天後再複習", it) } ?: tr("答對了！學會了")) else tr("答對了！")) else tr("答錯了"), ff(FF.Headline), if (ok) T.correctInk else T.wrongInk)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Txt(c.h, ff(FF.Title, FontWeight.Medium), T.blueInk)
-                Txt(Store.cardRom(c, rom, place).annotated(), lat(20f), T.greenInk)
+                Txt(Store.cardRom(c, rom, place).annotated(), lat(20f), T.readingInk)
                 if (TwRom.line) Txt(Store.cardZy(c, place).annotated(), ff(FF.Body), T.purpleInk, Modifier.weight(1f))
                 c.audio?.let { PlayButton(it, 34.dp) }
             }
@@ -437,7 +437,7 @@ private fun Feedback(q: Question, ok: Boolean, learnedNow: Boolean, rom: Int, pl
             if (q.kind == QuizKind.FILL_BLANK) q.example?.let { x ->
                 Spacer(Modifier.height(4.dp))
                 Txt(Store.exampleHan(c, x, place, T.glyph.argbInt()).annotated(), ff(FF.Body))
-                Txt(Store.exampleRom(c, x, rom, place).annotated(), lat(15f), T.greenInk)
+                Txt(Store.exampleRom(c, x, rom, place).annotated(), lat(15f), T.readingInk)
             }
         }
         ProminentButton(onClick = onNext, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (last) tr("看結果") else tr("下一題"), style = ff(FF.Headline)) }
@@ -454,7 +454,7 @@ private fun BoxScope.TestSummary(right: Int, wrong: Int, missed: List<Card>) {
         PotionBar(score, 24.dp, showMarks = false, label = tr("分數"))
         Txt(tr("答對 {0} 個，答錯 {1} 個", right, wrong), ff(FF.Body), T.muted)
         if (missed.isNotEmpty()) Panel {
-            Txt(tr("答錯的詞："), ff(FF.Headline), T.rustInk)
+            Txt(tr("答錯的詞："), ff(FF.Headline), T.wrongInk)
             for (c in missed) WordRow(c)
         }
         if (missed.isNotEmpty()) ProminentButton(onClick = { Store.finishWeek(missed.map { it.k }); close() }, Modifier.fillMaxWidth()) {
@@ -473,7 +473,7 @@ private fun BoxScope.Summary(line: String, learned: List<Card>, onAgain: () -> U
         Txt(tr("練習完了"), ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
         Txt(line, ff(FF.Body), T.muted)
         if (learned.isNotEmpty()) Panel {
-            Txt(tr("學會了，移到「熟悉」："), ff(FF.Headline), T.greenInk)
+            Txt(tr("學會了，移到「熟悉」："), ff(FF.Headline), T.doneInk)
             for (c in learned) WordRow(c)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -604,14 +604,14 @@ private fun ToneScreen(stars: StarField) {
                     for (o in q.options) {
                         val answered = chosen != null; val isRight = o === q.answer; val isPicked = chosen === o
                         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
-                            .background(if (answered && isRight) T.green else if (answered && isPicked) T.rust else T.key)
-                            .border(2.dp, if (answered && isRight) T.greenEdge else if (answered && isPicked) T.rustEdge else T.keyEdge, RoundedCornerShape(18.dp))
+                            .background(if (answered && isRight) T.correctFill else if (answered && isPicked) T.wrongFill else T.key)
+                            .border(2.dp, if (answered && isRight) T.correctEdge else if (answered && isPicked) T.wrongEdge else T.keyEdge, RoundedCornerShape(18.dp))
                             .clickable(enabled = !answered) {
                                 chosen = o
                                 if (o === q.answer) right++ else { wrong++; toneQuestion(q.card, rom)?.let { queue.add(it) } }
                                 saveNow(true)
                             }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Txt(o.rom[rom.coerceIn(0, 2)], lat(28f), T.greenInk, Modifier.weight(1f))
+                            Txt(o.rom[rom.coerceIn(0, 2)], lat(28f), T.readingInk, Modifier.weight(1f))
                             if (answered) Txt(if (Store.isYue) tr("第 {0} 聲　{1}", o.tone, YUE_TONE_NAMES[o.tone] ?: "") else if (Store.isZh) (if (o.tone == 0) tr("輕聲") else tr("第 {0} 聲　{1}", o.tone, ZH_TONE_NAMES[o.tone] ?: "")) else "${o.tone}　${TONE_NAMES[o.tone] ?: ""}", ff(FF.Subheadline, FontWeight.Bold),
                                 if (isRight) T.greenInk else if (isPicked) T.rustInk else T.muted)
                         }
@@ -619,10 +619,10 @@ private fun ToneScreen(stars: StarField) {
                     chosen?.let { ch ->
                         val ok = ch === q.answer; val t = q.answer.tone
                         Panel {
-                            Txt(if (ok) tr("答對了！") else tr("答錯了"), ff(FF.Headline), if (ok) T.greenInk else T.rustInk)
+                            Txt(if (ok) tr("答對了！") else tr("答錯了"), ff(FF.Headline), if (ok) T.correctInk else T.wrongInk)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Txt(q.card.h, ff(FF.Title2, FontWeight.Medium), T.blueInk)
-                                Txt(q.answer.rom[rom.coerceIn(0, 2)], lat(22f), T.greenInk)
+                                Txt(q.answer.rom[rom.coerceIn(0, 2)], lat(22f), T.readingInk)
                                 if (TwRom.line) Txt(q.card.zy(), ff(FF.Body), T.purpleInk)
                             }
                             Txt(if (Store.isYue) tr("第 {0} 聲（{1}）", t, YUE_TONE_NAMES[t] ?: "") else if (Store.isZh) (if (t == 0) tr("輕聲") else tr("第 {0} 聲（{1}）", t, ZH_TONE_NAMES[t] ?: "")) else tr("第 {0} 聲（{1}）{2}", t, TONE_NAMES[t] ?: "", hint(t, rom)), ff(FF.Subheadline), T.glyph)
@@ -895,10 +895,10 @@ private fun TileView(t: Tile, reading: Boolean, wrong: Boolean, right: Boolean, 
         .border(if (wrong) 2.5.dp else 1.5.dp, if (wrong) T.rustEdge else if (right) T.greenEdge else T.keyEdge, RoundedCornerShape(12.dp))
         .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        if (reading) Txt(t.rom.annotated(T.greenInk), lat(19f), T.greenInk, Modifier.padding(vertical = 4.dp))
+        if (reading) Txt(t.rom.annotated(T.readingInk), lat(19f), T.readingInk, Modifier.padding(vertical = 4.dp))
         else {
             Txt(t.han.annotated(T.glyph), ff(FF.Title3, FontWeight.SemiBold), T.glyph)
-            Txt(t.rom.annotated(T.greenInk), lat(14f), T.greenInk)
+            Txt(t.rom.annotated(T.readingInk), lat(14f), T.readingInk)
         }
     }
 }

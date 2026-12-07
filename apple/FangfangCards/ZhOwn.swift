@@ -315,7 +315,7 @@ struct AddZhOwnSheet: View {
                     Section {
                         TextField(readingHint, text: $reading).autocorrectionDisabled().textInputAutocapitalization(.never)
                         if let r = parsed {
-                            Text(dict.reading(r, store.zhRom)).latFont(16).foregroundStyle(T.greenInk)
+                            Text(dict.reading(r, store.zhRom)).latFont(16).foregroundStyle(T.readingInk)
                         }
                     } header: { Text(tr("讀音")) }
                 }

@@ -225,7 +225,7 @@ fun WordDragonScreen(onClose: () -> Unit) {
                         if (mine) T.blueInk else if (w.second == "app" || w.second.isEmpty()) T.oliveInk else T.greenInk)
                     Spacer(Modifier.width(10.dp))
                     Txt(w.first, ff(FF.Title2, FontWeight.SemiBold), T.glyph)
-                    if (!sv) Store.cards.firstOrNull { it.h == w.first }?.let { c -> Spacer(Modifier.width(10.dp)); Txt(Store.cardRom(c, rom, place).plain(), lat(16f), T.greenInk) }
+                    if (!sv) Store.cards.firstOrNull { it.h == w.first }?.let { c -> Spacer(Modifier.width(10.dp)); Txt(Store.cardRom(c, rom, place).plain(), lat(16f), T.readingInk) }
                 }
             }
             note?.let { n -> item { Txt(n, ff(FF.Footnote), T.muted) } }

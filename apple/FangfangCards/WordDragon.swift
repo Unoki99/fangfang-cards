@@ -239,7 +239,7 @@ struct WordDragonView: View {
                 Text(mine ? tr("你") : who).ffFont(.caption, .semibold).foregroundStyle(mine ? T.blueInk : T.greenInk)
             }
             Text(w).scaledFont(26, weight: .semibold).foregroundStyle(T.glyph)
-            if let r = reading(w) { Text(r).latFont(16).foregroundStyle(T.greenInk) }
+            if let r = reading(w) { Text(r).latFont(16).foregroundStyle(T.readingInk) }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)

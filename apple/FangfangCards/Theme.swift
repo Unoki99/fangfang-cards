@@ -184,6 +184,42 @@ enum T {
     static var own: Color { CustomColors.c("own.f", P.now.own) }
     static var ownEdge: Color { CustomColors.c("own.e", P.now.ownEdge) }
 
+    // (single things, each chosen on its own in 按鈕與標示的顏色; unless chosen, the colour of their kind)
+    static func role(_ id: String, _ part: String, _ base: Color) -> Color {
+        if let v = CustomColors.map[id + "." + part] { return Color(hex: v) }
+        return base
+    }
+    /// 熟悉 / 認識: the button, the stamp and the glow when swiping, its label
+    static var knownFill: Color { role("known", "f", blue) }
+    static var knownEdge: Color { role("known", "e", blueEdge) }
+    static var knownInk: Color { role("known", "i", blueInk) }
+    /// 不熟: the button, the stamp and the glow when swiping, its label
+    static var unknownFill: Color { role("unknown", "f", rust) }
+    static var unknownEdge: Color { role("unknown", "e", rustEdge) }
+    static var unknownInk: Color { role("unknown", "i", rustInk) }
+    /// 答對: the right answer in a quiz, "答對了"
+    static var correctFill: Color { role("correct", "f", green) }
+    static var correctEdge: Color { role("correct", "e", greenEdge) }
+    static var correctInk: Color { role("correct", "i", greenInk) }
+    /// 答錯: the wrong answer picked, "答錯了"
+    static var wrongFill: Color { role("wrong", "f", rust) }
+    static var wrongEdge: Color { role("wrong", "e", rustEdge) }
+    static var wrongInk: Color { role("wrong", "i", rustInk) }
+    /// 學會了: a round done, words learned
+    static var doneInk: Color { role("done", "i", greenInk) }
+    /// 收藏: the save button once saved
+    static var saveFill: Color { role("save", "f", olive) }
+    static var saveEdge: Color { role("save", "e", oliveEdge) }
+    static var saveInk: Color { role("save", "i", oliveInk) }
+    /// 譯: the translate button of example sentences, and the translation
+    static var transFill: Color { role("trans", "f", olive) }
+    static var transEdge: Color { role("trans", "e", oliveEdge) }
+    static var transInk: Color { role("trans", "i", oliveInk) }
+    /// readings (皓羅, 拼音…) under the words
+    static var readingInk: Color { role("reading", "i", greenInk) }
+    /// the words of a sentence that can be tapped
+    static var linkInk: Color { role("link", "i", blueInk) }
+
     /// 皓羅 / 台羅 / 白話字 text
     static func lat(_ size: CGFloat) -> Font { .custom("DejaVuSans", size: size) }
 }

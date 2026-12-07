@@ -208,9 +208,9 @@ private fun MathGame(level: Int, rom: Int) {
         // the sum, all in spelling (the digits only after answering)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.7f)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt(TwSpell.spell(TwNumbers.say(a), rom), lat(24f), T.greenInk)
+            Txt(TwSpell.spell(TwNumbers.say(a), rom), lat(24f), T.readingInk)
             Txt(TwSpell.spell(OPS[op].first, rom), lat(20f), T.muted)
-            Txt(TwSpell.spell(TwNumbers.say(b), rom), lat(24f), T.greenInk)
+            Txt(TwSpell.spell(TwNumbers.say(b), rom), lat(24f), T.readingInk)
             Txt("＝ ?", ff(FF.Title2, FontWeight.Bold), T.glyph)
         }
         GameField(typed, { typed = it }, tr("用拼音寫答案（聲調符號可有可無）"), enabled = result == null, style = lat(20f), focus = focus) { check() }
@@ -218,7 +218,7 @@ private fun MathGame(level: Int, rom: Int) {
         if (r != null) {
             Txt(if (r) tr("答對了！") else tr("不對。"), ff(FF.Headline), if (r) T.blueInk else T.rustInk)
             Txt("$a ${OPS[op].second} $b ＝ $answer", ff(FF.Subheadline), T.muted)
-            Txt(TwSpell.spell(TwNumbers.say(answer), rom), lat(22f), T.greenInk)
+            Txt(TwSpell.spell(TwNumbers.say(answer), rom), lat(22f), T.readingInk)
             ProminentButton({ next() }, Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(tr("下一題"), style = ff(FF.Headline)) }
         } else {
             ProminentButton({ check() }, Modifier.fillMaxWidth().heightIn(min = 46.dp), enabled = typed.isNotBlank()) { Text(tr("確認答案"), style = ff(FF.Headline)) }

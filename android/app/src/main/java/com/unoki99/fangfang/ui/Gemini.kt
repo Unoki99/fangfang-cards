@@ -239,13 +239,13 @@ fun TranslateButton(sentence: String, lang: Int, hint: String = "", size: androi
     val busy = Translate.isBusy(sentence)
     Box(
         Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(if (shown) T.oliveEdge else T.olive)
-            .border(2.dp, T.oliveEdge, androidx.compose.foundation.shape.CircleShape)
+            .background(if (shown) T.transEdge else T.transFill)
+            .border(2.dp, T.transEdge, androidx.compose.foundation.shape.CircleShape)
             .hand().clickable { Translate.toggle(sentence, lang, hint, scope) },
         contentAlignment = Alignment.Center,
     ) {
-        if (busy && shown) CircularProgressIndicator(Modifier.size(size * 0.5f), color = T.oliveInk, strokeWidth = 2.dp)
-        else Text("譯", color = T.oliveInk, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.48f).sp)
+        if (busy && shown) CircularProgressIndicator(Modifier.size(size * 0.5f), color = T.transInk, strokeWidth = 2.dp)
+        else Text("譯", color = T.transInk, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.48f).sp)
     }
 }
 
@@ -256,7 +256,7 @@ fun TranslationLine(sentence: String) {
     val t = Translate.text(sentence)
     val f = Translate.failure(sentence)
     when {
-        t != null -> Txt(t, ff(FF.Subheadline), T.oliveInk)
+        t != null -> Txt(t, ff(FF.Subheadline), T.transInk)
         f != null -> Txt(f, ff(FF.Footnote), T.rustInk)
         Translate.isBusy(sentence) -> Txt(tr("翻譯中…"), ff(FF.Footnote), T.muted)
     }
@@ -391,7 +391,7 @@ fun UsagePracticeScreen(words: List<Card>, onClose: () -> Unit) {
                 Txt(tr("用這個詞造一個句子（{0}／{1}）", i % words.size + 1, words.size), ff(FF.Caption), T.muted)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.7f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Txt(c.h, ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
-                    Txt(Store.cardRom(c, rom, place).plain(), lat(18f), T.greenInk)
+                    Txt(Store.cardRom(c, rom, place).plain(), lat(18f), T.readingInk)
                     for ((n, d) in c.d.take(2).withIndex()) Txt((if (c.d.size > 1) "${n + 1}. " else "") + d.t, ff(FF.Subheadline), T.muted)
                 }
                 GameField(sentence, { sentence = it }, tr("你的句子"))

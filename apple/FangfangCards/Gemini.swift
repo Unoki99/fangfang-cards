@@ -409,7 +409,7 @@ struct UsagePracticeView: View {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(c.h).scaledFont(34, weight: .bold).foregroundStyle(T.glyph)
-                            Text(store.cardRom(c, rom, place)).latFont(18).foregroundStyle(T.greenInk)
+                            Text(store.cardRom(c, rom, place)).latFont(18).foregroundStyle(T.readingInk)
                             ForEach(Array(c.d.prefix(2).enumerated()), id: \.offset) { n, d in
                                 Text((c.d.count > 1 ? "\(n + 1). " : "") + d.t).ffFont(.subheadline).foregroundStyle(T.muted)
                             }
@@ -602,15 +602,15 @@ struct TranslateButton: View {
             let shown = tr0.isOpen(sentence)
             Button { tr0.toggle(sentence, lang: lang, hint: hint) } label: {
                 ZStack {
-                    if st.busy && shown { ProgressView().controlSize(.mini).tint(T.oliveInk) }
-                    else { Text("譯").font(.system(size: size * 0.48, weight: .bold)).foregroundStyle(T.oliveInk) }
+                    if st.busy && shown { ProgressView().controlSize(.mini).tint(T.transInk) }
+                    else { Text("譯").font(.system(size: size * 0.48, weight: .bold)).foregroundStyle(T.transInk) }
                 }
                 .frame(width: size, height: size)
                 .glassSurface(Circle(),
-                              tint: shown ? T.oliveEdge.opacity(0.9) : T.olive.opacity(0.75),
+                              tint: shown ? T.transEdge.opacity(0.9) : T.transFill.opacity(0.75),
                               interactive: true,
-                              fallback: shown ? T.oliveEdge : T.olive,
-                              edge: T.oliveEdge)
+                              fallback: shown ? T.transEdge : T.transFill,
+                              edge: T.transEdge)
             }
             .buttonStyle(.fangPlain)
             .accessibilityLabel(tr("翻譯例句"))
@@ -630,7 +630,7 @@ struct TranslationLine: View {
         if on && tr0.isOpen(sentence) {
             let st = tr0.state(sentence)
             if let t = st.text {
-                Text(t).ffFont(.subheadline).foregroundStyle(T.oliveInk).textSelection(.enabled)
+                Text(t).ffFont(.subheadline).foregroundStyle(T.transInk).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             } else if let f = st.failed {

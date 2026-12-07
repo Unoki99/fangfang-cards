@@ -238,7 +238,7 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(remember(e.k, zk) { z.hanText(e.h, e.syl(place), T.glyph.argbInt()).annotated() }, sz(20f, FontWeight.SemiBold))
-            Txt(remember(e.k, zk) { z.reading(e.syl(place), rom).annotated() }, lat(16f), T.greenInk, Modifier.weight(1f, fill = false), maxLines = 1)
+            Txt(remember(e.k, zk) { z.reading(e.syl(place), rom).annotated() }, lat(16f), T.readingInk, Modifier.weight(1f, fill = false), maxLines = 1)
             if (e.spec != 0) ZhSpecChip(e.spec)
             if (e.own) OwnChip()
             if (z.lang == 1 && place == 2) sichuanKind(e)?.let { SichuanChip(it, small = true) }
@@ -383,10 +383,10 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val on = Store.isSaved(e.k)
                 CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, on,
-                    T.olive, T.oliveEdge, T.oliveInk) { Store.toggleSaved(e.k) }
+                    T.saveFill, T.saveEdge, T.saveInk) { Store.toggleSaved(e.k) }
                 MarkButtons(e.k)
             }
-            Txt(remember(e.k, zk) { z.reading(syl, rom).annotated() }, lat(22f), T.greenInk)
+            Txt(remember(e.k, zk) { z.reading(syl, rom).annotated() }, lat(22f), T.readingInk)
             // the other reading system, small (瑞典語: none)
             if (!z.isSv) Txt(remember(e.k, zk) { z.reading(syl, if (rom == 0) 1 else 0).annotated() }, ff(FF.Subheadline), T.purpleInk)
             // 客語: how the other accents say it
@@ -399,7 +399,7 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
             for ((i, other) in otherReadings) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Chip(tr(listOf("臺灣", "大陸", "四川話")[i]), ZH_PLACE_FILL, ZH_PLACE_EDGE, T.purpleInk)
-                    Txt(z.reading(other, rom).annotated(), lat(17f), T.greenInk)
+                    Txt(z.reading(other, rom).annotated(), lat(17f), T.readingInk)
                     Txt(z.reading(other, if (rom == 0) 1 else 0).annotated(), ff(FF.Footnote), T.purpleInk)
                 }
             }
@@ -455,7 +455,7 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
         if (others.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(tr("又讀"), T.fn, T.fnEdge, T.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (o in others) Txt(z.reading(o.syl(place), rom).annotated(), lat(15f), T.greenInk,
+                for (o in others) Txt(z.reading(o.syl(place), rom).annotated(), lat(15f), T.readingInk,
                     Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { nav.push(Route.ZhEntry(o.k)) }.padding(horizontal = 8.dp, vertical = 3.dp))
             }
         }
@@ -535,7 +535,7 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
     val gap = Prefs.wordGap.value
     // (客語: no reading word by word in the sentence: the dictionary's words, as in 轉換)
     val ps = remember(ex, zk) { if (ex.code.isEmpty()) z.convertPieces(ex.h) else ZhDict.pieces(ex) }
-    val texts = remember(ex, zk) { ps.map { z.sentenceHan(listOf(it), place, T.blueInk.argbInt()).annotated() } }
+    val texts = remember(ex, zk) { ps.map { z.sentenceHan(listOf(it), place, T.linkInk.argbInt()).annotated() } }
     val targets = remember(ex, place) { ps.map { p -> if (p.tw != null) z.entryFor(p)?.k else null } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ExampleButtons(z, ex)
@@ -548,7 +548,7 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
             ) { i, hot ->
                 Text(texts[i], style = ff(FF.Body), modifier = Modifier.swell(hot).padding(horizontal = if (gap) 2.5.dp else 0.dp, vertical = 7.dp))
             }
-            Txt(remember(ex, zk) { z.sentence(ps, rom, place).annotated() }, lat(15f), T.greenInk)
+            Txt(remember(ex, zk) { z.sentence(ps, rom, place).annotated() }, lat(15f), T.readingInk)
             TranslationLine(ex.h)
             if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Caption), T.muted)
         }
@@ -603,7 +603,7 @@ private fun ZhSavedPane(z: ZhDict) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Txt(remember(e.k, zk) { z.hanText(e.h, e.syl(Prefs.zhPlace.value), T.glyph.argbInt()).annotated() }, sz(20f, FontWeight.SemiBold))
-                            Txt(remember(e.k, zk) { z.reading(e.syl(Prefs.zhPlace.value), Prefs.zhRom.value).annotated() }, lat(16f), T.greenInk, Modifier.weight(1f), maxLines = 1)
+                            Txt(remember(e.k, zk) { z.reading(e.syl(Prefs.zhPlace.value), Prefs.zhRom.value).annotated() }, lat(16f), T.readingInk, Modifier.weight(1f), maxLines = 1)
                             CopyIconButton {
                                 SenseCopy.zhText(z, s.key, s.sense, Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.zhCopyTpl.value, Prefs.zhCopyEx.value, Prefs.zhCopySep.value)
                             }
@@ -694,7 +694,7 @@ fun ZhConvertPane(z: ZhDict) {
                         }
                     } else {
                         val a = remember(pieces, zk, i) { (if (i == 1) z.sentence(pieces, 0, place) else z.sentence(pieces, 1, place)).annotated() }
-                        Txt(a, if (i == 1) lat(17f) else ff(FF.Body), if (i == 1) T.greenInk else T.purpleInk)
+                        Txt(a, if (i == 1) lat(17f) else ff(FF.Body), if (i == 1) T.readingInk else T.purpleInk)
                     }
                 }
             }
@@ -1013,7 +1013,7 @@ private fun HakAccentRows(z: ZhDict, e: ZhEntry, rom: Int) {
                 Chip(tr(name), if (mine) T.hakFill else T.fn, if (mine) T.hakEdge else T.fnEdge, if (mine) T.hakInk else T.muted)
                 val syl = acc.getOrNull(a)
                 val other = e.otherWords[a]
-                if (syl != null) Txt(z.reading(syl, rom).annotated(), lat(15f), T.greenInk)
+                if (syl != null) Txt(z.reading(syl, rom).annotated(), lat(15f), T.readingInk)
                 else if (other != null) Txt(tr("說「{0}」", other), ff(FF.Subheadline), T.glyph)
                 else Txt(tr("（沒有收）"), ff(FF.Subheadline), T.muted)
             }
