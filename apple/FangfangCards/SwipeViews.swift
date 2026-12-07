@@ -363,7 +363,7 @@ struct NewDeckView: View {
         VStack(spacing: sideways ? 0 : 18) {
             // (a phone on its side: no counts, no buttons, no tab bar; just the cards)
             if !sideways {
-                Text(tr("已看 \(store.seenCount) / \(store.cards.count)　熟悉 \(store.knownCount)　不熟 \(store.unknownCount)"))
+                Text(tr("已看 \(store.listSeen) / \(store.cards.count)　熟悉 \(store.listKnown)　不熟 \(store.listUnknown)"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
             if queue.isEmpty {

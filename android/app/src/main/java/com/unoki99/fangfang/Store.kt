@@ -224,6 +224,20 @@ object Store {
         newStart = 0
     }
 
+    /** 新詞's line: of the words in the list chosen, how many seen, 熟悉, 不熟 (seenCount… are of every word of the
+     *  language, the ones from other lists, videos and the dictionary too, so 已看 could be more than the list) */
+    fun listCounts(): IntArray {
+        val a = IntArray(3)
+        val st = progress.status
+        for (c in cards) {
+            val v = st[c.k] ?: continue
+            if (v == 0) continue
+            a[0]++
+            if (v == 1) a[1]++ else if (v == 2) a[2]++
+        }
+        return a
+    }
+
     private val now: Double get() = System.currentTimeMillis() / 1000.0
 
     // MARK: switching language

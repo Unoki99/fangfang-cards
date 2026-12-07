@@ -3936,7 +3936,8 @@
             tx.replaceChildren(frag);
         });
         // 懂 %: the words of the video you know
-        st.known = knownSet && total ? Math.round(100 * knownN / total) : null;
+        // (none known at all: your words weren't read yet, or it's a language you haven't started; not 懂 0 %)
+        st.known = knownSet && total && knownN > 0 ? Math.round(100 * knownN / total) : null;
         noteSeen(st);
         subsRegroup(st);
         subsStudy();

@@ -603,8 +603,9 @@ struct ProfileView: View {
             let ws = words[id] ?? []
             let k = ws.filter { store.progress.status[$0] == 1 }.count
             let t = seen[id]?[1] ?? abs(store.progress.groupTime[id] ?? 0)
-            return (store.groupName(id), seen[id].map { $0[0] / 100 }, k, ws.count, Date(timeIntervalSince1970: t))
-        }.sorted { $0.date < $1.date }
+            // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
+            return (store.groupName(id), seen[id].flatMap { $0[0] > 0 ? $0[0] / 100 : nil }, k, ws.count, Date(timeIntervalSince1970: t))
+        }.filter { $0.pct != nil || $0.n > 0 }.sorted { $0.date < $1.date }
         return VStack(alignment: .leading, spacing: 8) {
             if rows.isEmpty {
                 Text(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」（或同步），就會有每個影片你懂多少。")).ffFont(.footnote).foregroundStyle(T.muted)

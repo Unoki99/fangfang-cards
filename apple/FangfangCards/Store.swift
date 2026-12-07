@@ -5,7 +5,7 @@ import SwiftUI
 final class Store: ObservableObject {
     /// one store for the app and for Shortcuts actions that run while the app isn't open
     static let shared = Store()
-    @Published private(set) var cards: [Card] = [] { didSet { listsChanged() } }
+    @Published private(set) var cards: [Card] = [] { didSet { listsChanged(); listRecount() } }
     @Published private(set) var loaded = false
     @Published private(set) var loadError: String?
     @Published private(set) var progress = Progress() {
@@ -179,6 +179,22 @@ final class Store: ObservableObject {
         }
         seenCount = s; unknownCount = u; knownCount = k
         newStart = 0
+        listRecount()
+    }
+    /// 新詞's line: of the words in the list chosen, how many seen, 熟悉, 不熟 (the counts above are of every word of
+    /// the language, the ones from other lists, videos and the dictionary too, so 已看 could be more than the list)
+    private(set) var listSeen = 0
+    private(set) var listKnown = 0
+    private(set) var listUnknown = 0
+    private func listRecount() {
+        var s = 0, k = 0, u = 0
+        let st = progress.status
+        for c in cards {
+            guard let v = st[c.k], v != 0 else { continue }
+            s += 1
+            if v == 1 { k += 1 } else if v == 2 { u += 1 }
+        }
+        listSeen = s; listKnown = k; listUnknown = u
     }
 
     // MARK: lists

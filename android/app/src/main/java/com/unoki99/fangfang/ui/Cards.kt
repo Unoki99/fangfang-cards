@@ -142,7 +142,8 @@ fun NewDeckTab() {
                 // (zIndex: the big card goes over the side cards when it's swiped)
                 Column(Modifier.weight(1f).fillMaxHeight().zIndex(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!sideways) {
-                        Txt(tr("已看 {0} / {1}　熟悉 {2}　不熟 {3}", Store.seenCount, Store.cards.size, Store.knownCount, Store.unknownCount), ff(FF.Footnote), T.muted)
+                        val lc = remember(Store.cards, Store.seenCount, Store.knownCount, Store.unknownCount) { Store.listCounts() }
+                        Txt(tr("已看 {0} / {1}　熟悉 {2}　不熟 {3}", lc[0], Store.cards.size, lc[1], lc[2]), ff(FF.Footnote), T.muted)
                         Spacer(Modifier.height(if (small) 6.dp else 12.dp))
                     }
                     if (queue.isEmpty()) {

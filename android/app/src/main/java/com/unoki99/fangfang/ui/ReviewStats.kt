@@ -385,8 +385,9 @@ private fun VideoTile() {
     data class V(val name: String, val pct: Double?, val k: Int, val n: Int, val date: Double)
     val rows = ids.map { id ->
         val ws = words[id] ?: emptyList<String>()
-        V(Store.groupName(id), seen[id]?.let { it[0] / 100 }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
-    }.sortedBy { it.date }
+        // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
+        V(Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
+    }.filter { it.pct != null || it.n > 0 }.sortedBy { it.date }
     if (rows.isEmpty()) { Txt(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」，就會有每個影片你懂多少。"), ff(FF.Footnote), T.muted); return }
     // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
     VideoBars(rows.takeLast(40).map { r -> Triple(r.pct ?: (r.k.toDouble() / maxOf(1, r.n)), r.pct == null, r.name) })
