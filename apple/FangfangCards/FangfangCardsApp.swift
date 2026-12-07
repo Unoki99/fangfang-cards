@@ -9,6 +9,8 @@ struct FangfangCardsApp: App {
     @StateObject private var store = Store.shared
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    /// 按鈕與標示的顏色 (drawn again when they change)
+    @AppStorage(CustomColors.key) private var customColors = ""
 
     init() {
         // (電台鬧鐘: its notification, tapped while the app was closed, starts the radio)
@@ -29,8 +31,9 @@ struct FangfangCardsApp: App {
         WindowGroup {
             // the theme's colours are read while drawing: set it first, then draw everything again
             let _ = AppTheme.sync(theme)
+            let _ = CustomColors.sync(customColors)
             RootView()
-                .id(theme)
+                .id(theme + customColors)
                 // (above the .id: 設定 stays open when the theme, the language or 介面語言 changes)
                 .modifier(SettingsSheet())
                 .modifier(RadioSheetModifier())
@@ -199,8 +202,11 @@ struct SettingsSheet: ViewModifier {
     @ObservedObject private var router = Router.shared
     @AppStorage(UILang.key) private var uiLang = 0
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    /// 按鈕與標示的顏色 (drawn again when they change)
+    @AppStorage(CustomColors.key) private var customColors = ""
     func body(content: Content) -> some View {
-        content
+        let _ = CustomColors.sync(customColors)
+        return content
         .sheet(isPresented: $router.profileOpen) {
             ProfileView().environmentObject(Store.shared).preferredColorScheme(.dark).tint(AppTint.accent)
         }

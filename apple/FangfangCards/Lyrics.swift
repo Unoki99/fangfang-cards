@@ -1453,6 +1453,7 @@ enum LyricsOverlay {
 struct LyricsFloatHost: View {
     @EnvironmentObject var store: Store
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    @AppStorage(CustomColors.key) private var customColors = ""
     @Environment(\.horizontalSizeClass) private var hSize
     /// how far it's been moved from its place at the bottom
     @AppStorage("lyricsFloatX") private var fx = 0.0
@@ -1462,6 +1463,7 @@ struct LyricsFloatHost: View {
 
     var body: some View {
         let _ = AppTheme.sync(theme)
+        let _ = CustomColors.sync(customColors)
         GeometryReader { geo in
             let bottom = hSize == .compact ? 58.0 : 16.0
             // (kept inside the window, whatever its size now)
@@ -1482,7 +1484,7 @@ struct LyricsFloatHost: View {
             .frame(width: geo.size.width)
             .position(x: geo.size.width / 2 + x, y: geo.size.height - bottom - size.height / 2 + y)
         }
-        .id(theme)
+        .id(theme + customColors)
         .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
         .preferredColorScheme(.dark)
         .tint(AppTint.accent)

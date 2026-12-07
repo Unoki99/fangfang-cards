@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("place") private var place = -1
     @AppStorage(ToneColors.key) private var toneSys = 0
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    @AppStorage(CustomColors.key) private var customColors = ""
     /// (the pages here are written again in the other language right away)
     @AppStorage(UILang.key) private var uiLangNow = 0
     @AppStorage("goal") private var goal = 3
@@ -65,6 +66,7 @@ struct SettingsView: View {
 
     var body: some View {
         let _ = uiLangNow
+        let _ = customColors
         ScrollView {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(topics) { t in
@@ -192,6 +194,7 @@ private struct LookSettings: View {
     @AppStorage(ThemeMotion.key) private var themeMotion = true
     @AppStorage(ThemeMotion.saverKey) private var motionSaver = false
     @AppStorage(HoverGlow.key) private var hoverGlow = false
+    @AppStorage(CustomColors.key) private var customColors = ""
     @AppStorage(DictFont.key) private var dictFont = 0
     @State private var fontReady = true
 
@@ -224,6 +227,19 @@ private struct LookSettings: View {
                 Toggle(tr("省電動畫"), isOn: $motionSaver).disabled(!themeMotion)
                 // (with a trackpad or mouse: what can be pressed swells a little and lights up under the pointer)
                 Toggle(tr("按得到的地方會發亮"), isOn: $hoverGlow)
+                // every button colour and colour-coded box, each shown as it looks
+                NavigationLink { ButtonColorsPage().environmentObject(store) } label: {
+                    HStack {
+                        Text(tr("按鈕與標示的顏色"))
+                        Spacer()
+                        let _ = customColors
+                        HStack(spacing: 3) {
+                            ForEach([T.twEdge, T.zhEdge, T.greenEdge, T.rustEdge, T.oliveEdge, T.ownEdge], id: \.self) { c in
+                                Circle().fill(c).frame(width: 7, height: 7)
+                            }
+                        }
+                    }
+                }
             } footer: {
                 Text(tr("關掉的話，主題的背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。省電動畫：雪和花瓣少一半，一秒只畫 12 次（開低耗電模式的時候也會自動這樣）。被別的頁面蓋住的背景不會動。按得到的地方會發亮：用觸控板或滑鼠的時候，游標下按得到的東西會變大一點、亮起來。"))
             }

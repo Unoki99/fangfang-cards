@@ -552,6 +552,7 @@ enum YtOverlay {
 struct YtHost: View {
     @ObservedObject private var yt = YtPlayer.shared
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    @AppStorage(CustomColors.key) private var customColors = ""
     @AppStorage(YtPlayer.siteKey) private var site = 0
     @Environment(\.horizontalSizeClass) private var hSize
     /// how far the card's been moved from its corner; remembered
@@ -566,6 +567,7 @@ struct YtHost: View {
 
     var body: some View {
         let _ = AppTheme.sync(theme)
+        let _ = CustomColors.sync(customColors)
         let _ = yt.redraw
         GeometryReader { geo in
             let W = max(geo.size.width, 1), H = geo.size.height
@@ -616,7 +618,7 @@ struct YtHost: View {
                 .preferredColorScheme(.dark)
                 .tint(AppTint.accent)
         }
-        .id(theme)
+        .id(theme + customColors)
         .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
         .preferredColorScheme(.dark)
         .tint(AppTint.accent)

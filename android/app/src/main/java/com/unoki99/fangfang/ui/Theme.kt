@@ -48,48 +48,89 @@ private object P {
 }
 
 fun hex(v: Long): Color = Color(0xFF000000 or v)
+
+/** the chosen theme's own colours (for 按鈕與標示的顏色: what 還原 goes back to) */
+object ThemePalette { val now: Palette get() = P.now }
+
+/** 設定 → 顏色與外觀 → 按鈕與標示的顏色: the colours chosen, over the theme's own (a family's fill .f, edge .e, letters .i) */
+object CustomColors {
+    private var raw = "\u0000"
+    private var parsed: Map<String, Long> = emptyMap()
+    /** (read through the setting, so everything drawn with it is drawn again when it changes) */
+    val map: Map<String, Long> get() {
+        val r = Prefs.customColors.value
+        if (r != raw) {
+            raw = r
+            parsed = try {
+                val o = org.json.JSONObject(r.ifEmpty { "{}" })
+                o.keys().asSequence().mapNotNull { k -> o.optString(k).toLongOrNull(16)?.let { k to it } }.toMap()
+            } catch (_: Exception) { emptyMap() }
+        }
+        return parsed
+    }
+    fun c(slot: String, def: Long): Color = hex(map[slot] ?: def)
+    fun save(m: Map<String, Long>) {
+        val o = org.json.JSONObject(); for ((k, v) in m.toSortedMap()) o.put(k, "%06x".format(v))
+        Prefs.customColors.value = if (m.isEmpty()) "" else o.toString()
+    }
+    fun mix(a: Long, b: Long, t: Double): Long {
+        fun ch(v: Long, s: Int) = ((v shr s) and 0xff).toDouble()
+        fun m(s: Int) = Math.round(ch(a, s) * (1 - t) + ch(b, s) * t)
+        return (m(16) shl 16) or (m(8) shl 8) or m(0)
+    }
+    /** one colour → the set: a dark fill of it, it as the edge, light letters of it */
+    fun set(edge: Long) = Triple(mix(edge, 0x000000, 0.62), edge, mix(edge, 0xffffff, 0.66))
+}
 fun Color.argbInt(): Int = android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
 
 /** The app's colours (方方之夜 = the same as the 方方 website and Safari extension), in the chosen theme. */
 object T {
-    val bg get() = hex(P.now.bg)
-    val key get() = hex(P.now.key)
-    val keyEdge get() = hex(P.now.keyEdge)
-    val fn get() = hex(P.now.fn)
-    val fnEdge get() = hex(P.now.fnEdge)
-    val glyph get() = hex(P.now.glyph)
-    val muted get() = hex(P.now.muted)
-    val blue get() = hex(P.now.blue)
-    val blueEdge get() = hex(P.now.blueEdge)
-    val blueInk get() = hex(P.now.blueInk)
-    val green get() = hex(P.now.green)
-    val greenEdge get() = hex(P.now.greenEdge)
-    val greenInk get() = hex(P.now.greenInk)
+    val bg get() = CustomColors.c("bg.f", P.now.bg)
+    val key get() = CustomColors.c("key.f", P.now.key)
+    val keyEdge get() = CustomColors.c("key.e", P.now.keyEdge)
+    val fn get() = CustomColors.c("fn.f", P.now.fn)
+    val fnEdge get() = CustomColors.c("fn.e", P.now.fnEdge)
+    val glyph get() = CustomColors.c("glyph.f", P.now.glyph)
+    val muted get() = CustomColors.c("muted.f", P.now.muted)
+    val blue get() = CustomColors.c("blue.f", P.now.blue)
+    val blueEdge get() = CustomColors.c("blue.e", P.now.blueEdge)
+    val blueInk get() = CustomColors.c("blue.i", P.now.blueInk)
+    val green get() = CustomColors.c("green.f", P.now.green)
+    val greenEdge get() = CustomColors.c("green.e", P.now.greenEdge)
+    val greenInk get() = CustomColors.c("green.i", P.now.greenInk)
     val purpleInk get() = hex(P.now.purpleInk)
     /** buttons in the language's colour: 台語 green, 華語 blue, 粵語 yellow, 客語 red, 日語 pink */
-    val btn get() = when (com.unoki99.fangfang.Store.lang) { 6 -> Color(0xFF5A3214); 5 -> Color(0xFF124A46); 4 -> jaFill; 3 -> hakFill; 2 -> olive; 1 -> blue; else -> twFill }
-    val btnEdge get() = when (com.unoki99.fangfang.Store.lang) { 6 -> Color(0xFFF08A3C); 5 -> Color(0xFF2EC4B6); 4 -> jaEdge; 3 -> hakEdge; 2 -> oliveEdge; 1 -> blueEdge; else -> twEdge }
-    val btnInk get() = when (com.unoki99.fangfang.Store.lang) { 6 -> Color(0xFFFFD2A8); 5 -> Color(0xFF9FF3E8); 4 -> jaInk; 3 -> hakInk; 2 -> oliveInk; 1 -> blueInk; else -> twInk }
-    /** 台語's green (the same in every theme) */
-    val twFill = Color(0xFF1D4630); val twEdge = Color(0xFF3FAE66); val twInk = Color(0xFFB6F0C8)
-    /** 客語's red (the same in every theme) */
-    val hakFill = Color(0xFF5A1E2A); val hakEdge = Color(0xFFD8434F); val hakInk = Color(0xFFFFB3B8)
-    /** 日語's pink (the same in every theme) */
-    val jaFill = Color(0xFF5A2346); val jaEdge = Color(0xFFFF8CC6); val jaInk = Color(0xFFFFC9E4)
-    val olive get() = hex(P.now.olive)
-    val oliveEdge get() = hex(P.now.oliveEdge)
-    val oliveInk get() = hex(P.now.oliveInk)
-    val rust get() = hex(P.now.rust)
-    val rustEdge get() = hex(P.now.rustEdge)
-    val rustInk get() = hex(P.now.rustInk)
-    val pink get() = hex(P.now.pink)
+    val btn get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enFill; 5 -> svFill; 4 -> jaFill; 3 -> hakFill; 2 -> yueFill; 1 -> zhFill; else -> twFill }
+    val btnEdge get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enEdge; 5 -> svEdge; 4 -> jaEdge; 3 -> hakEdge; 2 -> yueEdge; 1 -> zhEdge; else -> twEdge }
+    val btnInk get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enInk; 5 -> svInk; 4 -> jaInk; 3 -> hakInk; 2 -> yueInk; 1 -> zhInk; else -> twInk }
+    /** 台語's green (the same in every theme, unless chosen in 按鈕與標示的顏色) */
+    val twFill get() = CustomColors.c("tw.f", 0x1D4630); val twEdge get() = CustomColors.c("tw.e", 0x3FAE66); val twInk get() = CustomColors.c("tw.i", 0xB6F0C8)
+    /** 客語's red */
+    val hakFill get() = CustomColors.c("hak.f", 0x5A1E2A); val hakEdge get() = CustomColors.c("hak.e", 0xD8434F); val hakInk get() = CustomColors.c("hak.i", 0xFFB3B8)
+    /** 日語's pink */
+    val jaFill get() = CustomColors.c("ja.f", 0x5A2346); val jaEdge get() = CustomColors.c("ja.e", 0xFF8CC6); val jaInk get() = CustomColors.c("ja.i", 0xFFC9E4)
+    /** 瑞典語's teal */
+    val svFill get() = CustomColors.c("sv.f", 0x124A46); val svEdge get() = CustomColors.c("sv.e", 0x2EC4B6); val svInk get() = CustomColors.c("sv.i", 0x9FF3E8)
+    /** 英語's orange */
+    val enFill get() = CustomColors.c("en.f", 0x5A3214); val enEdge get() = CustomColors.c("en.e", 0xF08A3C); val enInk get() = CustomColors.c("en.i", 0xFFD2A8)
+    /** 華語's buttons: the theme's blue, unless chosen */
+    val zhFill get() = CustomColors.c("zh.f", P.now.blue); val zhEdge get() = CustomColors.c("zh.e", P.now.blueEdge); val zhInk get() = CustomColors.c("zh.i", P.now.blueInk)
+    /** 粵語's buttons: the theme's yellow, unless chosen */
+    val yueFill get() = CustomColors.c("yue.f", P.now.olive); val yueEdge get() = CustomColors.c("yue.e", P.now.oliveEdge); val yueInk get() = CustomColors.c("yue.i", P.now.oliveInk)
+    val olive get() = CustomColors.c("olive.f", P.now.olive)
+    val oliveEdge get() = CustomColors.c("olive.e", P.now.oliveEdge)
+    val oliveInk get() = CustomColors.c("olive.i", P.now.oliveInk)
+    val rust get() = CustomColors.c("rust.f", P.now.rust)
+    val rustEdge get() = CustomColors.c("rust.e", P.now.rustEdge)
+    val rustInk get() = CustomColors.c("rust.i", P.now.rustInk)
+    val pink get() = CustomColors.c("pink.f", P.now.pink)
     val guessInk get() = hex(P.now.guessInk)
     val swapInk get() = hex(P.now.swapInk)
-    val pinkEdge get() = hex(P.now.pinkEdge)
-    val pinkInk get() = hex(P.now.pinkInk)
-    val ownInk get() = hex(P.now.ownInk)
-    val own get() = hex(P.now.own)
-    val ownEdge get() = hex(P.now.ownEdge)
+    val pinkEdge get() = CustomColors.c("pink.e", P.now.pinkEdge)
+    val pinkInk get() = CustomColors.c("pink.i", P.now.pinkInk)
+    val ownInk get() = CustomColors.c("own.i", P.now.ownInk)
+    val own get() = CustomColors.c("own.f", P.now.own)
+    val ownEdge get() = CustomColors.c("own.e", P.now.ownEdge)
     // (台語's places: its green, as on iOS)
     val placeFill = Color(0xFF1D4630)
     val placeEdge = Color(0xFF3FAE66)

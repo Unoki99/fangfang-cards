@@ -83,18 +83,19 @@ fun SettingsScreen() {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val p = page
-                if (p != null) IconButton(onClick = { page = if (p == 9) 3 else if (p == 10 || p == 11) 0 else null }) {
+                if (p != null) IconButton(onClick = { page = if (p == 9) 3 else if (p == 10 || p == 11 || p == 12) 0 else null }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("返回"), tint = T.glyph)
                 } else Spacer(Modifier.width(12.dp))
-                Txt(if (p == null) tr("設定") else if (p == 9) tr(if (copyZh) "複製意思的格式（華語）" else "複製意思的格式（台語）") else if (p == 10) tr("選聲調顏色") else if (p == 11) tr("日語的顏色") else titles[p], ff(FF.Headline), T.glyph, Modifier.weight(1f))
+                Txt(if (p == null) tr("設定") else if (p == 9) tr(if (copyZh) "複製意思的格式（華語）" else "複製意思的格式（台語）") else if (p == 10) tr("選聲調顏色") else if (p == 11) tr("日語的顏色") else if (p == 12) tr("按鈕與標示的顏色") else titles[p], ff(FF.Headline), T.glyph, Modifier.weight(1f))
                 TextButton(onClick = { UI.settingsOpen = false }) { Text(tr("完成"), color = T.btnInk) }
             }
             Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 700.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (page) {
                     null -> SettingsGrid(titles) { page = it }
-                    0 -> LookPage({ page = 11 }) { page = 10 }
+                    0 -> LookPage({ page = 11 }, { page = 12 }) { page = 10 }
                     10 -> ToneColorPickerBody()
+                    12 -> ButtonColorsBody()
                     11 -> JaColorSettingsBody()
                     1 -> LanguagePage()
                     2 -> {
@@ -332,7 +333,7 @@ private fun SettingsGrid(titles: List<String>, open: (Int) -> Unit) {
 }
 
 @Composable
-private fun LookPage(openJa: () -> Unit, openColors: () -> Unit) {
+private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: () -> Unit) {
     // 字體: the app's 漢字 and kana in the system font or a handwriting font
     SectionTitle(tr("字體"))
     Group {
@@ -348,6 +349,16 @@ private fun LookPage(openJa: () -> Unit, openColors: () -> Unit) {
         MenuRow(tr("主題"), tr(AppTheme.of(theme).title), AppTheme.entries.map { it.raw to tr(it.title) }) { theme = it }
         RowDivider(); SwitchRow(tr("主題動畫"), Prefs.themeMotion)
         RowDivider(); SwitchRow(tr("省電動畫"), Prefs.motionSaver, enabled = Prefs.themeMotion.value)
+        RowDivider()
+        // every button colour and colour-coded box, each shown as it looks
+        Row(Modifier.fillMaxWidth().clickable { openButtons() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(tr("按鈕與標示的顏色"), ff(FF.Body), modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (c in listOf(T.twEdge, T.zhEdge, T.greenEdge, T.rustEdge, T.oliveEdge, T.ownEdge))
+                    Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+        }
         RowDivider()
         val iconNames = com.unoki99.fangfang.AppIcon.names
         if (com.unoki99.fangfang.AppIcon.preview(0) == null)

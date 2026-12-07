@@ -94,21 +94,24 @@ private enum P {
     }
 }
 
+/// the chosen theme's own colours (for 按鈕與標示的顏色: what "還原" goes back to)
+enum ThemePalette { static var now: Palette { P.now } }
+
 /// The app's colours (方方之夜 = the same as the 方方 website and Safari extension), in the chosen theme.
 enum T {
-    static var bg: Color { Color(hex: P.now.bg) }
-    static var key: Color { Color(hex: P.now.key) }
-    static var keyEdge: Color { Color(hex: P.now.keyEdge) }
-    static var fn: Color { Color(hex: P.now.fn) }
-    static var fnEdge: Color { Color(hex: P.now.fnEdge) }
-    static var glyph: Color { Color(hex: P.now.glyph) }
-    static var muted: Color { Color(hex: P.now.muted) }
-    static var blue: Color { Color(hex: P.now.blue) }
-    static var blueEdge: Color { Color(hex: P.now.blueEdge) }
-    static var blueInk: Color { Color(hex: P.now.blueInk) }
-    static var green: Color { Color(hex: P.now.green) }
-    static var greenEdge: Color { Color(hex: P.now.greenEdge) }
-    static var greenInk: Color { Color(hex: P.now.greenInk) }
+    static var bg: Color { CustomColors.c("bg.f", P.now.bg) }
+    static var key: Color { CustomColors.c("key.f", P.now.key) }
+    static var keyEdge: Color { CustomColors.c("key.e", P.now.keyEdge) }
+    static var fn: Color { CustomColors.c("fn.f", P.now.fn) }
+    static var fnEdge: Color { CustomColors.c("fn.e", P.now.fnEdge) }
+    static var glyph: Color { CustomColors.c("glyph.f", P.now.glyph) }
+    static var muted: Color { CustomColors.c("muted.f", P.now.muted) }
+    static var blue: Color { CustomColors.c("blue.f", P.now.blue) }
+    static var blueEdge: Color { CustomColors.c("blue.e", P.now.blueEdge) }
+    static var blueInk: Color { CustomColors.c("blue.i", P.now.blueInk) }
+    static var green: Color { CustomColors.c("green.f", P.now.green) }
+    static var greenEdge: Color { CustomColors.c("green.e", P.now.greenEdge) }
+    static var greenInk: Color { CustomColors.c("green.i", P.now.greenInk) }
     static var purpleInk: Color { Color(hex: P.now.purpleInk) }
     /// buttons (what used to be green): 華語 blue, 台語 purple
     /// 華語 or 台語 now (kept in step by Store, readable from anywhere)
@@ -123,19 +126,37 @@ enum T {
     nonisolated(unsafe) static var sv = false
     /// 英語 shown (its buttons are orange)
     nonisolated(unsafe) static var en = false
-    static var btn: Color { en ? enFill : sv ? svFill : ja ? jaFill : (hak ? hakFill : (yue ? olive : (zh ? blue : twFill))) }
-    static var btnEdge: Color { en ? enEdge : sv ? svEdge : ja ? jaEdge : (hak ? hakEdge : (yue ? oliveEdge : (zh ? blueEdge : twEdge))) }
-    static var btnInk: Color { en ? enInk : sv ? svInk : ja ? jaInk : (hak ? hakInk : (yue ? oliveInk : (zh ? blueInk : twInk))) }
+    static var btn: Color { en ? enFill : sv ? svFill : ja ? jaFill : (hak ? hakFill : (yue ? yueFill : (zh ? zhFill : twFill))) }
+    static var btnEdge: Color { en ? enEdge : sv ? svEdge : ja ? jaEdge : (hak ? hakEdge : (yue ? yueEdge : (zh ? zhEdge : twEdge))) }
+    static var btnInk: Color { en ? enInk : sv ? svInk : ja ? jaInk : (hak ? hakInk : (yue ? yueInk : (zh ? zhInk : twInk))) }
     /// 英語's orange (the same in every theme)
-    static let enFill = Color(hex: 0x5a3214), enEdge = Color(hex: 0xf08a3c), enInk = Color(hex: 0xffd2a8)
+    static var enFill: Color { CustomColors.c("en.f", 0x5a3214) }
+    static var enEdge: Color { CustomColors.c("en.e", 0xf08a3c) }
+    static var enInk: Color { CustomColors.c("en.i", 0xffd2a8) }
     /// 瑞典語's teal (the same in every theme)
-    static let svFill = Color(hex: 0x0f4a4a), svEdge = Color(hex: 0x3fc9bd), svInk = Color(hex: 0x9cf0e6)
+    static var svFill: Color { CustomColors.c("sv.f", 0x0f4a4a) }
+    static var svEdge: Color { CustomColors.c("sv.e", 0x3fc9bd) }
+    static var svInk: Color { CustomColors.c("sv.i", 0x9cf0e6) }
     /// 日語's pink (the same in every theme)
-    static let jaFill = Color(hex: 0x5a2346), jaEdge = Color(hex: 0xff8cc6), jaInk = Color(hex: 0xffc9e4)
+    static var jaFill: Color { CustomColors.c("ja.f", 0x5a2346) }
+    static var jaEdge: Color { CustomColors.c("ja.e", 0xff8cc6) }
+    static var jaInk: Color { CustomColors.c("ja.i", 0xffc9e4) }
     /// 台語's green (the same in every theme)
-    static let twFill = Color(hex: 0x1d4630), twEdge = Color(hex: 0x3fae66), twInk = Color(hex: 0xb6f0c8)
+    static var twFill: Color { CustomColors.c("tw.f", 0x1d4630) }
+    static var twEdge: Color { CustomColors.c("tw.e", 0x3fae66) }
+    static var twInk: Color { CustomColors.c("tw.i", 0xb6f0c8) }
     /// 客語's red (the same in every theme)
-    static let hakFill = Color(hex: 0x5a1e2a), hakEdge = Color(hex: 0xd8434f), hakInk = Color(hex: 0xffb3b8)
+    static var hakFill: Color { CustomColors.c("hak.f", 0x5a1e2a) }
+    static var hakEdge: Color { CustomColors.c("hak.e", 0xd8434f) }
+    static var hakInk: Color { CustomColors.c("hak.i", 0xffb3b8) }
+    /// 華語's buttons: the theme's blue, unless chosen (設定 → 顏色與外觀 → 按鈕與標示的顏色)
+    static var zhFill: Color { CustomColors.c("zh.f", P.now.blue) }
+    static var zhEdge: Color { CustomColors.c("zh.e", P.now.blueEdge) }
+    static var zhInk: Color { CustomColors.c("zh.i", P.now.blueInk) }
+    /// 粵語's buttons: the theme's yellow, unless chosen
+    static var yueFill: Color { CustomColors.c("yue.f", P.now.olive) }
+    static var yueEdge: Color { CustomColors.c("yue.e", P.now.oliveEdge) }
+    static var yueInk: Color { CustomColors.c("yue.i", P.now.oliveInk) }
     /// each language's capsule (the language menu): fill, edge, ink
     static func langColors(_ l: Int) -> (fill: Color, edge: Color, ink: Color) {
         switch l {
@@ -143,25 +164,25 @@ enum T {
         case 5: return (svFill, svEdge, svInk)
         case 4: return (jaFill, jaEdge, jaInk)
         case 3: return (hakFill, hakEdge, hakInk)
-        case 2: return (Color(hex: 0x5a4a14), Color(hex: 0xc9a227), Color(hex: 0xffe58a))
-        case 1: return (Color(hex: 0x1f3d6b), Color(hex: 0x4f7dff), Color(hex: 0x9ad0ff))
+        case 2: return (CustomColors.c("yue.f", 0x5a4a14), CustomColors.c("yue.e", 0xc9a227), CustomColors.c("yue.i", 0xffe58a))
+        case 1: return (CustomColors.c("zh.f", 0x1f3d6b), CustomColors.c("zh.e", 0x4f7dff), CustomColors.c("zh.i", 0x9ad0ff))
         default: return (twFill, twEdge, twInk)
         }
     }
-    static var olive: Color { Color(hex: P.now.olive) }
-    static var oliveEdge: Color { Color(hex: P.now.oliveEdge) }
-    static var oliveInk: Color { Color(hex: P.now.oliveInk) }
-    static var rust: Color { Color(hex: P.now.rust) }
-    static var rustEdge: Color { Color(hex: P.now.rustEdge) }
-    static var rustInk: Color { Color(hex: P.now.rustInk) }
-    static var pink: Color { Color(hex: P.now.pink) }
+    static var olive: Color { CustomColors.c("olive.f", P.now.olive) }
+    static var oliveEdge: Color { CustomColors.c("olive.e", P.now.oliveEdge) }
+    static var oliveInk: Color { CustomColors.c("olive.i", P.now.oliveInk) }
+    static var rust: Color { CustomColors.c("rust.f", P.now.rust) }
+    static var rustEdge: Color { CustomColors.c("rust.e", P.now.rustEdge) }
+    static var rustInk: Color { CustomColors.c("rust.i", P.now.rustInk) }
+    static var pink: Color { CustomColors.c("pink.f", P.now.pink) }
     static var guessInk: Color { Color(hex: P.now.guessInk) }
     static var swapInk: Color { Color(hex: P.now.swapInk) }
-    static var pinkEdge: Color { Color(hex: P.now.pinkEdge) }
-    static var pinkInk: Color { Color(hex: P.now.pinkInk) }
-    static var ownInk: Color { Color(hex: P.now.ownInk) }
-    static var own: Color { Color(hex: P.now.own) }
-    static var ownEdge: Color { Color(hex: P.now.ownEdge) }
+    static var pinkEdge: Color { CustomColors.c("pink.e", P.now.pinkEdge) }
+    static var pinkInk: Color { CustomColors.c("pink.i", P.now.pinkInk) }
+    static var ownInk: Color { CustomColors.c("own.i", P.now.ownInk) }
+    static var own: Color { CustomColors.c("own.f", P.now.own) }
+    static var ownEdge: Color { CustomColors.c("own.e", P.now.ownEdge) }
 
     /// 皓羅 / 台羅 / 白話字 text
     static func lat(_ size: CGFloat) -> Font { .custom("DejaVuSans", size: size) }
