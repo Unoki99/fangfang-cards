@@ -13,8 +13,8 @@
     const alive = () => document.documentElement.dataset.ffGen === GEN;
 
     const DWELL = 60;             // ms the Pencil stays on a character before the card shows (none when it's already showing)
-    const HIDE = 900;             // ms the card waits when the pointer is on its way from the word to the card
-    const LEAVE = 450;            // ms after the pointer leaves the word (not towards the card) before the card goes
+    const HIDE = 700;             // ms the card waits when the pointer is on its way from the word to the card
+    const LEAVE = 150;            // ms after the pointer leaves the word (not towards the card) before the card goes
     const MAXLEN = 12;
     const isHan = cp => (cp >= 0x3400 && cp <= 0x9fff) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0x20000 && cp <= 0x3ffff);
     // 瑞典語: a letter of a Latin-script word (a-z, å, ä, ö, é…)
@@ -1976,13 +1976,12 @@
         const pad = 14;
         let t;
         if (c.top >= wd.bottom - 4) {                               // (the card under the word)
-            if (y < wd.top - pad || y > c.top + pad) return false;
+            if (y <= wd.bottom || y > c.top + pad) return false;    // (on the word's own line: not on the way)
             t = Math.max(0, Math.min(1, (y - wd.bottom) / Math.max(1, c.top - wd.bottom)));
         } else if (c.bottom <= wd.top + 4) {                        // (over it)
-            if (y > wd.bottom + pad || y < c.bottom - pad) return false;
+            if (y >= wd.top || y < c.bottom - pad) return false;
             t = Math.max(0, Math.min(1, (wd.top - y) / Math.max(1, wd.top - c.bottom)));
-        } else return x >= Math.min(wd.left, c.left) - pad && x <= Math.max(wd.right, c.right) + pad
-            && y >= Math.min(wd.top, c.top) - pad && y <= Math.max(wd.bottom, c.bottom) + pad;
+        } else return false;                                        // (the card beside the word: no way between)
         const l = (wd.left - pad) + (c.left - (wd.left - pad)) * t, r = (wd.right + pad) + (c.right - (wd.right + pad)) * t;
         return x >= l && x <= r;
     }
