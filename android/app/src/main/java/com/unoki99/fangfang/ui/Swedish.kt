@@ -164,7 +164,7 @@ fun SvExampleBlock(z: ZhDict, ex: ZhEx) {
     }
     val colours = Prefs.toneSys.value != 0
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PlayButton("tts:" + ex.h, 28.dp)
+        ExampleButtons(z, ex)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TapWords(count = words.size, isTappable = { i -> words[i].key != null || words[i].ms.size > 1 },
                 onTap = { i -> val w = words[i]; if (w.key != null) nav.push(Route.ZhEntry(w.key)) else nav.push(Route.SvWord(w.core)) }) { i, hot ->
@@ -175,6 +175,7 @@ fun SvExampleBlock(z: ZhDict, ex: ZhEx) {
                 }
                 Txt(s.annotated(), lat(17f), modifier = if (hot) Modifier.clip(RoundedCornerShape(6.dp)).background(T.fn) else Modifier)
             }
+            TranslationLine(ex.h)
             if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Subheadline), T.muted)
         }
     }

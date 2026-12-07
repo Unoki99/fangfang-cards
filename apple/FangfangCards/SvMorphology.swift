@@ -754,7 +754,10 @@ struct SvExampleBody: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            PlayButton(path: "tts:" + ex.h, size: 28)
+            VStack(spacing: 8) {
+                PlayButton(path: "tts:" + ex.h, size: 28)
+                TranslateButton(sentence: ex.h, lang: dict.lang)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 FlowLayout(spacing: 5) {
                     ForEach(Array(words().enumerated()), id: \.offset) { _, w in
@@ -766,6 +769,7 @@ struct SvExampleBody: View {
                     }
                 }
                 .toneGlow()
+                TranslationLine(sentence: ex.h)
                 if !ex.src.isEmpty { Text(ex.src).ffFont(.subheadline).foregroundStyle(T.muted).textSelection(.enabled) }
             }
         }

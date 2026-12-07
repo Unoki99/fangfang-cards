@@ -765,12 +765,21 @@ struct ZhExampleBlock: View {
         if dict.isJa { jaBody } else if dict.isSv { SvExampleBody(dict: dict, ex: ex) } else { zhBody }
     }
 
+    /// ▶ reads it aloud; 譯 (AI 查詞 on) translates it, under the sentence
+    private var buttons: some View {
+        VStack(spacing: 8) {
+            PlayButton(path: "tts:" + ex.h, size: 28)
+            TranslateButton(sentence: ex.h, lang: dict.lang)
+        }
+    }
+
     /// 日語: the sentence (kanji, hiragana, katakana in their colours) and its English (Tatoeba's, through JMdict)
     private var jaBody: some View {
         HStack(alignment: .top, spacing: 10) {
-            PlayButton(path: "tts:" + ex.h, size: 28)
+            buttons
             VStack(alignment: .leading, spacing: 3) {
                 Text(JaInk.word(ex.h)).ffFont(.body).toneGlow().textSelection(.enabled)
+                TranslationLine(sentence: ex.h)
                 if !ex.src.isEmpty { Text(ex.src).ffFont(.subheadline).foregroundStyle(T.muted).textSelection(.enabled) }
             }
         }
@@ -780,7 +789,7 @@ struct ZhExampleBlock: View {
         // (客語: no reading word by word in the sentence: the dictionary's words, as in 轉換)
         let ps = ex.code.isEmpty ? dict.convertPieces(ex.h) : ZhDict.pieces(ex)
         HStack(alignment: .top, spacing: 10) {
-            PlayButton(path: "tts:" + ex.h, size: 28)
+            buttons
             VStack(alignment: .leading, spacing: 3) {
                 // the same as the 台語 sentences: each word its own taller box (a bigger place to tap), a little apart
                 // swells when pressed or under the pointer; hold and slide to swell the word under the finger
@@ -791,6 +800,7 @@ struct ZhExampleBlock: View {
                 }
                 .ffFont(.body)
                 Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(15).toneGlow().foregroundStyle(T.greenInk).textSelection(.enabled)
+                TranslationLine(sentence: ex.h)
                 if !ex.src.isEmpty { Text(ex.src).ffFont(.caption).foregroundStyle(T.muted) }
             }
         }

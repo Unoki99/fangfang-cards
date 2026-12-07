@@ -2132,7 +2132,7 @@
  "要 iOS 26 才有裝置上的 Apple 智慧。": "On-device Apple Intelligence needs iOS 26.",
  "Apple 智慧沒有回答。": "Apple Intelligence didn't answer.",
  "Apple 智慧的回答讀不懂，再試一次。": "Couldn't read Apple Intelligence's answer; try again.",
- "打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，AI 改你的句子。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。": "Once on: when a search finds nothing, the AI guesses the words you probably meant and finds them in the dictionary; 華語 can add a term it knows to 自訂; 本週學習 gets a 造句 practice where the AI corrects your sentence. Gemini: with your own Google Gemini API key (free from Google AI Studio); what you search or write is only sent to Google when it's used, and the key stays on this device. Apple Intelligence: answers on this device, sends nothing anywhere and works offline (needs iOS 26 and a device that supports Apple Intelligence; its answers are simpler than Gemini's).",
+ "打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。": "Once on: when a search finds nothing, the AI guesses the words you probably meant and finds them in the dictionary; 華語 can add a term it knows to 自訂; 本週學習 gets a 造句 practice where the AI corrects your sentence; dictionary example sentences get a yellow 譯 button that has the AI translate them into the language you choose. Gemini: with your own Google Gemini API key (free from Google AI Studio); what you search or write is only sent to Google when it's used, and the key stays on this device. Apple Intelligence: answers on this device, sends nothing anywhere and works offline (needs iOS 26 and a device that supports Apple Intelligence; its answers are simpler than Gemini's).",
  "拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改": "Pinyin (chi1 fan4, chīfàn, tones optional) or zhuyin; filled in from the dictionary, and can be changed",
  "關掉的話，主題的背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。省電動畫：雪和花瓣少一半，一秒只畫 12 次（開低耗電模式的時候也會自動這樣）。被別的頁面蓋住的背景不會動。按得到的地方會發亮：用觸控板或滑鼠的時候，游標下按得到的東西會變大一點、亮起來。": "Off: the theme's background (fireflies, stars, snow) and the potion bars stand still, which saves energy. Energy-saving animation: half the snow and petals, drawn 12 times a second (also on by itself in Low Power Mode). A background covered by another page stands still. 按得到的地方會發亮: with a trackpad or mouse, what can be pressed swells a little and lights up under the pointer.",
  "按得到的地方會發亮": "Light up what can be pressed",
@@ -2143,5 +2143,8 @@
  "在「不熟」練習學會的詞會先放在這裡，複習幾次、記熟了，就會到「熟悉」。": "Words you learn in 不熟 practice come here first; after a few reviews, once they've stuck, they move to 熟悉.",
  "在「不熟」練習學會的詞：會再回來複習，隔三個星期以上才回來的話，就算記熟了，移到「熟悉」。": "Words learned in 不熟 practice: they come back for reviews, and once they're three weeks or more apart, they count as learned and move to 熟悉.",
  "多音字": "Several readings",
- "這個詞": "this word"
+ "這個詞": "this word",
+ "例句翻成": "Translate examples into",
+ "翻譯例句": "Translate the example",
+ "翻譯中…": "Translating…"
 }

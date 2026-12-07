@@ -382,11 +382,13 @@ fun ExampleBlock(d: Dict, ex: List<String>, own: String? = null, boxedOwn: Boole
                 val r = remember(ex, tk, swaps, swapOff) { d.sentenceText(ex[1], rom, place, ex[0], zh).annotated() }
                 Txt(r, lat(15f), T.greenInk)
             } else Txt(ex[0], ff(FF.Body), T.glyph)
+            TranslationLine(ex[0])
             if (zh != null && zh.isNotEmpty()) Txt(zh, ff(FF.Footnote), T.muted)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (ex.size > 1) SwapControl(d, ex[0], ex[1], zh, place, swaps, swapOff, rom)
             if (ex.size > 3 && ex[3].isNotEmpty()) PlayButton(Audio.examplePath(ex[3]), 28.dp)
+            TranslateButton(ex[0], 0, zh ?: "")
         }
     }
     swapWord?.let { w ->

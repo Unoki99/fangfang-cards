@@ -219,6 +219,7 @@ struct GeminiSettingsSection: View {
     @AppStorage(Gemini.sourceKey) private var source = 0
     @AppStorage(Gemini.keyKey) private var key = ""
     @AppStorage(Gemini.modelKey) private var model = ""
+    @AppStorage(Gemini.transKey) private var transTo = ""
     @State private var testing = false
     @State private var result: String?
 
@@ -240,13 +241,16 @@ struct GeminiSettingsSection: View {
                     ForEach(Gemini.models, id: \.0) { Text($0.1).tag($0.0) }
                 }
             }
+            Picker(tr("例句翻成"), selection: Binding(get: { Gemini.transLang }, set: { transTo = $0 })) {
+                ForEach(Gemini.transLangs, id: \.0) { Text($0.1).tag($0.0) }
+            }
             Button(testing ? tr("試試看中…") : tr("試試看")) { test() }
                 .disabled(testing || !Gemini.ready(apple: source == 1, key: key))
             if let result { Text(result).ffFont(.footnote).foregroundStyle(T.muted) }
         } header: {
             Text(tr("AI 查詞"))
         } footer: {
-            Text(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，AI 改你的句子。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
+            Text(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
         }
     }
 
@@ -461,6 +465,179 @@ struct UsagePracticeView: View {
             do { result = try await Gemini.correct(word: c.h, reading: reading, meaning: meaning, sentence: s, lang: lang) }
             catch { failed = Gemini.message(error) }
             asking = false
+        }
+    }
+}
+
+// MARK: 例句翻譯 (the yellow 譯 button beside an example sentence's ▶)
+
+extension Gemini {
+    /// 設定 → AI 查詞 → 例句翻成: the language example sentences are translated into (its English name, as told to the AI)
+    static let transKey = "aiTransLang"
+    /// the languages to choose from: the name told to the AI, the name shown
+    static let transLangs: [(String, String)] = [
+        ("English", "English"),
+        ("Traditional Chinese (Taiwan Mandarin)", "繁體中文（華語）"),
+        ("Simplified Chinese (Mandarin)", "简体中文（普通话）"),
+        ("Japanese", "日本語"),
+        ("Korean", "한국어"),
+        ("Swedish", "Svenska"),
+        ("Norwegian (Bokmål)", "Norsk"),
+        ("Danish", "Dansk"),
+        ("Finnish", "Suomi"),
+        ("German", "Deutsch"),
+        ("Dutch", "Nederlands"),
+        ("French", "Français"),
+        ("Spanish", "Español"),
+        ("Portuguese", "Português"),
+        ("Italian", "Italiano"),
+        ("Polish", "Polski"),
+        ("Czech", "Čeština"),
+        ("Hungarian", "Magyar"),
+        ("Greek", "Ελληνικά"),
+        ("Russian", "Русский"),
+        ("Ukrainian", "Українська"),
+        ("Turkish", "Türkçe"),
+        ("Arabic", "العربية"),
+        ("Hebrew", "עברית"),
+        ("Persian", "فارسی"),
+        ("Hindi", "हिन्दी"),
+        ("Bengali", "বাংলা"),
+        ("Thai", "ไทย"),
+        ("Vietnamese", "Tiếng Việt"),
+        ("Indonesian", "Bahasa Indonesia"),
+        ("Malay", "Bahasa Melayu"),
+        ("Filipino (Tagalog)", "Filipino"),
+    ]
+    static var transLang: String {
+        let l = UserDefaults.standard.string(forKey: transKey) ?? ""
+        return transLangs.contains(where: { $0.0 == l }) ? l : "English"
+    }
+    /// the dictionary's languages, as told to the AI (0 台語 … 6 英語, as `correct`)
+    static func sourceName(_ lang: Int) -> String {
+        ["Taiwanese Hokkien (written in Han characters as the Taiwan Ministry of Education does)", "Mandarin Chinese",
+         "Cantonese", "Taiwan Hakka", "Japanese", "Swedish", "English"][min(max(lang, 0), 6)]
+    }
+
+    /// an example sentence in the chosen language. `hint`: a translation the dictionary already gives (台語's 華語), to help
+    static func translate(_ sentence: String, lang: Int, hint: String = "") async throws -> String {
+        let to = transLang
+        let p = """
+        Translate this \(sourceName(lang)) example sentence from a dictionary into natural, everyday \(to).
+        Sentence: "\(sentence)"\(hint.isEmpty ? "" : "\nIts Mandarin translation, for reference: \"\(hint)\"")
+        Keep the meaning and the tone; don't explain anything, add no reading or romanisation.
+        Reply with JSON only: {"translation": "..."}
+        """
+        let j = try await ask(p)
+        let t = (j["translation"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { throw Failure.empty }
+        return t
+    }
+}
+
+/// the translations asked for: kept (on this device too, so a sentence is translated once), and which are showing
+@MainActor
+final class SentenceTranslations: ObservableObject {
+    static let shared = SentenceTranslations()
+    private static let storeKey = "aiTransCache"
+    @Published private(set) var done: [String: String]
+    @Published private(set) var busy: Set<String> = []
+    @Published private(set) var failed: [String: String] = [:]
+    /// showing under their sentences
+    @Published private(set) var open: Set<String> = []
+
+    private init() {
+        done = (UserDefaults.standard.dictionary(forKey: Self.storeKey) as? [String: String]) ?? [:]
+    }
+
+    static func id(_ sentence: String) -> String { Gemini.transLang + "\u{1}" + sentence }
+
+    func isOpen(_ s: String) -> Bool { open.contains(Self.id(s)) }
+
+    /// the 譯 button: show (asking the AI the first time), or hide again
+    func toggle(_ s: String, lang: Int, hint: String) {
+        let k = Self.id(s)
+        if open.contains(k) { open.remove(k); failed[k] = nil; return }
+        open.insert(k)
+        failed[k] = nil
+        guard done[k] == nil, !busy.contains(k) else { return }
+        busy.insert(k)
+        Task {
+            do {
+                let t = try await Gemini.translate(s, lang: lang, hint: hint)
+                if done.count > 600 { done = Dictionary(uniqueKeysWithValues: done.suffix(400).map { ($0.key, $0.value) }) }
+                done[k] = t
+                UserDefaults.standard.set(done, forKey: Self.storeKey)
+            } catch {
+                failed[k] = Gemini.message(error)
+            }
+            busy.remove(k)
+        }
+    }
+
+    func state(_ s: String) -> (text: String?, busy: Bool, failed: String?) {
+        let k = Self.id(s)
+        return (done[k], busy.contains(k), failed[k])
+    }
+}
+
+/// the round yellow 譯 button (the ▶ button's look): the sentence translated by the AI, shown under it. Only when AI 查詞
+/// is turned on
+struct TranslateButton: View {
+    let sentence: String
+    /// the dictionary's language (0 台語 … 6 英語)
+    let lang: Int
+    var hint: String = ""
+    var size: CGFloat = 28
+    @ObservedObject private var tr0 = SentenceTranslations.shared
+    @AppStorage(Gemini.onKey) private var on = false
+    @AppStorage(Gemini.sourceKey) private var source = 0
+    @AppStorage(Gemini.keyKey) private var key = ""
+    @AppStorage(Gemini.transKey) private var to = ""
+
+    var body: some View {
+        if on && Gemini.ready(apple: source == 1, key: key) && !sentence.isEmpty {
+            let _ = to
+            let st = tr0.state(sentence)
+            let shown = tr0.isOpen(sentence)
+            Button { tr0.toggle(sentence, lang: lang, hint: hint) } label: {
+                ZStack {
+                    if st.busy && shown { ProgressView().controlSize(.mini).tint(T.oliveInk) }
+                    else { Text("譯").font(.system(size: size * 0.48, weight: .bold)).foregroundStyle(T.oliveInk) }
+                }
+                .frame(width: size, height: size)
+                .glassSurface(Circle(),
+                              tint: shown ? T.oliveEdge.opacity(0.9) : T.olive.opacity(0.75),
+                              interactive: true,
+                              fallback: shown ? T.oliveEdge : T.olive,
+                              edge: T.oliveEdge)
+            }
+            .buttonStyle(.fangPlain)
+            .accessibilityLabel(tr("翻譯例句"))
+        }
+    }
+}
+
+/// under the sentence: its translation (or that it's on its way, or why it couldn't be)
+struct TranslationLine: View {
+    let sentence: String
+    @ObservedObject private var tr0 = SentenceTranslations.shared
+    @AppStorage(Gemini.onKey) private var on = false
+    @AppStorage(Gemini.transKey) private var to = ""
+
+    var body: some View {
+        let _ = to
+        if on && tr0.isOpen(sentence) {
+            let st = tr0.state(sentence)
+            if let t = st.text {
+                Text(t).ffFont(.subheadline).foregroundStyle(T.oliveInk).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            } else if let f = st.failed {
+                Text(f).ffFont(.footnote).foregroundStyle(T.rustInk).fixedSize(horizontal: false, vertical: true)
+            } else if st.busy {
+                Text(tr("翻譯中…")).ffFont(.footnote).foregroundStyle(T.muted)
+            }
         }
     }
 }

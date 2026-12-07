@@ -1907,7 +1907,7 @@
  "{0} 以後": "after {0}",
  "換一個詞": "New word",
  "你怎麼答": "How you answer",
- "用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，Gemini 改你的句子。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。": "Uses your own Google Gemini API key (free from Google AI Studio). When on: a search that finds nothing asks Gemini which words you probably meant and looks them up; for Mandarin, a term it knows can be added to Own words; This week gets a Write a sentence practice that Gemini corrects. What you searched or wrote is sent to Google only when it's used. The key stays on this device.",
+ "用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，Gemini 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了把例句翻成你選的語言。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。": "Uses your own Google Gemini API key (free from Google AI Studio). When on: a search that finds nothing asks Gemini which words you probably meant and looks them up; for Mandarin, a term it knows can be added to Own words; This week gets a Write a sentence practice that Gemini corrects; dictionary example sentences get a yellow 譯 button that translates them into the language you choose. What you searched or wrote is sent to Google only when it's used. The key stays on this device.",
  "Gemini 改句子中…": "Gemini is correcting…",
  "還沒有 Gemini 的 API 金鑰：設定 → 詞典 → Gemini。": "No Gemini API key yet: Settings → Dictionary → Gemini.",
  "這些之後都可以在「設定」改。": "You can change all of this later in Settings.",
@@ -1978,5 +1978,7 @@
  "拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改": "Pinyin (chi1 fan4, chīfàn, tones optional) or zhuyin; filled in from the dictionary, and can be changed",
  "平均": "Average",
  "多音字": "Several readings",
- "這個詞": "this word"
+ "這個詞": "this word",
+ "例句翻成": "Translate examples into",
+ "翻譯中…": "Translating…"
 }

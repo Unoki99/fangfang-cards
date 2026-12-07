@@ -521,9 +521,10 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
     // 日語: the sentence in its script colours and its English (Tatoeba's, through JMdict)
     if (z.isJa) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PlayButton("tts:" + ex.h, 28.dp)
+            ExampleButtons(z, ex)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Txt(JaInk.word(ex.h).annotated(), ff(FF.Body))
+                TranslationLine(ex.h)
                 if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Subheadline), T.muted)
             }
         }
@@ -537,7 +538,7 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
     val texts = remember(ex, zk) { ps.map { z.sentenceHan(listOf(it), place, T.blueInk.argbInt()).annotated() } }
     val targets = remember(ex, place) { ps.map { p -> if (p.tw != null) z.entryFor(p)?.k else null } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PlayButton("tts:" + ex.h, 28.dp)
+        ExampleButtons(z, ex)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // the same as the 台語 sentences: each word its own taller box (a bigger place to tap), a little apart
             TapWords(
@@ -548,8 +549,18 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
                 Text(texts[i], style = ff(FF.Body), modifier = Modifier.swell(hot).padding(horizontal = if (gap) 2.5.dp else 0.dp, vertical = 7.dp))
             }
             Txt(remember(ex, zk) { z.sentence(ps, rom, place).annotated() }, lat(15f), T.greenInk)
+            TranslationLine(ex.h)
             if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Caption), T.muted)
         }
+    }
+}
+
+/** ▶ reads an example aloud; 譯 (AI 查詞 on) translates it, under the sentence */
+@Composable
+fun ExampleButtons(z: ZhDict, ex: ZhEx) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlayButton("tts:" + ex.h, 28.dp)
+        TranslateButton(ex.h, z.lang)
     }
 }
 

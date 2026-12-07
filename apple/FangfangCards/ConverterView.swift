@@ -2543,12 +2543,14 @@ struct ExampleBlock: View {
                     Text(e[0]).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 }
                 if e.count > 1 { Text(dict.sentenceText(e[1], rom, place: place, han: e[0], zh: e.count > 2 ? e[2] : nil)).toneGlow().latFont(15).foregroundStyle(T.greenInk).textSelection(.enabled) }
+                TranslationLine(sentence: e[0])
                 if e.count > 2, !e[2].isEmpty { Text(e[2]).ffFont(.footnote).foregroundStyle(T.muted).textSelection(.enabled) }
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 8) {
                 if e.count > 1 { swapControl(e[0], e[1], zh: e.count > 2 ? e[2] : nil) }
                 if e.count > 3, !e[3].isEmpty { PlayButton(path: Audio.examplePath(e[3]), size: 28) }
+                TranslateButton(sentence: e[0], lang: 0, hint: e.count > 2 ? e[2] : "")
             }
         }
         .confirmationDialog(swapTitle, isPresented: Binding(get: { swapWord != nil }, set: { if !$0 { swapWord = nil } }),

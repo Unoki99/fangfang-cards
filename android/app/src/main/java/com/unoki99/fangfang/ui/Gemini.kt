@@ -1,6 +1,7 @@
 package com.unoki99.fangfang.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.unoki99.fangfang.Prefs
 import com.unoki99.fangfang.Store
 import com.unoki99.fangfang.engine.Card
@@ -156,6 +158,110 @@ Reply with JSON only: {"good": true or false, "usage": "...", "corrected": "..."
     }
 }
 
+// MARK: 例句翻譯 (the yellow 譯 button beside an example sentence's ▶)
+
+object Translate {
+    /** the languages to choose from: the name told to the AI, the name shown */
+    val langs = listOf(
+        "English" to "English",
+        "Traditional Chinese (Taiwan Mandarin)" to "繁體中文（華語）",
+        "Simplified Chinese (Mandarin)" to "简体中文（普通话）",
+        "Japanese" to "日本語", "Korean" to "한국어",
+        "Swedish" to "Svenska", "Norwegian (Bokmål)" to "Norsk", "Danish" to "Dansk", "Finnish" to "Suomi",
+        "German" to "Deutsch", "Dutch" to "Nederlands", "French" to "Français", "Spanish" to "Español",
+        "Portuguese" to "Português", "Italian" to "Italiano", "Polish" to "Polski", "Czech" to "Čeština",
+        "Hungarian" to "Magyar", "Greek" to "Ελληνικά", "Russian" to "Русский", "Ukrainian" to "Українська",
+        "Turkish" to "Türkçe", "Arabic" to "العربية", "Hebrew" to "עברית", "Persian" to "فارسی",
+        "Hindi" to "हिन्दी", "Bengali" to "বাংলা", "Thai" to "ไทย", "Vietnamese" to "Tiếng Việt",
+        "Indonesian" to "Bahasa Indonesia", "Malay" to "Bahasa Melayu", "Filipino (Tagalog)" to "Filipino",
+    )
+    val to: String get() = Prefs.aiTransLang.value.let { l -> if (langs.any { it.first == l }) l else "English" }
+    /** the dictionary's languages, as told to the AI (0 台語 … 6 英語) */
+    fun sourceName(lang: Int) = listOf("Taiwanese Hokkien (written in Han characters as the Taiwan Ministry of Education does)", "Mandarin Chinese",
+        "Cantonese", "Taiwan Hakka", "Japanese", "Swedish", "English")[lang.coerceIn(0, 6)]
+
+    private fun id(s: String) = to + "\u0001" + s
+    private val done = mutableStateMapOf<String, String>()
+    private val busy = mutableStateMapOf<String, Boolean>()
+    private val failed = mutableStateMapOf<String, String>()
+    private val open = mutableStateMapOf<String, Boolean>()
+    private var loaded = false
+    private fun load() {
+        if (loaded) return
+        loaded = true
+        try {
+            val o = JSONObject(Prefs.aiTransCache.value.ifEmpty { "{}" })
+            for (k in o.keys()) done[k] = o.optString(k)
+        } catch (_: Exception) {}
+    }
+    private fun save() {
+        if (done.size > 600) done.keys.toList().take(done.size - 400).forEach { done.remove(it) }
+        val o = JSONObject(); for ((k, v) in done) o.put(k, v)
+        Prefs.aiTransCache.value = o.toString()
+    }
+
+    fun isOpen(s: String) = open[id(s)] == true
+    fun text(s: String): String? { load(); return done[id(s)] }
+    fun isBusy(s: String) = busy[id(s)] == true
+    fun failure(s: String): String? = failed[id(s)]
+
+    suspend fun ask(s: String, lang: Int, hint: String): String {
+        val p = """Translate this ${sourceName(lang)} example sentence from a dictionary into natural, everyday $to.
+Sentence: "$s"${if (hint.isEmpty()) "" else "\nIts Mandarin translation, for reference: \"$hint\""}
+Keep the meaning and the tone; don't explain anything, add no reading or romanisation.
+Reply with JSON only: {"translation": "..."}"""
+        return Gemini.ask(p).optString("translation").trim().ifEmpty { throw Gemini.Failure(0, "") }
+    }
+
+    /** the 譯 button: show (asking the AI the first time), or hide again */
+    fun toggle(s: String, lang: Int, hint: String, scope: kotlinx.coroutines.CoroutineScope) {
+        load()
+        val k = id(s)
+        if (open[k] == true) { open.remove(k); failed.remove(k); return }
+        open[k] = true; failed.remove(k)
+        if (done[k] != null || busy[k] == true) return
+        busy[k] = true
+        scope.launch {
+            try { val t = ask(s, lang, hint); done[k] = t; save() }
+            catch (e: Throwable) { failed[k] = Gemini.message(e) }
+            busy.remove(k)
+        }
+    }
+}
+
+/** the round yellow 譯 button (the ▶ button's look): the sentence translated by the AI, shown under it. Only when AI
+ *  查詞 is turned on */
+@Composable
+fun TranslateButton(sentence: String, lang: Int, hint: String = "", size: androidx.compose.ui.unit.Dp = 28.dp) {
+    if (!Gemini.on || sentence.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    val shown = Translate.isOpen(sentence)
+    val busy = Translate.isBusy(sentence)
+    Box(
+        Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (shown) T.oliveEdge else T.olive)
+            .border(2.dp, T.oliveEdge, androidx.compose.foundation.shape.CircleShape)
+            .hand().clickable { Translate.toggle(sentence, lang, hint, scope) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (busy && shown) CircularProgressIndicator(Modifier.size(size * 0.5f), color = T.oliveInk, strokeWidth = 2.dp)
+        else Text("譯", color = T.oliveInk, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.48f).sp)
+    }
+}
+
+/** under the sentence: its translation (or that it's on its way, or why it couldn't be) */
+@Composable
+fun TranslationLine(sentence: String) {
+    if (!Gemini.on || !Translate.isOpen(sentence)) return
+    val t = Translate.text(sentence)
+    val f = Translate.failure(sentence)
+    when {
+        t != null -> Txt(t, ff(FF.Subheadline), T.oliveInk)
+        f != null -> Txt(f, ff(FF.Footnote), T.rustInk)
+        Translate.isBusy(sentence) -> Txt(tr("翻譯中…"), ff(FF.Footnote), T.muted)
+    }
+}
+
 /** 設定 → 詞典 → Gemini */
 @Composable
 fun GeminiSettings() {
@@ -176,6 +282,14 @@ fun GeminiSettings() {
                 for ((code, name) in Gemini.models) DropdownMenuItem(text = { Text(name, color = if (code == cur) T.greenInk else T.glyph) }, onClick = { Prefs.geminiModel.value = code; open = false })
             }
         }
+        var openT by remember { mutableStateOf(false) }
+        Box {
+            val cur = Translate.to
+            SoftButton({ openT = true }, Modifier.fillMaxWidth()) { Text(tr("例句翻成") + "：" + (Translate.langs.firstOrNull { it.first == cur }?.second ?: cur)) }
+            DropdownMenu(openT, { openT = false }, containerColor = T.fn) {
+                for ((code, name) in Translate.langs) DropdownMenuItem(text = { Text(name, color = if (code == cur) T.greenInk else T.glyph) }, onClick = { Prefs.aiTransLang.value = code; openT = false })
+            }
+        }
         SoftButton({
             testing = true; result = null
             scope.launch {
@@ -184,7 +298,7 @@ fun GeminiSettings() {
             }
         }, Modifier.fillMaxWidth(), enabled = !testing && Prefs.geminiKey.value.isNotBlank()) { Text(if (testing) tr("試試看中…") else tr("試試看")) }
         result?.let { Txt(it, ff(FF.Footnote), T.muted) }
-        Txt(tr("用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，Gemini 改你的句子。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。"),
+        Txt(tr("用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，Gemini 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了把例句翻成你選的語言。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。"),
             ff(FF.Caption), T.muted)
     }
 }
