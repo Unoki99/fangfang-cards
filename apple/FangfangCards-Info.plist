@@ -44,6 +44,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- 轉換 → 拍文字: a photo of text, read on the phone into the box -->
+	<key>NSCameraUsageDescription</key>
+	<string>拍文字：拍一張有字的照片，在手機上讀出文字放進「轉換」。Take a photo of text; it's read on the phone and put into 轉換.</string>
 	<!-- 一起玩: finding the other players nearby (the same Wi-Fi or Bluetooth) -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>找附近一起玩的人（同一個 Wi-Fi 或藍牙）。Finds the people nearby to play with (the same Wi-Fi or Bluetooth).</string>

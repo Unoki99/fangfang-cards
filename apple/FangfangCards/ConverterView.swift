@@ -349,6 +349,8 @@ struct ConvertPane: View {
     @State private var openItem: ConvSelection?
     @State private var copied: Int?
     @State private var copySheet = false
+    /// 拍文字: a photo's text into the box
+    @State private var scanOpen = false
 
     private var hasOutput: Bool { model.result.items.contains(where: { $0.isWord }) }
 
@@ -482,6 +484,12 @@ struct ConvertPane: View {
             }
             .softButton()
         }
+        .sheet(isPresented: $scanOpen) {
+            TextScanSheet(onDone: { t, after in
+                if after && !model.text.isEmpty { model.text += (model.text.hasSuffix("\n") ? "" : "\n") + t } else { model.text = t }
+            }, hasText: !model.text.isEmpty)
+            .environmentObject(store)
+        }
         .sheet(isPresented: $copySheet) {
             CopyOptionsSheet(texts: [plain(0), plain(1), plain(2)],
                              names: [trs("漢字"), trs(ROM_NAMES[min(max(rom, 0), 2)]), trs("方音")])
@@ -542,6 +550,9 @@ struct ConvertPane: View {
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 6) {
                 GlowToggle()
+                // 拍文字: the camera or a photo, its text read into the box
+                Button { scanOpen = true } label: { Image(systemName: "camera.viewfinder") }
+                    .accessibilityLabel(tr("拍文字"))
                 Button {
                     if let s = UIPasteboard.general.string { model.text = s }
                 } label: { Image(systemName: "doc.on.clipboard") }

@@ -2225,5 +2225,20 @@
  "組成": "Parts",
  "組成：用「部首組合」查字時，這個字裡面找得到的部件；點一個看有它的其他字。倉頡：第一個碼，字根和字母。": "Parts: the components the radical combination search finds inside this character; tap one to see other characters with it. Cangjie: the first code, as its radicals and letters.",
  "有「{0}」的字（{1}）": "Characters with 「{0}」 ({1})",
- "這個字沒有組成的資料。": "There's no component data for this character."
+ "這個字沒有組成的資料。": "There's no component data for this character.",
+ "拍文字": "Scan text",
+ "拍照": "Take photo",
+ "選照片": "Choose photo",
+ "讀文字中…": "Reading the text…",
+ "讀到的文字（可以改）": "Text read (you can edit it)",
+ "這張照片讀不到文字。": "No text could be read in this photo.",
+ "在手機上讀，照片不會傳出去。台語特有的字（𪜶、毋、𤆬…）常常被讀成別的字：會照詞典改，改不了的列在上面，點一下換。": "Read on the phone; the photo isn't sent anywhere. Characters only Taiwanese uses (𪜶, 毋, 𤆬…) are often read as other characters: they're put right by the dictionary, and the ones it can't be sure of are listed above to change with a tap.",
+ "取代框裡的文字": "Replace the text in the box",
+ "加在後面": "Add after it",
+ "放進去": "Put in",
+ "台語字": "Taiwanese characters",
+ "已經改：「{0}」→「{1}」": "Changed: 「{0}」→「{1}」",
+ "可能是：「{0}」→「{1}」": "Maybe: 「{0}」→「{1}」",
+ "改回來": "Undo",
+ "換": "Change"
 }
