@@ -266,7 +266,7 @@ struct RoomBar: View {
                         Button { code = RoomCrypto.newCode(); link.openRoom(server: server, code: code) } label: {
                             Text(tr("開一個新房間")).frame(maxWidth: .infinity, minHeight: 30)
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         Button { link.openRoom(server: server, code: code) } label: {
                             Text(link.status == 1 ? tr("連線中…") : tr("進房間")).frame(maxWidth: .infinity, minHeight: 30)
                         }

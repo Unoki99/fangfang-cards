@@ -626,7 +626,7 @@ struct DictDataSettings: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .prominentButton()
                         .disabled(missing.isEmpty || installer.busy)
                     }
                     Text(tr("一個接一個下載和整理，全部要幾分鐘。整理的時候讓 App 開著。")).ffFont(.caption).foregroundStyle(T.muted)
@@ -689,11 +689,11 @@ struct DictDataSettings: View {
     @ViewBuilder private func buttons(_ p: DictPack, installed: Bool) -> some View {
         HStack(spacing: 10) {
             Button(installed ? trs("重新安裝") : (DictInstaller.allInApp(p) ? trs("安裝") : tr("安裝（下載\(p.download)）"))) { installer.install(p) }
-                .buttonStyle(.bordered)
+                .softButton()
                 .disabled(installer.busy)
             if installed {
                 Button(tr("移除"), role: .destructive) { confirmRemove = p }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .disabled(installer.busy)
             }
         }

@@ -99,12 +99,12 @@ struct WeekPicker: View {
                                 let pick = unknown.filter { !store.isInWeek($0.k) }.shuffled().prefix(max(0, k - n)).map(\.k)
                                 store.setWeek(pick, on: true)
                             }
-                            .buttonStyle(.bordered)
+                            .softButton()
                         }
                         Spacer()
                         if n > 0 {
                             Button(tr("全部取消"), role: .destructive) { store.setWeek(store.weekCards.map(\.k), on: false) }
-                                .buttonStyle(.bordered)
+                                .softButton()
                         }
                     }
                 } footer: {

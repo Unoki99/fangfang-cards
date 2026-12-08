@@ -322,13 +322,13 @@ struct HSKProgressView: View {
                     Button(picking ? tr("取消") : tr("選擇")) {
                         picking.toggle(); picked = []; confirming = false; doneNote = nil
                     }
-                    .buttonStyle(.bordered)
+                    .softButton()
                 }
                 if picking {
                     if confirming {
                         Text(tr("把 \(toMark.count) 個詞標成「熟悉」？（不熟的也會標成熟悉）")).ffFont(.subheadline).foregroundStyle(T.glyph)
                         HStack {
-                            Button(tr("取消")) { confirming = false }.buttonStyle(.bordered)
+                            Button(tr("取消")) { confirming = false }.softButton()
                             Button(tr("標成熟悉")) {
                                 let n = toMark.count
                                 store.markAll(toMark, known: true)

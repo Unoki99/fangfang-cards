@@ -71,20 +71,21 @@ struct CardSurface: ViewModifier {
     }
 }
 
+/// the buttons: Liquid Glass (iOS 26), as the system's own; before iOS 26, frosted glass of the same shape. (The
+/// cards and backgrounds stay without it: big glass surfaces made scrolling and swiping lag.)
 struct ProminentButton: ViewModifier {
     var tint: Color = T.btnEdge
-    private let glassOn = false   // the Liquid Glass look was taken out
 
     func body(content: Content) -> some View {
-        if glassOn {
-            if #available(iOS 26.0, *) {
-                content.buttonStyle(.glassProminent).tint(tint)
-            } else {
-                content.buttonStyle(.borderedProminent).tint(tint)
-            }
+        #if targetEnvironment(macCatalyst)
+        content.buttonStyle(.borderedProminent).tint(tint)
+        #else
+        if #available(iOS 26.0, *) {
+            content.buttonStyle(.glassProminent).tint(tint)
         } else {
             content.buttonStyle(.borderedProminent).tint(tint)
         }
+        #endif
     }
 }
 
@@ -103,8 +104,6 @@ struct MacSoftStyle: ButtonStyle {
 }
 
 struct SoftButton: ViewModifier {
-    private let glassOn = false   // the Liquid Glass look was taken out
-
     func body(content: Content) -> some View {
         #if targetEnvironment(macCatalyst)
         content.buttonStyle(MacSoftStyle())
@@ -114,15 +113,30 @@ struct SoftButton: ViewModifier {
     }
 
     @ViewBuilder private func softBody(_ content: Content) -> some View {
-        if glassOn {
-            if #available(iOS 26.0, *) {
-                content.buttonStyle(.glass)
-            } else {
-                content.buttonStyle(.bordered)
-            }
+        if #available(iOS 26.0, *) {
+            content.buttonStyle(.glass)
         } else {
-            content.buttonStyle(.bordered)
+            content.buttonStyle(FrostedButtonStyle())
         }
+    }
+}
+
+/// before iOS 26: a frosted capsule with a bright rim, instead of the grey filled button
+struct FrostedButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(enabled ? T.glyph : T.muted)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Capsule().fill(.ultraThinMaterial))
+            .background(Capsule().fill(T.fn.opacity(0.35)))
+            .overlay(Capsule().strokeBorder(
+                LinearGradient(colors: [Color.white.opacity(0.45), Color.white.opacity(0.08), Color.white.opacity(0.2)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .contentShape(Capsule())
     }
 }
 
