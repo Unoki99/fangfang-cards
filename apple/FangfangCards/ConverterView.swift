@@ -484,12 +484,6 @@ struct ConvertPane: View {
             }
             .softButton()
         }
-        .sheet(isPresented: $scanOpen) {
-            TextScanSheet(onDone: { t, after in
-                if after && !model.text.isEmpty { model.text += (model.text.hasSuffix("\n") ? "" : "\n") + t } else { model.text = t }
-            }, hasText: !model.text.isEmpty)
-            .environmentObject(store)
-        }
         .sheet(isPresented: $copySheet) {
             CopyOptionsSheet(texts: [plain(0), plain(1), plain(2)],
                              names: [trs("漢字"), trs(ROM_NAMES[min(max(rom, 0), 2)]), trs("方音")])
@@ -563,6 +557,13 @@ struct ConvertPane: View {
             .scaledFont(18)
             .foregroundStyle(T.muted)
             .padding(10)
+        }
+        // (on the box itself: the copy buttons' place, where it was first, is only there when there's a result)
+        .sheet(isPresented: $scanOpen) {
+            TextScanSheet(onDone: { t, after in
+                if after && !model.text.isEmpty { model.text += (model.text.hasSuffix("\n") ? "" : "\n") + t } else { model.text = t }
+            }, hasText: !model.text.isEmpty)
+            .environmentObject(store)
         }
     }
 
