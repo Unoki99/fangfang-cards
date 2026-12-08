@@ -2079,7 +2079,8 @@ enum Lookup {
         }
         // meanings that mention it
         var m: [String] = []
-        for (k, i) in d.raw.defs.m where !seen.contains(k) && d.raw.defs.t[i].contains(q) { m.append(k) }
+        let withText = d.raw.defs.t.indices(containing: q)
+        for (k, i) in d.raw.defs.m where !seen.contains(k) && withText.contains(i) { m.append(k) }
         r.defs = Array(m.sorted { rank($0) > rank($1) }.prefix(60))
         // 各地講法
         var hits = d.raw.cmp.filter { $0.zh == q }

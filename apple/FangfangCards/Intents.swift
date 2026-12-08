@@ -61,8 +61,7 @@ struct QuickLookUpIntent: AppIntent {
         guard let url = DataFiles.url("dict") else {
             return .result(value: "", dialog: "找不到詞典資料。")
         }
-        let data = try Data(contentsOf: url)
-        let d = Dict(try JSONDecoder().decode(DictRaw.self, from: data))
+        let d = try Dict.read(url)
         let rom = UserDefaults.standard.object(forKey: "rom") as? Int ?? 0
         let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
         let r = Lookup.run(d, q)

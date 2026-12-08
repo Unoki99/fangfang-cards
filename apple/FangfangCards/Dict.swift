@@ -3,7 +3,7 @@ import Foundation
 // The full 方方 dictionary (the same data as the website), for the native 轉換 tab.
 // A word is identified by its key "漢字\tcodes" (codes = the 通行 reading as syllable codes).
 
-struct CmpRow: Decodable {
+struct CmpRow: Codable {
     let place: Int
     let han: String
     let codes: String
@@ -13,9 +13,13 @@ struct CmpRow: Decodable {
         han = try c.decode(String.self)
         codes = try c.decode(String.self)
     }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.unkeyedContainer()
+        try c.encode(place); try c.encode(han); try c.encode(codes)
+    }
 }
 
-struct CmpEntry: Decodable {
+struct CmpEntry: Codable {
     let zh: String
     let rows: [CmpRow]
     init(from decoder: Decoder) throws {
@@ -23,29 +27,34 @@ struct CmpEntry: Decodable {
         zh = try c.decode(String.self)
         rows = try c.decode([CmpRow].self)
     }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.unkeyedContainer()
+        try c.encode(zh); try c.encode(rows)
+    }
 }
 
 /// how often each reading of a character appears in the example sentences, alone (u) and after (l) / before (r)
 /// another character: keys "字\tcode", "前字\t字\tcode", "字\tcode\t後字"
-struct CtxRaw: Decodable {
+struct CtxRaw: Codable {
     let u: [String: Int]
     let l: [String: Int]
     let r: [String: Int]
 }
 
-struct DefsRaw: Decodable {
-    let t: [String]
+struct DefsRaw: Codable {
+    let t: TwTexts
     let m: [String: Int]
 }
 
-struct DictRaw: Decodable {
+/// (Codable: its light part, the big maps left empty, is written into the SQLite copy)
+struct DictRaw: Codable {
     let words: [[String]]
     let syl: [String: [String]]
     let tl: [String: [String]]
     let pj: [String: String]
     let defs: DefsRaw
     let pos: [String: String]
-    let ex: [String: [[[String]]]]
+    let ex: TwMap<[[[String]]]>
     let reg: [String: String]
     let own: [String]
     let au: [String: Int]
@@ -53,24 +62,24 @@ struct DictRaw: Decodable {
     let freq: [String: Double]
     let places: [String]
     let alt: [String: [[String]]]
-    let dia: [String: [String: String]]
+    let dia: TwMap<[String: String]>
     let tok: [String: String]
     let sub: [String]
     let typ: [String: Int]
-    let sy: [String: [String: [String]]]
-    let an: [String: [String: [String]]]
+    let sy: TwMap<[String: [String]]>
+    let an: TwMap<[String: [String]]>
     let variants: [String: [String]]
     let cmp: [CmpEntry]
-    let names: [String: [[String]]]
-    let sur: [String: [[String]]]
+    let names: TwMap<[[String]]>
+    let sur: TwMap<[[String]]>
     let types: [String]?
     let cats: [String]?
     let cat: [String: [Int]]?
     let ctx: CtxRaw?
-    let dia2: [String: [String: [String]]]?   // other ways the place says the word (粗紙 in 高雄: tshoo-tsuá, thoo-tsuá)
+    let dia2: TwMap<[String: [String]]>?   // other ways the place says the word (粗紙 in 高雄: tshoo-tsuá, thoo-tsuá)
     let dex: [String: String]?          // places whose reading MOE states (the others are worked out by rule)
     /// a place's reading of one meaning only: key -> meaning (from 0) -> place -> codes (足「很」in 臺南: tsok)
-    let sdia: [String: [String: [String: String]]]?
+    let sdia: TwMap<[String: [String: String]]>?
     /// 方言詞 (words only some places say, from 詞彙比較): key -> the places that say it
     let loc: [String: [Int]]?
     /// 方言詞: key -> the usual words for its meaning (看「臭柿仔」、「柑仔蜜」)
@@ -211,6 +220,9 @@ final class Dict: @unchecked Sendable {
             hanMap[h] = list.sorted { (rank[r.reg[h + "\t" + $0] ?? ""] ?? 2) < (rank[r.reg[h + "\t" + $1] ?? ""] ?? 2) }
         }
         // other readings and dialect readings: typing them finds the word too
+        // (the places' readings read once, all of them: from the SQLite copy, one pass instead of a question a word)
+        var diaCodes: [String: Set<String>] = [:]
+        for (k, d) in r.dia { diaCodes[k] = Set(d.values) }
         for w in r.words where w.count == 2 {
             let h = w[0], c = w[1], k = h + "\t" + c
             var extra: [Opt] = []
@@ -218,7 +230,7 @@ final class Dict: @unchecked Sendable {
                 extra.append(Opt(han: h, codes: a[0].split(separator: " ").map(String.init), parent: k,
                                  label: (a.count > 1 && !a[1].isEmpty) ? a[1] : "又", tokens: a.count > 2 ? a[2] : nil))
             }
-            for (_, dc) in r.dia[k] ?? [:] where dc != c {
+            for dc in diaCodes[k] ?? [] where dc != c {
                 altParent[h + "\t" + dc] = k
                 push(&codeMap, dc, h)
             }

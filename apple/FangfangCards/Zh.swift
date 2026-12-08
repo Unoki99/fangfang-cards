@@ -523,7 +523,9 @@ struct ZhEntry {
     var scKind = 0
     let spec: Int           // 1 臺灣特有, 2 大陸特有
     let alt: String?        // 簡化字
-    let senses: [ZhSense]
+    /// the meanings, when they're in memory (a dictionary read from its SQLite copy keeps them there instead, and
+    /// `senses` reads them when they're needed)
+    var sensesMem: [ZhSense]
     var en: String? = nil   // English (CC-CEDICT)
     var hsk = 0             // HSK 3.0 level (1–6, 7 = 7–9), 0 = not on the list
     var tocfl = 0           // TOCFL level (1 準備一級 … 7 流利級), 0 = not on the list
@@ -556,6 +558,17 @@ struct ZhEntry {
     var jp: [String] = []
     /// a word you added yourself (詞典 → 自訂), not from the dictionary
     var own = false
+    /// (read from the dictionary's SQLite copy: where its meanings are, how many, and whether they're all 參見)
+    var sql: ZhSQL? = nil
+    var row: Int32 = -1
+    var nSenses = 0
+    var seeOnly = false
+    /// the meanings (with their sentences)
+    var senses: [ZhSense] { if let sql, row >= 0 { return sql.senses(row) }; return sensesMem }
+    /// how many meanings, without reading them
+    var senseCount: Int { sql != nil && row >= 0 ? nSenses : sensesMem.count }
+    /// every meaning only says 參見 (see another word), without reading them
+    var onlySee: Bool { sql != nil && row >= 0 ? seeOnly : sensesMem.allSatisfy { $0.text.hasPrefix("參見") } }
     /// the English meanings, one each (CC-CEDICT separates them with ;)
     var enList: [String] {
         (en ?? "").components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -737,7 +750,7 @@ final class ZhDict: @unchecked Sendable {
         }
         return ZhEntry(k: k, h: h, tw: s.components(separatedBy: " "),
                        lu: (e["l"] as? String)?.components(separatedBy: " "),
-                       spec: e["p"] as? Int ?? 0, alt: e["a"] as? String, senses: senses, en: e["n"] as? String,
+                       spec: e["p"] as? Int ?? 0, alt: e["a"] as? String, sensesMem: senses, en: e["n"] as? String,
                        hsk: e["x"] as? Int ?? 0, tocfl: e["y"] as? Int ?? 0, extra: (e["q"] as? Int ?? 0) == 1,
                        pos: e["w"] as? [String] ?? [], syn: e["j"] as? [String] ?? [], ant: e["f"] as? [String] ?? [],
                        eq: e["m"] as? [String] ?? [], audio: e["u"] as? String, acc: acc, otherWords: others,
@@ -833,7 +846,7 @@ final class ZhDict: @unchecked Sendable {
     private var specCache: [Int: [Int]] = [:]
     func specWords(_ spec: Int) -> [Int] {
         if let c = specCache[spec] { return c }
-        var l = entries.indices.filter { entries[$0].spec == spec && !entries[$0].senses.allSatisfy { $0.text.hasPrefix("參見") } }
+        var l = entries.indices.filter { entries[$0].spec == spec && !entries[$0].onlySee }
         if spec == Self.sichuanSpec { l.sort { (entries[$0].scKind, $0) < (entries[$1].scKind, $1) } }
         specCache[spec] = l
         return l
@@ -878,7 +891,7 @@ final class ZhDict: @unchecked Sendable {
                 let en = w["e"] as? [String] ?? []
                 let text = ms.isEmpty ? "四川話的詞。" : "四川話，意思同「" + ms.prefix(3).joined(separator: "」、「") + "」。"
                 var e = ZhEntry(k: h + "\t" + z + "#川", h: h, tw: tw, lu: nil, sc: sy, scKind: w["k"] as? Int ?? 2,
-                                spec: Self.sichuanSpec, alt: nil, senses: [ZhSense(n: 1, text: text, ex: [])])
+                                spec: Self.sichuanSpec, alt: nil, sensesMem: [ZhSense(n: 1, text: text, ex: [])])
                 e.en = en.isEmpty ? nil : en.map { $0.replacingOccurrences(of: ";", with: ",") }.joined(separator: "; ")
                 e.eq = ms
                 out.append(e)
@@ -892,7 +905,7 @@ final class ZhDict: @unchecked Sendable {
             // (瑞典語, 英語: a meaning in Chinese is the word's Chinese meaning, so searching it in Chinese finds it)
             let zhMeaning = ownLang >= 5 && w.meaning.unicodeScalars.contains(where: Zhuyin.isHan)
             var e = ZhEntry(k: w.key, h: w.h, tw: w.tw, lu: nil, spec: 0, alt: nil,
-                            senses: [ZhSense(n: 1, text: w.meaning.isEmpty ? "（自己加的詞）" : w.meaning, ex: ex)])
+                            sensesMem: [ZhSense(n: 1, text: w.meaning.isEmpty ? "（自己加的詞）" : w.meaning, ex: ex)])
             if zhMeaning { e.jp = [w.meaning] }
             if !w.en.isEmpty { e.en = w.en }
             e.own = true
@@ -1503,7 +1516,7 @@ final class ZhDict: @unchecked Sendable {
         if q.allSatisfy({ "012345678 -,，、".contains($0) }), q.contains(where: { $0.isNumber }) {
             let want = lang != 1 ? String(q.filter { $0.isNumber }) : String(q.filter { $0.isNumber }.map { $0 == "5" ? "0" : $0 })
             f.toneLabel = want.map(String.init).joined(separator: "-")
-            for (i, e) in entries.enumerated() where e.senses.contains(where: { !$0.text.hasPrefix("參見") }) {
+            for (i, e) in entries.enumerated() where !e.onlySee && e.senseCount > 0 {
                 if toneDigits(e, place) == want { f.tones.append(i); if f.tones.count >= 500 { break } }
             }
             return f
@@ -1554,8 +1567,20 @@ final class ZhDict: @unchecked Sendable {
                 }
                 if f.starts.count >= 150 && f.contains.count >= 150 { break }
             }
-            for (i, e) in entries.enumerated() where !seen.contains(i) {
-                if e.senses.contains(where: { $0.text.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
+            // (the dictionary's SQLite copy: its meanings are searched there, not read one by one)
+            if let sql = entries.first?.sql {
+                for r in sql.rowsWithText(q, limit: 400) where r < entries.count && !seen.contains(r) {
+                    f.defs.append(r); if f.defs.count >= 80 { break }
+                }
+                if f.defs.count < 80 {
+                    for i in entries.indices where entries[i].sql == nil && !seen.contains(i) && !f.defs.contains(i) {
+                        if entries[i].senses.contains(where: { $0.text.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
+                    }
+                }
+            } else {
+                for (i, e) in entries.enumerated() where !seen.contains(i) {
+                    if e.senses.contains(where: { $0.text.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
+                }
             }
             return f
         }
@@ -1848,7 +1873,7 @@ final class ZhDict: @unchecked Sendable {
         guard let is_ = byHan[han]?.filter({ entries[$0].h == han || entries[$0].alt == han }), !is_.isEmpty else { return nil }
         if is_.count == 1 { return is_[0] }
         if lang == 1, let want = Self.aloneReading[han], let i = is_.first(where: { entries[$0].tw.first == want }) { return i }
-        return is_.max { entries[$0].senses.count < entries[$1].senses.count }
+        return is_.max { entries[$0].senseCount < entries[$1].senseCount }
     }
 
     /// text split into the dictionary's words (fewest words; then the more common ones), with readings
@@ -1990,7 +2015,7 @@ final class ZhSpeech: NSObject, AVSpeechSynthesizerDelegate {
 // file of their own (Caches/ZhCache), written in a simple binary form that reads in a fraction of the time; it's
 // made again whenever the dictionary file (or the app) changes.
 
-private struct BinOut {
+struct BinOut {
     var d = Data()
     mutating func u32(_ v: UInt32) { var x = v.littleEndian; withUnsafeBytes(of: &x) { d.append(contentsOf: $0) } }
     mutating func int(_ v: Int) { u32(UInt32(bitPattern: Int32(truncatingIfNeeded: v))) }
@@ -2000,7 +2025,7 @@ private struct BinOut {
     mutating func optStrs(_ v: [String]?) { if let v { strs(v) } else { u32(0xFFFF_FFFF) } }
 }
 
-private struct BinIn {
+struct BinIn {
     let p: UnsafeRawBufferPointer
     var o = 0
     init(_ p: UnsafeRawBufferPointer) { self.p = p }
@@ -2069,6 +2094,23 @@ extension ZhDict {
     /// is made, in the background, for next time)
     fileprivate static func readQuick(_ data: Data, accent: Int, from url: URL?) throws -> (obj: [String: Any], entries: [ZhEntry]) {
         guard let url else { return try readFile(data, accent: accent) }
+        // 華語: its SQLite copy (ZhSQL.swift), made the first time; the other languages: the quick copy below
+        if url.deletingPathExtension().lastPathComponent == "zh" {
+            if let sql = ZhSQL.open(url, accent: accent), let r = try? sql.read() {
+                // (the quick copy it had before isn't needed any more)
+                try? FileManager.default.removeItem(at: quickURL(url, accent))
+                return r
+            }
+            let made = try readFile(data, accent: accent)
+            let marker = Data(",\"e\":[\n".utf8)
+            if made.obj["lang"] == nil, let r = data.range(of: marker) {
+                var head = Data(data[data.startIndex..<r.lowerBound])
+                head.append(contentsOf: Array("}".utf8))
+                let entries = made.entries
+                Task.detached(priority: .background) { ZhSQL.write(url, accent: accent, head: head, entries: entries) }
+            }
+            return made
+        }
         let q = quickURL(url, accent)
         let stamp = quickStamp(url, accent)
         if let r = try? readQuickFile(q, stamp: stamp, accent: accent) { return r }
@@ -2155,7 +2197,7 @@ extension ZhDict {
                 var others: [Int: String] = [:]
                 for _ in 0..<(try r.count()) { let a = try r.int(); others[a] = try r.str() }
                 let jp = try r.strs()
-                out.append(ZhEntry(k: k, h: h, tw: tw, lu: lu, spec: spec, alt: alt, senses: senses, en: en,
+                out.append(ZhEntry(k: k, h: h, tw: tw, lu: lu, spec: spec, alt: alt, sensesMem: senses, en: en,
                                    hsk: hsk, tocfl: tocfl, extra: extra, pos: pos, syn: syn, ant: ant,
                                    eq: eq, audio: audio, acc: acc, otherWords: others, jp: jp))
             }
@@ -2211,7 +2253,7 @@ extension ZhDict {
             guard changed else { continue }
             let e = out[i]
             out[i] = ZhEntry(k: e.k, h: e.h, tw: tw, lu: e.lu ?? e.tw, sc: e.sc, scKind: e.scKind,
-                             spec: e.spec, alt: e.alt, senses: e.senses, en: e.en, hsk: e.hsk,
+                             spec: e.spec, alt: e.alt, sensesMem: e.senses, en: e.en, hsk: e.hsk,
                              tocfl: e.tocfl, extra: e.extra, pos: e.pos, syn: e.syn, ant: e.ant,
                              eq: e.eq, audio: e.audio, acc: e.acc, otherWords: e.otherWords, hakGuess: e.hakGuess,
                              jp: e.jp)
@@ -2253,7 +2295,7 @@ extension ZhDict {
             }
             if changed {
                 out[i] = ZhEntry(k: out[i].k, h: out[i].h, tw: tw, lu: out[i].lu, sc: out[i].sc, scKind: out[i].scKind,
-                                 spec: out[i].spec, alt: out[i].alt, senses: out[i].senses, en: out[i].en, hsk: out[i].hsk,
+                                 spec: out[i].spec, alt: out[i].alt, sensesMem: out[i].senses, en: out[i].en, hsk: out[i].hsk,
                                  tocfl: out[i].tocfl, extra: out[i].extra, pos: out[i].pos, syn: out[i].syn, ant: out[i].ant,
                                  eq: out[i].eq, audio: out[i].audio, acc: out[i].acc, otherWords: out[i].otherWords, hakGuess: true,
                                  jp: out[i].jp)

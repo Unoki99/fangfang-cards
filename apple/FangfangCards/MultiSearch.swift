@@ -80,8 +80,9 @@ extension Dict {
         let re = try! NSRegularExpression(pattern: "(?:源自|借自|來自|譯自|出自)日語|日語原作|日語外來語")
         let src = try! NSRegularExpression(pattern: "日語(?:原作)?「([^」]+)」")
         var out: [(key: String, from: String, s: Double)] = []
+        let texts = Array(raw.defs.t)
         for (k, i) in raw.defs.m {
-            let t = raw.defs.t[i]
+            let t = i >= 0 && i < texts.count ? texts[i] : ""
             let ns = NSRange(t.startIndex..., in: t)
             guard re.firstMatch(in: t, range: ns) != nil else { continue }
             var from = ""

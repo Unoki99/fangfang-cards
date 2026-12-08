@@ -16,7 +16,7 @@ final class IntentDict {
         if let d = dict { return d }
         if let d = Store.shared.dict { dict = d; return d }
         guard let url = DataFiles.url("dict") else { throw CocoaError(.fileNoSuchFile) }
-        let d = Dict(try JSONDecoder().decode(DictRaw.self, from: Data(contentsOf: url)))
+        let d = try Dict.read(url)
         dict = d
         return d
     }

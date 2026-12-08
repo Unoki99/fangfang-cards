@@ -505,6 +505,8 @@ final class Store: ObservableObject {
         var order = d.entries.indices.filter { d.entries[$0].level(list) > 0 }
         order.sort { (d.entries[$0].level(list), $0) < (d.entries[$1].level(list), $1) }
         if order.isEmpty { order = Array(0..<min(d.cardCount, size)) }
+        // (華語 from its SQLite copy: the cards' meanings read in one pass)
+        if let sql = d.entries.first?.sql { sql.prefetch(order.compactMap { d.entries[$0].sql != nil ? d.entries[$0].row : nil }) }
         deck.cards.reserveCapacity(order.count)
         var counts: [Int: Int] = [:]
         for (n, i) in order.enumerated() {
@@ -1295,8 +1297,7 @@ final class Store: ObservableObject {
             let result: Result<Dict, Error> = await Task.detached(priority: .userInitiated) { () -> Result<Dict, Error> in
                 do {
                     guard let url = DataFiles.url("dict") else { throw CocoaError(.fileNoSuchFile) }
-                    let data = try Data(contentsOf: url)
-                    return .success(Dict(try JSONDecoder().decode(DictRaw.self, from: data)))
+                    return .success(try Dict.read(url))
                 } catch { return .failure(error) }
             }.value
             switch result {
