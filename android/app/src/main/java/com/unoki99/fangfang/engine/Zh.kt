@@ -558,11 +558,24 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                 else -> j.skip()
             }
         }
-        radicals = rads; radicalInside = rx; radicalSetsCache = null
+        radicals = rads; radicalInside = rx; radicalSetsCache = null; componentsCache = null
         for (r in rads) for ((ch, rest) in r.chars) if (!strokesOf.containsKey(ch)) strokesOf[ch] = r.strokes + rest
     }
 
     /** the characters that have all these radicals inside them (fewest strokes first) */
+    /** 字的組成: a character's parts as 部首組合 finds them (the radicals inside it), fewest strokes first; made the
+     *  first time it's needed */
+    private var componentsCache: Map<String, List<String>>? = null
+    @Synchronized fun components(ch: String): List<String> {
+        val m = componentsCache ?: run {
+            val st = HashMap<String, Int>(); for (r in radicals) st[r.radical] = r.strokes
+            val out = HashMap<String, MutableList<String>>()
+            for ((r, cs) in radicalInside) for (c in cs) out.getOrPut(c) { ArrayList() }.add(r)
+            out.mapValues { (_, rs) -> rs.sortedWith(compareBy({ st[it] ?: strokesOf[it] ?: 99 }, { it })) }
+        }.also { componentsCache = it }
+        return (m[ch] ?: emptyList()).filter { it != ch }
+    }
+
     fun charsWith(rs: List<String>): List<String> {
         val first = rs.minByOrNull { radicalInside[it]?.size ?: 0 } ?: return emptyList()
         val base = radicalInside[first] ?: return emptyList()
@@ -688,7 +701,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         chars = cs
         for ((i, c) in cs.withIndex()) charIndex[c.h] = i
         radicals = rads
-        radicalInside = rx
+        radicalInside = rx; componentsCache = null
         for (r in rads) for ((ch, rest) in r.chars) if (!strokesOf.containsKey(ch)) strokesOf[ch] = r.strokes + rest
         // 客語: a word the accent chosen doesn't have (惜圓): each character read the way this accent reads it
         if (isHak) fillAccent(out)

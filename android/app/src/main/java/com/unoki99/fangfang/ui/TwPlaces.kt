@@ -51,13 +51,13 @@ fun SwipePages(titles: List<String>, keptId: String, content: @Composable (Int) 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             for ((i, t) in titles.withIndex()) {
                 val on = page == i
-                Txt(t, ff(FF.Caption, FontWeight.Bold), if (on) T.twInk else T.muted,
-                    Modifier.clip(CircleShape).background(if (on) T.twFill else T.fn.copy(alpha = 0.6f)).clickable { page = i }.hand()
+                Txt(t, ff(FF.Caption, FontWeight.Bold), if (on) T.btnInk else T.muted,
+                    Modifier.clip(CircleShape).background(if (on) T.btn else T.fn.copy(alpha = 0.6f)).clickable { page = i }.hand()
                         .padding(horizontal = 10.dp, vertical = 4.dp))
             }
             Spacer(Modifier.weight(1f))
             // (where you are: a dot for each page)
-            for (i in titles.indices) Box(Modifier.size(6.dp).background(if (page == i) T.twInk else T.muted.copy(alpha = 0.4f), CircleShape))
+            for (i in titles.indices) Box(Modifier.size(6.dp).background(if (page == i) T.btnInk else T.muted.copy(alpha = 0.4f), CircleShape))
         }
         // (one Box per page, in order: made in the content itself, not as a list of composable lambdas, which the
         // computer version couldn't load: "Illegal method name <anonymous>")

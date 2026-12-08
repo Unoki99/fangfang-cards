@@ -662,6 +662,23 @@ final class ZhDict: @unchecked Sendable {
     /// (made ahead of the first English search, when the dictionary page opens)
     func warmEnglish() { _ = englishTexts }
 
+    /// 字的組成: a character's parts as 部首組合 finds them (the radicals inside it), fewest strokes first; made the
+    /// first time it's needed
+    private var componentsCache: [String: [String]]?
+    private let componentsLock = NSLock()
+    func components(_ ch: String) -> [String] {
+        componentsLock.lock(); defer { componentsLock.unlock() }
+        if componentsCache == nil {
+            var st: [String: Int] = [:]
+            for r in radicals { st[r.radical] = r.strokes }
+            var m: [String: [String]] = [:]
+            for (r, cs) in radicalInside { for c in cs { m[c, default: []].append(r) } }
+            for (c, rs) in m { m[c] = rs.sorted { (st[$0] ?? strokesOf[$0] ?? 99, $0) < (st[$1] ?? strokesOf[$1] ?? 99, $1) } }
+            componentsCache = m
+        }
+        return (componentsCache?[ch] ?? []).filter { $0 != ch }
+    }
+
     /// the same as sets (made the first time they're needed)
     lazy var radicalSets: [String: Set<String>] = radicalInside.mapValues { Set($0) }
 

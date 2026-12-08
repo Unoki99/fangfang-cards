@@ -43,6 +43,13 @@ final class InputCodes: @unchecked Sendable {
         }
     }
 
+    /// 字的組成: a character's 倉頡 code as its 字根 and letters ([("口", "R"), ("卜", "Y"), ("人", "O")])
+    func cangjie(_ ch: String) -> [(radical: String, letter: String)]? {
+        load()
+        guard let c = tables[0][ch], let first = c.split(separator: " ").first, !first.isEmpty else { return nil }
+        return first.map { (Self.radicals[$0] ?? "", String($0).uppercased()) }
+    }
+
     /// the systems to show (設定), when it's on at all
     static var shown: [Int] {
         guard UserDefaults.standard.bool(forKey: onKey) else { return [] }

@@ -2054,5 +2054,10 @@
  "其他藍色的地方": "Other blue places",
  "連結、選到的東西": "Links, selected things",
  "整組": "Whole set",
- "中間那一排是原本的顏色，往上越淺，往下越深。整組：選的顏色當邊框，底色和字照它配。": "The middle row is the standard colour; lighter going up, darker going down. Whole set: the colour you pick is the edge, and the fill and text are matched to it."
+ "中間那一排是原本的顏色，往上越淺，往下越深。整組：選的顏色當邊框，底色和字照它配。": "The middle row is the standard colour; lighter going up, darker going down. Whole set: the colour you pick is the edge, and the fill and text are matched to it.",
+ "字的組成": "Components",
+ "組成": "Parts",
+ "組成：用「部首組合」查字時，這個字裡面找得到的部件；點一個看有它的其他字。倉頡：第一個碼，字根和字母。": "Parts: the components the radical combination search finds inside this character; tap one to see other characters with it. Cangjie: the first code, as its radicals and letters.",
+ "有「{0}」的字（{1}）": "Characters with 「{0}」 ({1})",
+ "這個字沒有組成的資料。": "There's no component data for this character."
 }

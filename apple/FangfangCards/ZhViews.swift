@@ -592,6 +592,51 @@ struct ZhEntryBody: View {
                     }
                 }
             }
+            // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
+            // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
+            if ZhComponentsPage.shows(dict, entry) {
+                SwipePages([trs("解釋"), trs("字的組成")]) {
+                    meaningsPage.frame(maxWidth: .infinity, alignment: .leading)
+                } second: {
+                    ZhComponentsPage(dict: dict, word: entry.h)
+                }
+            } else {
+                meaningsPage
+            }
+            // 日語: the kanji of the word, and its 活用
+            if dict.isJa { JaWordExtras(dict: dict, entry: entry) }
+            // 瑞典語: the word's parts (tap one), its Chinese meanings, its forms
+            if dict.isSv { SvWordExtras(dict: dict, entry: entry) }
+            FoundSentences(key: entry.k)
+            // a single character: 說文解字 (when installed)
+            if entry.h.count == 1 && !dict.isJa && !dict.isSv { ShuowenBlock(ch: entry.h) }
+            if entry.extra {
+                Text(tr("這個詞表裡的詞《兩岸常用詞典》裡沒有：讀音用 CC-CEDICT 的（有臺灣讀音的話用臺灣的），沒有的話照組成它的詞推算；意思用 CC-CEDICT 的英文解釋。"))
+                    .ffFont(.caption).foregroundStyle(T.muted)
+            }
+            // 《重編國語辭典修訂本》 (a character's)
+            moeChar
+            // (where each part of the entry comes from: the very bottom)
+            Text(dict.isEn
+                 ? tr("資料：ECDICT（MIT：英文解釋、中文解釋、詞頻、Collins 星級、考試詞表）；美式讀音：CMUdict（BSD）；瑞典文和例句：Folkets lexikon（KTH，CC BY-SA 2.5）；正體字：CC-CEDICT（CC BY-SA）。")
+                 : dict.isSv
+                 ? tr("資料：Folkets lexikon（KTH，CC BY-SA 2.5）；中文意思：維基詞典（CC BY-SA）；常用詞：FrequencyWords（CC BY-SA 4.0）。詞的組成依規則推算，可能有誤。")
+                 : dict.isJa
+                 ? tr("資料：JMdict（EDRDG，CC BY-SA 4.0）。活用表依規則產生。")
+                 : dict.isHak
+                 ? tr("資料：教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT（華語寫法相同的詞）。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
+                 : dict.isYue
+                 ? tr("資料：CC-Canto、CC-CEDICT（CC BY-SA）、維基詞典（CC BY-SA）、rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
+                 : tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。"))
+                .ffFont(.caption2).foregroundStyle(T.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
+    }
+
+    /// 解釋: the other readings, each meaning with its sentences, 近義 / 反義
+    private var meaningsPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
             // the same 漢字 read another way
             let others = dict.others(entry)
             if !others.isEmpty {
@@ -627,35 +672,7 @@ struct ZhEntryBody: View {
                     links("反", ant, T.rust, T.rustEdge, T.rustInk)
                 }
             }
-            // 日語: the kanji of the word, and its 活用
-            if dict.isJa { JaWordExtras(dict: dict, entry: entry) }
-            // 瑞典語: the word's parts (tap one), its Chinese meanings, its forms
-            if dict.isSv { SvWordExtras(dict: dict, entry: entry) }
-            FoundSentences(key: entry.k)
-            // a single character: 說文解字 (when installed)
-            if entry.h.count == 1 && !dict.isJa && !dict.isSv { ShuowenBlock(ch: entry.h) }
-            if entry.extra {
-                Text(tr("這個詞表裡的詞《兩岸常用詞典》裡沒有：讀音用 CC-CEDICT 的（有臺灣讀音的話用臺灣的），沒有的話照組成它的詞推算；意思用 CC-CEDICT 的英文解釋。"))
-                    .ffFont(.caption).foregroundStyle(T.muted)
-            }
-            // 《重編國語辭典修訂本》 (a character's)
-            moeChar
-            // (where each part of the entry comes from: the very bottom)
-            Text(dict.isEn
-                 ? tr("資料：ECDICT（MIT：英文解釋、中文解釋、詞頻、Collins 星級、考試詞表）；美式讀音：CMUdict（BSD）；瑞典文和例句：Folkets lexikon（KTH，CC BY-SA 2.5）；正體字：CC-CEDICT（CC BY-SA）。")
-                 : dict.isSv
-                 ? tr("資料：Folkets lexikon（KTH，CC BY-SA 2.5）；中文意思：維基詞典（CC BY-SA）；常用詞：FrequencyWords（CC BY-SA 4.0）。詞的組成依規則推算，可能有誤。")
-                 : dict.isJa
-                 ? tr("資料：JMdict（EDRDG，CC BY-SA 4.0）。活用表依規則產生。")
-                 : dict.isHak
-                 ? tr("資料：教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT（華語寫法相同的詞）。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
-                 : dict.isYue
-                 ? tr("資料：CC-Canto、CC-CEDICT（CC BY-SA）、維基詞典（CC BY-SA）、rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
-                 : tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。"))
-                .ffFont(.caption2).foregroundStyle(T.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
     }
 
     /// a single character: its meanings in 教育部《重編國語辭典修訂本》 too (the reading this entry has)

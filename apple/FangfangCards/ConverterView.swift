@@ -4184,15 +4184,15 @@ struct SwipePages<A: View, B: View>: View {
             HStack(spacing: 6) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { i, t in
                     Button { withAnimation(.snappy) { pos = i } } label: {
-                        Text(t).ffFont(.caption, .bold).foregroundStyle(page == i ? T.twInk : T.muted)
+                        Text(t).ffFont(.caption, .bold).foregroundStyle(page == i ? T.btnInk : T.muted)
                             .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Capsule().fill(page == i ? T.twFill : T.fn.opacity(0.6)))
+                            .background(Capsule().fill(page == i ? T.btn : T.fn.opacity(0.6)))
                     }
                     .buttonStyle(.fangPlain)
                 }
                 Spacer()
                 ForEach(titles.indices, id: \.self) { i in
-                    Circle().fill(page == i ? T.twInk : T.muted.opacity(0.4)).frame(width: 6, height: 6)
+                    Circle().fill(page == i ? T.btnInk : T.muted.opacity(0.4)).frame(width: 6, height: 6)
                 }
             }
             ScrollView(.horizontal, showsIndicators: false) {

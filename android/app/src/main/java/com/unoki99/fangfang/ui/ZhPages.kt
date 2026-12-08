@@ -450,39 +450,12 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
                 if (a != null && a != e.h) { Chip(tr("簡"), T.fn, T.fnEdge, T.muted); Txt(a, ff(FF.Subheadline), T.glyph.copy(alpha = 0.85f)) }
             }
         }
-        // the same 漢字 read another way
-        val others = remember(e.k) { z.others(e) }
-        if (others.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip(tr("又讀"), T.fn, T.fnEdge, T.muted)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (o in others) Txt(z.reading(o.syl(place), rom).annotated(), lat(15f), T.readingInk,
-                    Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { nav.push(Route.ZhEntry(o.k)) }.padding(horizontal = 8.dp, vertical = 3.dp))
-            }
+        // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
+        // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
+        if (zhComponentsShown(z, e)) SwipePages(listOf(tr("解釋"), tr("字的組成")), "entry.page") { page ->
+            if (page == 0) ZhMeaningsPage(z, e) else ZhComponentsPage(z, e.h)
         }
-        for (s in e.senses) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
-                if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Txt("${s.n}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
-                    Txt(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f))
-                    CopyIconButton {
-                        SenseCopy.zhText(z, e.k, s.n - 1, Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.zhCopyTpl.value, Prefs.zhCopyEx.value, Prefs.zhCopySep.value)
-                    }
-                    SenseSaveButton(SavedSense(e.k, s.n - 1))
-                }
-                for (x in s.ex) Box(Modifier.padding(start = 18.dp)) { ZhExampleBlock(z, x) }
-            }
-        }
-        // 近義詞 / 反義詞 (《重編國語辭典修訂本》), the ones this dictionary has
-        // (each reading its own 近／反: a word written the same with two readings no longer shows the same ones twice)
-        val lk = remember(e.k) { z.links(e) }
-        val syn = remember(e.k) { lk.first.mapNotNull { z.usualEntry(it) } }
-        val ant = remember(e.k) { lk.second.mapNotNull { z.usualEntry(it) } }
-        if (syn.isNotEmpty() || ant.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ZhLinks(z, tr("近"), syn, T.blue, T.blueEdge, T.blueInk)
-            ZhLinks(z, tr("反"), ant, T.rust, T.rustEdge, T.rustInk)
-        }
+        else ZhMeaningsPage(z, e)
         // 日語: the kanji of the word, and its 活用
         if (z.isJa) JaWordExtras(z, e)
         FoundSentences(e.k)
@@ -1053,4 +1026,47 @@ private fun multiMeaning(r: ZhEntry): String {
     if (Prefs.zhEnglish.value && r.enList.isNotEmpty()) return r.enList.take(3).joinToString("; ")
     val zh = r.senses.take(2).mapNotNull { s -> shortMeaning(s.text).takeIf { it.isNotEmpty() } }
     return if (zh.isEmpty()) r.enList.take(3).joinToString("; ") else zh.joinToString("；")
+}
+
+/** 解釋: the other readings, each meaning with its sentences, 近義 / 反義 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry) {
+    val nav = LocalNav.current
+    val place = Prefs.zhPlace.value; val rom = Prefs.zhRom.value
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // the same 漢字 read another way
+        val others = remember(e.k) { z.others(e) }
+        if (others.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(tr("又讀"), T.fn, T.fnEdge, T.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (o in others) Txt(z.reading(o.syl(place), rom).annotated(), lat(15f), T.readingInk,
+                    Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { nav.push(Route.ZhEntry(o.k)) }.padding(horizontal = 8.dp, vertical = 3.dp))
+            }
+        }
+        for (s in e.senses) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
+                if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Txt("${s.n}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
+                    Txt(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f))
+                    CopyIconButton {
+                        SenseCopy.zhText(z, e.k, s.n - 1, Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.zhCopyTpl.value, Prefs.zhCopyEx.value, Prefs.zhCopySep.value)
+                    }
+                    SenseSaveButton(SavedSense(e.k, s.n - 1))
+                }
+                for (x in s.ex) Box(Modifier.padding(start = 18.dp)) { ZhExampleBlock(z, x) }
+            }
+        }
+        // 近義詞 / 反義詞 (《重編國語辭典修訂本》), the ones this dictionary has
+        // (each reading its own 近／反: a word written the same with two readings no longer shows the same ones twice)
+        val lk = remember(e.k) { z.links(e) }
+        val syn = remember(e.k) { lk.first.mapNotNull { z.usualEntry(it) } }
+        val ant = remember(e.k) { lk.second.mapNotNull { z.usualEntry(it) } }
+        if (syn.isNotEmpty() || ant.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ZhLinks(z, tr("近"), syn, T.blue, T.blueEdge, T.blueInk)
+            ZhLinks(z, tr("反"), ant, T.rust, T.rustEdge, T.rustInk)
+        }
+    }
 }

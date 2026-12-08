@@ -34,6 +34,14 @@ class InputCodes(text: String?) {
         }
     }
 
+    /** 字的組成: a character's 倉頡 code as its 字根 and letters (("口", "R"), ("卜", "Y"), ("人", "O")) */
+    fun cangjie(ch: String): List<Pair<String, String>>? {
+        val c = tables[0][ch] ?: return null
+        val first = c.split(' ').first()
+        if (first.isEmpty()) return null
+        return first.map { (radicals[it] ?: "") to it.uppercaseChar().toString() }
+    }
+
     companion object {
         val names = listOf("倉頡", "五筆", "無蝦米")
         val short = listOf("倉", "五", "蝦")
