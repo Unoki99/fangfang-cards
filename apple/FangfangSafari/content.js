@@ -2957,6 +2957,9 @@
 #ff-subs .gl { font-size: var(--ff-gl, .5em); line-height: 1.25; color: #b6bad0; max-width: 9em; overflow: hidden; text-overflow: ellipsis;
   position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
 #ff-subs .gl.zh { color: #d9ddf2; }
+/* (a word hopping or swelling as it's said: its meaning under it lights up purple with it, fading in and out) */
+#ff-subs .gl { transition: color .35s ease, text-shadow .35s ease; }
+#ff-subs.swell .w:has(.sw2) .gl { color: #c9a2ff; text-shadow: 0 0 6px rgba(178, 120, 255, 0.55); }
 #ff-subs.flow .view { top: 0; bottom: 38px; }
 /* (the row at the bottom: its buttons under the lines, at the very bottom of the screen) */
 #ff-subs.flow .top { top: auto; bottom: 0; border-bottom: none; border-top: 1px solid rgba(255,255,255,0.07); }
