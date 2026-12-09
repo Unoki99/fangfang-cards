@@ -610,6 +610,8 @@ struct ZhPiece {
 }
 
 final class ZhDict: @unchecked Sendable {
+    /// opened from its SQLite copy (ZhSQL.swift)
+    private(set) var fromSQL = false
     let entries: [ZhEntry]
     /// the 粵語 dictionary (yue.json, tools/build_cantonese.py), not the 華語 one
     let isYue: Bool
@@ -857,6 +859,7 @@ final class ZhDict: @unchecked Sendable {
     /// from: the file it's read from (its entries are kept in a quick copy, so the next start reads that instead)
     init(data: Data, accent: Int = Lang.hakAccent, from url: URL? = nil) throws {
         let (obj, out0) = try Self.readQuick(data, accent: accent, from: url)
+        fromSQL = out0.first?.sql != nil
         let sichuan = obj["lang"] == nil ? Self.sichuanFile : [:]
         var out = out0, scw: [String: [String]] = [:]
         if !sichuan.isEmpty {
@@ -2107,7 +2110,7 @@ extension ZhDict {
                 var head = Data(data[data.startIndex..<r.lowerBound])
                 head.append(contentsOf: Array("}".utf8))
                 let entries = made.entries
-                Task.detached(priority: .background) { ZhSQL.write(url, accent: accent, head: head, entries: entries) }
+                DictSQLJob.run("zh") { ZhSQL.write(url, accent: accent, head: head, entries: entries) }
             }
             return made
         }

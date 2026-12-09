@@ -2240,5 +2240,14 @@
  "已經改：「{0}」→「{1}」": "Changed: 「{0}」→「{1}」",
  "可能是：「{0}」→「{1}」": "Maybe: 「{0}」→「{1}」",
  "改回來": "Undo",
- "換": "Change"
+ "換": "Change",
+ "打開的速度": "Opening speed",
+ "第一次打開以後，App 在背景做一個 SQLite 副本，下次從副本打開，比較快。做副本的時候讓 App 開著一下。": "After the first open, the app makes a SQLite copy in the background and opens from it next time, which is faster. Keep the app open for a moment while it's being made.",
+ "這次打開：{0} 秒，從{1}": "Opened this time: {0} s, from the {1}",
+ "SQLite 副本": "SQLite copy",
+ "JSON 檔": "JSON file",
+ "卡片：{0} 秒": "Cards: {0} s",
+ "正在做 SQLite 副本…": "Making the SQLite copy…",
+ "SQLite 副本做好了（{0} 秒）。下次打開會用它。": "SQLite copy made ({0} s). It'll be used next time.",
+ "SQLite 副本做不成：{0}": "Couldn't make the SQLite copy: {0}"
 }

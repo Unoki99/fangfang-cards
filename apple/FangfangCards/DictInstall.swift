@@ -602,6 +602,7 @@ enum JSRunner {
 
 struct DictDataSettings: View {
     @ObservedObject private var installer = DictInstaller.shared
+    @ObservedObject private var openInfo = DictOpenInfo.shared
     @EnvironmentObject var store: Store
     @State private var confirmRemove: DictPack?
 
@@ -633,6 +634,17 @@ struct DictDataSettings: View {
                 }
                 .padding(.vertical, 4)
             }
+            // 打開的速度: how long 華語 and 台語 took to open this time, and their SQLite copies
+            if !openInfo.opened.isEmpty || !openInfo.making.isEmpty || !openInfo.failed.isEmpty {
+                Section {
+                    speedRow("zh", trs("華語"))
+                    speedRow("dict", trs("台語"))
+                } header: {
+                    Text(tr("打開的速度"))
+                } footer: {
+                    Text(tr("第一次打開以後，App 在背景做一個 SQLite 副本，下次從副本打開，比較快。做副本的時候讓 App 開著一下。"))
+                }
+            }
             Section {
                 ForEach(DictPack.all) { p in row(p) }
             } footer: {
@@ -649,6 +661,28 @@ struct DictDataSettings: View {
             }
         } message: {
             Text(tr("要用的時候可以再安裝。"))
+        }
+    }
+
+    @ViewBuilder private func speedRow(_ k: String, _ name: String) -> some View {
+        if openInfo.opened[k] != nil || openInfo.making.contains(k) || openInfo.failed[k] != nil {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                if let o = openInfo.opened[k] {
+                    Text(tr("這次打開：\(String(format: "%.1f", o.secs)) 秒，從\(o.sql ? trs("SQLite 副本") : trs("JSON 檔"))"))
+                        .ffFont(.caption).foregroundStyle(T.muted)
+                }
+                if k == "zh", let d = openInfo.opened["zhDeck"] {
+                    Text(tr("卡片：\(String(format: "%.1f", d.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
+                }
+                if openInfo.making.contains(k) {
+                    Text(tr("正在做 SQLite 副本…")).ffFont(.caption).foregroundStyle(T.oliveInk)
+                } else if let m = openInfo.made[k] {
+                    Text(tr("SQLite 副本做好了（\(String(format: "%.0f", m)) 秒）。下次打開會用它。")).ffFont(.caption).foregroundStyle(T.greenInk)
+                } else if let why = openInfo.failed[k] {
+                    Text(tr("SQLite 副本做不成：\(why)")).ffFont(.caption).foregroundStyle(T.rustInk)
+                }
+            }
         }
     }
 

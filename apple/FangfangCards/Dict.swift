@@ -113,6 +113,8 @@ struct Opt: Equatable {
 }
 
 final class Dict: @unchecked Sendable {
+    /// opened from its SQLite copy (ZhSQL.swift)
+    var fromSQL = false
     let raw: DictRaw
     let baseKeys: Set<String>
     let own: Set<String>

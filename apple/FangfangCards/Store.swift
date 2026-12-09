@@ -265,12 +265,17 @@ final class Store: ObservableObject {
                 let d: ZhDict
                 if let have = loadedDict { d = have } else {
                     guard let url = DataFiles.url(["zh", "zh", "yue", "hak", "ja", "sv", "en"][kind]) else { throw CocoaError(.fileNoSuchFile) }
+                    let t0 = Date()
                     d = try ZhDict(data: try Data(contentsOf: url, options: .mappedIfSafe), accent: accent, from: url)
+                    if kind == 1 { DictOpenInfo.record("zh", secs: Date().timeIntervalSince(t0), sql: d.fromSQL) }
                     // 粵語, 客語: the radicals (部首查字) from the 華語 data, if it's there
                     if d.lang != 1, d.lang != 4, d.lang != 5, d.lang != 6, let zu = DataFiles.url("zh"),
                        let zd = try? Data(contentsOf: zu, options: .mappedIfSafe) { d.borrowRadicals(from: zd) }
                 }
-                return .success((d, Store.makeZhDeck(d, list: list, keys: keys, size: size)))
+                let t1 = Date()
+                let deck = Store.makeZhDeck(d, list: list, keys: keys, size: size)
+                if kind == 1 { DictOpenInfo.record("zhDeck", secs: Date().timeIntervalSince(t1), sql: d.fromSQL) }
+                return .success((d, deck))
             } catch { return .failure(error) }
         }
         zhLoad = t; zhLoadKind = kind
@@ -1297,7 +1302,10 @@ final class Store: ObservableObject {
             let result: Result<Dict, Error> = await Task.detached(priority: .userInitiated) { () -> Result<Dict, Error> in
                 do {
                     guard let url = DataFiles.url("dict") else { throw CocoaError(.fileNoSuchFile) }
-                    return .success(try Dict.read(url))
+                    let t0 = Date()
+                    let d = try Dict.read(url)
+                    DictOpenInfo.record("dict", secs: Date().timeIntervalSince(t0), sql: d.fromSQL)
+                    return .success(d)
                 } catch { return .failure(error) }
             }.value
             switch result {

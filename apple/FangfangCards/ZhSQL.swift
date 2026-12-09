@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import UIKit
 
 // MARK: - The dictionaries' SQLite copies (華語 zh.json, 台語 dict.json)
 //
@@ -66,23 +67,30 @@ final class SQLiteFile: @unchecked Sendable {
         } ?? nil
     }
 
-    /// made in a file of its own first, then put in place: a copy half made is never read
-    static func make(_ url: URL, _ fill: (SQLiteFile) throws -> Void) {
+    /// made in a file of its own first, then put in place: a copy half made is never read. nil: made; otherwise why not
+    @discardableResult static func make(_ url: URL, _ fill: (SQLiteFile) throws -> Void) -> String? {
         let tmp = url.appendingPathExtension("tmp")
         try? FileManager.default.removeItem(at: tmp)
-        guard let f = SQLiteFile(tmp, write: true) else { return }
+        guard let f = SQLiteFile(tmp, write: true) else { return "SQLite: can't make \(tmp.lastPathComponent)" }
         do {
             f.exec("BEGIN")
             f.exec("CREATE TABLE meta(k TEXT PRIMARY KEY, v BLOB)")
             try fill(f)
-            guard f.exec("COMMIT") else { throw CocoaError(.fileWriteUnknown) }
+            guard f.exec("COMMIT") else { throw SQLError(f.message) }
             if let db = f.db { sqlite3_close(db); f.db = nil }
             try? FileManager.default.removeItem(at: url)
             try FileManager.default.moveItem(at: tmp, to: url)
+            return nil
         } catch {
+            let why = (error as? SQLError)?.why ?? error.localizedDescription
+            if let db = f.db { sqlite3_close(db); f.db = nil }
             try? FileManager.default.removeItem(at: tmp)
+            return why
         }
     }
+    struct SQLError: Error { let why: String; init(_ w: String) { why = w } }
+    /// SQLite's last error
+    var message: String { db.map { String(cString: sqlite3_errmsg($0)) } ?? "" }
 
     func putMeta(_ k: String, _ v: Data) {
         with("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)") { st in
@@ -176,11 +184,13 @@ final class ZhSQL: @unchecked Sendable {
         guard !want.isEmpty else { return }
         cache.countLimit = max(cache.countLimit, want.count + 4000)
         file.lock.lock(); defer { file.lock.unlock() }
-        file.with("SELECT row, senses FROM e") { st in
-            while sqlite3_step(st) == SQLITE_ROW {
-                let row = sqlite3_column_int(st, 0)
-                guard want.contains(row) else { continue }
-                var r = BinIn(SQLiteFile.blob(st, 1))
+        // (one statement asked again for each word, in the file's order: only their pages are read)
+        file.with("SELECT senses FROM e WHERE row = ?") { st in
+            for row in want.sorted() {
+                sqlite3_reset(st)
+                sqlite3_bind_int(st, 1, row)
+                guard sqlite3_step(st) == SQLITE_ROW else { continue }
+                var r = BinIn(SQLiteFile.blob(st, 0))
                 if let s = try? Self.senses(&r) { cache.setObject(Box(s), forKey: NSNumber(value: row)) }
             }
         }
@@ -199,7 +209,7 @@ final class ZhSQL: @unchecked Sendable {
     }
 
     /// made from the words just read from the JSON (in the background, after the dictionary is open)
-    static func write(_ src: URL, accent: Int, head: Data, entries: [ZhEntry]) {
+    @discardableResult static func write(_ src: URL, accent: Int, head: Data, entries: [ZhEntry]) -> String? {
         SQLiteFile.make(url(src, accent)) { f in
             f.exec("CREATE TABLE e(row INTEGER PRIMARY KEY, light BLOB, senses BLOB, stext TEXT)")
             f.putMeta("head", head)
@@ -213,7 +223,7 @@ final class ZhSQL: @unchecked Sendable {
                     SQLiteFile.bind(st, 2, l.d)
                     SQLiteFile.bind(st, 3, s.d)
                     SQLiteFile.bind(st, 4, ss.map(\.text).joined(separator: "\n"))
-                    guard sqlite3_step(st) == SQLITE_DONE else { throw CocoaError(.fileWriteUnknown) }
+                    guard sqlite3_step(st) == SQLITE_DONE else { throw SQLiteFile.SQLError(f.message) }
                 }
             }
             f.putMeta("stamp", Data(stamp(src, accent).utf8))
@@ -469,10 +479,11 @@ final class TwSQL: @unchecked Sendable {
     }
 
     /// made from dict.json just read (in the background, after the dictionary is open)
-    static func write(_ src: URL, raw: DictRaw) {
+    @discardableResult static func write(_ src: URL, raw: DictRaw) -> String? {
         // the light part: dict.json with its big maps (and the meanings' texts) left empty
-        guard let light = try? JSONEncoder().encode(raw) else { return }
-        SQLiteFile.make(url(src)) { f in
+        let light: Data
+        do { light = try JSONEncoder().encode(raw) } catch { return "JSON: \(error.localizedDescription)" }
+        return SQLiteFile.make(url(src)) { f in
             f.exec("CREATE TABLE kv(m TEXT, k TEXT, v BLOB, PRIMARY KEY(m, k)) WITHOUT ROWID")
             f.exec("CREATE TABLE defs(i INTEGER PRIMARY KEY, t TEXT)")
             f.putMeta("light", light)
@@ -482,7 +493,7 @@ final class TwSQL: @unchecked Sendable {
                         var w = BinOut(); v.write(&w)
                         sqlite3_reset(st)
                         SQLiteFile.bind(st, 1, name); SQLiteFile.bind(st, 2, k); SQLiteFile.bind(st, 3, w.d)
-                        guard sqlite3_step(st) == SQLITE_DONE else { throw CocoaError(.fileWriteUnknown) }
+                        guard sqlite3_step(st) == SQLITE_DONE else { throw SQLiteFile.SQLError(f.message) }
                     }
                 }
                 try put("ex", raw.ex.mem); try put("dia", raw.dia.mem); try put("dia2", raw.dia2?.mem)
@@ -493,7 +504,7 @@ final class TwSQL: @unchecked Sendable {
                 for (i, t) in (raw.defs.t.mem ?? []).enumerated() {
                     sqlite3_reset(st)
                     sqlite3_bind_int(st, 1, Int32(i)); SQLiteFile.bind(st, 2, t)
-                    guard sqlite3_step(st) == SQLITE_DONE else { throw CocoaError(.fileWriteUnknown) }
+                    guard sqlite3_step(st) == SQLITE_DONE else { throw SQLiteFile.SQLError(f.message) }
                 }
             }
             f.putMeta("stamp", Data(stamp(src).utf8))
@@ -505,10 +516,54 @@ extension Dict {
     /// 台語's dictionary: from its SQLite copy when it's there; otherwise from dict.json, and the copy made (in the
     /// background) for next time
     static func read(_ url: URL) throws -> Dict {
-        if let sql = TwSQL.open(url), let raw = try? sql.read() { return Dict(raw) }
+        if let sql = TwSQL.open(url), let raw = try? sql.read() { let d = Dict(raw); d.fromSQL = true; return d }
         let data = try Data(contentsOf: url)
         let raw = try JSONDecoder().decode(DictRaw.self, from: data)
-        Task.detached(priority: .background) { TwSQL.write(url, raw: raw) }
-        return Dict(raw)
+        DictSQLJob.run("dict") { TwSQL.write(url, raw: raw) }
+        let d = Dict(raw)
+        return d
+    }
+}
+
+// MARK: making a copy, and how the opening went
+
+/// making a SQLite copy: not at the lowest priority (it took long enough to be cut off when the app was closed), and
+/// with time asked of iOS to finish it when the app goes to the background
+enum DictSQLJob {
+    private final class Ask: @unchecked Sendable { var id = UIBackgroundTaskIdentifier.invalid }
+    static func run(_ name: String, _ work: @escaping @Sendable () -> String?) {
+        Task { @MainActor in
+            let ask = Ask()
+            ask.id = UIApplication.shared.beginBackgroundTask(withName: "sqlite-\(name)") {
+                UIApplication.shared.endBackgroundTask(ask.id); ask.id = .invalid
+            }
+            DictOpenInfo.shared.making.insert(name)
+            DictOpenInfo.shared.failed[name] = nil
+            let started = Date()
+            Task.detached(priority: .utility) {
+                let why = work()
+                let secs = Date().timeIntervalSince(started)
+                await MainActor.run {
+                    DictOpenInfo.shared.making.remove(name)
+                    if let why { DictOpenInfo.shared.failed[name] = why } else { DictOpenInfo.shared.made[name] = secs }
+                    if ask.id != .invalid { UIApplication.shared.endBackgroundTask(ask.id); ask.id = .invalid }
+                }
+            }
+        }
+    }
+}
+
+/// how long the dictionaries took to open, and from what (詞典資料 shows it)
+@MainActor
+final class DictOpenInfo: ObservableObject {
+    static let shared = DictOpenInfo()
+    /// "zh", "dict": seconds, and whether from the SQLite copy
+    @Published var opened: [String: (secs: Double, sql: Bool)] = [:]
+    @Published var making: Set<String> = []
+    @Published var made: [String: Double] = [:]
+    @Published var failed: [String: String] = [:]
+
+    nonisolated static func record(_ name: String, secs: Double, sql: Bool) {
+        Task { @MainActor in shared.opened[name] = (secs, sql) }
     }
 }
