@@ -14,9 +14,6 @@
 #   bash build-data.sh sc              (only the 華語 words' 四川話 readings from Wiktionary, FangfangCards/zh_sc.json)
 #   bash build-data.sh sv              (only the 瑞典語 data, FangfangCards/sv.json: Folkets lexikon, for the Safari pop-up)
 #   bash build-data.sh en              (only the 英語 data, FangfangCards/en.json: ECDICT, for the Safari pop-up)
-#   bash build-data.sh grammar         (only the 華語 語法檢查 data, FangfangCards/zh_grammar.sqlite: jieba's words, CC-CEDICT,
-#                                       Tatoeba and Chinese Wikipedia, about 3 GB downloaded once and 20–40 minutes)
-#   bash build-data.sh grammar small   (the same without Wikipedia: a few minutes, the checker knows much less)
 #   bash build-data.sh safari          (only the words inside the Safari extension, FangfangSafari/d-*.json)
 #   Downloaded files are kept (~/Library/Caches/FangfangCards/sources) and used again next time; FANGFANG_REFRESH=1 downloads them again.
 set -e
@@ -204,31 +201,6 @@ build_en() {
     "$(opt "$D/sv_50k.txt")" "$(opt "$TMP/cedict_ts.u8")" "$HERE/FangfangCards/en.json"
 }
 if [ "$ODS" = "en" ]; then build_en; echo "✓ 完成：FangfangCards/en.json"; exit 0; fi
-# 華語 語法檢查: how often each word follows each other one, counted in Tatoeba's Mandarin sentences (CC BY 2.0 FR)
-# and Chinese Wikipedia (CC BY-SA 4.0), with jieba's words (MIT) and CC-CEDICT (CC BY-SA 4.0); the app's offline
-# grammar checker (轉換 → 語法) compares what you write with them
-build_grammar() {
-  D="$CACHE/grammar"; mkdir -p "$D"
-  echo "下載語法檢查的資料（詞表、CC-CEDICT、Tatoeba）…"
-  [ -s "$D/dict.txt.big" ] && [ -z "$FANGFANG_REFRESH" ] || grab "$D/dict.txt.big" "https://raw.githubusercontent.com/fxsjy/jieba/master/extra_dict/dict.txt.big" || { echo "✗ 下載不到 jieba 的詞表。"; return 1; }
-  [ -s "$D/cedict_ts.u8" ] && [ -z "$FANGFANG_REFRESH" ] || fetch "$D/cedict_ts.u8" common/cedict_ts.u8 "https://raw.githubusercontent.com/cschiller/zhongwen/main/data/cedict_ts.u8" || { echo "✗ 下載不到 CC-CEDICT。"; return 1; }
-  [ -s "$D/cmn_sentences.tsv.bz2" ] && [ -z "$FANGFANG_REFRESH" ] || grab "$D/cmn_sentences.tsv.bz2" "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences.tsv.bz2" || echo "  （下載不到 Tatoeba 的句子，先跳過）"
-  WIKI=""
-  if [ "$1" != "small" ]; then
-    W="$D/zhwiki-latest-pages-articles.xml.bz2"
-    if [ ! -s "$W" ] || [ -n "$FANGFANG_REFRESH" ]; then
-      echo "下載中文維基百科（大概 3 GB，只下載一次，留在 $D）…"
-      curl -fL --progress-bar -o "$W.part" "https://dumps.wikimedia.org/zhwiki/latest/zhwiki-latest-pages-articles.xml.bz2" && mv "$W.part" "$W" \
-        || { rm -f "$W.part"; echo "  （下載不到維基百科，只用 Tatoeba 的句子）"; }
-    fi
-    [ -s "$W" ] && WIKI="--wiki $W"
-  fi
-  echo "數句子裡的詞（要一段時間；維基百科大概 20–40 分鐘）…"
-  /usr/bin/env python3 "$HERE/tools/build_zh_grammar.py" "$HERE/FangfangCards/zh_grammar.sqlite" \
-    --jieba "$D/dict.txt.big" --cedict "$D/cedict_ts.u8" \
-    $([ -s "$D/cmn_sentences.tsv.bz2" ] && echo "--tatoeba $D/cmn_sentences.tsv.bz2") $WIKI
-}
-if [ "$ODS" = "grammar" ]; then build_grammar "$2"; echo "✓ 完成：FangfangCards/zh_grammar.sqlite"; exit 0; fi
 if [ -n "$ONLY_ZH" ]; then :; elif [ -z "$ODS" ]; then
   ODS="$TMP/kautian.ods"
   echo "下載教育部《臺灣台語常用詞辭典》資料（kautian.ods）…"

@@ -4,7 +4,6 @@
 #   bash ~/Downloads/fangfang-cards-main/install.sh ios      only iPhone/iPad
 #   bash ~/Downloads/fangfang-cards-main/install.sh mac      only Mac (the iPad app on the Mac; needs an Apple chip)
 #   bash ~/Downloads/fangfang-cards-main/install.sh ipa      an app file (FangfangCards.ipa on the Desktop) to install with Sideloadly
-#   … nogrammar (after any of the above): doesn't make the 華語 語法檢查's data (the checker then only has its rules).
 #   … nosafari (after any of the above, e.g. "install.sh ipa nosafari"): skips the Safari pop-up's words.
 #   The app downloads and makes each language's dictionary itself (設定 → 詞典資料); the only data put in it is
 #   Wiktionary's, which the app can't make on its own: 華語's 四川話 readings and 台語 words' English (zh_sc.json, tw_en.json).
@@ -15,11 +14,8 @@
 WHAT="${1:-all}"
 SAFARI=1
 for a in "$@"; do [ "$a" = "nosafari" ] && SAFARI=0; done
-# (nogrammar: the 華語 語法檢查's data isn't made: about 3 GB downloaded once and 20–40 minutes the first time)
-GRAMMAR=1
-for a in "$@"; do [ "$a" = "nogrammar" ] && GRAMMAR=0; done
 [ -n "$FANGFANG_NOSAFARI" ] && SAFARI=0
-[ "$WHAT" = "safari" ] || [ "$WHAT" = "nosafari" ] || [ "$WHAT" = "nogrammar" ] && WHAT=all
+[ "$WHAT" = "safari" ] || [ "$WHAT" = "nosafari" ] && WHAT=all
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DEST="$HOME/FangfangCards"
 DD="$HOME/Library/Developer/fangfangcards-build"
@@ -45,9 +41,9 @@ if [ "$HERE" != "$DEST" ]; then
   mkdir -p "$DEST"
   # keep word data that was already built there
   rsync -a --delete --exclude ".DS_Store" --exclude "xcuserdata" --exclude "project.xcworkspace" --exclude "/data" \
-        --exclude "FangfangCards/dict.json" --exclude "FangfangCards/cards.json" --exclude "FangfangCards/zh.json" --exclude "FangfangCards/inputcodes.json" --exclude "FangfangCards/yue.json" --exclude "FangfangCards/hak.json" --exclude "FangfangCards/tw_en.json" --exclude "FangfangCards/zh_sc.json" --exclude "FangfangCards/zh_grammar.sqlite" --exclude "FangfangSafari/d-*.json" "$HERE/" "$DEST/"
+        --exclude "FangfangCards/dict.json" --exclude "FangfangCards/cards.json" --exclude "FangfangCards/zh.json" --exclude "FangfangCards/inputcodes.json" --exclude "FangfangCards/yue.json" --exclude "FangfangCards/hak.json" --exclude "FangfangCards/tw_en.json" --exclude "FangfangCards/zh_sc.json" --exclude "FangfangSafari/d-*.json" "$HERE/" "$DEST/"
   mkdir -p "$DEST/data"
-  for f in dict.json cards.json zh.json inputcodes.json yue.json hak.json tw_en.json zh_sc.json zh_grammar.sqlite; do
+  for f in dict.json cards.json zh.json inputcodes.json yue.json hak.json tw_en.json zh_sc.json; do
     [ -f "$HERE/FangfangCards/$f" ] && cp "$HERE/FangfangCards/$f" "$DEST/data/$f"
   done
 fi
@@ -149,16 +145,6 @@ for f in zh_sc tw_en; do
     echo "（還沒有 $f.json（維基詞典的資料：四川話讀音、台語詞的英文）：執行 install.sh 時不要加 nosafari，就會在這台 Mac 上建立。）"
   fi
 done
-
-# 華語 語法檢查 (轉換 → 語法): the word pairs counted in Tatoeba and Chinese Wikipedia, made on this Mac once
-# (bash build-data.sh grammar; kept in ~/FangfangCards/data) and put in the app. Without it the checker only has its rules.
-GR="$DEST/data/zh_grammar.sqlite"
-[ -f "$DEST/FangfangCards/zh_grammar.sqlite" ] && mv -f "$DEST/FangfangCards/zh_grammar.sqlite" "$GR"
-if [ ! -f "$GR" ] && [ "$GRAMMAR" != "0" ]; then
-  bash "$DEST/build-data.sh" grammar && mv -f "$DEST/FangfangCards/zh_grammar.sqlite" "$GR" \
-    || echo "（沒辦法建立語法檢查的資料，先跳過：語法檢查只用規則）"
-fi
-[ -f "$GR" ] && cp "$GR" "$DEST/FangfangCards/zh_grammar.sqlite"
 
 # (FANGFANG_OFFLINE_SOURCES=a folder: the dictionaries' original files go inside the app, for a device that can't
 # download them; the app then makes each dictionary from them. Taken out again when this script ends.)

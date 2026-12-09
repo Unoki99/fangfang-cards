@@ -35,10 +35,14 @@ enum Gemini {
 
     enum Failure: Error, Equatable { case noKey, http(Int, String), empty }
 
-    /// one question; the answer is JSON (an object). think: let the model think it through (checking grammar);
-    /// otherwise it answers with as little thinking as it can (looking words up, translating: much faster: Gemini 3
-    /// thinks a while by itself when it isn't told)
-    static func ask(_ prompt: String, think: Bool = false) async throws -> [String: Any] {
+    /// the model quick questions go to (looking a word up, translating an example): Flash-Lite answers in about
+    /// half the time; when your key can't use it, the model chosen in 設定 is used instead
+    static let fastModel = "gemini-3.5-flash-lite"
+    nonisolated(unsafe) static var fastFailed = false
+
+    /// one question; the answer is JSON (an object). think: let the model think it through (checking grammar,
+    /// 造句); otherwise it answers with as little thinking as it can. fast: a quick question (Flash-Lite)
+    static func ask(_ prompt: String, think: Bool = false, fast: Bool = false) async throws -> [String: Any] {
         // (Apple 智慧: the same question on the device; its answer read the same way)
         if useApple {
             let text = try await AppleAI.ask(prompt)
@@ -46,17 +50,31 @@ enum Gemini {
             return j
         }
         guard !key.isEmpty else { throw Failure.noKey }
-        let name = model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? defaultModel
+        if fast && !think && !fastFailed && model != fastModel {
+            do {
+                return try await post(prompt, model: fastModel, think: false)
+            } catch Failure.http(let c, _) where c == 400 || c == 403 || c == 404 {
+                // (not a model this key can use: the chosen one from now on; a key that's wrong says so there too)
+                fastFailed = true
+            }
+        }
+        return try await post(prompt, model: model, think: think)
+    }
+
+    private static func post(_ prompt: String, model m: String, think: Bool) async throws -> [String: Any] {
+        let name = m.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? defaultModel
         guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/" + name + ":generateContent") else { throw Failure.empty }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
-        r.timeoutInterval = 40
+        r.timeoutInterval = think ? 60 : 30
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        var config: [String: Any] = ["responseMimeType": "application/json", "thinkingConfig": thinkingConfig(think, model: m)]
+        // (the newer models don't take a temperature any more)
+        if m == "gemini-2.5-flash" || m == "gemini-3.5-flash" { config["temperature"] = 0.2 }
         let body: [String: Any] = [
             "contents": [["role": "user", "parts": [["text": prompt]]]],
-            "generationConfig": ["responseMimeType": "application/json", "temperature": 0.2,
-                                 "thinkingConfig": thinkingConfig(think)],
+            "generationConfig": config,
         ]
         r.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (d, resp) = try await URLSession.shared.data(for: r)
@@ -69,16 +87,17 @@ enum Gemini {
         guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any],
               let c = (o["candidates"] as? [[String: Any]])?.first,
               let parts = (c["content"] as? [String: Any])?["parts"] as? [[String: Any]] else { throw Failure.empty }
-        var text = parts.compactMap { $0["text"] as? String }.joined()
+        // (a thought, if one comes back, isn't the answer)
+        var text = parts.filter { ($0["thought"] as? Bool) != true }.compactMap { $0["text"] as? String }.joined()
         // (sometimes inside a ```json block)
         text = text.replacingOccurrences(of: "```json", with: "").replacingOccurrences(of: "```", with: "")
-        guard let j = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { throw Failure.empty }
+        guard let j = jsonObject(text) else { throw Failure.empty }
         return j
     }
 
     /// how much the model thinks first: Gemini 2.5 by a budget (0: none; -1: as much as it needs), Gemini 3 by a level
-    static func thinkingConfig(_ think: Bool) -> [String: Any] {
-        model.hasPrefix("gemini-2.") ? ["thinkingBudget": think ? -1 : 0] : ["thinkingLevel": think ? "medium" : "minimal"]
+    static func thinkingConfig(_ think: Bool, model m: String) -> [String: Any] {
+        m.hasPrefix("gemini-2.") ? ["thinkingBudget": think ? -1 : 0] : ["thinkingLevel": think ? "medium" : "minimal"]
     }
 
     /// the JSON object in an answer (sometimes with words or a ``` block around it)
@@ -182,7 +201,7 @@ enum Gemini {
             "meaning": a short explanation in \(Simp.on ? "Simplified" : "Traditional") Chinese}. Otherwise "term": null.
             """
         }
-        let j = try await ask(p)
+        let j = try await ask(p, fast: true)
         var s = Suggestion()
         s.words = ((j["words"] as? [Any]) ?? []).compactMap { $0 as? String }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -295,8 +314,11 @@ struct GeminiSuggestSection: View {
     @State private var gotFor = ""
     @State private var failed: String?
     @State private var asking = false
+    /// (the rows looked up after the words came: drawn again)
+    @State private var looked = 0
 
     var body: some View {
+        let _ = looked
         if on && Gemini.ready(apple: source == 1, key: key) {
             Section {
                 if asking && gotFor != query {
@@ -369,13 +391,18 @@ struct GeminiSuggestSection: View {
         failed = nil
         asking = true
         // (only once typing has stopped for a moment: a new query cancels this)
-        try? await Task.sleep(nanoseconds: 900_000_000)
+        try? await Task.sleep(nanoseconds: 350_000_000)
         guard !Task.isCancelled else { return }
         do {
             let s = try await Gemini.suggest(q, lang: lang)
-            if let prefetch { await prefetch(s.words + s.phraseWords) }
             guard !Task.isCancelled else { return }
+            // (shown right away; each word's dictionary rows come in as they're looked up)
             got = s; gotFor = query
+            asking = false
+            if let prefetch {
+                await prefetch(s.words + s.phraseWords)
+                looked += 1
+            }
         } catch {
             if !Task.isCancelled { failed = Gemini.message(error) }
         }
@@ -536,7 +563,7 @@ extension Gemini {
         Keep the meaning and the tone; don't explain anything, add no reading or romanisation.
         Reply with JSON only: {"translation": "..."}
         """
-        let j = try await ask(p)
+        let j = try await ask(p, fast: true)
         let t = (j["translation"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { throw Failure.empty }
         return t

@@ -2076,5 +2076,7 @@
  "還沒有語法資料：現在只用規則檢查。在 Mac 上執行 install.sh（或 bash build-data.sh grammar）就會建立，放進 App。": "No grammar data yet: only the rules check for now. Running install.sh on the Mac (or bash build-data.sh grammar) makes it and puts it in the app.",
  "（拿掉）": "(remove)",
  "為什麼不對": "Why it's wrong",
- "為什麼這樣才對": "Why this is right"
+ "為什麼這樣才對": "Why this is right",
+ "華語語法檢查：AI 會仔細看你寫的句子，把錯的地方劃掉、補上對的，再說明為什麼。": "Mandarin grammar check: the AI reads what you wrote carefully, crosses out what's wrong, puts in what's right, and explains why.",
+ "檢查": "Check"
 }

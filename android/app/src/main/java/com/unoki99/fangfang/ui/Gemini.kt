@@ -52,33 +52,56 @@ object Gemini {
 
     class Failure(val code: Int, val msg: String) : Exception(msg)
 
-    /** one question; the answer is JSON (an object) */
+    /** the model quick questions go to (looking a word up, translating an example): Flash-Lite answers in about half
+     *  the time; when the key can't use it, the model chosen in 設定 is used instead */
+    const val fastModel = "gemini-3.5-flash-lite"
+    @Volatile private var fastFailed = false
+
     /** how much the model thinks first: Gemini 2.5 by a budget (0: none, -1: as much as it needs), Gemini 3 by a level.
      *  Looking words up and translating think as little as they can (Gemini 3 thinks a while when it isn't told). */
-    private fun thinking(think: Boolean): JSONObject =
-        if (model.startsWith("gemini-2.")) JSONObject().put("thinkingBudget", if (think) -1 else 0)
+    private fun thinking(think: Boolean, m: String): JSONObject =
+        if (m.startsWith("gemini-2.")) JSONObject().put("thinkingBudget", if (think) -1 else 0)
         else JSONObject().put("thinkingLevel", if (think) "medium" else "minimal")
 
-    suspend fun ask(prompt: String, think: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
+    /** one question; the answer is JSON (an object). think: let the model think it through (造句, grammar); fast: a quick
+     *  question (Flash-Lite) */
+    suspend fun ask(prompt: String, think: Boolean = false, fast: Boolean = false): JSONObject {
         if (key.isEmpty()) throw Failure(-1, "")
-        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 40000
+        if (fast && !think && !fastFailed && model != fastModel) {
+            try { return post(prompt, fastModel, false) } catch (e: Failure) {
+                // (not a model this key can use: the chosen one from now on; a wrong key says so there too)
+                if (e.code == 400 || e.code == 403 || e.code == 404) fastFailed = true else throw e
+            }
+        }
+        return post(prompt, model, think)
+    }
+
+    private suspend fun post(prompt: String, m: String, think: Boolean): JSONObject = withContext(Dispatchers.IO) {
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = if (think) 60000 else 30000
         c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", key)
+        val config = JSONObject().put("responseMimeType", "application/json").put("thinkingConfig", thinking(think, m))
+        // (the newer models don't take a temperature any more)
+        if (m == "gemini-2.5-flash" || m == "gemini-3.5-flash") config.put("temperature", 0.2)
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.2)
-                .put("thinkingConfig", thinking(think)))
+            .put("generationConfig", config)
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = c.responseCode
         if (code != 200) {
             val e = try { c.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-            val m = try { JSONObject(e ?: "").optJSONObject("error")?.optString("message") ?: "" } catch (_: Exception) { "" }
-            c.disconnect(); throw Failure(code, m)
+            val msg = try { JSONObject(e ?: "").optJSONObject("error")?.optString("message") ?: "" } catch (_: Exception) { "" }
+            c.disconnect(); throw Failure(code, msg)
         }
         val t = c.inputStream.bufferedReader().use { it.readText() }; c.disconnect()
         val parts = JSONObject(t).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: throw Failure(0, "")
-        val text = (0 until parts.length()).joinToString("") { parts.optJSONObject(it)?.optString("text") ?: "" }
+        // (a thought, if one comes back, isn't the answer)
+        val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it) }.filter { !it.optBoolean("thought") }
+            .joinToString("") { it.optString("text") }
             .replace("```json", "").replace("```", "").trim()
-        try { JSONObject(text) } catch (_: Exception) { throw Failure(0, "") }
+        try { JSONObject(text) } catch (_: Exception) {
+            val a = text.indexOf('{'); val b = text.lastIndexOf('}')
+            if (a in 0 until b) try { JSONObject(text.substring(a, b + 1)) } catch (_: Exception) { throw Failure(0, "") } else throw Failure(0, "")
+        }
     }
 
     fun message(e: Throwable): String = when {
@@ -140,7 +163,7 @@ If the search is a phrase or sentence (more than one word, e.g. "久別的朋友
         if (han && (lang == 1 || lang == 0)) p += """
 
 If "$q" itself is a real Chinese word, expression, name or slang term, also add "term": {"pinyin": its Mandarin reading in pinyin with tone numbers, one syllable per character separated by spaces (e.g. "chi1 fan4"), "meaning": a short explanation in ${script()} Chinese}. Otherwise "term": null."""
-        val j = ask(p)
+        val j = ask(p, fast = true)
         val ws = j.optJSONArray("words")
         val list = if (ws == null) emptyList() else (0 until ws.length()).map { ws.optString(it).trim() }
             .map { if (lang == 5 || lang == 6) latinHeadword(it) else it }.filter { it.isNotEmpty() && it != q }.distinct()
@@ -217,7 +240,7 @@ object Translate {
 Sentence: "$s"${if (hint.isEmpty()) "" else "\nIts Mandarin translation, for reference: \"$hint\""}
 Keep the meaning and the tone; don't explain anything, add no reading or romanisation.
 Reply with JSON only: {"translation": "..."}"""
-        return Gemini.ask(p).optString("translation").trim().ifEmpty { throw Gemini.Failure(0, "") }
+        return Gemini.ask(p, fast = true).optString("translation").trim().ifEmpty { throw Gemini.Failure(0, "") }
     }
 
     /** the 譯 button: show (asking the AI the first time), or hide again */
@@ -331,11 +354,13 @@ fun <K> GeminiSuggestions(query: String, lang: Int, search: (String) -> Unit, ad
         if (q.isEmpty() || gotFor == query) return@LaunchedEffect
         failed = null
         // (only once typing has stopped for a moment: a new query cancels this)
-        delay(900)
+        delay(350)
         try {
             val s = Gemini.suggest(q, lang)
-            foundMap = if (row == null) emptyMap() else withContext(Dispatchers.Default) { (s.words + s.phraseWords).associateWith { runCatching { found(it).take(3) }.getOrDefault(emptyList()) } }
+            // (shown right away; each word's entries come in as they're looked up)
+            foundMap = emptyMap()
             got = s; gotFor = query
+            if (row != null) foundMap = withContext(Dispatchers.Default) { (s.words + s.phraseWords).associateWith { runCatching { found(it).take(3) }.getOrDefault(emptyList()) } }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { failed = Gemini.message(e) }
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.6f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
