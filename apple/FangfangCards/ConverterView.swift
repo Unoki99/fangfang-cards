@@ -92,20 +92,24 @@ struct DictGate<Content: View>: View {
 /// 轉換: 漢字 ⇄ 皓羅 ⇄ 方音, all native and offline (only audio uses the network).
 struct ConverterView: View {
     @EnvironmentObject var store: Store
-    /// 0 轉換, 1 讀音 (a word in 台語, 華語 and 粵語 side by side), 2 歌詞 (the radio's song)
+    /// 0 轉換, 1 讀音 (a word in 台語, 華語 and 粵語 side by side), 2 歌詞 (the radio's song), 3 語法 (華語 grammar check)
     @AppStorage("convertTab") private var tab = 0
     var body: some View {
         VStack(spacing: 0) {
             // (歌詞 isn't here any more: it's in the 電台與音樂 window, its button at the bottom)
-            Picker("", selection: Binding(get: { tab == 1 ? 1 : 0 }, set: { tab = $0 })) {
+            Picker("", selection: Binding(get: { tab == 1 || tab == 3 ? tab : 0 }, set: { tab = $0 })) {
                 Text(tr("轉換")).tag(0)
                 Text(tr("讀音")).tag(1)
+                Text(tr("語法")).tag(3)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
                 if tab == 1 {
                     ReadingsPane()
+                } else if tab == 3 {
+                    // 華語 語法檢查 (offline; AI as a second step)
+                    GrammarPane()
                 } else if store.isSv {
                     ZhGate { z in SvConvertPane(dict: z) }
                 } else if store.isZh {

@@ -2059,5 +2059,20 @@
  "組成": "Parts",
  "組成：用「部首組合」查字時，這個字裡面找得到的部件；點一個看有它的其他字。倉頡：第一個碼，字根和字母。": "Parts: the components the radical combination search finds inside this character; tap one to see other characters with it. Cangjie: the first code, as its radicals and letters.",
  "有「{0}」的字（{1}）": "Characters with 「{0}」 ({1})",
- "這個字沒有組成的資料。": "There's no component data for this character."
+ "這個字沒有組成的資料。": "There's no component data for this character.",
+ "語法": "Grammar",
+ "AI 檢查中…": "AI checking…",
+ "AI 覺得沒有問題": "The AI found no problems",
+ "全部改": "Fix all",
+ "找到 {0} 個地方": "{0} found",
+ "沒有找到問題": "No problems found",
+ "用 AI 檢查": "Check with AI",
+ "用這個句子": "Use this sentence",
+ "華語語法檢查：在這台裝置上檢查，不用 AI。用大量句子算出來的資料和常見錯誤的規則，找出可能寫錯的地方。": "Mandarin grammar check: done on this device, no AI. Data counted from a large number of sentences, and rules for common mistakes, point out what may be wrong.",
+ "要先在 設定 → AI 查詞 打開「用 AI 幫忙」。": "Turn on “Use AI” in Settings → AI lookup first.",
+ "語法資料：{0} 句（{1}）": "Grammar data: {0} sentences ({1})",
+ "資料": "data",
+ "輸入或貼上華語句子（正體或簡體都可以）…": "Type or paste Mandarin (Traditional or Simplified)…",
+ "還沒有語法資料：現在只用規則檢查。在 Mac 上執行 install.sh（或 bash build-data.sh grammar）就會建立，放進 App。": "No grammar data yet: only the rules check for now. Running install.sh on the Mac (or bash build-data.sh grammar) makes it and puts it in the app.",
+ "（拿掉）": "(remove)"
 }
