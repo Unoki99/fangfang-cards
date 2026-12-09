@@ -34,6 +34,16 @@ import androidx.compose.ui.unit.dp
 import com.unoki99.fangfang.Prefs
 import com.unoki99.fangfang.engine.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
@@ -174,6 +184,36 @@ fun TaiwanMap(d: Dict, key: String, modifier: Modifier = Modifier, height: andro
     }
 }
 
+/** the place pointed at (or tapped) on 各地讀音: on the map, its dot and reading swell and light up; beside the map,
+ *  its square lights up. Either side points it out to the other */
+object TwMapHover {
+    var place by mutableStateOf<Int?>(null)
+        private set
+    private var clear: Job? = null
+    private val scope = MainScope()
+    /** the pointer onto a place (null: off it again) */
+    fun point(p: Int?, from: Int) {
+        clear?.cancel()
+        if (p != null) place = p else if (place == from) place = null
+    }
+    /** a tap (no pointer, on a touch screen): lit for a moment */
+    fun flash(p: Int) {
+        clear?.cancel()
+        place = p
+        clear = scope.launch { delay(1400); place = null }
+    }
+}
+
+/** pointed at: tells TwMapHover (on and off) */
+@Composable
+fun Modifier.twHover(p: Int): Modifier {
+    if (p < 0) return this
+    val src = remember { MutableInteractionSource() }
+    val hovered by src.collectIsHoveredAsState()
+    LaunchedEffect(hovered) { TwMapHover.point(if (hovered) p else null, p) }
+    return this.hoverable(src)
+}
+
 /** one place on the map: its dot, its name and the reading there */
 @Composable
 private fun MapSpot(d: Dict, key: String, p: Int, on: Boolean, boxW: Int, boxH: Int) {
@@ -189,13 +229,30 @@ private fun MapSpot(d: Dict, key: String, p: Int, on: Boolean, boxW: Int, boxH: 
     val up = 9f * density.density
     // (the dot in its 腔's colour: every place's with 通行 in 設定, else only the place chosen)
     val lit = if (on && twLit(p, Prefs.place.value)) twGroupColor(d, p) else null
-    Box(Modifier.offset { IntOffset((x - dot / 2).roundToInt(), (y - dot / 2).roundToInt()) }.size(10.dp)
-        .background(lit ?: if (on) T.muted.copy(alpha = 0.75f) else T.muted.copy(alpha = 0.3f), CircleShape))
+    // (pointed at, or its square beside the map: the dot and its reading swell and light up)
+    val hot = TwMapHover.place == p
+    val grow by animateFloatAsState(if (hot) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 380f), label = "spot")
+    val glow = lit ?: if (on) T.btnEdge else T.muted
+    val hit = 26f * density.density
+    Box(Modifier.offset { IntOffset((x - hit / 2).roundToInt(), (y - hit / 2).roundToInt()) }.size(26.dp)
+        .twHover(p).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { TwMapHover.flash(p) },
+        contentAlignment = Alignment.Center) {
+        // (the light round it)
+        Box(Modifier.size(24.dp).graphicsLayer { alpha = grow * 0.55f; scaleX = 0.6f + 0.4f * grow; scaleY = scaleX }
+            .background(glow.copy(alpha = 0.6f), CircleShape))
+        Box(Modifier.size(10.dp).graphicsLayer { scaleX = 1f + 0.8f * grow; scaleY = scaleX }
+            .background(lit ?: if (on) T.muted.copy(alpha = 0.75f + 0.25f * grow) else T.muted.copy(alpha = 0.3f), CircleShape))
+    }
     val reading = remember(key, p, tk) { if (on) d.wordText(key, rom, p).plain() else "" }
     var lw by remember { mutableIntStateOf(0) }
     val lx = if (s.third == -1) x - gap - lw else if (s.third == 1) x + gap else x - lw / 2f
     val ly = if (s.third == 0) y + gap else y - up
-    Column(Modifier.offset { IntOffset(lx.roundToInt(), ly.roundToInt()) }.onSizeChanged { lw = it.width },
+    Column(Modifier.offset { IntOffset(lx.roundToInt(), ly.roundToInt()) }.onSizeChanged { lw = it.width }
+        .graphicsLayer {
+            scaleX = 1f + 0.18f * grow; scaleY = scaleX
+            transformOrigin = TransformOrigin(if (s.third == -1) 1f else if (s.third == 1) 0f else 0.5f, if (s.third == 0) 0f else 0.5f)
+        }
+        .background(glow.copy(alpha = 0.16f * grow), RoundedCornerShape(6.dp)),
         horizontalAlignment = if (s.third == -1) Alignment.End else if (s.third == 1) Alignment.Start else Alignment.CenterHorizontally) {
         Txt(tr(name), ff(FF.Caption2, FontWeight.Bold), if (mine) (lit ?: T.twInk) else if (on) T.glyph else T.muted.copy(alpha = 0.6f), maxLines = 1)
         if (reading.isNotEmpty()) Txt(reading, lat(11f), if (mine) (lit ?: T.twInk) else T.readingInk, maxLines = 1)

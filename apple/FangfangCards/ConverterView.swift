@@ -4096,6 +4096,7 @@ struct TwPlaceRows: View {
     var syl: Int? = nil
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
+    @ObservedObject private var hover = TwMapHover.shared
     /// the 腔 the places lean to, in this order
     private static let kinds = ["泉", "混", "漳"]
     var body: some View {
@@ -4168,12 +4169,28 @@ struct TwPlaceRows: View {
             }
         }
         .fixedSize()
+        // (pointed at, or tapped: the square lights up, and its dot on the map swells)
+        let hot = p >= 0 && hover.place == p
+        let glow = lit ?? T.btnEdge
         if let onPick {
-            Button { onPick(p) } label: {
-                v.padding(6).background(RoundedRectangle(cornerRadius: 10).fill(lit.map { $0.opacity(0.16) } ?? (mine ? T.twFill.opacity(0.35) : T.fn.opacity(0.45))))
+            Button { onPick(p); if p >= 0 { TwMapHover.shared.flash(p) } } label: {
+                v.padding(6).background(RoundedRectangle(cornerRadius: 10).fill(lit.map { $0.opacity(hot ? 0.34 : 0.16) } ?? (mine ? T.twFill.opacity(hot ? 0.6 : 0.35) : (hot ? glow.opacity(0.22) : T.fn.opacity(0.45)))))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(glow.opacity(hot ? 0.9 : 0), lineWidth: 1.5))
+                    .shadow(color: glow.opacity(hot ? 0.55 : 0), radius: hot ? 8 : 0)
             }
-            .buttonStyle(.fangPlain)
-        } else { v }
+            .buttonStyle(.plain)
+            .onHover { h in if p >= 0 { TwMapHover.shared.point(h ? p : nil, from: p) } }
+            .animation(.easeInOut(duration: 0.25), value: hot)
+        } else {
+            v.padding(4)
+                .background(RoundedRectangle(cornerRadius: 10).fill(glow.opacity(hot ? 0.2 : 0)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(glow.opacity(hot ? 0.85 : 0), lineWidth: 1.5))
+                .shadow(color: glow.opacity(hot ? 0.5 : 0), radius: hot ? 8 : 0)
+                .contentShape(RoundedRectangle(cornerRadius: 10))
+                .onHover { h in if p >= 0 { TwMapHover.shared.point(h ? p : nil, from: p) } }
+                .onTapGesture { if p >= 0 { TwMapHover.shared.flash(p) } }
+                .animation(.easeInOut(duration: 0.25), value: hot)
+        }
     }
 }
 
@@ -4436,59 +4453,104 @@ struct TaiwanMap: View {
     static let kx = cos(23.7 * Double.pi / 180)
     static var aspect: CGFloat { CGFloat((lon1 - lon0) * kx / (lat0 - lat1)) }
 
+    @ObservedObject private var hover = TwMapHover.shared
+
     var body: some View {
         let local = dict.raw.loc?[key]?.filter { $0 < dict.raw.places.count }
         let shown = Set(local ?? Array(dict.raw.places.indices))
         let places = dict.raw.places
-        let readings: [Int: String] = Dictionary(uniqueKeysWithValues: places.indices.map { p in
-            (p, shown.contains(p) ? String(dict.wordText(key, min(rom, 2), p).characters) : "") })
-        Canvas { ctx, size in
+        GeometryReader { geo in
             // (the map as big as fits, at the top)
-            var w = size.width, h = w / Self.aspect
-            if h > size.height { h = size.height; w = h * Self.aspect }
+            let size = geo.size
+            let w0 = size.width, h0 = w0 / Self.aspect
+            let h = h0 > size.height ? size.height : h0
+            let w = h0 > size.height ? h * Self.aspect : w0
             let ox = (size.width - w) / 2
-            func pt(_ lon: Double, _ lat: Double) -> CGPoint {
+            let pt: (Double, Double) -> CGPoint = { lon, lat in
                 CGPoint(x: ox + CGFloat((lon - Self.lon0) * Self.kx / ((Self.lon1 - Self.lon0) * Self.kx)) * w,
                         y: CGFloat((Self.lat0 - lat) / (Self.lat0 - Self.lat1)) * h)
             }
-            for (ps, dx, dy) in [(Self.taiwan, 0.0, 0.0), (Self.penghu, 0.0, 0.0), (Self.kinmen, Self.kdx, Self.kdy)] {
-                var path = Path()
-                for (i, q) in ps.enumerated() { let o = pt(q.0 + dx, q.1 + dy); if i == 0 { path.move(to: o) } else { path.addLine(to: o) } }
-                path.closeSubpath()
-                ctx.fill(path, with: .color(T.fn.opacity(0.55)))
-                ctx.stroke(path, with: .color(T.muted.opacity(0.8)), lineWidth: 1.5)
-            }
-            let a = pt(118.17 + Self.kdx, 24.58 + Self.kdy), b = pt(118.55 + Self.kdx, 24.33 + Self.kdy)
-            ctx.stroke(Path(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)), with: .color(T.muted.opacity(0.5)),
-                       style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
-            for (p, name0) in places.enumerated() {
-                let name = String(name0.prefix(2))
-                guard let s = Self.spots[name] else { continue }
-                let on = shown.contains(p), mine = p == place
-                // (the dot in its 腔's colour: every place's with 通行 in 設定, else only the place chosen)
-                let lit = on && TwGroup.lit(p, place) ? TwGroup.color(places, p) : nil
-                let c = pt(s.0, s.1)
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)),
-                         with: .color(lit ?? (on ? T.muted.opacity(0.75) : T.muted.opacity(0.3))))
-                let label = Text(trs(name)).font(.system(size: 11, weight: .bold)).foregroundColor(mine ? (lit ?? T.twInk) : (on ? T.glyph : T.muted.opacity(0.6)))
-                let rd = Text(readings[p] ?? "").font(.system(size: 11)).foregroundColor(mine ? (lit ?? T.twInk) : T.greenInk)
-                switch s.2 {
-                case -1:
-                    ctx.draw(label, at: CGPoint(x: c.x - 8, y: c.y - 6), anchor: .trailing)
-                    ctx.draw(rd, at: CGPoint(x: c.x - 8, y: c.y + 7), anchor: .trailing)
-                case 1:
-                    ctx.draw(label, at: CGPoint(x: c.x + 8, y: c.y - 6), anchor: .leading)
-                    ctx.draw(rd, at: CGPoint(x: c.x + 8, y: c.y + 7), anchor: .leading)
-                default:
-                    ctx.draw(label, at: CGPoint(x: c.x, y: c.y + 8), anchor: .top)
-                    ctx.draw(rd, at: CGPoint(x: c.x, y: c.y + 21), anchor: .top)
+            ZStack(alignment: .topLeading) {
+                // the coast
+                Canvas { ctx, _ in
+                    for (ps, dx, dy) in [(Self.taiwan, 0.0, 0.0), (Self.penghu, 0.0, 0.0), (Self.kinmen, Self.kdx, Self.kdy)] {
+                        var path = Path()
+                        for (i, q) in ps.enumerated() { let o = pt(q.0 + dx, q.1 + dy); if i == 0 { path.move(to: o) } else { path.addLine(to: o) } }
+                        path.closeSubpath()
+                        ctx.fill(path, with: .color(T.fn.opacity(0.55)))
+                        ctx.stroke(path, with: .color(T.muted.opacity(0.8)), lineWidth: 1.5)
+                    }
+                    let a = pt(118.17 + Self.kdx, 24.58 + Self.kdy), b = pt(118.55 + Self.kdx, 24.33 + Self.kdy)
+                    ctx.stroke(Path(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)), with: .color(T.muted.opacity(0.5)),
+                               style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+                }
+                // the places: a dot each, with its name and the word's reading there (pointed at, or its square beside
+                // the map pointed at: the dot and its reading swell and light up)
+                ForEach(places.indices, id: \.self) { p in
+                    let name = String(places[p].prefix(2))
+                    if let s = Self.spots[name] {
+                        spot(p, name, side: s.2, on: shown.contains(p), places: places)
+                            .position(pt(s.0, s.1))
+                    }
                 }
             }
         }
         .aspectRatio(Self.aspect, contentMode: .fit)
     }
+
+    private func spot(_ p: Int, _ name: String, side: Int, on: Bool, places: [String]) -> some View {
+        let mine = p == place
+        let hot = hover.place == p
+        // (the dot in its 腔's colour: every place's with 通行 in 設定, else only the place chosen)
+        let lit = on && TwGroup.lit(p, place) ? TwGroup.color(places, p) : nil
+        let glow = lit ?? (on ? T.btnEdge : T.muted)
+        let dot = Circle()
+            .fill(lit ?? (on ? T.muted.opacity(hot ? 1 : 0.75) : T.muted.opacity(0.3)))
+            .frame(width: 10, height: 10)
+            .scaleEffect(hot ? 1.8 : 1)
+            .shadow(color: glow.opacity(hot ? 0.9 : 0), radius: hot ? 7 : 0)
+        let texts = VStack(alignment: side < 0 ? .trailing : (side > 0 ? .leading : .center), spacing: 1) {
+            Text(trs(name)).font(.system(size: 11, weight: .bold))
+                .foregroundStyle(mine ? (lit ?? T.twInk) : (on ? T.glyph : T.muted.opacity(0.6)))
+            Text(on ? String(dict.wordText(key, min(rom, 2), p).characters) : "").font(.system(size: 11, weight: hot ? .semibold : .regular))
+                .foregroundStyle(mine ? (lit ?? T.twInk) : T.readingInk)
+                .brightness(hot ? 0.15 : 0)
+        }
+        .fixedSize()
+        .scaleEffect(hot ? 1.18 : 1, anchor: side < 0 ? .trailing : (side > 0 ? .leading : .top))
+        .shadow(color: glow.opacity(hot ? 0.75 : 0), radius: hot ? 6 : 0)
+        return dot
+            .overlay(alignment: side < 0 ? .trailing : (side > 0 ? .leading : .top)) {
+                texts.offset(x: side < 0 ? -13 : (side > 0 ? 13 : 0), y: side == 0 ? 13 : 0)
+            }
+            .frame(width: 26, height: 26)
+            .contentShape(Circle())
+            .onHover { h in TwMapHover.shared.point(h ? p : nil, from: p) }
+            .onTapGesture { TwMapHover.shared.flash(p) }
+            .animation(.spring(response: 0.32, dampingFraction: 0.62), value: hot)
+            .accessibilityLabel(trs(name))
+    }
 }
 
+/// the place pointed at (or tapped) on 各地讀音: on the map, its dot and reading swell and light up; beside the map,
+/// its square lights up. Either side points it out to the other
+@MainActor
+final class TwMapHover: ObservableObject {
+    static let shared = TwMapHover()
+    @Published private(set) var place: Int?
+    private var clear: Task<Void, Never>?
+    /// the pointer onto a place (nil: off it again)
+    func point(_ p: Int?, from: Int) {
+        clear?.cancel()
+        if let p { place = p } else if place == from { place = nil }
+    }
+    /// a tap (no pointer, on a touch screen): lit for a moment
+    func flash(_ p: Int) {
+        clear?.cancel()
+        place = p
+        clear = Task { try? await Task.sleep(nanoseconds: 1_400_000_000); if !Task.isCancelled { place = nil } }
+    }
+}
 
 extension Dict {
     /// 聲調顏色 in 轉換: the tone of every syllable of every word, working through the whole text

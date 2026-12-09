@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -514,8 +515,17 @@ fun TwPlaceRows(d: Dict, key: String, onPick: ((Int) -> Unit)? = null, picked: I
         val name = if (p < 0) tr("通行") else tr(d.raw.places[p].take(2))
         // (as wide as its widest line: the name and the readings are never squeezed or broken onto two lines; a cell
         // that doesn't fit goes on the next line)
-        Column(m.width(IntrinsicSize.Max).then(if (onPick != null) Modifier.clip(RoundedCornerShape(10.dp))
-            .background(lit?.copy(alpha = 0.16f) ?: if (mine) T.twFill.copy(alpha = 0.35f) else T.fn.copy(alpha = 0.45f)).clickable { onPick(p) }.hand().padding(6.dp) else Modifier),
+        // (pointed at, or tapped: the square lights up, and its dot on the map swells)
+        val hot = p >= 0 && TwMapHover.place == p
+        val glow = lit ?: T.btnEdge
+        Column(m.width(IntrinsicSize.Max).twHover(p).then(if (onPick != null) Modifier.clip(RoundedCornerShape(10.dp))
+            .background(if (hot) glow.copy(alpha = 0.3f) else lit?.copy(alpha = 0.16f) ?: if (mine) T.twFill.copy(alpha = 0.35f) else T.fn.copy(alpha = 0.45f))
+            .border(1.5.dp, if (hot) glow else Color.Transparent, RoundedCornerShape(10.dp))
+            .clickable { onPick(p); if (p >= 0) TwMapHover.flash(p) }.hand().padding(6.dp)
+            else Modifier.clip(RoundedCornerShape(10.dp)).background(glow.copy(alpha = if (hot) 0.2f else 0f))
+                .border(1.5.dp, if (hot) glow else Color.Transparent, RoundedCornerShape(10.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (p >= 0) TwMapHover.flash(p) }
+                .padding(4.dp)),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (lit != null) Chip(name, lit.copy(alpha = 0.28f), lit, T.glyph)
