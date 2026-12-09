@@ -2074,5 +2074,7 @@
  "資料": "data",
  "輸入或貼上華語句子（正體或簡體都可以）…": "Type or paste Mandarin (Traditional or Simplified)…",
  "還沒有語法資料：現在只用規則檢查。在 Mac 上執行 install.sh（或 bash build-data.sh grammar）就會建立，放進 App。": "No grammar data yet: only the rules check for now. Running install.sh on the Mac (or bash build-data.sh grammar) makes it and puts it in the app.",
- "（拿掉）": "(remove)"
+ "（拿掉）": "(remove)",
+ "為什麼不對": "Why it's wrong",
+ "為什麼這樣才對": "Why this is right"
 }

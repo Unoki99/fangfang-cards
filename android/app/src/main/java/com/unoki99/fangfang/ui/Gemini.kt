@@ -53,13 +53,20 @@ object Gemini {
     class Failure(val code: Int, val msg: String) : Exception(msg)
 
     /** one question; the answer is JSON (an object) */
-    suspend fun ask(prompt: String): JSONObject = withContext(Dispatchers.IO) {
+    /** how much the model thinks first: Gemini 2.5 by a budget (0: none, -1: as much as it needs), Gemini 3 by a level.
+     *  Looking words up and translating think as little as they can (Gemini 3 thinks a while when it isn't told). */
+    private fun thinking(think: Boolean): JSONObject =
+        if (model.startsWith("gemini-2.")) JSONObject().put("thinkingBudget", if (think) -1 else 0)
+        else JSONObject().put("thinkingLevel", if (think) "medium" else "minimal")
+
+    suspend fun ask(prompt: String, think: Boolean = false): JSONObject = withContext(Dispatchers.IO) {
         if (key.isEmpty()) throw Failure(-1, "")
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 40000
         c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", key)
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.2))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.2)
+                .put("thinkingConfig", thinking(think)))
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = c.responseCode
         if (code != 200) {
@@ -152,7 +159,7 @@ Reply with JSON only: {"good": true or false, "usage": "...", "corrected": "..."
 "good": whether "$word" is used correctly and naturally.
 "usage": 1–3 short sentences in ${script()} Chinese, only about how "$word" is used here: is it right, and if not, how it should be used (with a better way to say that part). Don't comment on the rest of the sentence here.
 "corrected": the whole sentence corrected (grammar, word choice, punctuation) in $language, as natural as possible while keeping what the learner meant; the same sentence if it's already right."""
-        val j = ask(p)
+        val j = ask(p, think = true)
         val u = j.optString("usage").ifEmpty { throw Failure(0, "") }
         return Correction(u, j.optString("corrected").ifEmpty { sentence }, j.optBoolean("good"))
     }

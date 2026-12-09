@@ -35,8 +35,10 @@ enum Gemini {
 
     enum Failure: Error, Equatable { case noKey, http(Int, String), empty }
 
-    /// one question; the answer is JSON (an object)
-    static func ask(_ prompt: String) async throws -> [String: Any] {
+    /// one question; the answer is JSON (an object). think: let the model think it through (checking grammar);
+    /// otherwise it answers with as little thinking as it can (looking words up, translating: much faster: Gemini 3
+    /// thinks a while by itself when it isn't told)
+    static func ask(_ prompt: String, think: Bool = false) async throws -> [String: Any] {
         // (Apple 智慧: the same question on the device; its answer read the same way)
         if useApple {
             let text = try await AppleAI.ask(prompt)
@@ -53,7 +55,8 @@ enum Gemini {
         r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         let body: [String: Any] = [
             "contents": [["role": "user", "parts": [["text": prompt]]]],
-            "generationConfig": ["responseMimeType": "application/json", "temperature": 0.2],
+            "generationConfig": ["responseMimeType": "application/json", "temperature": 0.2,
+                                 "thinkingConfig": thinkingConfig(think)],
         ]
         r.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (d, resp) = try await URLSession.shared.data(for: r)
@@ -71,6 +74,11 @@ enum Gemini {
         text = text.replacingOccurrences(of: "```json", with: "").replacingOccurrences(of: "```", with: "")
         guard let j = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { throw Failure.empty }
         return j
+    }
+
+    /// how much the model thinks first: Gemini 2.5 by a budget (0: none; -1: as much as it needs), Gemini 3 by a level
+    static func thinkingConfig(_ think: Bool) -> [String: Any] {
+        model.hasPrefix("gemini-2.") ? ["thinkingBudget": think ? -1 : 0] : ["thinkingLevel": think ? "medium" : "minimal"]
     }
 
     /// the JSON object in an answer (sometimes with words or a ``` block around it)
@@ -206,7 +214,7 @@ enum Gemini {
         "corrected": the whole sentence corrected (grammar, word choice, punctuation) in \(language), as natural as \
         possible while keeping what the learner meant; the same sentence if it's already right.
         """
-        let j = try await ask(p)
+        let j = try await ask(p, think: true)
         guard let u = j["usage"] as? String else { throw Failure.empty }
         return Correction(usage: u, corrected: j["corrected"] as? String ?? sentence, good: j["good"] as? Bool ?? false)
     }
