@@ -274,6 +274,17 @@ final class ConvModel: ObservableObject {
         apply(k, o, place)
     }
 
+    /// item's word said one of its other ways (又唸作 / 俗唸作 / 合音唸作: [codes, label, tokens]), not a 腔口's
+    func pinOther(_ item: Int, _ a: [String]) {
+        guard result.items.indices.contains(item), let d = engine?.d, let first = a.first, !first.isEmpty else { return }
+        let it = result.items[item]
+        guard let k = d.keyOf(it.current), let han = it.current.han else { return }
+        let o = Opt(han: han, codes: first.split(separator: " ").map(String.init), parent: k,
+                    label: (a.count > 1 && !a[1].isEmpty) ? a[1] : "又", tokens: a.count > 2 ? a[2] : nil)
+        sylPlace[k] = nil
+        apply(k, o, nil)
+    }
+
     /// 轉換, one 字 of a word: syllable j of item's word said the way place says it (-1: 通行, -2: the place in
     /// 設定, `setting`); the other 字 keep theirs. Every 字 the same place: the whole word's reading of that place
     func pinSyl(_ item: Int, _ j: Int, _ place: Int, setting: Int) {
@@ -950,6 +961,17 @@ struct WordSheet: View {
                         .ffFont(.footnote).foregroundStyle(T.muted)
                     if j < 0 {
                         TwPlaceRows(dict: dict, key: pk, onPick: { p in model.pin(index, p); placePick = false }, picked: picked)
+                        // the word's other ways of saying it that belong to no 腔口 (又唸作, 俗唸作, 合音): picked the same way
+                        let alts = (dict.raw.alt[pk] ?? []).filter { !($0.first ?? "").isEmpty }
+                        if !alts.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(tr("其他唸法（不分腔口）")).ffFont(.caption, .bold).foregroundStyle(T.muted)
+                                FlowLayout(spacing: 8) {
+                                    ForEach(Array(alts.enumerated()), id: \.offset) { _, a in altCell(a) }
+                                }
+                            }
+                            .padding(.top, 4)
+                        }
                     } else {
                         TwPlaceRows(dict: dict, key: pk, onPick: { p in withAnimation(.snappy) { model.pinSyl(index, j, p, setting: place) } },
                                     picked: picked, syl: j)
@@ -962,6 +984,28 @@ struct WordSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { placePick = false } } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// one of the word's other ways of saying it (又 / 俗 / 合), in the sheet of 腔口: tap to use it
+    private func altCell(_ a: [String]) -> some View {
+        let codes = a[0], label = (a.count > 1 && !a[1].isEmpty) ? a[1] : "又", tok = a.count > 2 ? a[2] : nil
+        let cur = model.result.items.indices.contains(index) ? model.result.items[index].pinned : nil
+        let on = cur?.codes?.joined(separator: " ") == codes && cur?.label == label
+        return Button {
+            model.pinOther(index, a)
+            placePick = false
+        } label: {
+            VStack(alignment: .center, spacing: 2) {
+                Chip(text: label, fill: on ? T.twFill : T.fn, edge: on ? T.twEdge : T.fnEdge, ink: on ? T.twInk : T.muted)
+                Text(dict.codes(codes, rom, -1, tokens: tok)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
+                Text(dict.codes(codes, 3, -1, tokens: tok)).ffFont(.caption).foregroundStyle(T.purpleInk).hongimLine().lineLimit(1)
+            }
+            .padding(6)
+            .frame(minWidth: 78)
+            .background(RoundedRectangle(cornerRadius: 10).fill(on ? T.twFill.opacity(0.35) : T.fn.opacity(0.45)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.fangPlain)
     }
 
     /// the place lit in the sheet (a word whose 字 have places of their own: none, for the whole word)

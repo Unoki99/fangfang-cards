@@ -85,6 +85,21 @@ object ConvModel {
         apply(d, k, o, place)
     }
 
+    /** item's word said one of its other ways (又唸作 / 俗唸作 / 合音唸作: [codes, label, tokens]), not a 腔口's */
+    fun pinOther(item: Int, a: List<String>) {
+        val r = result
+        if (item !in r.items.indices) return
+        val first = a.firstOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val it = r.items[item]
+        val d = engine?.d ?: return
+        val k = d.keyOf(it.current) ?: return
+        val han = it.current.han ?: return
+        val o = Opt(han, first.split(' ').filter { c -> c.isNotEmpty() }, parent = k,
+            label = a.getOrNull(1)?.takeIf { l -> l.isNotEmpty() } ?: "又", tokens = a.getOrNull(2))
+        sylPlace.remove(k)
+        apply(d, k, o, null)
+    }
+
     /** 轉換, one 字 of a word: syllable j of item's word said the way place says it (-1: 通行, -2: the place in
      *  設定, setting); the other 字 keep theirs. Every 字 the same place: the whole word's reading of that place */
     fun pinSyl(item: Int, j: Int, place: Int, setting: Int) {
@@ -485,6 +500,7 @@ private fun pickedPlace(pk: String, j: Int, place: Int): Int {
 }
 
 /** 轉換's 選腔口的讀音: the 腔口 to pick, for the whole word or (a word of more than one 字) for one 字 of it */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlacePickDialog(d: Dict, index: Int, k: String, han: String, onClose: () -> Unit) {
     ConvModel.version
@@ -500,7 +516,30 @@ private fun PlacePickDialog(d: Dict, index: Int, k: String, han: String, onClose
             Column(Modifier.dragScrollY(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (split) SylChips(hs, j) { i -> sylPick = i }
                 Txt(if (j < 0) tr("點一個腔口，這段文字裡的這個詞就用那裡的講法。") else tr("點一個腔口，這個字就用那裡的讀音（別的字不變）。"), ff(FF.Footnote), T.muted)
-                if (j < 0) TwPlaceRows(d, k, onPick = { p -> ConvModel.pin(index, p); onClose() }, picked = picked)
+                if (j < 0) {
+                    TwPlaceRows(d, k, onPick = { p -> ConvModel.pin(index, p); onClose() }, picked = picked)
+                    // the word's other ways of saying it that belong to no 腔口 (又唸作, 俗唸作, 合音): picked the same way
+                    val alts = (d.raw.alt[k] ?: emptyList()).filter { a -> a.firstOrNull().orEmpty().isNotEmpty() }
+                    if (alts.isNotEmpty()) {
+                        Txt(tr("其他唸法（不分腔口）"), ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.padding(top = 4.dp))
+                        val rom = TwRom.lat(Prefs.rom.value)
+                        val cur = ConvModel.result.items.getOrNull(index)?.pinned
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (a in alts) {
+                                val codes = a[0]; val label = a.getOrNull(1)?.takeIf { l -> l.isNotEmpty() } ?: "又"; val tok = a.getOrNull(2)
+                                val on = cur?.codes?.joinToString(" ") == codes && cur?.label == label
+                                Column(Modifier.widthIn(min = 78.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (on) T.twFill.copy(alpha = 0.35f) else T.fn.copy(alpha = 0.45f))
+                                    .clickable { ConvModel.pinOther(index, a); onClose() }.padding(6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Chip(label, if (on) T.twFill else T.fn, if (on) T.twEdge else T.fnEdge, if (on) T.twInk else T.muted)
+                                    Txt(d.codes(codes, rom, -1, tok), lat(15f), T.readingInk, maxLines = 1)
+                                    if (TwRom.line) Txt(d.codes(codes, 3, -1, tok), ff(FF.Caption), T.purpleInk, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
                 else TwPlaceRows(d, k, onPick = { p -> ConvModel.pinSyl(index, j, p, place) }, picked = picked, syl = j)
             }
         },
