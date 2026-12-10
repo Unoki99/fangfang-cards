@@ -1162,9 +1162,9 @@ class Dict(val raw: DictRaw, private val prefs: KeyValue) {
         val pos = (raw.pos[key] ?: "").split("|")
         val sy = raw.sy[key] ?: emptyMap(); val an = raw.an[key] ?: emptyMap()
         return raw.defs.t[di].split("\n").withIndex().map { (i, line) ->
-            val text = numRe.find(line)?.let { line.substring(it.range.last + 1) } ?: line
             val exs = raw.ex[key]?.let { if (i < it.size) it[i] else null } ?: emptyList()
             val syn = sy[i.toString()] ?: emptyList()
+            val text = tidyPlaceList(numRe.find(line)?.let { line.substring(it.range.last + 1) } ?: line, syn)
             val see = if (raw.loc?.get(key) != null) seeWords(key, text, syn) else emptyList()
             if (see.isNotEmpty()) {
                 // a local word (家內): the meaning of the usual words it points to (看「某」、「牽手」), then 看： them
@@ -1172,6 +1172,20 @@ class Dict(val raw: DictRaw, private val prefs: KeyValue) {
                     an[i.toString()] ?: emptyList(), see)
             } else DictSense(i + 1, if (i < pos.size) pos[i] else "", text, exs, syn, an[i.toString()] ?: emptyList())
         }
+    }
+
+    private val placeListRe = Regex("^華語：([^。]+)。\\s*各地講法：(.+?)。?\\s*$")
+
+    /** a meaning the dictionary wrote out as a list (批瓦批: 「華語：打水漂。各地講法：搧水沫 siàn-tsuí-bī (鹿港)、…」): the
+     *  華語 word as the meaning, like the other entries; the places' words are the linked words under it already, so
+     *  only the ones that aren't (no entry of their own) are kept, on a short line of their own */
+    private fun tidyPlaceList(text: String, syn: List<String>): String {
+        val m = placeListRe.find(text) ?: return text
+        val zh = m.groupValues[1].trim()
+        val linked = syn.map { hanOf(it) }.toSet()
+        val rest = m.groupValues[2].split("、").map { it.trim() }
+            .filter { item -> item.isNotEmpty() && item.substringBefore(' ') !in linked }
+        return zh + "。" + (if (rest.isEmpty()) "" else "\n" + com.unoki99.fangfang.tr("也講：") + rest.joinToString("、") + "。")
     }
 
     private val seeRe = Regex("看((?:「[^」]+」、?)+)。?\\s*$")

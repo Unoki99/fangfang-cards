@@ -1156,6 +1156,7 @@ final class Dict: @unchecked Sendable {
             if let r = line.range(of: #"^\d+\.\s*"#, options: .regularExpression) { text = String(line[r.upperBound...]) }
             let exs = (raw.ex[key].flatMap { i < $0.count ? $0[i] : nil }) ?? []
             let syn = sy[String(i)] ?? []
+            text = Dict.tidyPlaceList(text, syn)
             let see = raw.loc?[key] != nil ? seeWords(key, text, syn) : []
             if !see.isEmpty {
                 // a local word (家內): the meaning of the usual words it points to (看「某」、「牽手」), then 看： them
@@ -1165,6 +1166,22 @@ final class Dict: @unchecked Sendable {
             return DictSense(n: i + 1, pos: i < pos.count ? pos[i] : "", text: text, ex: exs,
                              syn: syn, ant: an[String(i)] ?? [])
         }
+    }
+
+    private static let placeListRe = try! NSRegularExpression(pattern: "^華語：([^。]+)。\\s*各地講法：(.+?)。?\\s*$")
+
+    /// a meaning the dictionary wrote out as a list (批瓦批: 「華語：打水漂。各地講法：搧水沫 siàn-tsuí-bī (鹿港)、…」): the
+    /// 華語 word as the meaning, like the other entries; the places' words are the linked words under it already, so
+    /// only the ones that aren't (no entry of their own) are kept, on a short line of their own
+    static func tidyPlaceList(_ text: String, _ syn: [String]) -> String {
+        let ns = text as NSString
+        guard let m = placeListRe.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return text }
+        let zh = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+        let linked = Set(syn.map { hanOf($0) })
+        let rest = ns.substring(with: m.range(at: 2)).components(separatedBy: "、")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { item in !item.isEmpty && !linked.contains(String(item.prefix { $0 != " " })) }
+        return zh + "。" + (rest.isEmpty ? "" : "\n" + trs("也講：") + rest.joined(separator: "、") + "。")
     }
 
     private static let seeRe = try! NSRegularExpression(pattern: "看((?:「[^」]+」、?)+)。?\\s*$")
