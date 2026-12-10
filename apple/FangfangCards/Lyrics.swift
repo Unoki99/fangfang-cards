@@ -502,6 +502,7 @@ struct LyricsWindow: View {
     @ObservedObject private var lyrics = LyricsBridge.shared
     @ObservedObject private var english = LyricsEnglish.shared
     @AppStorage(LyricsEnglish.onKey) private var englishOn = false
+    @AppStorage(LyricsEnglish.langKey) private var transLang = "English"
     @ObservedObject private var songs = SongPlayer.shared
     @ObservedObject private var radio = RadioPlayer.shared
     @EnvironmentObject var store: Store
@@ -548,7 +549,7 @@ struct LyricsWindow: View {
                         words.id("\(lyrics.version)-\(store.lang)")
                             .environment(\.noToneGlow, !lyricsGlow)
                             // (英文翻譯 on: each line's English under it)
-                            .environment(\.lyricsEnglish, englishOn ? english.lines(h) : nil)
+                            .environment(\.lyricsEnglish, englishOn ? english.lines(h, lang: LyricsEnglish.lang) : nil)
                             .transition(LyricsDissolve.transition(reduceMotion))
                     }
                     .frame(maxHeight: .infinity)
@@ -2020,8 +2021,18 @@ final class LyricsEnglish: ObservableObject {
     /// 英文翻譯 under the lines: on or off
     static let onKey = "lyricsEnglish"
     private static let key = "lyricsEnglishLines"
+    /// the language the lines are translated into (English by default; 台語 too)
+    static let langKey = "lyricsTransLang"
+    static let taigi = "Taiwanese Hokkien"
+    /// the languages to pick: 台語 first, then those of 例句翻成
+    static var langs: [(String, String)] { [(taigi, "台語")] + Gemini.transLangs }
+    static var lang: String {
+        let l = UserDefaults.standard.string(forKey: langKey) ?? ""
+        return langs.contains(where: { $0.0 == l }) ? l : "English"
+    }
+    static func langName(_ l: String) -> String { langs.first { $0.0 == l }?.1 ?? l }
 
-    struct Saved: Codable { var src: String; var lines: [String] }
+    struct Saved: Codable { var src: String; var lines: [String]; var lang: String? = nil }
     @Published private(set) var saved: [String: Saved]
     @Published private(set) var busy = Set<String>()
     @Published private(set) var failed: [String: String] = [:]
@@ -2044,9 +2055,13 @@ final class LyricsEnglish: ObservableObject {
     }
     static var text: String { UserDefaults.standard.string(forKey: LyricsBridge.textKey) ?? "" }
 
-    /// the English of each line of these lyrics (nil: not made yet, or made for other words)
-    func lines(_ h: LyricHit?, text: String = LyricsEnglish.text) -> [String]? {
-        guard let h, let s = saved[Self.songKey(h)], s.src == Self.stamp(Self.wordLines(text)) else { return nil }
+    /// (one song's translation in each language)
+    private static func savedKey(_ h: LyricHit, _ lang: String) -> String { songKey(h) + "|" + lang }
+
+    /// each line of these lyrics in the language picked (nil: not made yet, or made for other words)
+    func lines(_ h: LyricHit?, text: String = LyricsEnglish.text, lang: String = LyricsEnglish.lang) -> [String]? {
+        guard let h, let s = saved[Self.savedKey(h, lang)] ?? (lang == "English" ? saved[Self.songKey(h)] : nil),
+              s.src == Self.stamp(Self.wordLines(text)) else { return nil }
         return s.lines
     }
 
@@ -2059,26 +2074,30 @@ final class LyricsEnglish: ObservableObject {
         return m
     }
 
-    func isBusy(_ h: LyricHit) -> Bool { busy.contains(Self.songKey(h)) }
-    func failure(_ h: LyricHit) -> String? { failed[Self.songKey(h)] }
+    func isBusy(_ h: LyricHit) -> Bool { busy.contains(Self.savedKey(h, Self.lang)) }
+    func failure(_ h: LyricHit) -> String? { failed[Self.savedKey(h, Self.lang)] }
 
-    /// the AI translates the song's lines, one English line for each
+    /// the AI translates the song's lines into the language picked, a line for each
     func make(_ h: LyricHit) {
-        let k = Self.songKey(h)
+        let lang = Self.lang
+        let k = Self.savedKey(h, lang)
         let ls = Self.wordLines(Self.text)
         guard !ls.isEmpty, !busy.contains(k) else { return }
         busy.insert(k); failed[k] = nil
         Task {
             defer { busy.remove(k) }
+            let target = lang == Self.taigi
+                ? "Taiwanese Hokkien (台語), written in Han characters the way Taiwan's Ministry of Education dictionary (教育部臺灣台語常用詞辭典) writes them, with everyday spoken Taiwanese words and grammar (not Mandarin read aloud)"
+                : lang
             let numbered = ls.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
             let p = """
             These are the lyrics of the song "\(h.trackName)" by \(h.artistName), one line each, numbered. They may be in \
             Taiwanese Hokkien (台語), Mandarin, Cantonese, Hakka, Japanese or another language, or a mix.
-            Translate each line into natural English that keeps the meaning and feeling of the song (not word for \
+            Translate each line into natural \(target) that keeps the meaning and feeling of the song (not word for \
             word). Use the lines around it to understand a line. A line that's only sounds (la la, oh) stays as it is.
             \(numbered)
-            Reply with JSON only: {"lines": ["...", "..."]}: exactly \(ls.count) strings, the English of line 1, line 2 \
-            … in order, without the numbers.
+            Reply with JSON only: {"lines": ["...", "..."]}: exactly \(ls.count) strings, the translation of line 1, \
+            line 2 … in order, without the numbers.
             """
             do {
                 let j = try await Gemini.ask(p)
@@ -2086,7 +2105,7 @@ final class LyricsEnglish: ObservableObject {
                 guard !en.isEmpty else { throw Gemini.Failure.empty }
                 if en.count < ls.count { en += Array(repeating: "", count: ls.count - en.count) }
                 if en.count > ls.count { en = Array(en.prefix(ls.count)) }
-                saved[k] = Saved(src: Self.stamp(ls), lines: en)
+                saved[k] = Saved(src: Self.stamp(ls), lines: en, lang: lang)
                 if let d = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(d, forKey: Self.key) }
             } catch {
                 failed[k] = Gemini.message(error)
@@ -2099,20 +2118,25 @@ final class LyricsEnglish: ObservableObject {
 struct LyricsEnglishMenu: View {
     let song: LyricHit
     @AppStorage(LyricsEnglish.onKey) private var on = false
+    @AppStorage(LyricsEnglish.langKey) private var lang = "English"
     @ObservedObject private var en = LyricsEnglish.shared
 
     var body: some View {
         Menu {
-            Toggle(tr("英文翻譯（每一行下面）"), isOn: $on)
-            if on, en.lines(song) != nil {
+            Toggle(tr("翻譯（每一行下面）"), isOn: $on)
+            Picker(tr("翻成"), selection: Binding(get: { LyricsEnglish.lang }, set: { lang = $0 })) {
+                ForEach(LyricsEnglish.langs.indices, id: \.self) { i in Text(LyricsEnglish.langs[i].1).tag(LyricsEnglish.langs[i].0) }
+            }
+            .pickerStyle(.menu)
+            if on, en.lines(song, lang: LyricsEnglish.lang) != nil {
                 Button { en.make(song) } label: { Label(tr("重新翻譯"), systemImage: "arrow.clockwise") }
             }
         } label: {
-            Text("EN").ffFont(.caption, .bold)
+            Text("譯").ffFont(.subheadline, .bold)
                 .opacity(on ? 1 : 0.4)
                 .toolCircle()
         }
-        .accessibilityLabel(tr("英文翻譯"))
+        .accessibilityLabel(tr("歌詞翻譯"))
     }
 }
 
@@ -2123,11 +2147,12 @@ struct LyricsEnglishRow: View {
     @AppStorage(Gemini.onKey) private var aiOn = false
     @AppStorage(Gemini.keyKey) private var key = ""
     @AppStorage(Gemini.sourceKey) private var source = 0
+    @AppStorage(LyricsEnglish.langKey) private var lang = "English"
     @ObservedObject private var en = LyricsEnglish.shared
     @ObservedObject private var lyrics = LyricsBridge.shared
 
     var body: some View {
-        if on, en.lines(song) == nil {
+        if on, en.lines(song, lang: LyricsEnglish.lang) == nil {
             VStack(spacing: 4) {
                 if en.isBusy(song) {
                     HStack(spacing: 8) {
@@ -2136,7 +2161,7 @@ struct LyricsEnglishRow: View {
                     }
                 } else if aiOn && Gemini.ready(apple: source == 1, key: key) {
                     Button { en.make(song) } label: {
-                        Label(tr("用 AI 把歌詞翻成英文"), systemImage: "sparkles")
+                        Label(tr("用 AI 把歌詞翻成\(LyricsEnglish.langName(LyricsEnglish.lang))"), systemImage: "sparkles")
                     }
                     .prominentButton()
                 } else {

@@ -159,6 +159,7 @@ struct KaraokeView: View {
     @AppStorage(KaraokeSettings.coloursKey) private var colours = true
     @AppStorage(KaraokeSettings.readingsKey) private var readings = false
     @AppStorage(LyricsEnglish.onKey) private var englishOn = false
+    @AppStorage(LyricsEnglish.langKey) private var transLang = "English"
     /// the line being sung (only when it changes: not the word, the whole page isn't redrawn a dozen times a second)
     @State private var current = -1
     /// the last line sung, kept lit dimly through the music between lines
@@ -219,6 +220,7 @@ struct KaraokeView: View {
         .onChange(of: readings) { _, _ in rebuild() }
         // (英文翻譯: on or off, or just made)
         .onChange(of: englishOn) { _, _ in rebuild() }
+        .onChange(of: transLang) { _, _ in rebuild() }
         .onReceive(LyricsEnglish.shared.$saved) { _ in rebuild() }
         .onReceive(SongLanguage.shared.$allMarks) { _ in rebuild() }
         .onChange(of: store.lang) { _, _ in rebuild() }
