@@ -2268,5 +2268,7 @@
  "為什麼不對": "Why it's wrong",
  "為什麼這樣才對": "Why this is right",
  "華語語法檢查：AI 會仔細看你寫的句子，把錯的地方劃掉、補上對的，再說明為什麼。": "Mandarin grammar check: the AI reads what you wrote carefully, crosses out what's wrong, puts in what's right, and explains why.",
- "檢查": "Check"
+ "檢查": "Check",
+ "用詞": "Wording",
+ "華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。": "Mandarin grammar and wording check: the AI reads what you wrote carefully, crosses out mistakes and words that don't suit, puts in what's right, and explains why."
 }

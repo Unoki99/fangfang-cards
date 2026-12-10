@@ -2,15 +2,23 @@ import SwiftUI
 
 // MARK: - 華語 語法檢查 (轉換 → 語法)
 //
-// Checked by the AI (Gemini with your key, or Apple 智慧), thinking it through: your text comes back with what's wrong
-// crossed out in red and what's right put in, in green, and a card for each correction: why yours was wrong, and
-// why the correction is right.
+// Checked by the AI (Gemini with your key, or Apple 智慧), thinking it through: your text comes back with each
+// mistake crossed out and the right wording put in (grammar: red, then green; a word that doesn't suit: pink, then
+// blue), and a card for each correction: why yours was wrong, and why the correction is right.
 
 struct GrammarAIResult: Equatable {
-    struct Point: Equatable, Hashable { let wrong: String; let right: String; let whyWrong: String; let whyRight: String }
+    struct Point: Equatable, Hashable {
+        let wrong: String; let right: String; let whyWrong: String; let whyRight: String
+        /// a word that doesn't suit (its meaning, what it goes with, how formal it is), not grammar
+        var word = false
+    }
+    /// a piece of your text: kept as it is, or a mistake (what's written, what it becomes, and which kind)
+    struct Seg: Equatable { let keep: String; let wrong: String; let right: String; let word: Bool }
     let good: Bool
     let corrected: String
     let points: [Point]
+    /// your whole text in pieces, as the AI marked it (nil: it didn't add up to your text; then compared by character)
+    var segs: [Seg]? = nil
 }
 
 extension Gemini {
@@ -18,28 +26,52 @@ extension Gemini {
     static func grammar(_ text: String) async throws -> GrammarAIResult {
         let explain = UILang.english ? "English" : (Simp.on ? "Simplified Chinese" : "Traditional Chinese (Taiwan)")
         let p = """
-        A learner of Mandarin Chinese wrote this text. Check its grammar, word choice and characters.
+        A learner of Mandarin Chinese wrote this text. Check it in two ways: its grammar (word order, missing or extra \
+        words, particles, measure words, aspect, characters written wrong), and whether each word suits (word choice: \
+        a word used with the wrong meaning, near-synonyms mixed up such as 知道/認識, 會/能/可以, 看/見/看到, \
+        幫/幫忙; a verb that doesn't go with its object, such as 做/打/玩 or 穿/戴; a word too formal or too casual \
+        for the rest; a word or phrasing that isn't natural, or isn't how it's said in \(Simp.on ? "Mandarin" : "Taiwan Mandarin")).
         Text: "\(text)"
-        Reply with JSON only: {"good": true or false, "corrected": "...", "issues": [{"wrong": "...", "right": "...", "whyWrong": "...", "whyRight": "..."}]}
+        Reply with JSON only:
+        {"good": true or false, "corrected": "...", "issues": [{"kind": "grammar" or "word", "wrong": "...", "right": "...", "whyWrong": "...", "whyRight": "..."}], "marked": [{"keep": "..."} or {"wrong": "...", "right": "...", "issue": 1}]}
         "good": whether the text is already correct and natural.
         "corrected": the whole text corrected, in the same characters (Traditional or Simplified) as the learner's, \
         keeping what the learner meant; the same text if it's right.
-        "issues": each mistake, in the order it comes in the text: "wrong", the wrong part exactly as written (empty if \
-        something is missing); "right", what it becomes in "corrected" (empty if it's taken away); "whyWrong", why the \
-        learner's version is wrong or unnatural; "whyRight", why the correction is right, with the rule or pattern \
-        behind it and, if it helps, a short example. Both in \(explain), one to three short sentences each, that a \
-        learner can understand. Only real mistakes (an unnatural word choice counts); none if there are none.
+        "issues": each mistake, in the order it comes in the text: "kind", "grammar" or "word" (word choice); "wrong", \
+        the wrong part exactly as written (empty if something is missing); "right", what it becomes in "corrected" \
+        (empty if it's taken away); "whyWrong", why the learner's version is wrong or unnatural; "whyRight", why the \
+        correction is right, with the rule, the word's meaning or how it's used, and, if it helps, a short example. \
+        Both in \(explain), one to three short sentences each, that a learner can understand. Only real mistakes; \
+        none if there are none. Keep each issue as small as it can be (the word or words that change).
+        "marked": the learner's whole text, in order, cut into pieces: {"keep": text kept as it is} or {"wrong": the \
+        part as written (empty where something is put in), "right": what goes there, "issue": the issue's number, \
+        counting from 1}. All the "keep" and "wrong" parts together must be exactly the learner's text.
         """
         let j = try await ask(p, think: true)
+        func str(_ d: [String: Any], _ k: String) -> String { (d[k] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         let pts = (j["issues"] as? [[String: Any]] ?? []).compactMap { d -> GrammarAIResult.Point? in
-            let w = (d["wrong"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let r = (d["right"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let ww = (d["whyWrong"] as? String ?? d["why"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let wr = (d["whyRight"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return w.isEmpty && r.isEmpty ? nil : .init(wrong: w, right: r, whyWrong: ww, whyRight: wr)
+            let w = str(d, "wrong"), r = str(d, "right")
+            let ww = str(d, "whyWrong").isEmpty ? str(d, "why") : str(d, "whyWrong")
+            return w.isEmpty && r.isEmpty ? nil : .init(wrong: w, right: r, whyWrong: ww, whyRight: str(d, "whyRight"),
+                                                        word: (d["kind"] as? String ?? "").lowercased().hasPrefix("word"))
         }
         let c = (j["corrected"] as? String ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
-        return GrammarAIResult(good: (j["good"] as? Bool ?? false) && pts.isEmpty, corrected: c.isEmpty ? text : c, points: pts)
+        // (the pieces: only when they add up to your text)
+        var segs: [GrammarAIResult.Seg] = []
+        for d in j["marked"] as? [[String: Any]] ?? [] {
+            if let k = d["keep"] as? String {
+                segs.append(.init(keep: k, wrong: "", right: "", word: false))
+            } else {
+                let n = (d["issue"] as? Int) ?? Int(d["issue"] as? String ?? "") ?? 0
+                let w = d["wrong"] as? String ?? "", r = d["right"] as? String ?? ""
+                let word = n >= 1 && n <= pts.count ? pts[n - 1].word : pts.first(where: { $0.wrong == w.trimmingCharacters(in: .whitespaces) })?.word ?? false
+                segs.append(.init(keep: "", wrong: w, right: r, word: word))
+            }
+        }
+        func bare(_ x: String) -> String { x.filter { !$0.isWhitespace } }
+        let adds = !segs.isEmpty && bare(segs.map { $0.keep + $0.wrong }.joined()) == bare(text)
+        return GrammarAIResult(good: (j["good"] as? Bool ?? false) && pts.isEmpty, corrected: c.isEmpty ? text : c,
+                               points: pts, segs: adds ? segs : nil)
     }
 }
 
@@ -63,7 +95,7 @@ struct GrammarPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(tr("華語語法檢查：AI 會仔細看你寫的句子，把錯的地方劃掉、補上對的，再說明為什麼。"))
+                Text(tr("華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
                 input
                 Button { check() } label: {
@@ -91,10 +123,15 @@ struct GrammarPane: View {
                         if ai.good {
                             Label(tr("AI 覺得沒有問題"), systemImage: "checkmark.circle").foregroundStyle(T.correctInk)
                         } else {
-                            // your text, what's wrong crossed out in red and what's right put in, in green
-                            Text(GrammarDiff.marked(text, ai.corrected)).scaledFont(20).lineSpacing(6)
+                            // your text: grammar crossed out in red and put right in green, words that don't suit
+                            // crossed out in pink and the better word in blue
+                            Text(GrammarDiff.marked(text, ai)).scaledFont(20).lineSpacing(6)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: 14) {
+                                if ai.points.contains(where: { !$0.word }) { legend(tr("語法"), T.wrongInk, T.correctInk) }
+                                if ai.points.contains(where: { $0.word }) { legend(tr("用詞"), T.pinkInk, T.blueInk) }
+                            }
                         }
                     }
                     .padding(14)
@@ -147,37 +184,55 @@ struct GrammarPane: View {
         }
     }
 
-    /// one correction: what was written and what's right, why it was wrong and why this is right
+    /// (what the colours mean: crossed out, then put in)
+    private func legend(_ title: String, _ out: Color, _ put: Color) -> some View {
+        HStack(spacing: 5) {
+            Text("字").strikethrough(color: out).foregroundStyle(out)
+            Image(systemName: "arrow.right").ffFont(.caption2).foregroundStyle(T.muted)
+            Text("字").foregroundStyle(put)
+            Text(title).ffFont(.caption, .bold).foregroundStyle(T.muted)
+        }
+        .ffFont(.caption)
+    }
+
+    /// one correction: what was written and what's right, why it was wrong and why this is right (grammar: red and
+    /// green; a word that doesn't suit: pink and blue)
     private func aiCard(_ n: Int, _ p: GrammarAIResult.Point) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let outInk = p.word ? T.pinkInk : T.wrongInk, outFill = p.word ? T.pink : T.wrongFill
+        let putInk = p.word ? T.blueInk : T.correctInk, putFill = p.word ? T.blue : T.correctFill
+        let edge = p.word ? T.blueEdge : T.correctEdge
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(n)").ffFont(.caption, .bold).foregroundStyle(T.correctInk)
+                Text("\(n)").ffFont(.caption, .bold).foregroundStyle(putInk)
                     .frame(width: 22, height: 22)
-                    .background(Circle().fill(T.correctFill))
-                    .overlay(Circle().stroke(T.correctEdge, lineWidth: 1))
+                    .background(Circle().fill(putFill))
+                    .overlay(Circle().stroke(edge, lineWidth: 1))
                 if !p.wrong.isEmpty {
-                    Text(p.wrong).strikethrough(color: T.wrongInk).foregroundStyle(T.wrongInk)
+                    Text(p.wrong).strikethrough(color: outInk).foregroundStyle(outInk)
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(T.wrongFill))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(outFill))
                 }
                 Image(systemName: "arrow.right").ffFont(.caption).foregroundStyle(T.muted)
-                Text(p.right.isEmpty ? tr("（拿掉）") : p.right).foregroundStyle(T.correctInk)
+                Text(p.right.isEmpty ? tr("（拿掉）") : p.right).foregroundStyle(putInk)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(T.correctFill))
+                    .background(RoundedRectangle(cornerRadius: 6).fill(putFill))
                 Spacer(minLength: 0)
+                Text(p.word ? tr("用詞") : tr("語法")).ffFont(.caption2, .bold).foregroundStyle(putInk)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(putFill.opacity(0.7)))
             }
             .scaledFont(18)
             if !p.whyWrong.isEmpty {
-                whyLine(tr("為什麼不對"), p.whyWrong, T.wrongInk)
+                whyLine(tr("為什麼不對"), p.whyWrong, outInk)
             }
             if !p.whyRight.isEmpty {
-                whyLine(tr("為什麼這樣才對"), p.whyRight, T.correctInk)
+                whyLine(tr("為什麼這樣才對"), p.whyRight, putInk)
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.45)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.correctEdge.opacity(0.5), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(edge.opacity(0.5), lineWidth: 1))
     }
 
     private func whyLine(_ title: String, _ body: String, _ ink: Color) -> some View {
@@ -210,30 +265,48 @@ struct GrammarPane: View {
 // MARK: - your text against the corrected one
 
 enum GrammarDiff {
-    /// your text with what the corrected one takes away crossed out in red, and what it puts in, in green: the
-    /// characters both have, in the same order, are kept as they are (the longest such run)
-    static func marked(_ a0: String, _ b0: String) -> AttributedString {
-        let a = Array(a0), b = Array(b0)
-        var out = AttributedString()
-        func piece(_ s: [Character], _ kind: Int) {
-            guard !s.isEmpty else { return }
-            var p = AttributedString(String(s))
-            switch kind {
-            case 1:
-                p.foregroundColor = T.wrongInk
-                p.backgroundColor = T.wrongFill
-                p.strikethroughStyle = Text.LineStyle(pattern: .solid, color: T.wrongInk)
-            case 2:
-                p.foregroundColor = T.correctInk
-                p.backgroundColor = T.correctFill
-                p.inlinePresentationIntent = .stronglyEmphasized
-            default:
-                p.foregroundColor = T.glyph
-            }
-            out += p
+    /// a piece: kept (0), crossed out (1) or put in (2); word: a word that doesn't suit (pink, then blue) rather than
+    /// grammar (red, then green)
+    private static func piece(_ s: String, _ kind: Int, word: Bool) -> AttributedString {
+        var p = AttributedString(s)
+        switch kind {
+        case 1:
+            let ink = word ? T.pinkInk : T.wrongInk
+            p.foregroundColor = ink
+            p.backgroundColor = word ? T.pink : T.wrongFill
+            p.strikethroughStyle = Text.LineStyle(pattern: .solid, color: ink)
+        case 2:
+            p.foregroundColor = word ? T.blueInk : T.correctInk
+            p.backgroundColor = word ? T.blue : T.correctFill
+            p.inlinePresentationIntent = .stronglyEmphasized
+        default:
+            p.foregroundColor = T.glyph
         }
+        return p
+    }
+
+    /// your text marked: as the AI cut it into pieces, or else compared with the corrected text character by
+    /// character (a change that's one of the word issues' then pink and blue)
+    static func marked(_ text: String, _ r: GrammarAIResult) -> AttributedString {
+        var out = AttributedString()
+        if let segs = r.segs {
+            for g in segs {
+                if !g.keep.isEmpty { out += piece(g.keep, 0, word: false) }
+                if !g.wrong.isEmpty { out += piece(g.wrong, 1, word: g.word) }
+                if !g.right.isEmpty { out += piece(g.right, 2, word: g.word) }
+            }
+            return out
+        }
+        let words = r.points.filter(\.word)
+        func isWord(_ gone: String, _ new: String) -> Bool {
+            words.contains { p in
+                (!gone.isEmpty && !p.wrong.isEmpty && (p.wrong.contains(gone) || gone.contains(p.wrong)))
+                    || (!new.isEmpty && !p.right.isEmpty && (p.right.contains(new) || new.contains(p.right)))
+            }
+        }
+        let a = Array(text), b = Array(r.corrected)
         // (too long to compare: all of yours crossed out, then the corrected one)
-        guard a.count * b.count <= 4_000_000 else { piece(a, 1); piece(b, 2); return out }
+        guard a.count * b.count <= 4_000_000 else { return piece(text, 1, word: false) + piece(r.corrected, 2, word: false) }
         let n = a.count, m = b.count
         var L = [[Int32]](repeating: [Int32](repeating: 0, count: m + 1), count: n + 1)
         if n > 0 && m > 0 {
@@ -245,17 +318,24 @@ enum GrammarDiff {
         }
         var i = 0, j = 0
         var same: [Character] = [], gone: [Character] = [], new: [Character] = []
-        func flush() { piece(gone, 1); piece(new, 2); gone = []; new = [] }
+        func keep() { if !same.isEmpty { out += piece(String(same), 0, word: false); same = [] } }
+        func flush() {
+            guard !gone.isEmpty || !new.isEmpty else { return }
+            let w = isWord(String(gone), String(new))
+            if !gone.isEmpty { out += piece(String(gone), 1, word: w) }
+            if !new.isEmpty { out += piece(String(new), 2, word: w) }
+            gone = []; new = []
+        }
         while i < n || j < m {
             if i < n, j < m, a[i] == b[j] {
-                if !gone.isEmpty || !new.isEmpty { piece(same, 0); same = []; flush() }
+                flush()
                 same.append(a[i]); i += 1; j += 1
             } else {
-                if !same.isEmpty { piece(same, 0); same = [] }
+                keep()
                 if j < m, i == n || L[i][j + 1] >= L[i + 1][j] { new.append(b[j]); j += 1 } else { gone.append(a[i]); i += 1 }
             }
         }
-        piece(same, 0); flush()
+        keep(); flush()
         return out
     }
 }
