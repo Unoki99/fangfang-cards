@@ -614,6 +614,10 @@ struct ZhEntryBody: View {
                 Text(tr("這個詞表裡的詞《兩岸常用詞典》裡沒有：讀音用 CC-CEDICT 的（有臺灣讀音的話用臺灣的），沒有的話照組成它的詞推算；意思用 CC-CEDICT 的英文解釋。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
+            if entry.moe {
+                Text(tr("這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）；英文解釋來自 CC-CEDICT。"))
+                    .ffFont(.caption).foregroundStyle(T.muted)
+            }
             // 《重編國語辭典修訂本》 (a character's)
             moeChar
             // (where each part of the entry comes from: the very bottom)

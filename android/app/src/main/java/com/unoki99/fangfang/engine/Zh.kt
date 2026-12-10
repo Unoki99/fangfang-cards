@@ -431,7 +431,9 @@ class ZhEntry(
     val hakGuess: Boolean = false,
 ) {
     fun withTw(t: List<String>, guess: Boolean) = ZhEntry(k, h, t, lu, spec, alt, senses, en, hsk, tocfl, extra, pos, syn, ant, eq,
-        audio, acc, otherWords, jp, guess).also { it.exam = exam; it.sw = sw; it.oxford = oxford; it.rank = rank }
+        audio, acc, otherWords, jp, guess).also { it.exam = exam; it.sw = sw; it.oxford = oxford; it.rank = rank; it.moe = moe }
+    /** a word the 兩岸 dictionary doesn't have, from 教育部《重編國語辭典修訂本》 (zh.json "q": 2) */
+    var moe = false
     /** the English meanings, one each (CC-CEDICT separates them with ;) */
     val enList: List<String> by lazy { (en ?: "").split(";").map { it.trim() }.filter { it.isNotEmpty() } }
     /** 四川話 (成都): the reading ("ce1 …", zh_sc.json), nil = none; how it's known (0 Wiktionary, 1 guessed, 2 predicted) */
@@ -922,6 +924,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         if (Lang.isEnKey(k)) return ZhEntry(k, h, tw, null, 0, null, senses, en, g, x, false, w, sy, an, eq, u, null, emptyMap(), jp)
             .also { it.exam = y; it.sw = sw; it.oxford = ox == 1; it.rank = rk }
         return ZhEntry(k, h, tw, l?.split(" "), p, a, senses, en, x, y, q == 1, w, sy, an, eq, u, acc, others, jp)
+            .also { it.moe = q == 2 }
     }
 
     private fun add(d: HashMap<String, MutableList<Int>>, k: String, i: Int) {

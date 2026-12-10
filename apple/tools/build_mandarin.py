@@ -16,7 +16,7 @@ HSK = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] != "-" else None
 # optional: the TOCFL word list (ivankra/tocfl: expanded/tocfl.csv)
 TOCFL = sys.argv[6] if len(sys.argv) > 6 and sys.argv[6] != "-" else None
 # optional: 教育部《重編國語辭典修訂本》 (CC BY-ND 3.0 TW, g0v/moedict-data: dict-revised.json(.xz)) for the
-# character cards' meanings, and the HSK 3.0 / TOCFL (TBCL) character lists for their levels
+# words the 兩岸 dictionary doesn't have (q: 2), the character cards' meanings, and the HSK 3.0 / TOCFL (TBCL) character lists for their levels
 MOE = sys.argv[7] if len(sys.argv) > 7 and sys.argv[7] != "-" else None
 HSKCH = sys.argv[8] if len(sys.argv) > 8 and sys.argv[8] != "-" else None
 TBCLCH = sys.argv[9] if len(sys.argv) > 9 and sys.argv[9] != "-" else None
@@ -568,6 +568,36 @@ for e in moe_all:
         if an: ant_of[(t, zy)] = an; ant_of.setdefault((t, None), an)
 print("近義", len(syn_of), "反義", len(ant_of))
 
+# the words the 兩岸 dictionary doesn't have (相覷, 面面相覷 …), from 教育部《重編國語辭典修訂本》: its meanings (in
+# Chinese, like the 兩岸 dictionary's) and its own example phrases; English from CC-CEDICT when it has the word. They
+# only fill the gaps: dictionary words, never study cards, and not used for splitting sentences into words
+have_h = {en["h"] for en in entries}
+n_moe = 0
+for e in moe_all:
+    title = e.get("title", "")
+    if not title or title in have_h or not all(is_han(ch) for ch in title): continue
+    for h in e.get("heteronyms", []):
+        zy = re.sub(r"[（(].*?[）)]", "", h.get("bopomofo", "") or "").strip()
+        syl = syllables(zy, title) if zy else None
+        if syl is None: continue
+        defs = []
+        for x in h.get("definitions", []):
+            t = clean_def(x.get("def", ""))
+            if not t: continue
+            exs = []
+            for ex in x.get("example", []) or []:
+                for q in re.findall(r"「(.*?)」", ex):
+                    q = q.strip()
+                    if q and q != title: exs.append((q, ""))
+            defs.append((t, exs))
+        if not defs: continue
+        k = title + "\t" + " ".join(sy[0] for sy in syl if sy[0])
+        seen_keys[k] += 1
+        if seen_keys[k] > 1: k += "#" + str(seen_keys[k])
+        entries.append(dict(k=k, h=title, tw=syl, lu=None, sp=0, alt=None, defs=defs, moe=True))
+        n_moe += 1
+print("《重編國語辭典修訂本》 words added", n_moe)
+
 out_entries = []
 for idx, en in enumerate(entries):
     tw = en["tw"]
@@ -588,6 +618,7 @@ for idx, en in enumerate(entries):
     if idx in hsk_of: c["x"] = hsk_of[idx]
     if idx in tocfl_of: c["y"] = tocfl_of[idx]
     if en.get("extra"): c["q"] = 1
+    elif en.get("moe"): c["q"] = 2
     if pos_of.get(idx): c["w"] = pos_of[idx]
     zs = zy_str(tw).replace("-", "").strip()
     sy = syn_of.get((en["h"], zs)) or syn_of.get((en["h"], None))
@@ -595,7 +626,7 @@ for idx, en in enumerate(entries):
     if sy: c["j"] = sy[:8]
     if an: c["f"] = an[:8]
     c["_f"] = freq.get(en["h"], 0)
-    c["_ref"] = is_reference(en)
+    c["_ref"] = is_reference(en) or en.get("moe", False)
     out_entries.append(c)
 
 # the most common words first; words that are only references (參見…, 姓) and words the frequency list doesn't
@@ -773,7 +804,7 @@ if IDS and os.path.exists(IDS):
     rad_in = {r: "".join(t for _, _, t in sorted(v)) for r, v in by_rad.items()}
     print("radical combinations: characters per radical", sum(len(v) for v in rad_in.values()) // max(len(rad_in), 1))
 
-out = {"v": 1, "nc": nc, "e": out_entries}
+out = {"v": 2, "nc": nc, "e": out_entries}
 # "r": [[radical, its strokes, characters (fewest other strokes first, then the most common), [their other strokes]]]
 out["r"] = [[r, n, rad_chars[r], rad_res[r]] for r, n in rad_list]
 # "rx": {radical: every character with it anywhere inside, fewest strokes first}

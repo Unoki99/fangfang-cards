@@ -1,5 +1,6 @@
 // 華語: 中華文化總會《兩岸常用詞典》 (g0v's dict-csld.json) → zh.json, with CC-CEDICT's English, the HSK 3.0 and
-// TOCFL word lists, 教育部《重編國語辭典修訂本》 (dict-revised.json.xz) for the character cards and 近義／反義, and
+// TOCFL word lists, 教育部《重編國語辭典修訂本》 (dict-revised.json.xz) for the words 兩岸 doesn't have, the character
+// cards and 近義／反義, and
 // cjkvi-ids for 部首組合. The same as tools/build_mandarin.py (see there for the file's shape).
 //   buildMandarin({csld, essay, out, cedict, hsk, tocfl, moe, hskChars, tbclChars, ids})
 // And the input method codes (tools/build_inputcodes.py): buildInputCodes({cjBase, cjExt, wubi, out, cedict})
@@ -515,6 +516,41 @@ function buildMandarin(a) {
         }
     }
 
+    // the words the 兩岸 dictionary doesn't have (相覷, 面面相覷 …), from 《重編國語辭典修訂本》: its meanings (in Chinese)
+    // and its own example phrases; English from CC-CEDICT when it has the word. Only filling the gaps: dictionary
+    // words, never study cards, and not used for splitting sentences into words
+    const haveH = new Set(entries.map(en => en.h));
+    let nMoe = 0;
+    for (const e of moeAll) {
+        const title = e.title || "";
+        if (!title || haveH.has(title) || ![...title].every(isHan)) continue;
+        for (const h of e.heteronyms || []) {
+            const zy = noParen(h.bopomofo || "");
+            const syl = zy ? syllables(zy, title) : null;
+            if (syl === null) continue;
+            const defs = [];
+            for (const x of h.definitions || []) {
+                const t = cleanDef(x.def || "");
+                if (!t) continue;
+                const exs = [];
+                for (const ex of x.example || []) {
+                    for (const mm of ex.matchAll(/「(.*?)」/g)) {
+                        const q = pyStrip(mm[1]);
+                        if (q && q !== title) exs.push([q, ""]);
+                    }
+                }
+                defs.push([t, exs]);
+            }
+            if (!defs.length) continue;
+            let k = title + "\t" + syl.filter(x => x[0]).map(x => x[0]).join(" ");
+            seenKeys.set(k, (seenKeys.get(k) || 0) + 1);
+            if (seenKeys.get(k) > 1) k += "#" + seenKeys.get(k);
+            entries.push({ k, h: title, tw: syl, lu: null, sp: 0, alt: null, defs, moe: true });
+            nMoe++;
+        }
+    }
+    host.log("《重編國語辭典修訂本》: " + nMoe + " words the 兩岸 dictionary doesn't have");
+
     host.progress(0.45, "整理例句的讀音…");
     const outEntries = [];
     entries.forEach((en, idx) => {
@@ -531,13 +567,14 @@ function buildMandarin(a) {
         if (hskOf.has(idx)) c.x = hskOf.get(idx);
         if (tocflOf.has(idx)) c.y = tocflOf.get(idx);
         if (en.extra) c.q = 1;
+        else if (en.moe) c.q = 2;
         if (posOf.get(idx) && posOf.get(idx).length) c.w = posOf.get(idx);
         const zs = pyStrip(zyStr(tw).split("-").join(""));
         const sy = synOf.get(en.h + "\u0001" + zs) || synOf.get(en.h + "\u0002");
         const an = antOf.get(en.h + "\u0001" + zs) || antOf.get(en.h + "\u0002");
         if (sy) c.j = sy.slice(0, 8);
         if (an) c.f = an.slice(0, 8);
-        c._f = fq(en.h); c._ref = isReference(en); c._i = idx;
+        c._f = fq(en.h); c._ref = isReference(en) || !!en.moe; c._i = idx;
         outEntries.push(c);
     });
     const late = c => (c._ref || c._f === 0) ? 1 : 0;
@@ -712,7 +749,7 @@ function buildMandarin(a) {
         for (const [r, v] of byRad) radIn[r] = tupleSort(v).map(x => x[2]).join("");
     }
 
-    const head = { v: 1, nc };
+    const head = { v: 2, nc };
     head.r = radList.map(([r, n]) => [r, n, radChars.get(r), radRes.get(r)]);
     if (radIn && Object.keys(radIn).length) head.rx = radIn;
     if (charsOut.length) head.c = charsOut;

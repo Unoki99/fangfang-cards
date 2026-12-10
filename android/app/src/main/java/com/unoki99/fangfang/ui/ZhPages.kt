@@ -463,6 +463,8 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
         if (e.h.cpCount == 1 && !z.isJa && !z.isSv) ShuowenBlock(e.h)
         if (e.extra) Txt(tr("這個詞表裡的詞《兩岸常用詞典》裡沒有：讀音用 CC-CEDICT 的（有臺灣讀音的話用臺灣的），沒有的話照組成它的詞推算；意思用 CC-CEDICT 的英文解釋。"),
             ff(FF.Caption), T.muted)
+        if (e.moe) Txt(tr("這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）；英文解釋來自 CC-CEDICT。"),
+            ff(FF.Caption), T.muted)
         // 《重編國語辭典修訂本》 always at the very bottom. A single character: its meanings in 教育部《重編國語辭典修訂本》 too (the reading this entry has)
         val ci = if (e.h.cpCount == 1 && !z.isHak && !z.isJa && !z.isSv) z.charIndex[e.h] else null
         val reading = ci?.let { z.chars[it].readings.firstOrNull { r -> r.zy == e.tw.firstOrNull() } }

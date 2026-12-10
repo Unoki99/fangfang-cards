@@ -233,7 +233,7 @@ final class ZhSQL: @unchecked Sendable {
     // (a word without its meanings; and its meanings)
     private static func light(_ e: ZhEntry, _ ss: [ZhSense], _ w: inout BinOut) {
         w.str(e.k); w.str(e.h); w.strs(e.tw); w.optStrs(e.lu); w.int(e.spec); w.optStr(e.alt)
-        w.optStr(e.en); w.int(e.hsk); w.int(e.tocfl); w.int(e.exam); w.int(e.extra ? 1 : 0)
+        w.optStr(e.en); w.int(e.hsk); w.int(e.tocfl); w.int(e.exam); w.int(e.extra ? 1 : (e.moe ? 2 : 0))
         w.strs(e.pos); w.strs(e.syn); w.strs(e.ant); w.strs(e.eq); w.optStr(e.audio)
         if let acc = e.acc {
             w.u32(UInt32(acc.count))
@@ -247,7 +247,8 @@ final class ZhSQL: @unchecked Sendable {
     }
     private static func light(_ r: inout BinIn) throws -> ZhEntry {
         let k = try r.str(), h = try r.str(), tw = try r.strs(), lu = try r.optStrs(), spec = try r.int(), alt = try r.optStr()
-        let en = try r.optStr(), hsk = try r.int(), tocfl = try r.int(), exam = try r.int(), extra = try r.int() == 1
+        let en = try r.optStr(), hsk = try r.int(), tocfl = try r.int(), exam = try r.int(), src = try r.int()
+        let extra = src == 1
         let pos = try r.strs(), syn = try r.strs(), ant = try r.strs(), eq = try r.strs(), audio = try r.optStr()
         var acc: [[String]?]? = nil
         let na = try r.u32()
@@ -263,7 +264,7 @@ final class ZhSQL: @unchecked Sendable {
         var e = ZhEntry(k: k, h: h, tw: tw, lu: lu, spec: spec, alt: alt, sensesMem: [], en: en,
                         hsk: hsk, tocfl: tocfl, exam: exam, sw: sw, oxford: oxford, rank: rank, extra: extra,
                         pos: pos, syn: syn, ant: ant, eq: eq, audio: audio, acc: acc, otherWords: others, jp: jp)
-        e.nSenses = n; e.seeOnly = see
+        e.nSenses = n; e.seeOnly = see; e.moe = src == 2
         return e
     }
     private static func senses(_ ss: [ZhSense], _ w: inout BinOut) {

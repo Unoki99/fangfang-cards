@@ -498,6 +498,14 @@ struct ZhSense {
 
 extension ZhEntry {
     /// 英語's own fields (en.json): g the group of how common, x Collins, y the exam, sw the Swedish, ox Oxford 3000
+    /// (marked as from 《重編國語辭典修訂本》)
+    func fromMoe(_ yes: Bool) -> ZhEntry {
+        guard yes else { return self }
+        var o = self
+        o.moe = true
+        return o
+    }
+
     func withEnglish(_ e: [String: Any]) -> ZhEntry {
         guard Lang.isEnKey(k) else { return self }
         var o = self
@@ -539,6 +547,8 @@ struct ZhEntry {
     var oxford = false
     var rank = 0
     var extra = false       // an HSK word the dictionary doesn't have (added, with the English meaning)
+    /// a word the 兩岸 dictionary doesn't have, from 教育部《重編國語辭典修訂本》 (zh.json "q": 2)
+    var moe = false
     var pos: [String] = []  // 詞類 (from the HSK / TOCFL lists), in the 台語 dictionary's names
     var syn: [String] = []  // 近義詞 (教育部《重編國語辭典修訂本》)
     var ant: [String] = []  // 反義詞
@@ -757,7 +767,7 @@ final class ZhDict: @unchecked Sendable {
                        pos: e["w"] as? [String] ?? [], syn: e["j"] as? [String] ?? [], ant: e["f"] as? [String] ?? [],
                        eq: e["m"] as? [String] ?? [], audio: e["u"] as? String, acc: acc, otherWords: others,
                        jp: e["jp"] as? [String] ?? [])
-            .withEnglish(e)
+            .withEnglish(e).fromMoe((e["q"] as? Int ?? 0) == 2)
     }
 
     /// reads zh.json: the entries are one per line at the end, so they're read in parts on all the cores at
@@ -2145,7 +2155,7 @@ extension ZhDict {
                 w.u32(UInt32(s.ex.count))
                 for x in s.ex { w.str(x.h); w.str(x.src); w.str(x.code) }
             }
-            w.optStr(e.en); w.int(e.hsk); w.int(e.tocfl); w.int(e.extra ? 1 : 0)
+            w.optStr(e.en); w.int(e.hsk); w.int(e.tocfl); w.int(e.extra ? 1 : (e.moe ? 2 : 0))
             w.strs(e.pos); w.strs(e.syn); w.strs(e.ant); w.strs(e.eq); w.optStr(e.audio)
             if let acc = e.acc {
                 w.u32(UInt32(acc.count))
@@ -2188,7 +2198,8 @@ extension ZhDict {
                     for _ in 0..<nx { ex.append(ZhEx(h: try r.str(), src: try r.str(), code: try r.str())) }
                     senses.append(ZhSense(n: i + 1, text: text, ex: ex))
                 }
-                let en = try r.optStr(), hsk = try r.int(), tocfl = try r.int(), extra = try r.int() == 1
+                let en = try r.optStr(), hsk = try r.int(), tocfl = try r.int(), src = try r.int()
+                let extra = src == 1
                 let pos = try r.strs(), syn = try r.strs(), ant = try r.strs(), eq = try r.strs(), audio = try r.optStr()
                 var acc: [[String]?]? = nil
                 let na = try r.u32()
@@ -2202,7 +2213,7 @@ extension ZhDict {
                 let jp = try r.strs()
                 out.append(ZhEntry(k: k, h: h, tw: tw, lu: lu, spec: spec, alt: alt, sensesMem: senses, en: en,
                                    hsk: hsk, tocfl: tocfl, extra: extra, pos: pos, syn: syn, ant: ant,
-                                   eq: eq, audio: audio, acc: acc, otherWords: others, jp: jp))
+                                   eq: eq, audio: audio, acc: acc, otherWords: others, jp: jp).fromMoe(src == 2))
             }
             return (obj, out)
         }
