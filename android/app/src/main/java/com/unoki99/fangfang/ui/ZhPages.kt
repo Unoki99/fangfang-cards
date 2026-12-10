@@ -525,7 +525,8 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
             }
             Txt(remember(ex, zk) { z.sentence(ps, rom, place).annotated() }, lat(15f), T.readingInk)
             TranslationLine(ex.h)
-            if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Caption), T.muted)
+            // (a quotation: the book it's from, after a dash)
+            if (ex.src.isNotEmpty()) Txt((if (ex.isQuote) "—— " else "") + ex.src, ff(FF.Caption), T.muted)
         }
     }
 }
@@ -1058,7 +1059,21 @@ private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry) {
                     }
                     SenseSaveButton(SavedSense(e.k, s.n - 1))
                 }
-                for (x in s.ex) Box(Modifier.padding(start = 18.dp)) { ZhExampleBlock(z, x) }
+                // 華語: the example sentences, then the quotations from old books in a place of their own under them
+                val mandarin = !(z.isYue || z.isHak || z.isJa || z.isSv || z.isEn)
+                for (x in s.ex) if (!mandarin || !x.isQuote) Box(Modifier.padding(start = 18.dp)) { ZhExampleBlock(z, x) }
+                val quotes = if (mandarin) s.ex.filter { it.isQuote } else emptyList()
+                if (quotes.isNotEmpty()) Row(Modifier.padding(start = 18.dp).fillMaxWidth().height(IntrinsicSize.Min)
+                    .clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.6f))) {
+                    Box(Modifier.padding(vertical = 12.dp).width(3.dp).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(T.muted.copy(alpha = 0.4f)))
+                    Column(Modifier.weight(1f).padding(start = 11.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Filled.FormatQuote, null, tint = T.muted, modifier = Modifier.size(16.dp))
+                            Txt(tr("引文"), ff(FF.Caption, FontWeight.Bold), T.muted)
+                        }
+                        for (x in quotes) ZhExampleBlock(z, x)
+                    }
+                }
             }
         }
         // 近義詞 / 反義詞 (《重編國語辭典修訂本》), the ones this dictionary has

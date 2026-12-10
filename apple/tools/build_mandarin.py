@@ -568,13 +568,32 @@ for e in moe_all:
         if an: ant_of[(t, zy)] = an; ant_of.setdefault((t, None), an)
 print("近義", len(syn_of), "反義", len(ant_of))
 
+# 《重編國語辭典修訂本》's quotations from old books: 「《紅樓夢．第三回》：「……」」 → (the text, where it's from);
+# they're shown in a place of their own under a meaning's example sentences (where it's from has 《 or 〈)
+def moe_quotes(x):
+    out = []
+    for q in x.get("quote", []) or []:
+        q = re.sub(r"<[^>]+>", "", q).strip()
+        m = re.match(r"^(.*?)[：:]\s*「(.*)」\s*。?$", q, re.S)
+        if not m: continue
+        src, t = m.group(1).strip(), m.group(2).strip()
+        if not t: continue
+        if "《" not in src and "〈" not in src: src = "《" + src + "》" if src else "《》"
+        out.append((t, src))
+    return out
+
+def han_set(t):
+    return {ch for ch in re.sub(r"（.*?）|「.*?」", "", t) if is_han(ch)}
+
 # the words the 兩岸 dictionary doesn't have (相覷, 面面相覷 …), from 教育部《重編國語辭典修訂本》: its meanings (in
-# Chinese, like the 兩岸 dictionary's) and its own example phrases; English from CC-CEDICT when it has the word. They
-# only fill the gaps: dictionary words, never study cards, and not used for splitting sentences into words
+# Chinese, like the 兩岸 dictionary's), its own example phrases and its quotations; English from CC-CEDICT when it has
+# the word. They only fill the gaps: dictionary words, never study cards, and not used for splitting sentences
 have_h = {en["h"] for en in entries}
+moe_by_title = collections.defaultdict(list)
 n_moe = 0
 for e in moe_all:
     title = e.get("title", "")
+    if title: moe_by_title[title].append(e)
     if not title or title in have_h or not all(is_han(ch) for ch in title): continue
     for h in e.get("heteronyms", []):
         zy = re.sub(r"[（(].*?[）)]", "", h.get("bopomofo", "") or "").strip()
@@ -589,6 +608,7 @@ for e in moe_all:
                 for q in re.findall(r"「(.*?)」", ex):
                     q = q.strip()
                     if q and q != title: exs.append((q, ""))
+            exs += moe_quotes(x)
             defs.append((t, exs))
         if not defs: continue
         k = title + "\t" + " ".join(sy[0] for sy in syl if sy[0])
@@ -597,6 +617,33 @@ for e in moe_all:
         entries.append(dict(k=k, h=title, tw=syl, lu=None, sp=0, alt=None, defs=defs, moe=True))
         n_moe += 1
 print("《重編國語辭典修訂本》 words added", n_moe)
+
+# the 兩岸 dictionary's words get 《重編國語辭典修訂本》's quotations too (the same word, the same reading): each with
+# the meaning most like the one it's quoted for (the characters both meanings use); none where no meaning is alike
+n_q = 0
+for en in entries:
+    if en.get("moe") or en["h"] not in moe_by_title: continue
+    zs = "".join(sy[0] for sy in en["tw"] if sy[0]).replace(" ", "")
+    mine = [han_set(t) for t, _ in en["defs"]]
+    for e in moe_by_title[en["h"]]:
+        for h in e.get("heteronyms", []):
+            hz = re.sub(r"[（(].*?[）)]|[\s　]", "", h.get("bopomofo", "") or "")
+            if hz != zs: continue
+            for x in h.get("definitions", []):
+                qs = moe_quotes(x)
+                if not qs: continue
+                theirs = han_set(clean_def(x.get("def", "")))
+                best, bi = 0.0, -1
+                for i, m in enumerate(mine):
+                    if not m or not theirs: continue
+                    j = len(m & theirs) / len(m | theirs)
+                    if j > best: best, bi = j, i
+                if bi < 0 or best < 0.3: continue
+                exs = en["defs"][bi][1]
+                for q in qs:
+                    if not any(q[0] == x0 for x0, _ in exs):
+                        exs.append(q); n_q += 1
+print("《重編國語辭典修訂本》 quotations added to 兩岸 words", n_q)
 
 out_entries = []
 for idx, en in enumerate(entries):
@@ -804,7 +851,7 @@ if IDS and os.path.exists(IDS):
     rad_in = {r: "".join(t for _, _, t in sorted(v)) for r, v in by_rad.items()}
     print("radical combinations: characters per radical", sum(len(v) for v in rad_in.values()) // max(len(rad_in), 1))
 
-out = {"v": 2, "nc": nc, "e": out_entries}
+out = {"v": 3, "nc": nc, "e": out_entries}
 # "r": [[radical, its strokes, characters (fewest other strokes first, then the most common), [their other strokes]]]
 out["r"] = [[r, n, rad_chars[r], rad_res[r]] for r, n in rad_list]
 # "rx": {radical: every character with it anywhere inside, fewest strokes first}

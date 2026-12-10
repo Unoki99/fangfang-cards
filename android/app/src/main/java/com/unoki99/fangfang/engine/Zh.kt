@@ -393,7 +393,10 @@ object Zhuyin {
     fun isHan(cp: Int) = cp in 0x3400..0x9FFF || cp in 0x20000..0x3FFFF || cp in 0xF900..0xFAFF
 }
 
-class ZhEx(val h: String, val src: String, val code: String)
+class ZhEx(val h: String, val src: String, val code: String) {
+    /** 華語: a quotation from an old book (where it's from names the book: 《紅樓夢．第三回》, 唐．李白〈靜夜思〉) */
+    val isQuote: Boolean get() = src.contains("《") || src.contains("〈") || src.contains("‧") || src.contains("•")
+}
 class ZhSense(val n: Int, val text: String, val ex: List<ZhEx>)
 
 class ZhEntry(

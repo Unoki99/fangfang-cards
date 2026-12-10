@@ -114,8 +114,8 @@ class DictPack(
             "mandarin", "buildMandarinAll",
             "中華文化總會《兩岸常用詞典》（CC BY-NC-ND，g0v 萌典整理）、教育部《重編國語辭典修訂本》（補上兩岸詞典沒有的詞）、CC-CEDICT、HSK 3.0 和 TOCFL 詞表、倉頡和五筆碼表（Rime）",
             "約 60 MB",
-            // (2: the words the 兩岸 dictionary doesn't have, from 《重編國語辭典修訂本》)
-            dataVersion = 2)
+            // (2: the words the 兩岸 dictionary doesn't have, from 《重編國語辭典修訂本》; 3: its quotations from old books)
+            dataVersion = 3)
 
         val cantonese = run {
             val jd = G + "aaronhktan/jyut-dict/main/src/dictionaries/cedict/data/"

@@ -488,6 +488,8 @@ struct ZhEx {
     let h: String           // the sentence
     let src: String         // where it's from (old books), or a note
     let code: String        // its reading, word by word (see build_mandarin.py)
+    /// 華語: a quotation from an old book (where it's from names the book: 《紅樓夢．第三回》, 唐．李白〈靜夜思〉)
+    var isQuote: Bool { src.contains("《") || src.contains("〈") || src.contains("‧") || src.contains("•") }
 }
 
 struct ZhSense {

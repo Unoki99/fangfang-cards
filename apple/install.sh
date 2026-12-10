@@ -80,7 +80,7 @@ if [ "$SAFARI" = "1" ]; then
   fi
   # 華語 data (《兩岸常用詞典》, with 《重編國語辭典修訂本》 filling its gaps); made again when an older version made it
   Z0="$DEST/FangfangCards/zh.json"
-  if [ -f "$Z0" ] && ! head -c 40 "$Z0" | grep -q '"v":2'; then echo "（華語資料是舊版做的，重新建立）"; rm -f "$Z0"; fi
+  if [ -f "$Z0" ] && ! head -c 40 "$Z0" | grep -q '"v":3'; then echo "（華語資料是舊版做的，重新建立）"; rm -f "$Z0"; fi
   if [ ! -f "$DEST/FangfangCards/zh.json" ]; then
     bash "$DEST/build-data.sh" zh || { echo "✗ 沒辦法建立華語資料。"; exit 1; }
   fi

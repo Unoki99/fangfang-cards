@@ -711,9 +711,34 @@ struct ZhEntryBody: View {
                 ZhSenseCopyButton(dict: dict, key: entry.k, sense: s.n - 1)
                 SenseSaveButton(item: SavedSense(key: entry.k, sense: s.n - 1), store: store)
             } }
-            ForEach(Array(s.ex.enumerated()), id: \.offset) { _, x in
+            // 華語: the example sentences, then the quotations from old books in a place of their own under them
+            let mandarin = !(dict.isYue || dict.isHak || dict.isJa || dict.isSv || dict.isEn)
+            let quotes = mandarin ? s.ex.filter(\.isQuote) : []
+            ForEach(Array(s.ex.filter { !mandarin || !$0.isQuote }.enumerated()), id: \.offset) { _, x in
                 ZhExampleBlock(dict: dict, ex: x)
                     .padding(.leading, 18)
+            }
+            if !quotes.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "quote.opening")
+                        Text(tr("引文")).ffFont(.caption, .bold)
+                    }
+                    .ffFont(.caption)
+                    .foregroundStyle(T.muted)
+                    ForEach(Array(quotes.enumerated()), id: \.offset) { _, x in
+                        ZhExampleBlock(dict: dict, ex: x)
+                    }
+                }
+                .padding(.vertical, 10)
+                .padding(.leading, 14)
+                .padding(.trailing, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.6)))
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 1.5).fill(T.muted.opacity(0.4)).frame(width: 3).padding(.vertical, 12)
+                }
+                .padding(.leading, 18)
             }
         }
         .padding(12)
@@ -822,7 +847,8 @@ struct ZhExampleBlock: View {
                 .ffFont(.body)
                 Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(15).toneGlow().foregroundStyle(T.readingInk).textSelection(.enabled)
                 TranslationLine(sentence: ex.h)
-                if !ex.src.isEmpty { Text(ex.src).ffFont(.caption).foregroundStyle(T.muted) }
+                // (a quotation: the book it's from, after a dash)
+                if !ex.src.isEmpty { Text((ex.isQuote ? "—— " : "") + ex.src).ffFont(.caption).foregroundStyle(T.muted) }
             }
         }
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
