@@ -500,6 +500,8 @@ struct LyricsWindow: View {
     var inConvert = false
     @ObservedObject private var songLangs = SongLanguage.shared
     @ObservedObject private var lyrics = LyricsBridge.shared
+    @ObservedObject private var english = LyricsEnglish.shared
+    @AppStorage(LyricsEnglish.onKey) private var englishOn = false
     @ObservedObject private var songs = SongPlayer.shared
     @ObservedObject private var radio = RadioPlayer.shared
     @EnvironmentObject var store: Store
@@ -545,13 +547,18 @@ struct LyricsWindow: View {
                     ZStack {
                         words.id("\(lyrics.version)-\(store.lang)")
                             .environment(\.noToneGlow, !lyricsGlow)
+                            // (英文翻譯 on: each line's English under it)
+                            .environment(\.lyricsEnglish, englishOn ? english.lines(h) : nil)
                             .transition(LyricsDissolve.transition(reduceMotion))
                     }
                     .frame(maxHeight: .infinity)
                     .contentMargins(.top, headerHeight, for: .scrollContent)
                     .animation(.linear(duration: LyricsDissolve.length), value: lyrics.version)
-                    header(h)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                    VStack(spacing: 4) {
+                        header(h)
+                        LyricsEnglishRow(song: h)
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                 }
                 // (a keyboard, iPad and Mac: space plays or pauses the song (Apple Music or YouTube), ← → back or on 5 s)
                 .focusable()
@@ -706,6 +713,8 @@ struct LyricsWindow: View {
             LyricsGlowToggle(circle: true).buttonStyle(.fangPlain)
             // (歌的語言: the lyrics read in the language the song is sung in)
             SongLanguageMenu(song: h)
+            // (英文翻譯: the AI's English under each line)
+            LyricsEnglishMenu(song: h)
             // (the song playing in 音樂: lyrics of your own, or these timed again)
             LyricsEditButton(plain: true) { editorSong = $0 }
             if lyrics.timed {
@@ -733,7 +742,10 @@ struct LyricsWindow: View {
 
     /// the language's 轉換, in its 歌詞 form (no typing); a song tagged with another language: in that one
     @ViewBuilder private var words: some View {
-        if let t = SongLanguage.shared.tag(lyrics.song), t != store.lang {
+        if !SongLanguage.shared.marks(lyrics.song).isEmpty {
+            // (lines in other languages marked: each part read in its own)
+            MixedLyricsPane()
+        } else if let t = SongLanguage.shared.tag(lyrics.song), t != store.lang {
             LyricsLangPane(textKey: LyricsBridge.textKey)
         } else if store.isSv {
             ZhGate { z in SvConvertPane(dict: z, textKey: LyricsBridge.textKey, lyrics: true) }
@@ -1628,8 +1640,10 @@ private struct BarLine: View {
         Group {
             if line.isEmpty {
                 Text("♪").ffFont(.title3).foregroundStyle(T.muted)
-            } else if let t = SongLanguage.shared.tag(LyricsBridge.shared.song), t != store.lang {
-                LyricsLangPane(textKey: key, bar: true)
+            } else if let t = songLangs.lineLang(text: line, LyricsBridge.shared.song) ?? songLangs.tag(LyricsBridge.shared.song),
+                      t != store.lang {
+                // (the song's language, or the line's own when it's marked as sung in another)
+                LyricsLangPane(textKey: key, bar: true, lang: t)
             } else if store.isZh, !store.isSv, let z = store.zh {
                 ZhConvertPane(dict: z, textKey: key, lyrics: true, bar: true).id(ObjectIdentifier(z))
             } else if !store.isZh, !store.isSv, let d = store.dict {
@@ -1668,6 +1682,64 @@ final class SongLanguage: ObservableObject {
 
     private init() {
         tags = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: Int] ?? [:]
+        allMarks = UserDefaults.standard.dictionary(forKey: Self.marksKey) as? [String: [[Int]]] ?? [:]
+    }
+
+    // MARK: lines sung in another language
+
+    private static let marksKey = "songLanguageMarks"
+    /// (title|singer, folded) → its lines sung in a language of their own: [first line, last line, language], the
+    /// lines counted without the empty ones (間奏). The rest of the song: its 歌的語言 (or the app's)
+    @Published private(set) var allMarks: [String: [[Int]]]
+
+    func marks(_ h: LyricHit?) -> [[Int]] {
+        guard let h else { return [] }
+        return allMarks[Self.songKey(h.trackName, h.artistName)] ?? []
+    }
+    func marks(key k: String) -> [[Int]] { allMarks[k] ?? [] }
+
+    func setMarks(key k: String, _ m: [[Int]]) {
+        allMarks[k] = m.isEmpty ? nil : m
+        UserDefaults.standard.set(allMarks, forKey: Self.marksKey)
+    }
+
+    /// line n's own language (n counted without the empty lines); nil: the song's
+    func lineLang(_ n: Int, _ h: LyricHit?) -> Int? {
+        marks(h).last { $0.count == 3 && $0[0] <= n && n <= $0[1] }?[2]
+    }
+
+    /// (the bar, which knows its line by its words): the language of the song's line with these words; nil: the song's
+    func lineLang(text: String, _ h: LyricHit?) -> Int? {
+        let ms = marks(h)
+        guard !ms.isEmpty else { return nil }
+        let want = text.trimmingCharacters(in: .whitespaces)
+        var n = 0
+        for l in LyricsBridge.shared.lineTexts {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty { continue }
+            if t == want, let x = lineLang(n, h) { return x }
+            n += 1
+        }
+        return nil
+    }
+
+    /// a range of lines given a language (nil: back to the song's), the marks around it cut to fit and the same
+    /// language side by side joined
+    static func mark(_ ms: [[Int]], from a: Int, to b: Int, _ l: Int?) -> [[Int]] {
+        var out: [[Int]] = []
+        for m in ms where m.count == 3 {
+            if m[1] < a || m[0] > b { out.append(m); continue }
+            if m[0] < a { out.append([m[0], a - 1, m[2]]) }
+            if m[1] > b { out.append([b + 1, m[1], m[2]]) }
+        }
+        if let l { out.append([a, b, l]) }
+        out.sort { $0[0] < $1[0] }
+        var joined: [[Int]] = []
+        for m in out {
+            if let last = joined.last, last[2] == m[2], last[1] + 1 >= m[0] { joined[joined.count - 1][1] = max(last[1], m[1]) }
+            else { joined.append(m) }
+        }
+        return joined
     }
 
     nonisolated static func songKey(_ title: String, _ artist: String) -> String {
@@ -1732,12 +1804,14 @@ final class SongLanguage: ObservableObject {
 struct LyricsLangPane: View {
     let textKey: String
     var bar = false
+    /// (a part of the song in a language of its own: that one)
+    var lang: Int? = nil
     @EnvironmentObject var store: Store
     @ObservedObject private var tags = SongLanguage.shared
     @ObservedObject private var lyrics = LyricsBridge.shared
 
     var body: some View {
-        let l = tags.lang(lyrics.song, store)
+        let l = lang ?? tags.lang(lyrics.song, store)
         Group {
             if l == 0 {
                 if let d = store.dict {
@@ -1818,5 +1892,261 @@ struct SongSpeedMenu: View {
         }
         .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("速度"))
+    }
+}
+
+
+// MARK: - a song in more than one language
+
+/// a part of the lyrics read in one language: its lines in a text of their own (the line it starts at, counted without
+/// the empty lines, so the line being sung is still found)
+struct LyricsPart: Identifiable, Equatable {
+    let id: String
+    let key: String
+    let lang: Int
+    let first: Int
+}
+
+private struct LyricsEmbeddedKey: EnvironmentKey { static let defaultValue = false }
+private struct LyricsLineOffsetKey: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues {
+    /// (the lyrics' 轉換 inside the page of a song in more than one language: no scrolling of its own)
+    var lyricsEmbedded: Bool {
+        get { self[LyricsEmbeddedKey.self] }
+        set { self[LyricsEmbeddedKey.self] = newValue }
+    }
+    /// (that part's first line in the song, for the line being sung)
+    var lyricsLineOffset: Int {
+        get { self[LyricsLineOffsetKey.self] }
+        set { self[LyricsLineOffsetKey.self] = newValue }
+    }
+}
+
+/// the lyrics' scrolling: its own, unless it's one part of a song in more than one language
+struct LyricsScroll<C: View>: View {
+    @Environment(\.lyricsEmbedded) private var embedded
+    let content: C
+    init(@ViewBuilder _ c: () -> C) { content = c() }
+    var body: some View {
+        if embedded { content } else { ScrollView { content } }
+    }
+}
+
+/// the 歌詞 page of a song with lines marked as sung in other languages: one after another, each part read in its
+/// own language (its readings, its tone colours, its words to tap), the rest in the song's
+struct MixedLyricsPane: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var tags = SongLanguage.shared
+    @ObservedObject private var lyrics = LyricsBridge.shared
+    @State private var parts: [LyricsPart] = []
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(parts) { p in
+                    VStack(alignment: .leading, spacing: 4) {
+                        // (which language, when it isn't the song's)
+                        if p.lang != tags.lang(lyrics.song, store) {
+                            let c = T.langColors(p.lang)
+                            Text(trs(Lang.names[min(max(p.lang, 0), Lang.names.count - 1)]))
+                                .ffFont(.caption2, .bold).foregroundStyle(c.ink)
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Capsule().fill(c.fill.opacity(0.6)))
+                                .overlay(Capsule().stroke(c.edge.opacity(0.7), lineWidth: 1))
+                                .padding(.leading, 16)
+                        }
+                        LyricsLangPane(textKey: p.key, lang: p.lang)
+                            .environment(\.lyricsEmbedded, true)
+                            .environment(\.lyricsLineOffset, p.first)
+                            .id(p.id)
+                    }
+                }
+            }
+            .padding(.vertical)
+        }
+        .onAppear(perform: cut)
+        .onReceive(NotificationCenter.default.publisher(for: LyricsBridge.changed)) { _ in cut() }
+        .onChange(of: tags.allMarks) { cut() }
+        .onChange(of: tags.tags) { cut() }
+        .onChange(of: lyrics.song?.id) { cut() }
+    }
+
+    /// the lyrics cut into parts by language, each part's text put where its 轉換 reads it
+    private func cut() {
+        let text = UserDefaults.standard.string(forKey: LyricsBridge.textKey) ?? ""
+        let base = tags.lang(lyrics.song, store)
+        var groups: [(lang: Int, lines: [String], first: Int)] = []
+        var n = 0
+        for line in text.components(separatedBy: "\n") {
+            let empty = line.trimmingCharacters(in: .whitespaces).isEmpty
+            let l = empty ? (groups.last?.lang ?? base) : (tags.lineLang(n, lyrics.song) ?? base)
+            if let last = groups.last, last.lang == l {
+                groups[groups.count - 1].lines.append(line)
+            } else {
+                groups.append((l, [line], n))
+            }
+            if !empty { n += 1 }
+        }
+        var out: [LyricsPart] = []
+        for (i, g) in groups.enumerated() {
+            let t = g.lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+            if t.isEmpty { continue }
+            let key = "lyricsPart\(i)"
+            UserDefaults.standard.set(t, forKey: key)
+            out.append(LyricsPart(id: "\(i)-\(g.lang)-\(g.first)-\(t.hashValue)", key: key, lang: g.lang, first: g.first))
+        }
+        parts = out
+    }
+}
+
+
+// MARK: - the lyrics in English (AI)
+
+private struct LyricsEnglishKey: EnvironmentKey { static let defaultValue: [String]? = nil }
+extension EnvironmentValues {
+    /// (the 歌詞 page with 英文翻譯 on: each line's English, the lines counted without the empty ones)
+    var lyricsEnglish: [String]? {
+        get { self[LyricsEnglishKey.self] }
+        set { self[LyricsEnglishKey.self] = newValue }
+    }
+}
+
+/// 英文翻譯: the song's lines in English, made by the AI once and kept on this device apart from the lyrics (their
+/// times aren't touched). Each translation is of the lyrics' own words, whatever language or spelling they're read in;
+/// lyrics that change (other words) need it made again
+@MainActor
+final class LyricsEnglish: ObservableObject {
+    static let shared = LyricsEnglish()
+    /// 英文翻譯 under the lines: on or off
+    static let onKey = "lyricsEnglish"
+    private static let key = "lyricsEnglishLines"
+
+    struct Saved: Codable { var src: String; var lines: [String] }
+    @Published private(set) var saved: [String: Saved]
+    @Published private(set) var busy = Set<String>()
+    @Published private(set) var failed: [String: String] = [:]
+
+    private init() {
+        saved = (UserDefaults.standard.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([String: Saved].self, from: $0) } ?? [:]
+    }
+
+    static var on: Bool { UserDefaults.standard.bool(forKey: onKey) }
+    static func songKey(_ h: LyricHit) -> String { SongLanguage.songKey(h.trackName, h.artistName) }
+    /// the lines with words (as the line being sung counts them)
+    static func wordLines(_ text: String) -> [String] {
+        text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    /// (which lyrics a translation is of: FNV-1a of their lines)
+    static func stamp(_ lines: [String]) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in lines.joined(separator: "\n").utf8 { h ^= UInt64(b); h = h &* 0x100000001b3 }
+        return String(h, radix: 36)
+    }
+    static var text: String { UserDefaults.standard.string(forKey: LyricsBridge.textKey) ?? "" }
+
+    /// the English of each line of these lyrics (nil: not made yet, or made for other words)
+    func lines(_ h: LyricHit?, text: String = LyricsEnglish.text) -> [String]? {
+        guard let h, let s = saved[Self.songKey(h)], s.src == Self.stamp(Self.wordLines(text)) else { return nil }
+        return s.lines
+    }
+
+    /// (karaoke and the picture in picture, which know a line by its words): line words → English
+    func byWords(_ h: LyricHit?) -> [String: String] {
+        let t = Self.text
+        guard let en = lines(h, text: t) else { return [:] }
+        var m: [String: String] = [:]
+        for (i, l) in Self.wordLines(t).enumerated() where i < en.count && m[l] == nil { m[l] = en[i] }
+        return m
+    }
+
+    func isBusy(_ h: LyricHit) -> Bool { busy.contains(Self.songKey(h)) }
+    func failure(_ h: LyricHit) -> String? { failed[Self.songKey(h)] }
+
+    /// the AI translates the song's lines, one English line for each
+    func make(_ h: LyricHit) {
+        let k = Self.songKey(h)
+        let ls = Self.wordLines(Self.text)
+        guard !ls.isEmpty, !busy.contains(k) else { return }
+        busy.insert(k); failed[k] = nil
+        Task {
+            defer { busy.remove(k) }
+            let numbered = ls.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+            let p = """
+            These are the lyrics of the song "\(h.trackName)" by \(h.artistName), one line each, numbered. They may be in \
+            Taiwanese Hokkien (台語), Mandarin, Cantonese, Hakka, Japanese or another language, or a mix.
+            Translate each line into natural English that keeps the meaning and feeling of the song (not word for \
+            word). Use the lines around it to understand a line. A line that's only sounds (la la, oh) stays as it is.
+            \(numbered)
+            Reply with JSON only: {"lines": ["...", "..."]}: exactly \(ls.count) strings, the English of line 1, line 2 \
+            … in order, without the numbers.
+            """
+            do {
+                let j = try await Gemini.ask(p)
+                var en = (j["lines"] as? [Any] ?? []).map { ($0 as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+                guard !en.isEmpty else { throw Gemini.Failure.empty }
+                if en.count < ls.count { en += Array(repeating: "", count: ls.count - en.count) }
+                if en.count > ls.count { en = Array(en.prefix(ls.count)) }
+                saved[k] = Saved(src: Self.stamp(ls), lines: en)
+                if let d = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(d, forKey: Self.key) }
+            } catch {
+                failed[k] = Gemini.message(error)
+            }
+        }
+    }
+}
+
+/// 英文翻譯 in the lyrics' tools: on or off, and made again
+struct LyricsEnglishMenu: View {
+    let song: LyricHit
+    @AppStorage(LyricsEnglish.onKey) private var on = false
+    @ObservedObject private var en = LyricsEnglish.shared
+
+    var body: some View {
+        Menu {
+            Toggle(tr("英文翻譯（每一行下面）"), isOn: $on)
+            if on, en.lines(song) != nil {
+                Button { en.make(song) } label: { Label(tr("重新翻譯"), systemImage: "arrow.clockwise") }
+            }
+        } label: {
+            Text("EN").ffFont(.caption, .bold)
+                .opacity(on ? 1 : 0.4)
+                .toolCircle()
+        }
+        .accessibilityLabel(tr("英文翻譯"))
+    }
+}
+
+/// under the lyrics' tools, with 英文翻譯 on and none made for this song yet: the button to make it
+struct LyricsEnglishRow: View {
+    let song: LyricHit
+    @AppStorage(LyricsEnglish.onKey) private var on = false
+    @AppStorage(Gemini.onKey) private var aiOn = false
+    @AppStorage(Gemini.keyKey) private var key = ""
+    @AppStorage(Gemini.sourceKey) private var source = 0
+    @ObservedObject private var en = LyricsEnglish.shared
+    @ObservedObject private var lyrics = LyricsBridge.shared
+
+    var body: some View {
+        if on, en.lines(song) == nil {
+            VStack(spacing: 4) {
+                if en.isBusy(song) {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(tr("AI 翻譯歌詞中…")).ffFont(.footnote).foregroundStyle(T.muted)
+                    }
+                } else if aiOn && Gemini.ready(apple: source == 1, key: key) {
+                    Button { en.make(song) } label: {
+                        Label(tr("用 AI 把歌詞翻成英文"), systemImage: "sparkles")
+                    }
+                    .prominentButton()
+                } else {
+                    Text(tr("要先在 設定 → AI 查詞 打開「用 AI 幫忙」。")).ffFont(.caption).foregroundStyle(T.muted)
+                }
+                if let f = en.failure(song) { Text(f).ffFont(.caption).foregroundStyle(T.rustInk) }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .liquidGlass(Capsule())
+            .padding(.bottom, 4)
+        }
     }
 }

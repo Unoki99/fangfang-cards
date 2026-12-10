@@ -826,7 +826,7 @@ struct SvConvertPane: View {
     }
 
     private var svBody: some View {
-        ScrollView {
+        LyricsScroll {
             VStack(alignment: .leading, spacing: 12) {
                 if lyrics {
                     if !words.isEmpty {
@@ -945,7 +945,7 @@ struct SvConvertPane: View {
     private var coloured: some View {
         box(trs(dict.isEn ? "英文" : "瑞典文"), copy: 0) {
             SwellWords(pieces: words.map { (ink($0, hyphens: false) + AttributedString(" "), $0.key != nil || !$0.parts.isEmpty, $0.newLine, 0) }, vPad: 3,
-                       beat: liveBeat) { j in
+                       beat: liveBeat, english: lyrics) { j in
                 if let k = words[j].key { focused = false; remember(k, j); tapped = ZhKey(k: k) }
                 else if !words[j].parts.isEmpty { focused = false; compound = SvWordRef(id: words[j].core) }
             }

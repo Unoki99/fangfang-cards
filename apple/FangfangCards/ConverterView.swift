@@ -404,7 +404,59 @@ struct ConvertPane: View {
         }
     }
 
+    @Environment(\.lyricsEmbedded) private var embedded
+
+    /// (one part of a song in more than one language: the page scrolls, not this)
+    @ViewBuilder private var embeddedLyrics: some View {
+        if hasOutput {
+            LyricsColumns {
+                panel(0, trs("漢字"))
+            }
+            .padding(.horizontal)
+            .frame(maxWidth: 1100)
+            .frame(maxWidth: .infinity)
+        } else {
+            Color.clear.frame(height: 1)
+        }
+    }
+
     private var mainBody: some View {
+        Group {
+            if lyrics && embedded {
+                embeddedLyrics
+            } else {
+                scrollingBody
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear { model.attach(dict) }
+        // (the 歌詞 window: a new song's lyrics)
+        .onReceive(NotificationCenter.default.publisher(for: LyricsBridge.changed)) { _ in
+            let t = UserDefaults.standard.string(forKey: model.key) ?? ""
+            if t != model.text { model.text = t }
+        }
+        #if targetEnvironment(macCatalyst)
+        .navigationDestination(item: $openItem) { sel in
+            WordSheet(dict: dict, model: model, index: sel.index, inSheet: false)
+        }
+        #else
+        .sheet(item: $openItem) { sel in
+            WordSheet(dict: dict, model: model, index: sel.index)
+                .environmentObject(store)
+                .presentationDetents([.medium, .large])
+                .presentationContentInteraction(.scrolls)
+                .presentationDragIndicator(.visible)
+        }
+        #endif
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(tr("完成")) { focused = false }
+            }
+        }
+    }
+
+    private var scrollingBody: some View {
         GeometryReader { geo in
             if lyrics {
                 ScrollView {
@@ -450,32 +502,6 @@ struct ConvertPane: View {
                     }
                     .padding()
                 }
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onAppear { model.attach(dict) }
-        // (the 歌詞 window: a new song's lyrics)
-        .onReceive(NotificationCenter.default.publisher(for: LyricsBridge.changed)) { _ in
-            let t = UserDefaults.standard.string(forKey: model.key) ?? ""
-            if t != model.text { model.text = t }
-        }
-        #if targetEnvironment(macCatalyst)
-        .navigationDestination(item: $openItem) { sel in
-            WordSheet(dict: dict, model: model, index: sel.index, inSheet: false)
-        }
-        #else
-        .sheet(item: $openItem) { sel in
-            WordSheet(dict: dict, model: model, index: sel.index)
-                .environmentObject(store)
-                .presentationDetents([.medium, .large])
-                .presentationContentInteraction(.scrolls)
-                .presentationDragIndicator(.visible)
-        }
-        #endif
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(tr("完成")) { focused = false }
             }
         }
     }
@@ -627,7 +653,8 @@ struct ConvertPane: View {
             }
             let sp = swellPieces(pieces, ink: ink, mode: mode)
             SwellWords(pieces: sp.pieces, lineSpacing: 4, vPad: 3, beat: liveBeat,
-                       ruby: lyrics && mode == 0 && lyricsReadings ? rubies(sp.items) : nil, rubyFont: rubyFont(15)) { n in
+                       ruby: lyrics && mode == 0 && lyricsReadings ? rubies(sp.items) : nil, rubyFont: rubyFont(15),
+                       english: lyrics && mode == 0) { n in
                 if let i = sp.items[n], i >= 0 {
                     focused = false
                     openItem = ConvSelection(index: i)
@@ -1647,12 +1674,17 @@ struct SwellWords: View {
     /// (歌詞: each word's reading right under it, smaller; nil where a piece has none)
     var ruby: [AttributedString?]? = nil
     var rubyFont: Font = .system(size: 12)
+    /// (歌詞 with 英文翻譯 on: each line's English under it, in this text: the 漢字 side's, not the readings')
+    var english = false
     let onTap: (Int) -> Void
     @State private var frames: [Int: CGRect] = [:]
     /// which word is swollen: kept in its own object, so only the words notice when it changes
     /// (with @State here, every pointer move onto another word redrew the whole sentence)
     @StateObject private var sw = SwellState()
     @State private var space = UUID()
+    /// (one part of a song in more than one language: the song's line its first line is)
+    @Environment(\.lyricsLineOffset) private var lineOffset
+    @Environment(\.lyricsEnglish) private var englishLines
 
     /// each piece's line (counting the lines with words) and where it is in it by length (0…1)
     private var beatMap: [(line: Int, f0: Double, f1: Double)] {
@@ -1671,7 +1703,7 @@ struct SwellWords: View {
             let total = max(1, lens.reduce(0, +))
             var acc = 0.0
             for (j, i) in ids.enumerated() {
-                map[i] = (beatWhole ? -2 : l, acc / total, (acc + lens[j]) / total)
+                map[i] = (beatWhole ? -2 : l + lineOffset, acc / total, (acc + lens[j]) / total)
                 acc += lens[j]
             }
         }
@@ -1690,8 +1722,19 @@ struct SwellWords: View {
         }
     }
 
+    /// (英文翻譯: each line's last piece → the line, the English to go after it)
+    private func englishAfter(_ bm: [(line: Int, f0: Double, f1: Double)]) -> [Int: Int] {
+        guard english, englishLines != nil, beat != nil, !beatWhole, !bm.isEmpty else { return [:] }
+        var out: [Int: Int] = [:]
+        for i in pieces.indices where bm[i].line >= 0 && (i + 1 == pieces.count || bm[i + 1].line != bm[i].line) {
+            out[i] = bm[i].line
+        }
+        return out
+    }
+
     var body: some View {
         let bm = beatMap
+        let after = englishAfter(bm)
         let flow = FlowLayout(spacing: 0, lineSpacing: lineSpacing) {
             ForEach(pieces.indices, id: \.self) { i in
                 let p = pieces[i]
@@ -1723,6 +1766,17 @@ struct SwellWords: View {
                 .modifier(BeatSwell(beat: beat ?? LyricsBeat.idle, line: bm.isEmpty ? -1 : bm[i].line,
                                     f0: bm.isEmpty ? 0 : bm[i].f0, f1: bm.isEmpty ? 0 : bm[i].f1))
                 .layoutValue(key: FlowBreak.self, value: p.newLine)
+                // (英文翻譯: the line's English on a line of its own under it, plain, whatever the lyrics are read in)
+                if let l = after[i], let en = englishLines, l < en.count, !en[l].isEmpty {
+                    Text(en[l])
+                        .font(.system(size: 15))
+                        .italic()
+                        .foregroundStyle(T.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 1).padding(.bottom, 8)
+                        .environment(\.noToneGlow, true)
+                        .layoutValue(key: FlowBreak.self, value: true)
+                }
             }
         }
         let tracked = flow

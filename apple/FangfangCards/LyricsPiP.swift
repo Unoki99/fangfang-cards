@@ -221,6 +221,7 @@ private struct LyricsPiPView: View {
                             }
                         }
                     if let r = l.reading { Text(r).font(.system(size: size * 0.55)).lineLimit(1).minimumScaleFactor(0.6) }
+                    if let e = l.english { Text(e).font(.system(size: size * 0.5)).italic().lineLimit(1).minimumScaleFactor(0.6).opacity(0.8) }
                 } else {
                     Text("♪").font(.system(size: size)).foregroundStyle(T.muted)
                 }

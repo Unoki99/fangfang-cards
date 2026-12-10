@@ -2084,5 +2084,15 @@
  "這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）；英文解釋來自 CC-CEDICT。": "The 兩岸常用詞典 doesn't have this word: its reading and meanings are from the Ministry of Education's 重編國語辭典修訂本 (CC BY-ND 3.0 TW); English from CC-CEDICT.",
  "引文": "Quotations",
  "其他唸法（不分腔口）": "Other readings (any place)",
- "也講：": "Also said: "
+ "也講：": "Also said: ",
+ "AI 翻譯歌詞中…": "AI translating the lyrics…",
+ "全部用整首歌的語言": "All in the song's language",
+ "唱別的語言的那幾行：點第一行，再點最後一行，然後選語言。沒標的行用整首歌的語言（{0}）；換整首歌的語言，標好的這幾行也不會變。": "Lines sung in another language: tap the first line, then the last, then pick the language. Lines not marked use the song's language ({0}); changing the song's language leaves the marked lines as they are.",
+ "用 AI 把歌詞翻成英文": "Translate the lyrics into English with AI",
+ "用整首歌的語言": "The song's language",
+ "第 {0}–{1} 行": "Lines {0}–{1}",
+ "英文翻譯": "English translation",
+ "英文翻譯（每一行下面）": "English translation (under each line)",
+ "這幾行的語言": "These lines' language",
+ "重新翻譯": "Translate again"
 }

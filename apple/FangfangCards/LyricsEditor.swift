@@ -472,7 +472,7 @@ struct LyricsEditor: View {
     @ObservedObject private var own = OwnLyrics.shared
     @StateObject private var m = LyricsEditModel()
     @Environment(\.dismiss) private var dismiss
-    /// 0 歌詞, 1 對時間
+    /// 0 歌詞, 1 對時間, 2 語言 (lines sung in another language)
     @State private var page = 0
     @State private var loaded = false
 
@@ -487,13 +487,16 @@ struct LyricsEditor: View {
                 Picker("", selection: $page) {
                     Text(tr("歌詞")).tag(0)
                     Text(tr("對時間")).tag(1)
+                    Text(tr("語言")).tag(2)
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 480)
                 .padding(.horizontal)
                 EditorPlayer(song: song).padding(.horizontal)
                 if page == 0 {
                     words
+                } else if page == 2 {
+                    LyricsLangMarks(song: song, text: m.text)
                 } else {
                     LyricsTimingPage(song: song, m: m) { dismiss() }
                 }
@@ -509,9 +512,9 @@ struct LyricsEditor: View {
                 dismiss()
             }
         }
-        .onChange(of: page) { _, p in
+        .onChange(of: page) { old, p in
             // (the words become the lines to time, times kept for lines that didn't change; and back)
-            if p == 1 { toLines() } else { m.text = m.lines.map(\.text).joined(separator: "\n") }
+            if p == 1 { toLines() } else if old == 1 { m.text = m.lines.map(\.text).joined(separator: "\n") }
         }
         .onAppear(perform: load)
         .onAppear { SongPlayer.shared.editing = true }
@@ -1215,5 +1218,117 @@ private struct SungLineText: View {
                 return acc + piece.foregroundColor(T.glyph.opacity(0.55))
             }
         }
+    }
+}
+
+
+// MARK: - 語言: lines sung in another language
+
+/// the editor's 語言 page: a song in more than one language. Lines are marked as sung in a language of their own
+/// (tap the first, then the last, then pick the language); the rest is read in the song's language, and changing the
+/// song's language (歌的語言) leaves the marked lines as they are. Kept as soon as they're picked.
+private struct LyricsLangMarks: View {
+    let song: SongHit
+    let text: String
+    @ObservedObject private var tags = SongLanguage.shared
+    @State private var a: Int?
+    @State private var b: Int?
+
+    /// the song as the 歌詞 window knows it: Apple Music's names, and LRCLIB's when they're the lyrics playing
+    private var keys: [String] {
+        var ks = [SongLanguage.songKey(song.trackName, song.artistName)]
+        if EditPlayer.songId == song.id, let h = LyricsBridge.shared.song {
+            let k = SongLanguage.songKey(h.trackName, h.artistName)
+            if !ks.contains(k) { ks.append(k) }
+        }
+        return ks
+    }
+    private var lines: [String] {
+        text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    private var marks: [[Int]] { tags.marks(key: keys[0]) }
+    private var base: Int { keys.lazy.compactMap { tags.tags[$0] }.first ?? Store.shared.lang }
+    private func name(_ l: Int) -> String { trs(Lang.names[min(max(l, 0), Lang.names.count - 1)]) }
+    private func lang(_ i: Int) -> Int? { marks.last { $0.count == 3 && $0[0] <= i && i <= $0[1] }?[2] }
+    private var available: [Int] {
+        Lang.names.indices.filter { i in i == 0 ? DataFiles.has("dict") : DataFiles.has(["zh", "zh", "yue", "hak", "ja", "sv", "en"][i]) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tr("唱別的語言的那幾行：點第一行，再點最後一行，然後選語言。沒標的行用整首歌的語言（\(name(base))）；換整首歌的語言，標好的這幾行也不會變。"))
+                .ffFont(.footnote).foregroundStyle(T.muted)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { i, t in row(i, t) }
+                }
+                .padding(8)
+            }
+            .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
+            if let a, let b {
+                let lo = min(a, b), hi = max(a, b)
+                HStack(spacing: 10) {
+                    Text(tr("第 \(lo + 1)–\(hi + 1) 行")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                    Spacer()
+                    Button(tr("取消")) { self.a = nil; self.b = nil }.softButton()
+                    Menu {
+                        ForEach(available, id: \.self) { l in
+                            Button(name(l)) { apply(lo, hi, l) }
+                        }
+                        Divider()
+                        Button(tr("用整首歌的語言")) { apply(lo, hi, nil) }
+                    } label: {
+                        Label(tr("這幾行的語言"), systemImage: "character.bubble")
+                    }
+                    .prominentButton()
+                }
+            } else if !marks.isEmpty {
+                HStack {
+                    Spacer()
+                    Button(tr("全部用整首歌的語言")) { for k in keys { tags.setMarks(key: k, []) }; refresh() }.softButton()
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+    }
+
+    private func row(_ i: Int, _ t: String) -> some View {
+        let on = a.map { x in (min(x, b ?? x)...max(x, b ?? x)).contains(i) } ?? false
+        let l = lang(i)
+        return Button {
+            if let x = a, b == x, i != x { b = i } else { a = i; b = i }
+        } label: {
+            HStack(spacing: 10) {
+                if let l {
+                    let c = T.langColors(l)
+                    Text(String(name(l).prefix(1))).ffFont(.caption, .bold).foregroundStyle(c.ink)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(c.fill))
+                        .overlay(Circle().stroke(c.edge, lineWidth: 1))
+                } else {
+                    Circle().stroke(T.muted.opacity(0.4), lineWidth: 1).frame(width: 26, height: 26)
+                }
+                Text(t).ffFont(.body).foregroundStyle(T.glyph).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 5).padding(.horizontal, 8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(on ? T.btn.opacity(0.35) : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? T.btnEdge : Color.clear, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.fangPlain)
+    }
+
+    private func apply(_ lo: Int, _ hi: Int, _ l: Int?) {
+        // (the song's own language: no mark needed)
+        let l2 = l == base ? nil : l
+        for k in keys { tags.setMarks(key: k, SongLanguage.mark(tags.marks(key: k), from: lo, to: hi, l2)) }
+        a = nil; b = nil
+        refresh()
+    }
+
+    /// (the 歌詞 window, when this song's lyrics are in it: read again)
+    private func refresh() {
+        NotificationCenter.default.post(name: LyricsBridge.changed, object: nil)
     }
 }

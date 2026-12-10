@@ -21,6 +21,8 @@ enum KaraokeSettings {
 struct KaraokeLine {
     let text: AttributedString
     let reading: AttributedString?
+    /// (英文翻譯 on: the line in English, under the reading)
+    var english: String? = nil
     /// the line in syllables (a 漢字 each; a word in letters each, with the space after it), for the ball
     let pieces: [AttributedString]
     /// how many letters each piece has (0: punctuation, spaces)
@@ -59,10 +61,52 @@ struct KaraokeLine {
 enum KaraokeLines {
     /// the song's lines: in the tone colours (or plain), with their readings when asked for
     static func make(_ lines: [String], colours: Bool, readings: Bool) -> [KaraokeLine] {
+        var out = makeLines(lines, colours: colours, readings: readings)
+        // (英文翻譯 on: each line's English, found by its words)
+        if LyricsEnglish.on {
+            let en = LyricsEnglish.shared.byWords(LyricsBridge.shared.song)
+            if !en.isEmpty {
+                for i in out.indices where i < lines.count {
+                    if let e = en[lines[i].trimmingCharacters(in: .whitespaces)], !e.isEmpty { out[i].english = e }
+                }
+            }
+        }
+        return out
+    }
+
+    private static func makeLines(_ lines: [String], colours: Bool, readings: Bool) -> [KaraokeLine] {
+        let store = Store.shared
+        let tags = SongLanguage.shared
+        let song = LyricsBridge.shared.song
+        // (the song's own language when it's tagged with one: 歌的語言; lines marked as sung in another, in that one)
+        let base = tags.lang(song, store)
+        guard !tags.marks(song).isEmpty else { return make(lines, lang: base, colours: colours, readings: readings) }
+        // (the picture in picture's line and the next: each known by its words)
+        if lines.count <= 2 {
+            return lines.flatMap { make([$0], lang: tags.lineLang(text: $0, song) ?? base, colours: colours, readings: readings) }
+        }
+        var langs: [Int] = []
+        var n = 0
+        for line in lines {
+            let empty = line.trimmingCharacters(in: .whitespaces).isEmpty
+            langs.append(empty ? (langs.last ?? base) : (tags.lineLang(n, song) ?? base))
+            if !empty { n += 1 }
+        }
+        var out: [KaraokeLine] = []
+        var i = 0
+        while i < lines.count {
+            var j = i
+            while j < lines.count && langs[j] == langs[i] { j += 1 }
+            out += make(Array(lines[i..<j]), lang: langs[i], colours: colours, readings: readings)
+            i = j
+        }
+        return out
+    }
+
+    /// the lines in one language
+    private static func make(_ lines: [String], lang l: Int, colours: Bool, readings: Bool) -> [KaraokeLine] {
         let store = Store.shared
         let sys = colours ? ToneColors.system : 0
-        // (the song's own language when it's tagged with one: 歌的語言)
-        let l = SongLanguage.shared.lang(LyricsBridge.shared.song, store)
         if l == 0, let d = store.dict {
             let e = ConvertEngine(dict: d)
             // (the readings picked for this song in its lyrics)
@@ -114,6 +158,7 @@ struct KaraokeView: View {
     @AppStorage(KaraokeSettings.fontKey) private var fontStyle = 0
     @AppStorage(KaraokeSettings.coloursKey) private var colours = true
     @AppStorage(KaraokeSettings.readingsKey) private var readings = false
+    @AppStorage(LyricsEnglish.onKey) private var englishOn = false
     /// the line being sung (only when it changes: not the word, the whole page isn't redrawn a dozen times a second)
     @State private var current = -1
     /// the last line sung, kept lit dimly through the music between lines
@@ -172,6 +217,10 @@ struct KaraokeView: View {
         .statusBarHidden(true)
         .onChange(of: colours) { _, _ in rebuild() }
         .onChange(of: readings) { _, _ in rebuild() }
+        // (英文翻譯: on or off, or just made)
+        .onChange(of: englishOn) { _, _ in rebuild() }
+        .onReceive(LyricsEnglish.shared.$saved) { _ in rebuild() }
+        .onReceive(SongLanguage.shared.$allMarks) { _ in rebuild() }
         .onChange(of: store.lang) { _, _ in rebuild() }
         .onChange(of: songLangs.tags) { _, _ in rebuild() }
         .onChange(of: songLangs.dicts.count) { _, _ in rebuild() }
@@ -206,6 +255,7 @@ struct KaraokeView: View {
         VStack(spacing: 4 * size) {
             lineText(i, on: on, font: font, big: big)
             if let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
+            if let e = lines[i].english { Text(e).font(rfont).italic().foregroundStyle(T.muted.opacity(0.85)) }
         }
         .foregroundStyle(ink)
         .multilineTextAlignment(.center)
@@ -252,6 +302,10 @@ struct KaraokeView: View {
                 // (歌的語言: the lyrics read in another language)
                 if let h = lyrics.song {
                     SongLanguageMenu(song: h)
+                        .foregroundStyle(T.btnInk)
+                        .simultaneousGesture(TapGesture().onEnded { show() })
+                    // (英文翻譯 under the lines)
+                    LyricsEnglishMenu(song: h)
                         .foregroundStyle(T.btnInk)
                         .simultaneousGesture(TapGesture().onEnded { show() })
                 }

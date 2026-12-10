@@ -1016,13 +1016,16 @@ struct ZhConvertPane: View {
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
     }
 
+    @Environment(\.lyricsEmbedded) private var embedded
+
     private var mainBody: some View {
-        ScrollView {
+        LyricsScroll {
             VStack(alignment: .leading, spacing: 12) {
                 if lyrics {
                     if !pieces.isEmpty {
-                        // how much of the song you know: 認識 of the words the dictionary has
-                        let ks = words.compactMap(\.key).compactMap { store.cardStatus($0) }
+                        // how much of the song you know: 認識 of the words the dictionary has (not for each part of a
+                        // song in more than one language)
+                        let ks = embedded ? [] : words.compactMap(\.key).compactMap { store.cardStatus($0) }
                         if !ks.isEmpty {
                             let n = Int((100 * Double(ks.filter { $0 == 1 }.count) / Double(ks.count)).rounded())
                             Text(tr("懂 \(n)%（虛線：還沒學的詞，黃線：不熟）")).ffFont(.footnote).foregroundStyle(T.muted)
@@ -1125,7 +1128,8 @@ struct ZhConvertPane: View {
                         a.underlineStyle = line
                     }
                     return (a, x.key != nil, x.newLine, 0)
-                }, vPad: 3, beat: liveBeat, ruby: lyrics && lyricsReadings ? rubies(w) : nil, rubyFont: .system(size: 14)) { j in
+                }, vPad: 3, beat: liveBeat, ruby: lyrics && lyricsReadings ? rubies(w) : nil, rubyFont: .system(size: 14),
+                   english: lyrics) { j in
                     if let k = w[j].key { focused = false; remember(k, j, w); tapped = ZhKey(k: k) }
                 }
                 .ffFont(.title3)
