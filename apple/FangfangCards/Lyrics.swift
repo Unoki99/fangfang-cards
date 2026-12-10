@@ -2019,18 +2019,18 @@ extension EnvironmentValues {
 final class LyricsEnglish: ObservableObject {
     static let shared = LyricsEnglish()
     /// 英文翻譯 under the lines: on or off
-    static let onKey = "lyricsEnglish"
+    nonisolated static let onKey = "lyricsEnglish"
     private static let key = "lyricsEnglishLines"
     /// the language the lines are translated into (English by default; 台語 too)
-    static let langKey = "lyricsTransLang"
-    static let taigi = "Taiwanese Hokkien"
+    nonisolated static let langKey = "lyricsTransLang"
+    nonisolated static let taigi = "Taiwanese Hokkien"
     /// the languages to pick: 台語 first, then those of 例句翻成
-    static var langs: [(String, String)] { [(taigi, "台語")] + Gemini.transLangs }
-    static var lang: String {
+    nonisolated static var langs: [(String, String)] { [(taigi, "台語")] + Gemini.transLangs }
+    nonisolated static var lang: String {
         let l = UserDefaults.standard.string(forKey: langKey) ?? ""
         return langs.contains(where: { $0.0 == l }) ? l : "English"
     }
-    static func langName(_ l: String) -> String { langs.first { $0.0 == l }?.1 ?? l }
+    nonisolated static func langName(_ l: String) -> String { langs.first { $0.0 == l }?.1 ?? l }
 
     struct Saved: Codable { var src: String; var lines: [String]; var lang: String? = nil }
     @Published private(set) var saved: [String: Saved]
@@ -2041,7 +2041,7 @@ final class LyricsEnglish: ObservableObject {
         saved = (UserDefaults.standard.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([String: Saved].self, from: $0) } ?? [:]
     }
 
-    static var on: Bool { UserDefaults.standard.bool(forKey: onKey) }
+    nonisolated static var on: Bool { UserDefaults.standard.bool(forKey: onKey) }
     static func songKey(_ h: LyricHit) -> String { SongLanguage.songKey(h.trackName, h.artistName) }
     /// the lines with words (as the line being sung counts them)
     static func wordLines(_ text: String) -> [String] {
@@ -2053,7 +2053,7 @@ final class LyricsEnglish: ObservableObject {
         for b in lines.joined(separator: "\n").utf8 { h ^= UInt64(b); h = h &* 0x100000001b3 }
         return String(h, radix: 36)
     }
-    static var text: String { UserDefaults.standard.string(forKey: LyricsBridge.textKey) ?? "" }
+    nonisolated static var text: String { UserDefaults.standard.string(forKey: "lyricsText") ?? "" }   // (LyricsBridge.textKey)
 
     /// (one song's translation in each language)
     private static func savedKey(_ h: LyricHit, _ lang: String) -> String { songKey(h) + "|" + lang }

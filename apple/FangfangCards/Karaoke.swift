@@ -216,16 +216,8 @@ struct KaraokeView: View {
         }
         .appBackground()
         .statusBarHidden(true)
-        .onChange(of: colours) { _, _ in rebuild() }
-        .onChange(of: readings) { _, _ in rebuild() }
-        // (英文翻譯: on or off, or just made)
-        .onChange(of: englishOn) { _, _ in rebuild() }
-        .onChange(of: transLang) { _, _ in rebuild() }
-        .onReceive(LyricsEnglish.shared.$saved) { _ in rebuild() }
-        .onReceive(SongLanguage.shared.$allMarks) { _ in rebuild() }
-        .onChange(of: store.lang) { _, _ in rebuild() }
-        .onChange(of: songLangs.tags) { _, _ in rebuild() }
-        .onChange(of: songLangs.dicts.count) { _, _ in rebuild() }
+        // (what makes the lines again: on a view of its own, so the page's body stays small enough for the compiler)
+        .background { rebuildTriggers }
         .sheet(isPresented: $settings) {
             KaraokeSettingsView()
                 .presentationDetents([.medium])
@@ -245,6 +237,21 @@ struct KaraokeView: View {
             lyrics.karaoke = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+
+    /// the lines made again when the colours, readings, translation, the song's languages or the dictionaries change
+    private var rebuildTriggers: some View {
+        Color.clear
+            .onChange(of: colours) { _, _ in rebuild() }
+            .onChange(of: readings) { _, _ in rebuild() }
+            // (翻譯: on or off, another language, or just made; lines marked as sung in another language)
+            .onChange(of: englishOn) { _, _ in rebuild() }
+            .onChange(of: transLang) { _, _ in rebuild() }
+            .onReceive(LyricsEnglish.shared.$saved) { _ in rebuild() }
+            .onReceive(SongLanguage.shared.$allMarks) { _ in rebuild() }
+            .onChange(of: store.lang) { _, _ in rebuild() }
+            .onChange(of: songLangs.tags) { _, _ in rebuild() }
+            .onChange(of: songLangs.dicts.count) { _, _ in rebuild() }
     }
 
     /// one line: the one being sung full size (in its syllables for 跳跳球 / 字變大), the others smaller and dim.
