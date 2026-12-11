@@ -644,7 +644,7 @@ struct DictDataSettings: View {
                 } header: {
                     Text(tr("打開的速度"))
                 } footer: {
-                    Text(tr("第一次打開以後，App 在背景做一個 SQLite 副本，下次從副本打開，比較快。做副本的時候讓 App 開著一下。"))
+                    Text(tr("這次打開詞典用了多久。"))
                 }
             }
             Section {

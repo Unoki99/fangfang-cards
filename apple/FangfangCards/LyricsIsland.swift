@@ -12,7 +12,7 @@ import SwiftUI
 // off at first: it uses a little battery, and an app in the App Store couldn't do it.
 
 @MainActor
-final class LyricsIsland {
+final class LyricsIsland: ObservableObject {
     static let shared = LyricsIsland()
     /// 設定 → 聲音 → 動態島的歌詞
     nonisolated static let key = "lyricsIsland"
@@ -27,6 +27,9 @@ final class LyricsIsland {
     private var player: AVAudioPlayer?
     private var bag = Set<AnyCancellable>()
     private var stopJob: Task<Void, Never>?
+    /// (設定: when the island was last given a line, and whether the app was in the background, with the silent sound
+    /// playing: to see why it might not change)
+    @Published private(set) var status = ""
 
     private init() {
         // (the music stopped for a while, or another song with no lyrics: the island goes)
@@ -34,6 +37,17 @@ final class LyricsIsland {
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] p in self?.playing(p) }
+            .store(in: &bag)
+        // (the silent sound stopped by a call, Siri, another app: played again once it's over)
+        NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] n in
+                guard let self, let p = self.player,
+                      let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      AVAudioSession.InterruptionType(rawValue: v) == .ended else { return }
+                try? AVAudioSession.sharedInstance().setActive(true)
+                p.play()
+            }
             .store(in: &bag)
     }
 
@@ -44,7 +58,11 @@ final class LyricsIsland {
         guard state != sent else { return }
         sent = state
         keepAwake()
-        let content = ActivityContent(state: state, staleDate: nil)
+        let bg = UIApplication.shared.applicationState == .background
+        status = Date().formatted(date: .omitted, time: .standard) + "・" + (bg ? trs("背景") : trs("App 開著"))
+            + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔沒在播"))
+        // (high: before other Live Activities, where iOS lets it choose)
+        let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)
         if let a = activity, a.activityState == .active, a.attributes.song == song.trackName {
             Task { await a.update(content) }
         } else {
@@ -187,15 +205,19 @@ final class LyricsIsland {
 /// 設定 → 聲音: 動態島的歌詞
 struct LyricsIslandSettingsSection: View {
     @AppStorage(LyricsIsland.key) private var on = false
+    @ObservedObject private var island = LyricsIsland.shared
 
     var body: some View {
         Section {
             Toggle(tr("動態島的歌詞"), isOn: $on)
                 .onChange(of: on) { _, v in if !v { LyricsIsland.shared.stop() } }
+            if on, !island.status.isEmpty {
+                Text(tr("最後換行：\(island.status)")).ffFont(.caption).foregroundStyle(T.muted)
+            }
         } header: {
             Text(tr("歌詞"))
         } footer: {
-            Text(tr("用 Apple Music 聽整首歌的時候，正在唱的那一行出現在動態島和鎖定畫面。按住動態島會打開：這一行的讀音和聲調顏色、下一行；點一個詞就在詞典打開它。為了在背景一行一行換，App 會放一個沒有聲音的音檔（跟音樂混在一起，聽不到），所以比較耗一點電。音樂停了一分半，動態島的歌詞就收起來。"))
+            Text(tr("用 Apple Music 聽整首歌的時候，正在唱的那一行出現在動態島和鎖定畫面。按住動態島會打開：這一行的讀音和聲調顏色、下一行；點一個詞就在詞典打開它。為了在背景一行一行換，App 會放一個沒有聲音的音檔（跟音樂混在一起，聽不到），所以比較耗一點電。音樂停了一分半，動態島的歌詞就收起來。App 開著的時候 iOS 不在動態島顯示 App 自己的內容；Apple Music 也在動態島的時候，iOS 可能把歌詞縮成小圓點，按住才看得到。"))
         }
     }
 }

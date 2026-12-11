@@ -518,7 +518,8 @@ extension Dict {
     /// background) for next time
     static func read(_ url: URL) throws -> Dict {
         let t0 = Date()
-        if let sql = TwSQL.open(url), let raw = try? sql.read() {
+        DictSQLJob.removeCopies()
+        if DictSQLJob.useCopies, let sql = TwSQL.open(url), let raw = try? sql.read() {
             DictOpenInfo.record("dictRead", secs: Date().timeIntervalSince(t0), sql: true)
             let t1 = Date()
             let d = Dict(raw); d.fromSQL = true
@@ -527,8 +528,11 @@ extension Dict {
         }
         let data = try Data(contentsOf: url)
         let raw = try JSONDecoder().decode(DictRaw.self, from: data)
-        DictSQLJob.run("dict") { TwSQL.write(url, raw: raw) }
+        if DictSQLJob.useCopies { DictSQLJob.run("dict") { TwSQL.write(url, raw: raw) } }
+        DictOpenInfo.record("dictRead", secs: Date().timeIntervalSince(t0), sql: false)
+        let t1 = Date()
         let d = Dict(raw)
+        DictOpenInfo.record("dictMaps", secs: Date().timeIntervalSince(t1), sql: false)
         return d
     }
 }
@@ -539,6 +543,19 @@ extension Dict {
 /// with time asked of iOS to finish it when the app goes to the background
 enum DictSQLJob {
     private final class Ask: @unchecked Sendable { var id = UIBackgroundTaskIdentifier.invalid }
+    /// the SQLite copies of 華語 and 台語 (ZhSQL, TwSQL, ZhIx): off. Reading a word at a time from them made looking
+    /// words up slower than reading the whole dictionary into memory as before, so the dictionaries are read the
+    /// way they were (台語 from dict.json, 華語 from its quick copy like the other languages)
+    nonisolated static let useCopies = false
+    nonisolated(unsafe) private static var removed = false
+
+    /// (copies made before: taken away, once, for the room they take)
+    nonisolated static func removeCopies() {
+        guard !useCopies, !removed else { return }
+        removed = true
+        try? FileManager.default.removeItem(at: SQLiteFile.folder)
+    }
+
     static func run(_ name: String, _ work: @escaping @Sendable () -> String?) {
         Task { @MainActor in
             let ask = Ask()

@@ -2135,7 +2135,9 @@ extension ZhDict {
     fileprivate static func readQuick(_ data: Data, accent: Int, from url: URL?) throws -> (obj: [String: Any], entries: [ZhEntry]) {
         guard let url else { return try readFile(data, accent: accent) }
         // 華語: its SQLite copy (ZhSQL.swift), made the first time; the other languages: the quick copy below
-        if url.deletingPathExtension().lastPathComponent == "zh" {
+        // (off: the dictionaries are read the way they were before the SQLite copies; 華語 like the others)
+        DictSQLJob.removeCopies()
+        if DictSQLJob.useCopies, url.deletingPathExtension().lastPathComponent == "zh" {
             if let sql = ZhSQL.open(url, accent: accent), let r = try? sql.read() {
                 // (the quick copy it had before isn't needed any more)
                 try? FileManager.default.removeItem(at: quickURL(url, accent))
