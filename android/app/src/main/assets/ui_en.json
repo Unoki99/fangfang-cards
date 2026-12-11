@@ -2105,5 +2105,13 @@
  "重新做": "made again",
  "正在做找詞的表的副本…": "Making a copy of the search tables…",
  "找詞的表的副本做不成：{0}": "Couldn't make the search tables' copy: {0}",
- "轉換和找詞的表：{0} 秒": "Conversion and search tables: {0} s"
+ "轉換和找詞的表：{0} 秒": "Conversion and search tables: {0} s",
+ "錯誤紀錄": "Mistakes",
+ "語法（{0}）": "Grammar ({0})",
+ "用詞（{0}）": "Wording ({0})",
+ "還沒有用詞的錯誤。": "No wording mistakes yet.",
+ "還沒有語法的錯誤。": "No grammar mistakes yet.",
+ "刪掉": "Delete",
+ "清除用詞的紀錄": "Clear the wording mistakes",
+ "清除語法的紀錄": "Clear the grammar mistakes"
 }

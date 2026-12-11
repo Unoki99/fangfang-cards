@@ -7,7 +7,7 @@ import SwiftUI
 // blue), and a card for each correction: why yours was wrong, and why the correction is right.
 
 struct GrammarAIResult: Equatable {
-    struct Point: Equatable, Hashable {
+    struct Point: Equatable, Hashable, Codable {
         let wrong: String; let right: String; let whyWrong: String; let whyRight: String
         /// a word that doesn't suit (its meaning, what it goes with, how formal it is), not grammar
         var word = false
@@ -87,6 +87,8 @@ struct GrammarPane: View {
     @State private var aiFor: String?
     @State private var aiBusy = false
     @State private var aiError: String?
+    @State private var historyOpen = false
+    @ObservedObject private var history = GrammarHistory.shared
     @FocusState private var focused: Bool
 
     private var ready: Bool { on && Gemini.ready(apple: source == 1, key: key) }
@@ -95,8 +97,17 @@ struct GrammarPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(tr("華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。"))
-                    .ffFont(.footnote).foregroundStyle(T.muted)
+                HStack(alignment: .top, spacing: 10) {
+                    Text(tr("華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。"))
+                        .ffFont(.footnote).foregroundStyle(T.muted)
+                    Spacer(minLength: 0)
+                    // (錯誤紀錄: the mistakes found before)
+                    Button { historyOpen = true } label: {
+                        Label(tr("錯誤紀錄"), systemImage: "clock.arrow.circlepath")
+                    }
+                    .softButton()
+                    .disabled(history.items.isEmpty)
+                }
                 input
                 Button { check() } label: {
                     HStack(spacing: 8) {
@@ -153,6 +164,19 @@ struct GrammarPane: View {
                 Button(tr("完成")) { focused = false }
             }
         }
+        .sheet(isPresented: $historyOpen) { GrammarHistoryView() }
+    }
+
+    /// how long the text is: its characters (漢字 and other letters; not spaces or punctuation), and its words of
+    /// letters (English and such) as one each
+    private var count: Int {
+        var n = 0, inWord = false
+        for ch in text {
+            if ch.unicodeScalars.contains(where: { Zhuyin.isHan($0) }) { n += 1; inWord = false }
+            else if ch.isLetter || ch.isNumber { if !inWord { n += 1 }; inWord = true }
+            else { inWord = false }
+        }
+        return n
     }
 
     private var input: some View {
@@ -167,6 +191,8 @@ struct GrammarPane: View {
                 .frame(minHeight: 120)
         }
         .padding(8)
+        // (room under the text for 字數 and the buttons)
+        .padding(.bottom, 30)
         .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 6) {
@@ -182,7 +208,12 @@ struct GrammarPane: View {
             .foregroundStyle(T.muted)
             .padding(10)
         }
-    }
+        // (字數, at the bottom)
+        .overlay(alignment: .bottomLeading) {
+            Text(tr("\(count) 字")).ffFont(.caption).monospacedDigit().foregroundStyle(T.muted)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+        }
+
 
     /// (what the colours mean: crossed out, then put in)
     private func legend(_ title: String, _ out: Color, _ put: Color) -> some View {
@@ -195,56 +226,7 @@ struct GrammarPane: View {
         .ffFont(.caption)
     }
 
-    /// one correction: what was written and what's right, why it was wrong and why this is right (grammar: red and
-    /// green; a word that doesn't suit: pink and blue)
-    private func aiCard(_ n: Int, _ p: GrammarAIResult.Point) -> some View {
-        let outInk = p.word ? T.pinkInk : T.wrongInk, outFill = p.word ? T.pink : T.wrongFill
-        let putInk = p.word ? T.blueInk : T.correctInk, putFill = p.word ? T.blue : T.correctFill
-        let edge = p.word ? T.blueEdge : T.correctEdge
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(n)").ffFont(.caption, .bold).foregroundStyle(putInk)
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(putFill))
-                    .overlay(Circle().stroke(edge, lineWidth: 1))
-                if !p.wrong.isEmpty {
-                    Text(p.wrong).strikethrough(color: outInk).foregroundStyle(outInk)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(outFill))
-                }
-                Image(systemName: "arrow.right").ffFont(.caption).foregroundStyle(T.muted)
-                Text(p.right.isEmpty ? tr("（拿掉）") : p.right).foregroundStyle(putInk)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(putFill))
-                Spacer(minLength: 0)
-                Text(p.word ? tr("用詞") : tr("語法")).ffFont(.caption2, .bold).foregroundStyle(putInk)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(Capsule().fill(putFill.opacity(0.7)))
-            }
-            .scaledFont(18)
-            if !p.whyWrong.isEmpty {
-                whyLine(tr("為什麼不對"), p.whyWrong, outInk)
-            }
-            if !p.whyRight.isEmpty {
-                whyLine(tr("為什麼這樣才對"), p.whyRight, putInk)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.45)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(edge.opacity(0.5), lineWidth: 1))
-    }
-
-    private func whyLine(_ title: String, _ body: String, _ ink: Color) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            RoundedRectangle(cornerRadius: 2).fill(ink.opacity(0.7)).frame(width: 3)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).ffFont(.caption, .bold).foregroundStyle(ink)
-                Text(body).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
+    private func aiCard(_ n: Int, _ p: GrammarAIResult.Point) -> some View { GrammarPointCard(n: n, p: p) }
 
     private func check() {
         let t = text
@@ -254,6 +236,8 @@ struct GrammarPane: View {
             do {
                 let r = try await Gemini.grammar(t)
                 ai = r; aiFor = t
+                // (錯誤紀錄)
+                if !r.good { GrammarHistory.shared.add(t, r.points) }
             } catch {
                 aiError = Gemini.message(error)
             }
@@ -337,5 +321,157 @@ enum GrammarDiff {
         }
         keep(); flush()
         return out
+    }
+}
+
+
+// MARK: - one correction, and the past ones
+
+/// one correction: what was written and what's right, why it was wrong and why this is right (grammar: red and green;
+/// a word that doesn't suit: pink and blue)
+struct GrammarPointCard: View {
+    var n: Int? = nil
+    let p: GrammarAIResult.Point
+    var context: String? = nil
+
+    /// one correction: what was written and what's right, why it was wrong and why this is right (grammar: red and
+    /// green; a word that doesn't suit: pink and blue)
+    var body: some View {
+        let outInk = p.word ? T.pinkInk : T.wrongInk, outFill = p.word ? T.pink : T.wrongFill
+        let putInk = p.word ? T.blueInk : T.correctInk, putFill = p.word ? T.blue : T.correctFill
+        let edge = p.word ? T.blueEdge : T.correctEdge
+        return VStack(alignment: .leading, spacing: 8) {
+            // (in 錯誤紀錄: the sentence it was in, and when)
+            if let context {
+                Text(context).ffFont(.caption).foregroundStyle(T.muted).lineLimit(3)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if let n {
+                    Text("\(n)").ffFont(.caption, .bold).foregroundStyle(putInk)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(putFill))
+                        .overlay(Circle().stroke(edge, lineWidth: 1))
+                }
+                if !p.wrong.isEmpty {
+                    Text(p.wrong).strikethrough(color: outInk).foregroundStyle(outInk)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(outFill))
+                }
+                Image(systemName: "arrow.right").ffFont(.caption).foregroundStyle(T.muted)
+                Text(p.right.isEmpty ? tr("（拿掉）") : p.right).foregroundStyle(putInk)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(putFill))
+                Spacer(minLength: 0)
+                Text(p.word ? tr("用詞") : tr("語法")).ffFont(.caption2, .bold).foregroundStyle(putInk)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(putFill.opacity(0.7)))
+            }
+            .scaledFont(18)
+            if !p.whyWrong.isEmpty {
+                whyLine(tr("為什麼不對"), p.whyWrong, outInk)
+            }
+            if !p.whyRight.isEmpty {
+                whyLine(tr("為什麼這樣才對"), p.whyRight, putInk)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(edge.opacity(0.5), lineWidth: 1))
+    }
+
+    private func whyLine(_ title: String, _ body: String, _ ink: Color) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            RoundedRectangle(cornerRadius: 2).fill(ink.opacity(0.7)).frame(width: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).ffFont(.caption, .bold).foregroundStyle(ink)
+                Text(body).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 錯誤紀錄: every mistake the AI found, kept on this device, grammar and wording apart
+@MainActor
+final class GrammarHistory: ObservableObject {
+    static let shared = GrammarHistory()
+    private static let key = "zhGrammarHistory"
+
+    struct Item: Codable, Identifiable, Equatable {
+        var id = UUID()
+        var date = Date()
+        /// the text it was found in
+        let text: String
+        let p: GrammarAIResult.Point
+    }
+    @Published private(set) var items: [Item]
+
+    private init() {
+        items = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Item].self, from: $0) } ?? []
+    }
+
+    /// a check's mistakes (the same one in the same text again: kept once)
+    func add(_ text: String, _ ps: [GrammarAIResult.Point]) {
+        for p in ps where !items.contains(where: { $0.text == text && $0.p.wrong == p.wrong && $0.p.right == p.right }) {
+            items.insert(Item(text: text, p: p), at: 0)
+        }
+        if items.count > 2000 { items = Array(items.prefix(2000)) }
+        save()
+    }
+    func remove(_ id: UUID) { items.removeAll { $0.id == id }; save() }
+    func clear(word: Bool) { items.removeAll { $0.p.word == word }; save() }
+    private func save() {
+        if let d = try? JSONEncoder().encode(items) { UserDefaults.standard.set(d, forKey: Self.key) }
+    }
+}
+
+/// the 錯誤紀錄 sheet: grammar mistakes and word choices on two pages, newest first
+struct GrammarHistoryView: View {
+    @ObservedObject private var h = GrammarHistory.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var word = false
+    @State private var asking = false
+
+    var body: some View {
+        let list = h.items.filter { $0.p.word == word }
+        VStack(spacing: 12) {
+            HStack {
+                Text(tr("錯誤紀錄")).ffFont(.headline).foregroundStyle(T.glyph)
+                Spacer()
+                Button(tr("完成")) { dismiss() }.softButton()
+            }
+            Picker("", selection: $word) {
+                Text(tr("語法（\(h.items.filter { !$0.p.word }.count)）")).tag(false)
+                Text(tr("用詞（\(h.items.filter { $0.p.word }.count)）")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            if list.isEmpty {
+                Spacer()
+                Text(word ? tr("還沒有用詞的錯誤。") : tr("還沒有語法的錯誤。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                Spacer()
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        ForEach(list) { it in
+                            GrammarPointCard(p: it.p, context: it.date.formatted(date: .abbreviated, time: .omitted) + "・" + it.text)
+                                .contextMenu {
+                                    Button(role: .destructive) { h.remove(it.id) } label: { Label(tr("刪掉"), systemImage: "trash") }
+                                }
+                        }
+                    }
+                }
+                Button(role: .destructive) { asking = true } label: {
+                    Text(word ? tr("清除用詞的紀錄") : tr("清除語法的紀錄"))
+                }
+                .softButton()
+                .confirmationDialog(word ? tr("清除用詞的紀錄") : tr("清除語法的紀錄"), isPresented: $asking) {
+                    Button(tr("清除"), role: .destructive) { h.clear(word: word) }
+                }
+            }
+        }
+        .padding()
+        .frame(maxWidth: 760)
+        .presentationDetents([.large])
     }
 }
