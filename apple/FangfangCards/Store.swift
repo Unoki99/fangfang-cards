@@ -275,6 +275,12 @@ final class Store: ObservableObject {
                 let t1 = Date()
                 let deck = Store.makeZhDeck(d, list: list, keys: keys, size: size)
                 if kind == 1 { DictOpenInfo.record("zhDeck", secs: Date().timeIntervalSince(t1), sql: d.fromSQL) }
+                // (what the first word opened needed read first, made now instead: the 倉頡 / 五筆 codes and every
+                // character's parts for 字的組成)
+                Task.detached(priority: .background) {
+                    _ = InputCodes.shared.has(0)
+                    _ = d.components("一")
+                }
                 return .success((d, deck))
             } catch { return .failure(error) }
         }
