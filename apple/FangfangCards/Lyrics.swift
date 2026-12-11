@@ -2058,11 +2058,23 @@ final class LyricsEnglish: ObservableObject {
     /// (one song's translation in each language)
     private static func savedKey(_ h: LyricHit, _ lang: String) -> String { songKey(h) + "|" + lang }
 
+    /// (which lyrics: the song's own words as they came, before they're shown in 正體 or 簡體; the same whatever the
+    /// app's language or spelling, so a translation is found again however the lyrics are shown)
+    private static func source(_ h: LyricHit) -> String? {
+        guard let t = h.text, !t.isEmpty else { return nil }
+        return stamp(wordLines(t))
+    }
+
     /// each line of these lyrics in the language picked (nil: not made yet, or made for other words)
     func lines(_ h: LyricHit?, text: String = LyricsEnglish.text, lang: String = LyricsEnglish.lang) -> [String]? {
-        guard let h, let s = saved[Self.savedKey(h, lang)] ?? (lang == "English" ? saved[Self.songKey(h)] : nil),
-              s.src == Self.stamp(Self.wordLines(text)) else { return nil }
-        return s.lines
+        guard let h else { return nil }
+        let n = Self.wordLines(text).count
+        // (the words as they came, or (made before) as they were shown)
+        let want = Set([Self.source(h), Self.stamp(Self.wordLines(text))].compactMap { $0 })
+        func fits(_ s: Saved) -> Bool { want.contains(s.src) && s.lines.count == n }
+        if let s = saved[Self.savedKey(h, lang)] ?? (lang == "English" ? saved[Self.songKey(h)] : nil), fits(s) { return s.lines }
+        // (the same words under another name: a live version, LRCLIB's spelling of the singer …)
+        return saved.values.first { ($0.lang ?? "English") == lang && fits($0) }?.lines
     }
 
     /// (karaoke and the picture in picture, which know a line by its words): line words → English
@@ -2105,7 +2117,7 @@ final class LyricsEnglish: ObservableObject {
                 guard !en.isEmpty else { throw Gemini.Failure.empty }
                 if en.count < ls.count { en += Array(repeating: "", count: ls.count - en.count) }
                 if en.count > ls.count { en = Array(en.prefix(ls.count)) }
-                saved[k] = Saved(src: Self.stamp(ls), lines: en, lang: lang)
+                saved[k] = Saved(src: Self.source(h) ?? Self.stamp(ls), lines: en, lang: lang)
                 if let d = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(d, forKey: Self.key) }
             } catch {
                 failed[k] = Gemini.message(error)
