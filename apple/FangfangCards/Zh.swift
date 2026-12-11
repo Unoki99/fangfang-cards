@@ -651,18 +651,18 @@ final class ZhDict: @unchecked Sendable {
     let hakZy: [String: String]
     /// how many of the first entries are study cards (the rest are rare words and references)
     let cardCount: Int
-    let index: [String: Int]
-    let byHan: [String: [Int]]
+    let index: ZhIndex
+    let byHan: ZhMap
     /// 粵語: a 華語 word → the 粵語 words for it (from the entries' 華語 words)
-    let byMandarin: [String: [Int]]
-    private let byPlain: [String: [Int]]       // 拼音 without tones: "chifan"
+    let byMandarin: ZhMap
+    private let byPlain: ZhMap                 // 拼音 without tones: "chifan"
     /// 瑞典語: the words worked out by rules (svEstimate), kept
     private var svCache: [String: [SvMorpheme]] = [:]
     private var svSylCache: [String: [String]] = [:]
     private let svLock = NSLock()
-    private let byToned: [String: [Int]]       // "chi1fan4"
-    private let byZy: [String: [Int]]          // 注音 without tones
-    private let byZyToned: [String: [Int]]
+    private let byToned: ZhMap                 // "chi1fan4"
+    private let byZy: ZhMap                    // 注音 without tones
+    private let byZyToned: ZhMap
     let maxLen: Int
     /// the character cards (教育部《重編國語辭典修訂本》), the listed ones first, the more common first
     let chars: [ZhChar]
@@ -870,8 +870,11 @@ final class ZhDict: @unchecked Sendable {
     /// (華語: with the 四川話 readings of zh_sc.json)
     /// from: the file it's read from (its entries are kept in a quick copy, so the next start reads that instead)
     init(data: Data, accent: Int = Lang.hakAccent, from url: URL? = nil) throws {
+        let tRead = Date()
         let (obj, out0) = try Self.readQuick(data, accent: accent, from: url)
         fromSQL = out0.first?.sql != nil
+        let mandarin = obj["lang"] == nil && url?.deletingPathExtension().lastPathComponent == "zh"
+        if mandarin { DictOpenInfo.record("zhRead", secs: Date().timeIntervalSince(tRead), sql: fromSQL) }
         let sichuan = obj["lang"] == nil ? Self.sichuanFile : [:]
         var out = out0, scw: [String: [String]] = [:]
         if !sichuan.isEmpty {
@@ -936,14 +939,22 @@ final class ZhDict: @unchecked Sendable {
         self.accent = accent
         hakMarks = obj["ht"] as? [[String]] ?? []
         hakZy = obj["hz"] as? [String: String] ?? [:]
-        var m = 1
+        // 華語 from its SQLite copy: the search maps read a key at a time from their own copy (ZhIx), made once;
+        // only the words added after the dictionary's own (四川話's, yours) are put in maps here
+        let baseCount = out0.count
+        let ixStamp: String? = (fromSQL && obj["lang"] == nil)
+            ? url.map { ZhIx.stamp($0, accent, "\(sichuan.count)|\(Self.sichuanData.eq.count)") } : nil
+        let ix: ZhIx? = ixStamp.flatMap { st in url.flatMap { ZhIx.open($0, accent: accent, stamp: st) } }
+        let from = ix != nil ? baseCount : 0
+        var m = max(1, ix?.maxLen ?? 1)
+        let tMaps = Date()
         let ja = obj["lang"] as? String == "ja"
         let sv = obj["lang"] as? String == "sv" || obj["lang"] as? String == "en"
         var index: [String: Int] = [:], byHan: [String: [Int]] = [:]
         var byPlain: [String: [Int]] = [:], byToned: [String: [Int]] = [:], byZy: [String: [Int]] = [:], byZyToned: [String: [Int]] = [:]
         var jk: [String] = []
         if ja { jk.reserveCapacity(out.count) }
-        for (i, e) in out.enumerated() {
+        for (i, e) in out.enumerated() where i >= from {
             index[e.k] = i
             byHan[e.h, default: []].append(i)
             if let a = e.alt, a != e.h { byHan[a, default: []].append(i) }
@@ -980,7 +991,7 @@ final class ZhDict: @unchecked Sendable {
         jaKana = jk
         Simp.learn(out.map { e in (e.h, e.alt ?? e.h) })
         var byM: [String: [Int]] = [:]
-        for (i, e) in out.enumerated() { for m in e.eq where byM[m]?.last != i { byM[m, default: []].append(i) } }
+        for (i, e) in out.enumerated() where i >= from { for m in e.eq where byM[m]?.last != i { byM[m, default: []].append(i) } }
         // 客語: its meanings are written in 華語 ("聊天、閒談。"): each short piece of a meaning is a 華語 word for it
         if obj["lang"] as? String == "hak" {
             let seps = CharacterSet(charactersIn: "、。；，;,：:（）()「」『』 　\n？！?!")
@@ -992,10 +1003,24 @@ final class ZhDict: @unchecked Sendable {
                 }
             }
         }
-        byMandarin = byM
-        self.index = index; self.byHan = byHan
-        self.byPlain = byPlain; self.byToned = byToned; self.byZy = byZy; self.byZyToned = byZyToned
+        if let ix {
+            byMandarin = ZhMap(ix: ix, m: 6, extra: byM)
+            self.index = ZhIndex(ix: ix, extra: index)
+            self.byHan = ZhMap(ix: ix, m: 1, extra: byHan)
+            self.byPlain = ZhMap(ix: ix, m: 2, extra: byPlain); self.byToned = ZhMap(ix: ix, m: 3, extra: byToned)
+            self.byZy = ZhMap(ix: ix, m: 4, extra: byZy); self.byZyToned = ZhMap(ix: ix, m: 5, extra: byZyToned)
+        } else {
+            byMandarin = ZhMap(byM)
+            self.index = ZhIndex(index); self.byHan = ZhMap(byHan)
+            self.byPlain = ZhMap(byPlain); self.byToned = ZhMap(byToned); self.byZy = ZhMap(byZy); self.byZyToned = ZhMap(byZyToned)
+            // (華語 from its SQLite copy, without the maps' copy yet: made now, in the background, for the next time)
+            if let st = ixStamp, let u = url {
+                let idx = index, maps = [byHan, byPlain, byToned, byZy, byZyToned, byM], n = baseCount, mm = m
+                DictSQLJob.run("zhIx") { ZhIx.write(u, accent: accent, stamp: st, index: idx, maps: maps, below: n, maxLen: mm) }
+            }
+        }
         maxLen = min(m, 12)
+        if mandarin { DictOpenInfo.record("zhMaps", secs: Date().timeIntervalSince(tMaps), sql: ix != nil) }
         var cs: [ZhChar] = []
         for c in obj["c"] as? [[String: Any]] ?? [] {
             guard let h = c["h"] as? String else { continue }
@@ -1620,7 +1645,7 @@ final class ZhDict: @unchecked Sendable {
         }
         if !toned && f.words.count < 30 {
             var seen = Set(f.words)
-            for (k, v) in byPlain where k.hasPrefix(p) && k != p {
+            for (_, v) in byPlain.prefixed(p) {
                 for i in v where seen.insert(i).inserted { f.starts.append(i) }
                 if f.starts.count > 120 { break }
             }

@@ -568,3 +568,164 @@ final class DictOpenInfo: ObservableObject {
         Task { @MainActor in shared.opened[name] = (secs, sql) }
     }
 }
+
+// MARK: - the 華語 dictionary's search maps, in a copy of their own
+
+/// what finds a word: its 漢字 (and other spelling), its 拼音 and 注音 with and without tones, its key, the 華語 words of
+/// 四川話's. Made from the opened dictionary once (in the background), then read a word at a time: opening the
+/// dictionary no longer makes them again from every word. A file of its own, put in place whole, beside the copy.
+final class ZhIx: @unchecked Sendable {
+    private static let version = "1"
+    let file: SQLiteFile
+    let maxLen: Int
+
+    private init(_ f: SQLiteFile, maxLen: Int) { file = f; self.maxLen = maxLen }
+
+    static func url(_ src: URL, _ accent: Int) -> URL {
+        SQLiteFile.folder.appendingPathComponent(src.deletingPathExtension().lastPathComponent + "-\(accent)-ix.sqlite")
+    }
+    /// (made for this very copy, and the same 四川話 data)
+    static func stamp(_ src: URL, _ accent: Int, _ extra: String) -> String {
+        ZhSQL.stamp(src, accent) + "|ix\(version)|" + extra
+    }
+
+    static func open(_ src: URL, accent: Int, stamp st: String) -> ZhIx? {
+        let u = url(src, accent)
+        guard FileManager.default.fileExists(atPath: u.path), let f = SQLiteFile(u, write: false),
+              let s = f.meta("stamp"), String(decoding: s, as: UTF8.self) == st else { return nil }
+        let m = f.meta("max").flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 12
+        return ZhIx(f, maxLen: m)
+    }
+
+    private static func ints(_ b: UnsafeRawBufferPointer) -> [Int] {
+        var out: [Int] = []
+        out.reserveCapacity(b.count / 4)
+        var i = 0
+        while i + 4 <= b.count {
+            out.append(Int(Int32(littleEndian: b.loadUnaligned(fromByteOffset: i, as: Int32.self))))
+            i += 4
+        }
+        return out
+    }
+
+    /// map m's words for k (m 0: the key's word)
+    func get(_ m: Int, _ k: String) -> [Int] {
+        file.lock.lock(); defer { file.lock.unlock() }
+        return file.with("SELECT v FROM ix WHERE m = ? AND k = ?") { st -> [Int] in
+            sqlite3_bind_int(st, 1, Int32(m))
+            SQLiteFile.bind(st, 2, k)
+            return sqlite3_step(st) == SQLITE_ROW ? Self.ints(SQLiteFile.blob(st, 0)) : []
+        } ?? []
+    }
+
+    /// map m's keys (all of them)
+    func keys(_ m: Int) -> [String] {
+        file.lock.lock(); defer { file.lock.unlock() }
+        return file.with("SELECT k FROM ix WHERE m = ?") { st -> [String] in
+            sqlite3_bind_int(st, 1, Int32(m))
+            var out: [String] = []
+            while sqlite3_step(st) == SQLITE_ROW { if let k = SQLiteFile.text(st, 0) { out.append(k) } }
+            return out
+        } ?? []
+    }
+
+    /// map m's keys that start with p, with their words
+    func prefixed(_ m: Int, _ p: String, limit: Int) -> [(key: String, value: [Int])] {
+        file.lock.lock(); defer { file.lock.unlock() }
+        return file.with("SELECT k, v FROM ix WHERE m = ? AND k > ? AND k < ? ORDER BY k LIMIT ?") { st -> [(key: String, value: [Int])] in
+            sqlite3_bind_int(st, 1, Int32(m))
+            SQLiteFile.bind(st, 2, p)
+            SQLiteFile.bind(st, 3, p + "\u{10FFFF}")
+            sqlite3_bind_int(st, 4, Int32(limit))
+            var out: [(key: String, value: [Int])] = []
+            while sqlite3_step(st) == SQLITE_ROW {
+                if let k = SQLiteFile.text(st, 0) { out.append((k, Self.ints(SQLiteFile.blob(st, 1)))) }
+            }
+            return out
+        } ?? []
+    }
+
+    /// made from the maps of the opened dictionary (only its own words: not 四川話's or yours, added after them)
+    @discardableResult static func write(_ src: URL, accent: Int, stamp st: String, index: [String: Int],
+                                         maps: [[String: [Int]]], below n: Int, maxLen: Int) -> String? {
+        SQLiteFile.make(url(src, accent)) { f in
+            f.exec("CREATE TABLE ix(m INTEGER, k TEXT, v BLOB, PRIMARY KEY(m, k)) WITHOUT ROWID")
+            try f.with("INSERT INTO ix(m, k, v) VALUES(?, ?, ?)") { s in
+                func put(_ m: Int, _ k: String, _ v: [Int]) throws {
+                    let w = v.filter { $0 < n }
+                    guard !w.isEmpty else { return }
+                    var d = Data(capacity: w.count * 4)
+                    for x in w { var le = Int32(x).littleEndian; withUnsafeBytes(of: &le) { d.append(contentsOf: $0) } }
+                    sqlite3_reset(s)
+                    sqlite3_bind_int(s, 1, Int32(m))
+                    SQLiteFile.bind(s, 2, k)
+                    SQLiteFile.bind(s, 3, d)
+                    guard sqlite3_step(s) == SQLITE_DONE else { throw SQLiteFile.SQLError(f.message) }
+                }
+                for (k, v) in index { try put(0, k, [v]) }
+                for (m, map) in maps.enumerated() { for (k, v) in map { try put(m + 1, k, v) } }
+            }
+            f.putMeta("max", Data(String(maxLen).utf8))
+            f.putMeta("stamp", Data(st.utf8))
+        }
+    }
+}
+
+/// a search map (漢字 → words, 拼音 → words …): in memory, or read from ZhIx a key at a time (with what's added
+/// after the dictionary's own words, 四川話's and yours, in memory beside it)
+final class ZhMap: @unchecked Sendable {
+    private let mem: [String: [Int]]
+    private let ix: ZhIx?
+    private let m: Int
+    private var cache: [String: [Int]] = [:]
+    private var missing = Set<String>()
+    private let lock = NSLock()
+
+    init(_ d: [String: [Int]]) { mem = d; ix = nil; m = 0 }
+    init(ix: ZhIx, m: Int, extra: [String: [Int]]) { mem = extra; self.ix = ix; self.m = m }
+
+    subscript(k: String) -> [Int]? {
+        guard let ix else { return mem[k] }
+        lock.lock(); defer { lock.unlock() }
+        if let c = cache[k] { return c }
+        if missing.contains(k) { return nil }
+        var r = ix.get(m, k)
+        if let x = mem[k] { r += x }
+        if r.isEmpty {
+            if missing.count > 200_000 { missing.removeAll() }
+            missing.insert(k)
+            return nil
+        }
+        if cache.count > 100_000 { cache.removeAll() }
+        cache[k] = r
+        return r
+    }
+
+    /// every key (a game's list of words)
+    var keys: [String] {
+        guard let ix else { return Array(mem.keys) }
+        return Array(Set(ix.keys(m)).union(mem.keys))
+    }
+
+    /// the keys that start with p (not p itself), with their words
+    func prefixed(_ p: String, limit: Int = 600) -> [(key: String, value: [Int])] {
+        var out: [(key: String, value: [Int])] = []
+        if let ix { out = ix.prefixed(m, p, limit: limit) }
+        for (k, v) in mem where k != p && k.hasPrefix(p) { out.append((k, v)) }
+        return out
+    }
+}
+
+/// a word's key → where it is (the same, for keys)
+final class ZhIndex: @unchecked Sendable {
+    private let mem: [String: Int]
+    private let map: ZhMap?
+
+    init(_ d: [String: Int]) { mem = d; map = nil }
+    init(ix: ZhIx, extra: [String: Int]) { mem = extra; map = ZhMap(ix: ix, m: 0, extra: [:]) }
+
+    subscript(k: String) -> Int? {
+        if let i = mem[k] { return i }
+        return map?[k]?.first
+    }
+}

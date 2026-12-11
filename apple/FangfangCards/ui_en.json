@@ -2288,5 +2288,11 @@
  "翻譯（每一行下面）": "Translation (under each line)",
  "翻成": "Translate into",
  "歌詞翻譯": "Lyrics translation",
- "用 AI 把歌詞翻成{0}": "Translate the lyrics into {0} with AI"
+ "用 AI 把歌詞翻成{0}": "Translate the lyrics into {0} with AI",
+ "讀詞：{0} 秒": "Reading the words: {0} s",
+ "找詞的表：{0} 秒，{1}": "Search tables: {0} s, {1}",
+ "從副本": "from the copy",
+ "重新做": "made again",
+ "正在做找詞的表的副本…": "Making a copy of the search tables…",
+ "找詞的表的副本做不成：{0}": "Couldn't make the search tables' copy: {0}"
 }
