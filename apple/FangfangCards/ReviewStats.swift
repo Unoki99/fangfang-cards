@@ -362,7 +362,12 @@ struct ProfileView: View {
                     tile(tr("最近 30 天的練習"), "graduationcap") { practiceTile }
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }
                     tile(tr("認識的詞"), "checkmark.seal") { wordsTile }
-                    tile(tr("影片懂多少"), "play.rectangle") { videoTile }
+                    // (tapped: each day's videos and how much of them you understood)
+                    NavigationLink { VideoDaysView().environmentObject(store) } label: {
+                        tile(tr("影片懂多少"), "play.rectangle") { videoTile }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.fangPlain)
                     tile(tr("聽的時間"), "headphones") { listenTile }
                     if store.isZh || !store.freqTopics.isEmpty { tile(levelTitle, FrequencyRing.icon) { levelTile } }
                 }
@@ -718,5 +723,110 @@ struct VideoBars: View {
             .frame(height: h, alignment: .bottom)
         }
         .padding(.top, 18)
+    }
+}
+
+
+/// 影片懂多少, by day: each day you watched videos with Safari 查詞's subtitle panel, how much of them you understood
+/// (the average of their 懂 %); tapped, its videos: their names, 懂 %, and their addresses (when 顯示影片的連結 is on).
+/// A video is on the day it was last watched.
+struct VideoDaysView: View {
+    @EnvironmentObject var store: Store
+    @AppStorage("videoDaysLinks") private var links = false
+    @State private var open: Set<Date> = []
+
+    private struct Video: Identifiable { let id: String; let name: String; let url: URL?; let pct: Double; let date: Date }
+
+    private var days: [(day: Date, videos: [Video], avg: Double)] {
+        let cal = Calendar.current
+        let vs = store.progress.seen.compactMap { id, v -> Video? in
+            // (懂 0 %: read before the add-on had your words, or none it knew: not counted)
+            guard v.count >= 2, v[0] > 0 else { return nil }
+            return Video(id: id, name: store.groupName(id), url: store.groupURL(id), pct: v[0] / 100,
+                         date: Date(timeIntervalSince1970: v[1]))
+        }
+        return Dictionary(grouping: vs) { cal.startOfDay(for: $0.date) }
+            .map { d, l in (d, l.sorted { $0.date > $1.date }, l.map(\.pct).reduce(0, +) / Double(l.count)) }
+            .sorted { $0.day > $1.day }
+    }
+
+    var body: some View {
+        let ds = days
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(tr("顯示影片的連結"), isOn: $links)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
+                if ds.isEmpty {
+                    Text(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」（或同步），就會有每個影片你懂多少。"))
+                        .ffFont(.footnote).foregroundStyle(T.muted)
+                }
+                ForEach(ds, id: \.day) { d in dayCard(d.day, d.videos, d.avg) }
+                Text(tr("懂 = 看的時候字幕裡的詞你認識多少。一個影片算在最後看它的那一天。"))
+                    .ffFont(.caption2).foregroundStyle(T.muted)
+            }
+            .padding()
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        }
+        .appBackground()
+        .navigationTitle(tr("每天的影片"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func dayCard(_ day: Date, _ vs: [Video], _ avg: Double) -> some View {
+        let isOpen = open.contains(day)
+        return VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { if isOpen { open.remove(day) } else { open.insert(day) } }
+            } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(day.formatted(date: .complete, time: .omitted)).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                        Text(tr("\(vs.count) 個影片")).ffFont(.caption).foregroundStyle(T.muted)
+                    }
+                    Spacer()
+                    Text("\(Int((avg * 100).rounded()))%").ffFont(.title3, .bold, mono: true).foregroundStyle(T.blueInk)
+                    Image(systemName: "chevron.down").ffFont(.caption).foregroundStyle(T.muted)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.fangPlain)
+            bar(avg)
+            if isOpen {
+                ForEach(vs) { v in
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(v.name).ffFont(.footnote).foregroundStyle(T.glyph).lineLimit(2)
+                            bar(v.pct).frame(maxWidth: 220)
+                        }
+                        Spacer(minLength: 6)
+                        Text(trs("懂") + " \(Int((v.pct * 100).rounded()))%").ffFont(.caption, .semibold).monospacedDigit().foregroundStyle(T.blueInk)
+                        if links, let u = v.url {
+                            Link(destination: u) {
+                                Image(systemName: "arrow.up.right.square").ffFont(.body)
+                            }
+                            .foregroundStyle(T.linkInk)
+                            .accessibilityLabel(tr("打開影片"))
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.fnEdge, lineWidth: 1))
+    }
+
+    private func bar(_ f: Double) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(T.muted.opacity(0.2))
+                Capsule().fill(T.blueInk.opacity(0.8)).frame(width: g.size.width * min(1, max(0, f)))
+            }
+        }
+        .frame(height: 5)
     }
 }
