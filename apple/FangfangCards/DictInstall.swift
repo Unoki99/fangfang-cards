@@ -674,6 +674,12 @@ struct DictDataSettings: View {
                     Text(tr("這次打開：\(String(format: "%.1f", o.secs)) 秒，從\(o.sql ? trs("SQLite 副本") : trs("JSON 檔"))"))
                         .ffFont(.caption).foregroundStyle(T.muted)
                 }
+                if k == "dict", let r = openInfo.opened["dictRead"] {
+                    Text(tr("讀詞：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
+                }
+                if k == "dict", let x = openInfo.opened["dictMaps"] {
+                    Text(tr("轉換和找詞的表：\(String(format: "%.1f", x.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
+                }
                 if k == "zh", let r = openInfo.opened["zhRead"] {
                     Text(tr("讀詞：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
                 }

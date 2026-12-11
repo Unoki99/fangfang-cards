@@ -517,7 +517,14 @@ extension Dict {
     /// 台語's dictionary: from its SQLite copy when it's there; otherwise from dict.json, and the copy made (in the
     /// background) for next time
     static func read(_ url: URL) throws -> Dict {
-        if let sql = TwSQL.open(url), let raw = try? sql.read() { let d = Dict(raw); d.fromSQL = true; return d }
+        let t0 = Date()
+        if let sql = TwSQL.open(url), let raw = try? sql.read() {
+            DictOpenInfo.record("dictRead", secs: Date().timeIntervalSince(t0), sql: true)
+            let t1 = Date()
+            let d = Dict(raw); d.fromSQL = true
+            DictOpenInfo.record("dictMaps", secs: Date().timeIntervalSince(t1), sql: false)
+            return d
+        }
         let data = try Data(contentsOf: url)
         let raw = try JSONDecoder().decode(DictRaw.self, from: data)
         DictSQLJob.run("dict") { TwSQL.write(url, raw: raw) }

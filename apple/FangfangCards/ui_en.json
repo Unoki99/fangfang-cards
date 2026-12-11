@@ -2294,5 +2294,6 @@
  "從副本": "from the copy",
  "重新做": "made again",
  "正在做找詞的表的副本…": "Making a copy of the search tables…",
- "找詞的表的副本做不成：{0}": "Couldn't make the search tables' copy: {0}"
+ "找詞的表的副本做不成：{0}": "Couldn't make the search tables' copy: {0}",
+ "轉換和找詞的表：{0} 秒": "Conversion and search tables: {0} s"
 }
