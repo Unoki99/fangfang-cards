@@ -50,7 +50,17 @@ struct FangfangCardsApp: App {
                 .tint(AppTint.accent)
                 .macTextSize()
                 // Safari 查詞's 傳到 App: the words chosen there
-                .onOpenURL { url in SafariImport.handle(url, store) }
+                .onOpenURL { url in
+                    // (動態島的歌詞: a word tapped opens it in 詞典; the island itself opens the app)
+                    if url.host == "word" {
+                        if let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "q" })?.value, !q.isEmpty {
+                            Router.shared.lookUp(q)
+                        }
+                        return
+                    }
+                    if url.host == "lyrics" { return }
+                    _ = SafariImport.handle(url, store)
+                }
                 .onChange(of: store.loaded) { SafariImport.apply(store) }
                 // (a word of the other language: once its dictionary is open)
                 .onChange(of: store.cards.count) { SafariImport.apply(store) }

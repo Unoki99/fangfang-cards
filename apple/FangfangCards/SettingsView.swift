@@ -797,6 +797,8 @@ private struct SoundSettings: View {
             } header: {
                 Text(tr("電台"))
             }
+            // 動態島的歌詞 (iPhone)
+            if UIDevice.current.userInterfaceIdiom == .phone { LyricsIslandSettingsSection() }
             Section {
                 TextField(tr("音檔來源"), text: $audioBase)
                     .textInputAutocapitalization(.never)

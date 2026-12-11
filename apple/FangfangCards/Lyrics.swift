@@ -367,6 +367,8 @@ final class LyricsBridge: ObservableObject {
             barSlot = now
             nextLine = next
             NotificationCenter.default.post(name: Self.changed, object: nil)
+            // (動態島的歌詞: the new line)
+            if LyricsIsland.on { LyricsIsland.shared.line(text, next: next, song: song) }
             let other = Self.barKeys[1 - now]
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 guard let self, self.barSlot == now else { return }

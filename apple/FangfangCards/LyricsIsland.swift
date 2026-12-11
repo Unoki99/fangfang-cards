@@ -1,0 +1,201 @@
+import ActivityKit
+import AVFoundation
+import Combine
+import SwiftUI
+
+// MARK: - 動態島的歌詞 (iPhone)
+//
+// The line being sung, in the Dynamic Island and on the Lock Screen (FangfangIsland draws it). Holding the island
+// opens it wide: the line in its tone colours, its reading, each word to tap (詞典 opens on it), and the next line
+// dimmed. The app sends each new line itself, so it has to keep running behind Apple Music: while a whole song plays,
+// it plays a silent sound mixed with the music (iOS keeps an app that plays sound running). That's why it's a setting,
+// off at first: it uses a little battery, and an app in the App Store couldn't do it.
+
+@MainActor
+final class LyricsIsland {
+    static let shared = LyricsIsland()
+    /// 設定 → 聲音 → 動態島的歌詞
+    nonisolated static let key = "lyricsIsland"
+    nonisolated static var on: Bool { UserDefaults.standard.bool(forKey: key) }
+    /// (iPhones with a Dynamic Island, and Live Activities allowed for the app)
+    static var possible: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && ActivityAuthorizationInfo().areActivitiesEnabled
+    }
+
+    private var activity: Activity<LyricsIslandAttributes>?
+    private var sent: LyricsIslandAttributes.ContentState?
+    private var player: AVAudioPlayer?
+    private var bag = Set<AnyCancellable>()
+    private var stopJob: Task<Void, Never>?
+
+    private init() {
+        // (the music stopped for a while, or another song with no lyrics: the island goes)
+        SongPlayer.shared.$playing
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] p in self?.playing(p) }
+            .store(in: &bag)
+    }
+
+    /// a new line is being sung (LyricsBridge, as the song goes)
+    func line(_ text: String, next: String, song: LyricHit?) {
+        guard Self.on, Self.possible, let song else { return }
+        let state = Self.state(text, next: next, song: song)
+        guard state != sent else { return }
+        sent = state
+        keepAwake()
+        let content = ActivityContent(state: state, staleDate: nil)
+        if let a = activity, a.activityState == .active, a.attributes.song == song.trackName {
+            Task { await a.update(content) }
+        } else {
+            let old = activity
+            Task { await old?.end(nil, dismissalPolicy: .immediate) }
+            activity = try? Activity.request(attributes: LyricsIslandAttributes(song: song.trackName, artist: song.artistName),
+                                             content: content, pushType: nil)
+        }
+    }
+
+    /// 動態島的歌詞 turned off, or nothing to show: the island and the silent sound go
+    func stop() {
+        stopJob?.cancel(); stopJob = nil
+        sent = nil
+        let a = activity
+        activity = nil
+        Task { await a?.end(nil, dismissalPolicy: .immediate) }
+        // (any left from before the app was closed)
+        Task { for x in Activity<LyricsIslandAttributes>.activities { await x.end(nil, dismissalPolicy: .immediate) } }
+        if let p = player {
+            p.stop()
+            player = nil
+            // (the app's sound as before: not mixed with other apps')
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        }
+    }
+
+    private func playing(_ p: Bool) {
+        stopJob?.cancel(); stopJob = nil
+        guard !p, activity != nil else { return }
+        // (paused: kept a minute and a half, in case it's played again)
+        stopJob = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 90_000_000_000)
+            guard !Task.isCancelled, !SongPlayer.shared.playing else { return }
+            self?.stop()
+        }
+    }
+
+    /// the silent sound that keeps the app running behind Apple Music (not needed while the app's own radio plays)
+    private func keepAwake() {
+        guard player == nil, !RadioPlayer.shared.isOn else { return }
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? s.setActive(true)
+        guard let p = try? AVAudioPlayer(data: Self.silence, fileTypeHint: AVFileType.wav.rawValue) else { return }
+        p.numberOfLoops = -1
+        p.volume = 0
+        p.play()
+        player = p
+    }
+
+    /// one second of silence (WAV, 8 kHz, 16-bit, mono)
+    private static let silence: Data = {
+        let rate: UInt32 = 8000, n: UInt32 = rate * 2
+        var d = Data()
+        func u32(_ v: UInt32) { var x = v.littleEndian; withUnsafeBytes(of: &x) { d.append(contentsOf: $0) } }
+        func u16(_ v: UInt16) { var x = v.littleEndian; withUnsafeBytes(of: &x) { d.append(contentsOf: $0) } }
+        d.append(contentsOf: Array("RIFF".utf8)); u32(36 + n); d.append(contentsOf: Array("WAVE".utf8))
+        d.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
+        d.append(contentsOf: Array("data".utf8)); u32(n)
+        d.append(Data(count: Int(n)))
+        return d
+    }()
+
+    // MARK: what's shown
+
+    private typealias Run = LyricsIslandAttributes.Run
+
+    private static func hex(_ c: Color?) -> String? {
+        guard let c else { return nil }
+        return String(format: "#%06X", CustomColors.hex(c) & 0xFFFFFF)
+    }
+
+    /// an AttributedString's pieces in their colours (the same colour side by side: one piece)
+    private static func runs(_ a: AttributedString) -> [Run] {
+        var out: [Run] = []
+        for r in a.runs {
+            let t = String(a[r.range].characters)
+            let col: Color? = r.foregroundColor
+            let c = hex(col)
+            if let last = out.last, last.c == c { out[out.count - 1].t += t } else { out.append(Run(t: t, c: c)) }
+        }
+        return out
+    }
+
+    /// the line: its words in their tone colours (what each looks up), its reading, the next line
+    private static func state(_ text: String, next: String, song: LyricHit) -> LyricsIslandAttributes.ContentState {
+        let store = Store.shared
+        let sys = ToneColors.system
+        let n = SongLanguage.shared.lineLang(text: text, song) ?? SongLanguage.shared.lang(song, store)
+        var words: [LyricsIslandAttributes.Word] = []
+        var reading: [Run] = []
+        if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+            if n == 0, let d = store.dict {
+                let e = ConvertEngine(dict: d)
+                e.songKey = SongLanguage.songKey(song.trackName, song.artistName)
+                let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
+                let rom = min(max(UserDefaults.standard.integer(forKey: "rom"), 0), 3)
+                let items = e.convert(text).items
+                let tones = d.convItemTones(items, place)
+                for p in e.pieces(items, mode: 0, rom: rom, place: place) {
+                    let t = p.text.trimmingCharacters(in: .whitespaces)
+                    guard !t.isEmpty else { continue }
+                    let a: AttributedString
+                    if sys != 0, let i = p.item, i >= 0, let tt = tones[i] {
+                        a = d.hanToneText(t, tones: tt.tones, system: sys, base: T.glyph)
+                    } else { a = AttributedString(t) }
+                    words.append(.init(runs: runs(a), q: t))
+                }
+                for p in e.pieces(items, mode: rom == 3 ? 2 : 1, rom: rom, place: place) {
+                    var t = p.text
+                    var a: AttributedString
+                    if t.hasPrefix(" ") { reading.append(Run(t: " ", c: nil)); t.removeFirst() }
+                    if sys != 0, let i = p.item, i >= 0, let tt = tones[i] {
+                        a = d.toneText(tt.tokens, rom == 3 ? 3 : rom, place, tones: tt.tones, system: sys)
+                    } else { a = AttributedString(t) }
+                    reading += runs(a)
+                }
+            } else if (1...4).contains(n), let z = SongLanguage.shared.dict(n, store) {
+                let ps = z.convertPieces(text)
+                for p in ps {
+                    let t = p.text.joined()
+                    guard !t.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+                    let a = sys != 0 ? z.sentenceHan([p], store.zhPlace, base: T.glyph, colours: sys) : AttributedString(t)
+                    words.append(.init(runs: runs(a), q: p.base ?? t))
+                }
+                reading = runs(z.sentence(ps, min(max(store.zhRom, 0), 1), store.zhPlace, colours: sys))
+            } else {
+                for w in text.split(separator: " ") { words.append(.init(runs: [Run(t: String(w) + " ", c: nil)], q: String(w))) }
+            }
+        }
+        var s = LyricsIslandAttributes.ContentState(words: Array(words.prefix(40)), reading: reading, next: next)
+        // (a Live Activity is kept under 4 KB: the colours of the reading go first, then the reading)
+        if let d = try? JSONEncoder().encode(s), d.count > 3500 { s.reading = [Run(t: reading.map(\.t).joined(), c: nil)] }
+        if let d = try? JSONEncoder().encode(s), d.count > 3500 { s.reading = [] }
+        return s
+    }
+}
+
+/// 設定 → 聲音: 動態島的歌詞
+struct LyricsIslandSettingsSection: View {
+    @AppStorage(LyricsIsland.key) private var on = false
+
+    var body: some View {
+        Section {
+            Toggle(tr("動態島的歌詞"), isOn: $on)
+                .onChange(of: on) { _, v in if !v { LyricsIsland.shared.stop() } }
+        } header: {
+            Text(tr("歌詞"))
+        } footer: {
+            Text(tr("用 Apple Music 聽整首歌的時候，正在唱的那一行出現在動態島和鎖定畫面。按住動態島會打開：這一行的讀音和聲調顏色、下一行；點一個詞就在詞典打開它。為了在背景一行一行換，App 會放一個沒有聲音的音檔（跟音樂混在一起，聽不到），所以比較耗一點電。音樂停了一分半，動態島的歌詞就收起來。"))
+        }
+    }
+}

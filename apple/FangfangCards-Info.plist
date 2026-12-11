@@ -28,6 +28,11 @@
 	<!-- 找歌來聽: whole songs from Apple Music (asked once; without it, 30-second previews) -->
 	<key>NSAppleMusicUsageDescription</key>
 	<string>用 Apple Music 播整首歌，歌詞跟著歌走。Plays whole songs with Apple Music so the lyrics follow them.</string>
+	<!-- 動態島的歌詞: the line being sung in the Dynamic Island (FangfangIsland) -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

@@ -27,7 +27,7 @@ mkdir -p "$HOME/Library/Logs"
 # (every folder of the project, and copies numbered 2, 3, … or (1), (2), …)
 for D in "$HERE" "$DEST"; do
   [ -d "$D" ] || continue
-  find "$D/FangfangCards" "$D/FangfangSafari" -type f \
+  find "$D/FangfangCards" "$D/FangfangSafari" "$D/FangfangIsland" -type f \
        \( -name "* [0-9].swift" -o -name "* ([0-9]).swift" -o -name "* copy.swift" \) -print -delete 2>/dev/null \
     | sed 's/^/（刪掉多出來的複本：/; s/$/）/'
   # (the widgets and the Dynamic Island aren't part of the app any more: their files, left by a new download put
@@ -221,7 +221,7 @@ if grep -q 'DEVELOPMENT_TEAM = "";' "$DEST/FangfangCards.xcodeproj/project.pbxpr
 fi
 
 
-# Build with signing (two identifiers only: the app, and its Safari extension)
+# Build with signing (three identifiers: the app, its Safari extension and its Dynamic Island lyrics)
 build_signed() {
   xcodebuild "$@" build > "$LOG" 2>&1 < /dev/null
 }
