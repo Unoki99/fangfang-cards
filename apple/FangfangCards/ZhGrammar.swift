@@ -213,7 +213,7 @@ struct GrammarPane: View {
             Text(tr("\(count) 字")).ffFont(.caption).monospacedDigit().foregroundStyle(T.muted)
                 .padding(.horizontal, 14).padding(.vertical, 12)
         }
-
+    }
 
     /// (what the colours mean: crossed out, then put in)
     private func legend(_ title: String, _ out: Color, _ put: Color) -> some View {
