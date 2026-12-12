@@ -63,13 +63,19 @@ final class LyricsIsland: ObservableObject {
             + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔沒在播"))
         // (high: before other Live Activities, where iOS lets it choose)
         let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)
-        if let a = activity, a.activityState == .active, a.attributes.song == song.trackName {
+        // (one island for every song: iOS lets an app start a Live Activity only while it's open, so a new song, or
+        // anything else, must not end it and ask for another from the background: the same one is given the new line)
+        if activity?.activityState != .active {
+            activity = Activity<LyricsIslandAttributes>.activities.first { $0.activityState == .active }
+        }
+        if let a = activity {
             Task { await a.update(content) }
-        } else {
-            let old = activity
-            Task { await old?.end(nil, dismissalPolicy: .immediate) }
+        } else if UIApplication.shared.applicationState == .active {
             activity = try? Activity.request(attributes: LyricsIslandAttributes(song: song.trackName, artist: song.artistName),
                                              content: content, pushType: nil)
+        } else {
+            // (none, and the app in the background: tried again with the next line, and when the app is opened)
+            sent = nil
         }
     }
 
