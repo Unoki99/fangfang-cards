@@ -109,7 +109,10 @@ final class LyricsIsland: ObservableObject {
         try? s.setActive(true)
         guard let p = try? AVAudioPlayer(data: Self.silence, fileTypeHint: AVFileType.wav.rawValue) else { return }
         p.numberOfLoops = -1
-        p.volume = 0
+        // (the sound itself is silence: played at full volume, so iOS doesn't take it for a player turned down to
+        // nothing and let the app sleep)
+        p.volume = 1
+        p.prepareToPlay()
         p.play()
         player = p
     }
