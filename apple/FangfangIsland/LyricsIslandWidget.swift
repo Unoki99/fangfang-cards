@@ -109,7 +109,13 @@ struct LyricsIslandWidget: Widget {
             } compactTrailing: {
                 coloured(right, .white).font(.system(size: 15, weight: .bold)).lineLimit(1)
             } minimal: {
-                Text("詞").font(.system(size: 14, weight: .bold)).foregroundColor(.white)
+                // (beside another app's island, e.g. Apple Music's: the start of the line, as much as the small space holds)
+                if chars.isEmpty {
+                    Text("詞").font(.system(size: 14, weight: .bold)).foregroundColor(.white)
+                } else {
+                    coloured(chars.prefix(2).map { LyricsIslandAttributes.Run(t: $0.0, c: $0.1) }, .white)
+                        .font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                }
             }
             .widgetURL(URL(string: "fangfangcards://lyrics"))
         }

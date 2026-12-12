@@ -75,11 +75,19 @@ final class LyricsIsland: ObservableObject {
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self, let l = self.last, SongPlayer.shared.playing,
-                      !Activity<LyricsIslandAttributes>.activities.contains(where: { $0.activityState == .active }) else { return }
-                self.activity = nil
-                self.sent = nil
-                self.line(l.text, next: l.next, song: l.song)
+                guard let self, let l = self.last, SongPlayer.shared.playing, Self.on, Self.possible else { return }
+                // (a new island each time the app is opened, the old one ended: iOS seems to give the wide place
+                // beside the camera to the newest Live Activity, before Apple Music's; started only here, where iOS
+                // allows it)
+                let old = Activity<LyricsIslandAttributes>.activities
+                let state = Self.state(l.text, next: l.next, song: l.song)
+                let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)
+                if let a = try? Activity.request(attributes: LyricsIslandAttributes(song: l.song.trackName, artist: l.song.artistName),
+                                                 content: content, pushType: nil) {
+                    self.activity = a
+                    self.sent = state
+                    Task { for x in old { await x.end(nil, dismissalPolicy: .immediate) } }
+                }
             }
             .store(in: &bag)
     }
