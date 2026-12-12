@@ -27,6 +27,8 @@ final class LyricsIsland: ObservableObject {
     private var player: AVAudioPlayer?
     private var bag = Set<AnyCancellable>()
     private var stopJob: Task<Void, Never>?
+    /// (the line now being sung: given to a new island as soon as the app is opened, without waiting for the next one)
+    private var last: (text: String, next: String, song: LyricHit)?
     /// (設定: when the island was last given a line, and whether the app was in the background, with the silent sound
     /// playing: to see why it might not change)
     @Published private(set) var status = ""
@@ -49,11 +51,23 @@ final class LyricsIsland: ObservableObject {
                 p.play()
             }
             .store(in: &bag)
+        // (the island was swiped away, or never started from the background: a new one as soon as the app is open)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, let l = self.last, SongPlayer.shared.playing,
+                      !Activity<LyricsIslandAttributes>.activities.contains(where: { $0.activityState == .active }) else { return }
+                self.activity = nil
+                self.sent = nil
+                self.line(l.text, next: l.next, song: l.song)
+            }
+            .store(in: &bag)
     }
 
     /// a new line is being sung (LyricsBridge, as the song goes)
     func line(_ text: String, next: String, song: LyricHit?) {
         guard Self.on, Self.possible, let song else { return }
+        last = (text, next, song)
         let state = Self.state(text, next: next, song: song)
         guard state != sent else { return }
         sent = state
@@ -83,6 +97,7 @@ final class LyricsIsland: ObservableObject {
     func stop() {
         stopJob?.cancel(); stopJob = nil
         sent = nil
+        last = nil
         let a = activity
         activity = nil
         Task { await a?.end(nil, dismissalPolicy: .immediate) }
