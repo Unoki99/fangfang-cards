@@ -25,6 +25,8 @@ final class LyricsNotify {
     /// the ones already shown, oldest first (all but the newest taken away)
     private var shownIds: [(id: String, t: Double)] = []
     private var lastCheck = Date.distantPast
+    /// (planned without a translation, though one was wanted: planned again once it's made)
+    private var noTrans = false
     /// (a line's reading and translation, worked out once a song)
     private var bodies: [String: String] = [:]
     private var bodiesFor = 0
@@ -50,9 +52,18 @@ final class LyricsNotify {
             let expected = p.pos + now.timeIntervalSince(p.at)
             // (moved in the song, or the time ran out of lines handed over)
             if abs(expected - pos) > 1.5 || (p.more && p.until - pos < 120) { redo = true }
+            if noTrans, !LyricsEnglish.shared.byWords(song).isEmpty { redo = true }
         }
         if redo { plan(pos: pos, cues: cues, texts: texts, song: song) }
         tidy(pos)
+    }
+
+    /// (a switch changed in 設定: the ones waiting given again with it, at the next check)
+    func replan() {
+        center.removePendingNotificationRequests(withIdentifiers: waiting)
+        waiting = []
+        planned = nil
+        bodies = [:]
     }
 
     /// another song, no lyrics, turned off: the ones waiting taken back, the ones shown away
@@ -74,8 +85,13 @@ final class LyricsNotify {
         }
         waiting = []
         if bodiesFor != song.id { bodies = [:]; bodiesFor = song.id }
-        let reading = UserDefaults.standard.bool(forKey: Self.readingKey)
-        let trans = UserDefaults.standard.bool(forKey: Self.transKey) ? LyricsEnglish.shared.byWords(song) : [:]
+        // (the switches as 設定 shows them: on at first for the reading, until changed)
+        let reading = UserDefaults.standard.object(forKey: Self.readingKey) as? Bool ?? true
+        let wantTrans = UserDefaults.standard.object(forKey: Self.transKey) as? Bool ?? false
+        let trans = wantTrans ? LyricsEnglish.shared.byWords(song) : [:]
+        noTrans = wantTrans && trans.isEmpty
+        // (none made yet for this song: made now, as 譯 would, in the language chosen there)
+        if noTrans, !LyricsEnglish.shared.isBusy(song), LyricsEnglish.shared.failure(song) == nil { LyricsEnglish.shared.make(song) }
 
         // the line being sung now (shown at once), and the ones after it, each once where it starts
         var list: [(t: Double, text: String)] = []
@@ -102,7 +118,8 @@ final class LyricsNotify {
                 if bodies[l.text] == nil { bodies[l.text] = LyricsIsland.readingText(l.text, song: song) }
                 if let r = bodies[l.text], !r.isEmpty { lines.append(r) }
             }
-            if let t = trans[l.text], !t.isEmpty { lines.append(t) }
+            // (the translation knows a line by its words without the spaces around them)
+            if let t = trans[l.text.trimmingCharacters(in: .whitespaces)], !t.isEmpty { lines.append(t) }
             c.body = lines.joined(separator: "\n")
             c.sound = nil
             c.threadIdentifier = "lyrics-\(song.id)"
@@ -158,10 +175,12 @@ struct LyricsNotifySettingsSection: View {
                 }
             if on {
                 Toggle(tr("通知裡有讀音"), isOn: $reading)
+                    .onChange(of: reading) { _, _ in LyricsNotify.shared.replan() }
                 Toggle(tr("通知裡有翻譯"), isOn: $trans)
+                    .onChange(of: trans) { _, _ in LyricsNotify.shared.replan() }
             }
         } footer: {
-            Text(tr("用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。App 醒著的時候會跟著歌對時：跳到別的地方、暫停、換歌都會重新排；App 睡著的時候暫停，排好的還是會來，到 App 醒來為止。通知只能是一般的文字，沒有聲調顏色。翻譯要先在歌詞那裡用「譯」翻過。"))
+            Text(tr("用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。App 醒著的時候會跟著歌對時：跳到別的地方、暫停、換歌都會重新排；App 睡著的時候暫停，排好的還是會來，到 App 醒來為止。通知只能是一般的文字，沒有聲調顏色。翻譯如果還沒做，會自動用 AI 翻成在歌詞「譯」那裡選的語言。"))
         }
     }
 }
