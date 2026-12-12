@@ -2313,5 +2313,8 @@
  "顯示影片的連結": "Show the videos' links",
  "懂 = 看的時候字幕裡的詞你認識多少。一個影片算在最後看它的那一天。": "Understood = how many of the subtitles' words you knew while watching. A video counts on the day it was last watched.",
  "每天的影片": "Videos by day",
- "{0} 個影片": "{0} videos"
+ "{0} 個影片": "{0} videos",
+ "歌在": "song at",
+ "播放中": "playing",
+ "最後醒著：{0}": "Last awake: {0}"
 }

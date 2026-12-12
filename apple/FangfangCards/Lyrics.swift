@@ -331,6 +331,8 @@ final class LyricsBridge: ObservableObject {
 
     /// (every few hundredths of a second: the line and the place in it)
     private func tick() {
+        // (動態島的歌詞: the app seen awake, for 設定)
+        if LyricsIsland.on { LyricsIsland.shared.heartbeat(songPos) }
         // (歌詞對時 open: the lyrics behind it don't follow the song meanwhile; less to draw, less heat)
         guard timed, !SongPlayer.shared.editing, let pos = songPos else { return }
         var lo = 0, hi = cues.count - 1, k = -1

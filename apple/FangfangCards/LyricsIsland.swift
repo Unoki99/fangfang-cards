@@ -34,6 +34,12 @@ final class LyricsIsland: ObservableObject {
     @Published private(set) var status = UserDefaults.standard.string(forKey: "lyricsIslandStatus") ?? "" {
         didSet { UserDefaults.standard.set(status, forKey: "lyricsIslandStatus") }
     }
+    /// (設定: the app last seen awake, every few seconds while lyrics follow a song: the time, where the song was, and
+    /// whether the silent sound played; kept after the app closes, to tell a sleeping app from a song clock stood still)
+    @Published private(set) var alive = UserDefaults.standard.string(forKey: "lyricsIslandAlive") ?? "" {
+        didSet { UserDefaults.standard.set(alive, forKey: "lyricsIslandAlive") }
+    }
+    private var aliveAt = Date.distantPast
 
     private init() {
         // (the music stopped for a while, or another song with no lyrics: the island goes)
@@ -105,6 +111,19 @@ final class LyricsIsland: ObservableObject {
             // (none, and the app in the background: tried again with the next line, and when the app is opened)
             sent = nil
         }
+    }
+
+    /// (LyricsBridge's clock, many times a second: written down every 5 seconds)
+    func heartbeat(_ pos: Double?) {
+        let now = Date()
+        guard now.timeIntervalSince(aliveAt) >= 5 else { return }
+        aliveAt = now
+        let bg = UIApplication.shared.applicationState == .background
+        let where_ = pos.map { String(format: "%d:%02d", Int(max(0, $0)) / 60, Int(max(0, $0)) % 60) } ?? "–"
+        alive = now.formatted(date: .omitted, time: .standard) + "・" + trs("歌在") + " " + where_
+            + "・" + (bg ? trs("背景") : trs("App 開著"))
+            + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔沒在播"))
+            + "・" + (SongPlayer.shared.playing ? trs("播放中") : trs("暫停"))
     }
 
     /// (the silent sound checked while the island is up: SongPlayer's clock a few times a second, a word's sound done,
@@ -267,6 +286,9 @@ struct LyricsIslandSettingsSection: View {
                 .onChange(of: on) { _, v in if !v { LyricsIsland.shared.stop() } }
             if on, !island.status.isEmpty {
                 Text(tr("最後換行：\(island.status)")).ffFont(.caption).foregroundStyle(T.muted)
+                if !island.alive.isEmpty {
+                    Text(tr("最後醒著：\(island.alive)")).ffFont(.caption).foregroundStyle(T.muted)
+                }
             }
         } header: {
             Text(tr("歌詞"))
