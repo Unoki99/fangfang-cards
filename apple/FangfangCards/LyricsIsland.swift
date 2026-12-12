@@ -305,6 +305,11 @@ final class LyricsIsland: ObservableObject {
     }
 
     /// the line: its words in their tone colours (what each looks up), its reading, the next line
+    /// (歌詞通知) a line's reading as plain text
+    static func readingText(_ text: String, song: LyricHit) -> String {
+        state(text, next: "", song: song).reading.map(\.t).joined().trimmingCharacters(in: .whitespaces)
+    }
+
     private static func state(_ text: String, next: String, song: LyricHit) -> LyricsIslandAttributes.ContentState {
         let store = Store.shared
         let sys = ToneColors.system

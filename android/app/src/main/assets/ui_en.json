@@ -2140,5 +2140,9 @@
  "App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。": "When the app crashes or ends suddenly, it's recorded here the next time it opens, with what it did before. iOS's own crash reports sometimes reach the app a while later. Tap one to copy or share it with the developer.",
  "動態島紀錄": "Dynamic Island log",
  "還沒有紀錄。": "Nothing recorded yet.",
- "動態島的歌詞每一次換行、App 打開或到背景、靜音音檔停了又播放，都記在這裡。歌詞停住的時候，看那個時間前後：中間沒有紀錄，表示 App 在睡或被關掉了。": "Every new line sent to the Dynamic Island, the app opening or going to the background, and the silent sound stopping and starting again are recorded here. When the lyrics stand still, look around that time: no lines in between means the app was asleep or closed."
+ "動態島的歌詞每一次換行、App 打開或到背景、靜音音檔停了又播放，都記在這裡。歌詞停住的時候，看那個時間前後：中間沒有紀錄，表示 App 在睡或被關掉了。": "Every new line sent to the Dynamic Island, the app opening or going to the background, and the silent sound stopping and starting again are recorded here. When the lyrics stand still, look around that time: no lines in between means the app was asleep or closed.",
+ "歌詞通知": "Lyrics notifications",
+ "通知裡有讀音": "Reading in the notification",
+ "通知裡有翻譯": "Translation in the notification",
+ "用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。App 醒著的時候會跟著歌對時：跳到別的地方、暫停、換歌都會重新排；App 睡著的時候暫停，排好的還是會來，到 App 醒來為止。通知只能是一般的文字，沒有聲調顏色。翻譯要先在歌詞那裡用「譯」翻過。": "While a song with timed lyrics plays in Apple Music, each line comes as a silent notification when it's sung. They're handed to iOS ahead of time, so they keep coming while the app sleeps in the background. While the app is awake it keeps them in time with the song: a jump, a pause or another song and they're planned again; paused while the app sleeps, the planned ones still come until the app wakes. Notifications are plain text, without tone colours. The translation has to be made first with 譯 in the lyrics."
 }

@@ -288,6 +288,8 @@ final class LyricsBridge: ObservableObject {
             cues.sort { $0.t < $1.t }
         }
         timed = !cues.isEmpty
+        // (歌詞通知: the last song's lines taken back; the new one's given at the next tick)
+        LyricsNotify.shared.clear()
         LyricsBeat.shared.line = -1; LyricsBeat.shared.frac = 0
         nextLine = ""
         for k in Self.barKeys { UserDefaults.standard.set("", forKey: k) }
@@ -335,6 +337,8 @@ final class LyricsBridge: ObservableObject {
         if LyricsIsland.on { LyricsIsland.shared.heartbeat(songPos) }
         // (歌詞對時 open: the lyrics behind it don't follow the song meanwhile; less to draw, less heat)
         guard timed, !SongPlayer.shared.editing, let pos = songPos else { return }
+        // (歌詞通知: the lines handed to iOS ahead, checked against the song)
+        if LyricsNotify.on { LyricsNotify.shared.check(pos: pos, cues: cues, texts: lineTexts, song: song) }
         var lo = 0, hi = cues.count - 1, k = -1
         while lo <= hi { let m = (lo + hi) / 2; if cues[m].t <= pos { k = m; lo = m + 1 } else { hi = m - 1 } }
         let line = k >= 0 ? cues[k].line : -1
