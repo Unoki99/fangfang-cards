@@ -509,6 +509,8 @@ final class SongPlayer: ObservableObject {
         case .preview: now = av?.timeControlStatus == .playing
         }
         if now != playing { playing = now; nowPlaying() }
+        // (動態島的歌詞: its silent sound still playing, so the app keeps running behind Apple Music)
+        if now, mode == .full { LyricsIsland.shared.wake() }
         #if !targetEnvironment(macCatalyst)
         // (the whole song: Apple Music stops at its end; near the end, or nothing left playing → the next one)
         if mode == .full, song != nil, wasPlaying, !now, !userPaused {

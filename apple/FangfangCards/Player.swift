@@ -161,6 +161,8 @@ enum AudioMix {
             mixing = false
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            // (動態島的歌詞: the sound let go above stops its silent sound too)
+            LyricsIsland.shared.wake()
         }
     }
 }

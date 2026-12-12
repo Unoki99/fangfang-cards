@@ -31,7 +31,9 @@ final class LyricsIsland: ObservableObject {
     private var last: (text: String, next: String, song: LyricHit)?
     /// (設定: when the island was last given a line, and whether the app was in the background, with the silent sound
     /// playing: to see why it might not change)
-    @Published private(set) var status = ""
+    @Published private(set) var status = UserDefaults.standard.string(forKey: "lyricsIslandStatus") ?? "" {
+        didSet { UserDefaults.standard.set(status, forKey: "lyricsIslandStatus") }
+    }
 
     private init() {
         // (the music stopped for a while, or another song with no lyrics: the island goes)
@@ -44,11 +46,23 @@ final class LyricsIsland: ObservableObject {
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] n in
-                guard let self, let p = self.player,
-                      let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                guard let self, let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                       AVAudioSession.InterruptionType(rawValue: v) == .ended else { return }
-                try? AVAudioSession.sharedInstance().setActive(true)
-                p.play()
+                self.wake()
+            }
+            .store(in: &bag)
+        // (headphones in or out, another app taking or giving back the sound, or iOS's sound restarted: the silent
+        // sound may have stopped, or its player no longer works)
+        NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.wake() }
+            .store(in: &bag)
+        NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.player != nil else { return }
+                self.player = nil
+                self.keepAwake()
             }
             .store(in: &bag)
         // (the island was swiped away, or never started from the background: a new one as soon as the app is open)
@@ -93,6 +107,13 @@ final class LyricsIsland: ObservableObject {
         }
     }
 
+    /// (the silent sound checked while the island is up: SongPlayer's clock a few times a second, a word's sound done,
+    /// the sound's route changed; without it the app sleeps in the background and the island stands still)
+    func wake() {
+        guard activity != nil || last != nil, player != nil else { return }
+        keepAwake()
+    }
+
     /// 動態島的歌詞 turned off, or nothing to show: the island and the silent sound go
     func stop() {
         stopJob?.cancel(); stopJob = nil
@@ -124,7 +145,16 @@ final class LyricsIsland: ObservableObject {
 
     /// the silent sound that keeps the app running behind Apple Music (not needed while the app's own radio plays)
     private func keepAwake() {
-        guard player == nil, !RadioPlayer.shared.isOn else { return }
+        guard !RadioPlayer.shared.isOn else { return }
+        if let p = player {
+            // (stopped by another app, a word's sound, a call: played again)
+            if !p.isPlaying {
+                try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                try? AVAudioSession.sharedInstance().setActive(true)
+                p.play()
+            }
+            return
+        }
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? s.setActive(true)
