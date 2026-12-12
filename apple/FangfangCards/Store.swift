@@ -146,7 +146,8 @@ final class Store: ObservableObject {
         if !Lang.isZh { if DataFiles.has("zh") { preloadMandarin() } else { preloadZh() } }
         migrateSenses()
         restoreBackupState()
-        syncNow()
+        // (off the main thread: the app opens without waiting for iCloud's files)
+        syncSoon()
     }
 
     /// saves a moment later, off the main thread, so swiping never waits for the disk
@@ -266,7 +267,9 @@ final class Store: ObservableObject {
                 if let have = loadedDict { d = have } else {
                     guard let url = DataFiles.url(["zh", "zh", "yue", "hak", "ja", "sv", "en"][kind]) else { throw CocoaError(.fileNoSuchFile) }
                     let t0 = Date()
+                    CrashLog.shared.note("詞典：開始讀 " + url.lastPathComponent)
                     d = try ZhDict(data: try Data(contentsOf: url, options: .mappedIfSafe), accent: accent, from: url)
+                    CrashLog.shared.note("詞典：讀好了 " + url.lastPathComponent)
                     if kind == 1 { DictOpenInfo.record("zh", secs: Date().timeIntervalSince(t0), sql: d.fromSQL) }
                     // 粵語, 客語: the radicals (部首查字) from the 華語 data, if it's there
                     if d.lang != 1, d.lang != 4, d.lang != 5, d.lang != 6, let zu = DataFiles.url("zh"),

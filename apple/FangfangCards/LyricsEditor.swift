@@ -100,7 +100,7 @@ final class OwnLyrics: ObservableObject {
         return clean(x.trackName) + " - " + clean(x.artistName) + " [\(x.trackId)].lrc"
     }
 
-    static func trackId(of name: String) -> Int? {
+    nonisolated static func trackId(of name: String) -> Int? {
         guard name.hasSuffix(".lrc"), let open = name.lastIndex(of: "["), let close = name.lastIndex(of: "]"), open < close else { return nil }
         return Int(name[name.index(after: open)..<close])
     }
@@ -122,14 +122,38 @@ final class OwnLyrics: ObservableObject {
     }
 
     /// (called by the backup's sync, with the folder open) lyrics newer in the folder come in, ours go out, deleted ones
-    /// go everywhere; returns how many came in
+    /// go everywhere; returns how many came in. All at once, waiting for the files: the background sync below
+    /// does the same in three steps.
     func sync(in folder: URL) -> Int {
-        let fm = FileManager.default
-        let dir = folder.appendingPathComponent(Self.folderName, isDirectory: true)
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
-        var files: [Int: (url: URL, date: Date)] = [:]
+        let r = apply(Self.scan(folder))
+        Self.perform(r.plan)
+        return r.came
+    }
+
+    /// what is in the 歌詞 folder: every song's file with its date and text, and the marks of deleted ones
+    struct Scan: Sendable {
+        struct File: Sendable { let url: URL; let date: Date; let text: String? }
+        var dir: URL
+        var files: [Int: File] = [:]
         var marks: [Int: Date] = [:]
+    }
+
+    /// what to change in the folder afterwards
+    struct Plan: Sendable {
+        struct Write: Sendable { let url: URL; let data: Data; let date: Date }
+        var removes: [URL] = []
+        var marks: [URL] = []
+        var writes: [Write] = []
+        var unmarks: [URL] = []
+    }
+
+    /// (1, off the main thread: reading the folder can wait on iCloud) the folder read
+    nonisolated static func scan(_ folder: URL) -> Scan {
+        let fm = FileManager.default
+        let dir = folder.appendingPathComponent("歌詞", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        var out = Scan(dir: dir)
+        let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
         for n in names {
             let u = dir.appendingPathComponent(n)
             if n.hasPrefix(".") && n.hasSuffix(".icloud") {
@@ -138,23 +162,33 @@ final class OwnLyrics: ObservableObject {
                 continue
             }
             let date = ((try? fm.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date) ?? .distantPast
-            if n.hasSuffix(".deleted"), let id = Int(n.dropLast(".deleted".count)) { marks[id] = date; continue }
-            if let id = Self.trackId(of: n) { files[id] = (u, date) }
+            if n.hasSuffix(".deleted"), let id = Int(n.dropLast(".deleted".count)) { out.marks[id] = date; continue }
+            if let id = trackId(of: n) {
+                out.files[id] = Scan.File(url: u, date: date, text: read(u).flatMap { String(data: $0, encoding: .utf8) })
+            }
         }
+        return out
+    }
+
+    /// (2, on the main thread, quick) ours and the folder's put together; what the folder needs is returned
+    func apply(_ scan: Scan) -> (came: Int, plan: Plan) {
+        var files = scan.files
+        let dir = scan.dir
+        var plan = Plan()
         var came = 0, changed = false
         // deleted here: the file goes, a mark stays for the others
         for id in deleted {
-            if let f = files[id] { try? fm.removeItem(at: f.url); files[id] = nil }
-            try? Data().write(to: dir.appendingPathComponent("\(id).deleted"))
+            if let f = files[id] { plan.removes.append(f.url); files[id] = nil }
+            plan.marks.append(dir.appendingPathComponent("\(id).deleted"))
         }
         deleted = []
         // deleted on another device after we last changed it: ours goes too
-        for (id, when) in marks {
+        for (id, when) in scan.marks {
             if let x = items[id], x.date < when { items[id] = nil; changed = true; came += 1 }
         }
         // in the folder, newer than ours (or not here): in
-        for (id, f) in files where marks[id].map({ $0 < f.date }) ?? true {
-            guard let d = Self.read(f.url), let text = String(data: d, encoding: .utf8) else { continue }
+        for (id, f) in files where scan.marks[id].map({ $0 < f.date }) ?? true {
+            guard let text = f.text else { continue }
             if let x = items[id] {
                 if x.lrc == text || x.date >= f.date.addingTimeInterval(-1) { continue }
             }
@@ -169,14 +203,11 @@ final class OwnLyrics: ObservableObject {
         }
         // ours, not in the folder or newer: out (the file then dated as ours, so it isn't taken back in)
         for (id, x) in items {
-            if let f = files[id], let d = Self.read(f.url), String(data: d, encoding: .utf8) == x.lrc { continue }
+            if let f = files[id], f.text == x.lrc { continue }
             if let f = files[id], f.date > x.date.addingTimeInterval(1) { continue }
-            if let f = files[id], f.url.lastPathComponent != Self.fileName(x) { try? fm.removeItem(at: f.url) }
-            let u = dir.appendingPathComponent(Self.fileName(x))
-            if Self.write(Data(x.lrc.utf8), to: u) {
-                try? fm.setAttributes([.modificationDate: x.date], ofItemAtPath: u.path)
-            }
-            try? fm.removeItem(at: dir.appendingPathComponent("\(id).deleted"))
+            if let f = files[id], f.url.lastPathComponent != Self.fileName(x) { plan.removes.append(f.url) }
+            plan.writes.append(Plan.Write(url: dir.appendingPathComponent(Self.fileName(x)), data: Data(x.lrc.utf8), date: x.date))
+            plan.unmarks.append(dir.appendingPathComponent("\(id).deleted"))
         }
         if changed {
             write()
@@ -185,17 +216,28 @@ final class OwnLyrics: ObservableObject {
                 SongPlayer.shared.reloadLyrics()
             }
         }
-        return came
+        return (came, plan)
     }
 
-    private static func read(_ url: URL) -> Data? {
+    /// (3, off the main thread again) the folder changed
+    nonisolated static func perform(_ plan: Plan) {
+        let fm = FileManager.default
+        for u in plan.removes { try? fm.removeItem(at: u) }
+        for u in plan.marks { try? Data().write(to: u) }
+        for w in plan.writes where write(w.data, to: w.url) {
+            try? fm.setAttributes([.modificationDate: w.date], ofItemAtPath: w.url.path)
+        }
+        for u in plan.unmarks { try? fm.removeItem(at: u) }
+    }
+
+    nonisolated private static func read(_ url: URL) -> Data? {
         var out: Data?
         var err: NSError?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &err) { u in out = try? Data(contentsOf: u) }
         return out
     }
 
-    private static func write(_ data: Data, to url: URL) -> Bool {
+    nonisolated private static func write(_ data: Data, to url: URL) -> Bool {
         var ok = false
         var err: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &err) { u in

@@ -589,6 +589,7 @@ final class DictOpenInfo: ObservableObject {
     @Published var failed: [String: String] = [:]
 
     nonisolated static func record(_ name: String, secs: Double, sql: Bool) {
+        CrashLog.shared.note("詞典 " + name + String(format: "：%.1f 秒", secs))
         Task { @MainActor in shared.opened[name] = (secs, sql) }
     }
 }

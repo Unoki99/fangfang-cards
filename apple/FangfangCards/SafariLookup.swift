@@ -21,6 +21,7 @@ enum SafariImport {
     /// the words of a fangfangcards:// link: taken over (returns how many)
     @discardableResult
     static func handle(_ url: URL, _ store: Store) -> Int {
+        CrashLog.shared.note("Safari 的詞：收到")
         guard url.scheme == "fangfangcards", let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         else { return 0 }
         func unpack(_ s: String) -> Data? {
@@ -69,7 +70,9 @@ enum SafariImport {
         guard store.loaded else { return }
         let pending = UserDefaults.standard.array(forKey: pendingKey) as? [[String]] ?? []
         guard !pending.isEmpty else { return }
+        CrashLog.shared.note("Safari 的詞：放進 App（\(pending.count) 個）")
         let waiting = store.applySafari(groupOps: [], groups: [:], ops: pending)
+        CrashLog.shared.note("Safari 的詞：放好了（還在等的 \(waiting.count) 個）")
         UserDefaults.standard.set(waiting, forKey: pendingKey)
     }
 

@@ -834,7 +834,7 @@ private struct BackupSettings: View {
                         LabeledContent(trs("上次備份"), value: d.formatted(date: .abbreviated, time: .shortened))
                     }
                     Toggle(tr("跟其他裝置同步"), isOn: $syncDevices)
-                    Button(tr("立即備份")) { message = store.syncNow() }
+                    Button(tr("立即備份")) { store.syncSoon { message = $0 } }
                     Button(tr("換資料夾")) { picking = true }
                     Button(tr("停止自動備份"), role: .destructive) { store.clearBackupFolder() }
                 } else {
@@ -951,6 +951,21 @@ private struct AboutSettings: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 UsageTiles()
+                NavigationLink { CrashLogView() } label: {
+                    HStack {
+                        Label(tr("當機紀錄"), systemImage: "exclamationmark.triangle").ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                        Spacer()
+                        if !CrashLog.shared.entries.isEmpty {
+                            Text("\(CrashLog.shared.entries.count)").ffFont(.caption).foregroundStyle(T.muted)
+                        }
+                        Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.7)))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))
+                    .contentShape(RoundedRectangle(cornerRadius: 18))
+                }
+                .buttonStyle(.fangPlain)
                 Text(tr("以下是每個語言的資料從哪裡來、用什麼授權。")).ffFont(.footnote).foregroundStyle(T.muted)
                     .padding(.top, 6)
                 InfoGrid(title: tr("資料來源・台語"), icon: "t.circle", tint: T.muted) {

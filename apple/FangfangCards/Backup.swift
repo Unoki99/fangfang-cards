@@ -58,6 +58,121 @@ extension Store {
         backupFolderName = nil
     }
 
+    /// the same as syncNow, with the folder's files read and written off the main thread: iCloud can make a file
+    /// wait (not downloaded, another device writing it), and the app opening must not wait with it (iOS closes an app
+    /// that doesn't open within 10 seconds). `done` is told what happened.
+    func syncSoon(_ done: ((String) -> Void)? = nil) {
+        guard loaded else { return }
+        guard let folder = backupFolderURL else { done?("還沒選擇備份資料夾。"); return }
+        if let done { SyncState.waiters.append(done) }
+        if SyncState.running { SyncState.again = true; return }
+        SyncState.running = true
+        SyncState.again = false
+        let devices = syncDevices
+        let own = ownFileName
+        let prefix = Self.prefix
+        CrashLog.shared.note("備份與同步：開始")
+        // (the app sent to the background meanwhile: iOS gives it a little longer to finish)
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "sync") {}
+        Task.detached(priority: .utility) {
+            let ok = folder.startAccessingSecurityScopedResource()
+            let others = devices ? Store.readOthers(folder, prefix: prefix, own: own) : []
+            let lyrics = OwnLyrics.scan(folder)
+            if ok { folder.stopAccessingSecurityScopedResource() }
+            let (data, plan, changed, came) = await MainActor.run { () -> (Data, OwnLyrics.Plan, Int, Int) in
+                var changed = 0
+                for d in others {
+                    if let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                       obj["app"] as? String == "fangfang-cards" { changed += self.mergeProgress(obj) }
+                }
+                if changed > 0 { self.save() }
+                let r = OwnLyrics.shared.apply(lyrics)
+                return (self.backupData(), r.plan, changed, r.came)
+            }
+            let ok2 = folder.startAccessingSecurityScopedResource()
+            OwnLyrics.perform(plan)
+            let wrote = Store.writeOwn(data, folder: folder, own: own)
+            if ok2 { folder.stopAccessingSecurityScopedResource() }
+            await MainActor.run {
+                let msg: String
+                if !wrote {
+                    msg = "備份失敗：沒辦法寫入「\(folder.lastPathComponent)」。請重新選擇資料夾。"
+                } else {
+                    self.lastBackup = Date()
+                    UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastBackup")
+                    if came > 0 && changed == 0 { msg = "已同步，從其他裝置更新了 \(came) 首歌的歌詞。" }
+                    else { msg = changed > 0 ? "已同步，從其他裝置更新了 \(changed) 個詞。" : "已備份到「\(folder.lastPathComponent)」。" }
+                }
+                CrashLog.shared.note("備份與同步：好了")
+                let waiters = SyncState.waiters
+                SyncState.waiters = []
+                SyncState.running = false
+                for w in waiters { w(msg) }
+                if SyncState.again { self.syncSoon() }
+                UIApplication.shared.endBackgroundTask(bg)
+            }
+        }
+    }
+
+    /// (off the main thread) the other devices' files, as they are
+    nonisolated private static func readOthers(_ folder: URL, prefix: String, own: String) -> [Data] {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [])) ?? []
+        var out: [Data] = []
+        for u in items {
+            let name = u.lastPathComponent
+            if name.hasPrefix(".") && name.hasSuffix(".icloud") {
+                // another device's file that iCloud hasn't downloaded yet: fetch it for next time
+                let real = folder.appendingPathComponent(String(name.dropFirst().dropLast(".icloud".count)))
+                try? fm.startDownloadingUbiquitousItem(at: real)
+                continue
+            }
+            guard name.hasPrefix(prefix), name.hasSuffix(".json"), name != own else { continue }
+            var err: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &err) { v in
+                if let d = try? Data(contentsOf: v) { out.append(d) }
+            }
+        }
+        // (Safari 查詞's files: only the newest of each add-on is kept, as in syncNow)
+        var addOn: [String: [(URL, Date)]] = [:]
+        for u in items {
+            let name = u.lastPathComponent
+            guard name.hasPrefix(prefix + "查詞-"), name.hasSuffix(".json"),
+                  let m = name.range(of: #"^方方詞卡-查詞-[^-]+-[0-9A-F]{4}"#, options: .regularExpression) else { continue }
+            let t = (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            addOn[String(name[m]), default: []].append((u, t))
+        }
+        for (_, fs) in addOn where fs.count > 1 {
+            for (u, _) in fs.sorted(by: { $0.1 > $1.1 }).dropFirst() { try? fm.removeItem(at: u) }
+        }
+        return out
+    }
+
+    /// (off the main thread) our file, and one dated copy a day (the newest 14 kept)
+    nonisolated private static func writeOwn(_ data: Data, folder: URL, own: String) -> Bool {
+        func put(_ url: URL) -> Bool {
+            var ok = false
+            var err: NSError?
+            NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &err) { u in
+                ok = (try? data.write(to: u, options: .atomic)) != nil
+            }
+            return ok
+        }
+        guard put(folder.appendingPathComponent(own)) else { return false }
+        let fm = FileManager.default
+        let old = folder.appendingPathComponent("方方詞卡舊備份", isDirectory: true)
+        try? fm.createDirectory(at: old, withIntermediateDirectories: true)
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        let base = String(own.dropLast(".json".count))
+        _ = put(old.appendingPathComponent(base + "-" + f.string(from: Date()) + ".json"))
+        if let all = try? fm.contentsOfDirectory(atPath: old.path) {
+            let mine = all.filter { $0.hasPrefix(base + "-") && $0.hasSuffix(".json") }.sorted()
+            for n in mine.dropLast(14) { try? fm.removeItem(at: old.appendingPathComponent(n)) }
+        }
+        return true
+    }
+
     /// merge other devices' files, then write ours (+ one dated copy per day)
     @discardableResult
     func syncNow() -> String {
@@ -144,4 +259,12 @@ extension Store {
         }
         return ok
     }
+}
+
+/// (syncSoon: one at a time; asked again meanwhile: once more after)
+@MainActor
+private enum SyncState {
+    static var running = false
+    static var again = false
+    static var waiters: [(String) -> Void] = []
 }

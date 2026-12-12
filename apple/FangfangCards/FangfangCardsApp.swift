@@ -13,6 +13,8 @@ struct FangfangCardsApp: App {
     @AppStorage(CustomColors.key) private var customColors = ""
 
     init() {
+        // (當機紀錄: what happened last time, and this time's steps)
+        CrashLog.shared.start()
         // (電台鬧鐘: its notification, tapped while the app was closed, starts the radio)
         UNUserNotificationCenter.current().delegate = RadioAlarmDelegate.shared
         // "--" stays two hyphens everywhere you type (台語 writes the light tone with it), not "—"
@@ -51,6 +53,7 @@ struct FangfangCardsApp: App {
                 .macTextSize()
                 // Safari 查詞's 傳到 App: the words chosen there
                 .onOpenURL { url in
+                    CrashLog.shared.note("打開連結 " + (url.host ?? "") + "（" + String(url.absoluteString.count) + " 字）")
                     // (動態島的歌詞: a word tapped opens it in 詞典; the island itself opens the app)
                     if url.host == "word" {
                         if let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "q" })?.value, !q.isEmpty {
@@ -67,9 +70,10 @@ struct FangfangCardsApp: App {
         }
         .commands { TextSizeCommands() }
         .onChange(of: scenePhase) { _, phase in
+            CrashLog.shared.phase(phase)
             // pull changes from the other device when the app opens, back up when it closes
-            if phase == .active { store.syncNow(); SafariImport.apply(store) }
-            else if phase == .background { store.saveNow(); store.syncNow() }
+            if phase == .active { store.syncSoon(); SafariImport.apply(store) }
+            else if phase == .background { store.saveNow(); store.syncSoon() }
         }
     }
 }

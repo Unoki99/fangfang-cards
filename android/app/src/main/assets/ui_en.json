@@ -2126,5 +2126,16 @@
  "每天的影片": "Videos by day",
  "{0} 個影片": "{0} videos",
  "歌在": "song at",
- "最後醒著：{0}": "Last awake: {0}"
+ "最後醒著：{0}": "Last awake: {0}",
+ "當機紀錄": "Crash log",
+ "App 開著的時候突然結束": "Ended suddenly while open",
+ "在背景被關掉": "Closed in the background",
+ "當機": "Crash",
+ "版本：": "Version: ",
+ "結束前做的事：": "What the app did before it ended:",
+ "還沒有當機紀錄。": "No crashes recorded yet.",
+ "清除當機紀錄": "Clear the crash log",
+ "上次 App 開著，沒有關掉也沒有到背景就結束了：可能是當機，或是 iOS 因為用太多記憶體把它關掉。iOS 的當機報告如果有，會另外出現在這裡（有時候要等一下）。": "Last time the app ended while open, without being closed or sent to the background: a crash, or iOS closing it for using too much memory. iOS's own crash report, if there is one, appears here separately (sometimes a while later).",
+ "動態島的歌詞開著，App 在背景的時候結束了：iOS 為了記憶體把它關掉，或是你自己滑掉的。": "With Dynamic Island lyrics on, the app ended while in the background: iOS closed it to free memory, or you swiped it away.",
+ "App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。": "When the app crashes or ends suddenly, it's recorded here the next time it opens, with what it did before. iOS's own crash reports sometimes reach the app a while later. Tap one to copy or share it with the developer."
 }

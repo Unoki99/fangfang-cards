@@ -2156,6 +2156,7 @@ extension ZhDict {
         let q = quickURL(url, accent)
         let stamp = quickStamp(url, accent)
         if let r = try? readQuickFile(q, stamp: stamp, accent: accent) { return r }
+        CrashLog.shared.note("詞典：沒有快速的副本，讀整個檔案 " + url.lastPathComponent)
         let made = try readFile(data, accent: accent)
         // the head (everything before the entries), as it is in the file
         let marker = Data(",\"e\":[\n".utf8)

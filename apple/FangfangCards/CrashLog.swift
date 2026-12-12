@@ -1,0 +1,280 @@
+import MetricKit
+import SwiftUI
+
+// MARK: - 當機紀錄 (設定 → 用法及資料來源)
+//
+// Three kinds of entries, kept in the app's own folder (not synced, not backed up):
+// - 當機: iOS's own crash report (MetricKit), given to the app the next time it opens: the kind of crash, the reason,
+//   and where in the app it happened (the addresses; Xcode can turn them into lines).
+// - 突然結束: the app was open, and the next time it opened it hadn't been closed or sent to the background (a crash,
+//   or iOS closing it for using too much memory, which iOS doesn't report as a crash).
+// - 在背景被關掉: with 動態島的歌詞 on, the app was closed while in the background (iOS freeing memory; or you swiped
+//   it away yourself).
+// Each has the last things the app did before (its steps: the screen opened, a dictionary read, Safari's words…).
+
+final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @unchecked Sendable {
+    static let shared = CrashLog()
+
+    struct Entry: Codable, Identifiable, Hashable {
+        var id = UUID()
+        let date: Date
+        /// crash, ended, background
+        let kind: String
+        let title: String
+        let text: String
+    }
+
+    @Published private(set) var entries: [Entry] = []
+
+    private let lock = NSLock()
+    private var steps: [String] = []
+    private var started = false
+
+    private static let runningKey = "crashLogRunning"
+    private static let phaseKey = "crashLogPhase"
+    private static let islandKey = "crashLogIsland"
+
+    private static var folder: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("CrashLogs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+    private static var entriesFile: URL { folder.appendingPathComponent("entries.json") }
+    private static var stepsFile: URL { folder.appendingPathComponent("steps.txt") }
+
+    /// at launch (FangfangCardsApp)
+    func start() {
+        guard !started else { return }
+        started = true
+        if let d = try? Data(contentsOf: Self.entriesFile), let e = try? JSONDecoder().decode([Entry].self, from: d) {
+            entries = e
+        }
+        let ud = UserDefaults.standard
+        let before = (try? String(contentsOf: Self.stepsFile, encoding: .utf8)) ?? ""
+        // (the last time: still running when it ended, and how)
+        if ud.bool(forKey: Self.runningKey) {
+            let phase = ud.string(forKey: Self.phaseKey) ?? ""
+            if phase == "active" || phase == "inactive" {
+                add(Entry(date: Date(), kind: "ended", title: trs("App 開著的時候突然結束"),
+                          text: trs("上次 App 開著，沒有關掉也沒有到背景就結束了：可能是當機，或是 iOS 因為用太多記憶體把它關掉。iOS 的當機報告如果有，會另外出現在這裡（有時候要等一下）。")
+                            + "\n\n" + trs("結束前做的事：") + "\n" + before))
+            } else if phase == "background", ud.bool(forKey: Self.islandKey) {
+                add(Entry(date: Date(), kind: "background", title: trs("在背景被關掉"),
+                          text: trs("動態島的歌詞開著，App 在背景的時候結束了：iOS 為了記憶體把它關掉，或是你自己滑掉的。")
+                            + "\n\n" + trs("結束前做的事：") + "\n" + before))
+            }
+        }
+        ud.set(true, forKey: Self.runningKey)
+        ud.set("active", forKey: Self.phaseKey)
+        lock.lock(); steps = []; lock.unlock()
+        let info = Bundle.main.infoDictionary
+        note("打開 App " + (info?["CFBundleShortVersionString"] as? String ?? "") + " (" + (info?["CFBundleVersion"] as? String ?? "") + ")")
+        MXMetricManager.shared.add(self)
+        // (iOS asking for memory back: often what comes before being closed)
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            CrashLog.shared.note("iOS：記憶體不夠")
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            UserDefaults.standard.set(false, forKey: CrashLog.runningKey)
+        }
+        NSSetUncaughtExceptionHandler { e in
+            CrashLog.shared.note("例外：" + e.name.rawValue + " " + (e.reason ?? ""))
+        }
+    }
+
+    /// the app open, in the background…
+    func phase(_ p: ScenePhase) {
+        let s: String
+        switch p {
+        case .active: s = "active"
+        case .inactive: s = "inactive"
+        default: s = "background"
+        }
+        UserDefaults.standard.set(s, forKey: Self.phaseKey)
+        UserDefaults.standard.set(LyricsIsland.on, forKey: Self.islandKey)
+        note(s == "active" ? "App 開著" : s == "inactive" ? "App 暫停" : "App 到背景")
+    }
+
+    /// one step the app took (kept: the last 80, written down at once, so they're there after a crash)
+    func note(_ s: String) {
+        let line = Date().formatted(.dateTime.hour().minute().second()) + "  " + s
+        lock.lock()
+        steps.append(line)
+        if steps.count > 80 { steps.removeFirst(steps.count - 80) }
+        let text = steps.joined(separator: "\n")
+        lock.unlock()
+        try? text.write(to: Self.stepsFile, atomically: true, encoding: .utf8)
+    }
+
+    // MARK: iOS's crash reports
+
+    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+        for p in payloads {
+            for c in p.crashDiagnostics ?? [] {
+                var lines: [String] = []
+                lines.append(trs("版本：") + c.applicationVersion)
+                if let t = c.exceptionType { lines.append("Exception Type: \(t) (\(Self.exceptionName(t.intValue)))") }
+                if let code = c.exceptionCode { lines.append("Exception Code: \(code)") }
+                if let s = c.signal { lines.append("Signal: \(s) (\(Self.signalName(s.intValue)))") }
+                if let r = c.terminationReason { lines.append("Termination Reason: " + r) }
+                if let v = c.virtualMemoryRegionInfo { lines.append("VM Region: " + v) }
+                if #available(iOS 17.0, *), let e = c.exceptionReason {
+                    lines.append("Exception: " + e.exceptionName + " " + e.composedMessage)
+                }
+                lines.append("")
+                lines.append("Call stack:")
+                lines.append(Self.frames(c.callStackTree))
+                let kind = c.signal.map { Self.signalName($0.intValue) } ?? c.exceptionType.map { Self.exceptionName($0.intValue) } ?? ""
+                let entry = Entry(date: p.timeStampEnd, kind: "crash", title: trs("當機") + (kind.isEmpty ? "" : "：" + kind),
+                                  text: lines.joined(separator: "\n"))
+                DispatchQueue.main.async { CrashLog.shared.add(entry) }
+            }
+        }
+    }
+
+    /// the crashed thread's frames, one a line: the file of code (the app, or iOS's) and the place in it
+    private static func frames(_ tree: MXCallStackTree) -> String {
+        guard let obj = try? JSONSerialization.jsonObject(with: tree.jsonRepresentation()) as? [String: Any],
+              let stacks = obj["callStacks"] as? [[String: Any]] else {
+            return String(data: tree.jsonRepresentation(), encoding: .utf8) ?? ""
+        }
+        var out: [String] = []
+        for (i, st) in stacks.enumerated() {
+            let crashed = st["threadAttributed"] as? Bool ?? false
+            guard crashed || stacks.count == 1 else { continue }
+            out.append("Thread \(i)\(crashed ? " (crashed)" : ""):")
+            var frame = (st["callStackRootFrames"] as? [[String: Any]])?.first
+            var n = 0
+            while let f = frame, n < 60 {
+                let name = f["binaryName"] as? String ?? "?"
+                let off = f["offsetIntoBinaryTextSegment"] as? Int ?? 0
+                let addr = f["address"] as? Int ?? 0
+                out.append(String(format: "%2d  %@  0x%llx + %d", n, name, addr, off))
+                frame = (f["subFrames"] as? [[String: Any]])?.first
+                n += 1
+            }
+        }
+        return out.isEmpty ? (String(data: tree.jsonRepresentation(), encoding: .utf8) ?? "") : out.joined(separator: "\n")
+    }
+
+    private static func signalName(_ s: Int) -> String {
+        switch s {
+        case 4: return "SIGILL"
+        case 5: return "SIGTRAP"
+        case 6: return "SIGABRT"
+        case 9: return "SIGKILL"
+        case 10: return "SIGBUS"
+        case 11: return "SIGSEGV"
+        default: return "signal \(s)"
+        }
+    }
+
+    private static func exceptionName(_ t: Int) -> String {
+        switch t {
+        case 1: return "EXC_BAD_ACCESS"
+        case 2: return "EXC_BAD_INSTRUCTION"
+        case 3: return "EXC_ARITHMETIC"
+        case 6: return "EXC_BREAKPOINT"
+        case 10: return "EXC_CRASH"
+        case 11: return "EXC_RESOURCE"
+        case 12: return "EXC_GUARD"
+        default: return "exception \(t)"
+        }
+    }
+
+    // MARK: the list
+
+    private func add(_ e: Entry) {
+        entries.insert(e, at: 0)
+        if entries.count > 30 { entries.removeLast(entries.count - 30) }
+        save()
+    }
+
+    func remove(_ id: UUID) {
+        entries.removeAll { $0.id == id }
+        save()
+    }
+
+    func clear() {
+        entries = []
+        save()
+    }
+
+    private func save() {
+        if let d = try? JSONEncoder().encode(entries) { try? d.write(to: Self.entriesFile, options: .atomic) }
+    }
+}
+
+/// 設定 → 用法及資料來源 → 當機紀錄
+struct CrashLogView: View {
+    @ObservedObject private var log = CrashLog.shared
+    @State private var asking = false
+
+    var body: some View {
+        List {
+            Section {
+                Text(tr("App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。"))
+                    .ffFont(.footnote).foregroundStyle(T.muted)
+            }
+            if log.entries.isEmpty {
+                Section {
+                    Text(tr("還沒有當機紀錄。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                }
+            } else {
+                Section {
+                    ForEach(log.entries) { e in
+                        NavigationLink { CrashLogEntryView(entry: e) } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(e.title).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                                Text(e.date.formatted(date: .abbreviated, time: .standard)).ffFont(.caption).foregroundStyle(T.muted)
+                            }
+                        }
+                    }
+                    .onDelete { ix in for i in ix { log.remove(log.entries[i].id) } }
+                }
+                Section {
+                    Button(role: .destructive) { asking = true } label: { Text(tr("清除當機紀錄")) }
+                        .confirmationDialog(tr("清除當機紀錄"), isPresented: $asking) {
+                            Button(tr("清除"), role: .destructive) { log.clear() }
+                        }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .appBackground()
+        .navigationTitle(tr("當機紀錄"))
+    }
+}
+
+private struct CrashLogEntryView: View {
+    let entry: CrashLog.Entry
+    @State private var copied = false
+
+    private var full: String {
+        entry.title + "\n" + entry.date.formatted(date: .abbreviated, time: .standard) + "\n\n" + entry.text
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Button {
+                        UIPasteboard.general.string = full
+                        copied = true
+                    } label: { Label(copied ? tr("已複製") : tr("複製"), systemImage: copied ? "checkmark" : "doc.on.doc") }
+                    .softButton()
+                    ShareLink(item: full) { Label(tr("分享"), systemImage: "square.and.arrow.up") }
+                        .softButton()
+                }
+                Text(full)
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(T.glyph)
+                    .textSelection(.enabled)
+            }
+            .padding()
+        }
+        .appBackground()
+        .navigationTitle(entry.title)
+    }
+}
