@@ -40,6 +40,7 @@ final class LyricsIsland: ObservableObject {
         didSet { UserDefaults.standard.set(alive, forKey: "lyricsIslandAlive") }
     }
     private var aliveAt = Date.distantPast
+    private var aliveLogged = Date.distantPast
 
     private init() {
         // (the music stopped for a while, or another song with no lyrics: the island goes)
@@ -52,8 +53,10 @@ final class LyricsIsland: ObservableObject {
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] n in
-                guard let self, let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                      AVAudioSession.InterruptionType(rawValue: v) == .ended else { return }
+                guard let self, let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+                let ended = AVAudioSession.InterruptionType(rawValue: v) == .ended
+                if self.last != nil { CrashLog.shared.island(ended ? "聲音的中斷結束了" : "聲音被中斷（電話、Siri、別的 App）") }
+                guard ended else { return }
                 self.wake()
             }
             .store(in: &bag)
@@ -61,12 +64,19 @@ final class LyricsIsland: ObservableObject {
         // sound may have stopped, or its player no longer works)
         NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.wake() }
+            .sink { [weak self] n in
+                guard let self else { return }
+                if self.last != nil, let r = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt, r != 3 {
+                    CrashLog.shared.island("聲音的路線變了（\(Self.routeReason(r))）")
+                }
+                self.wake()
+            }
             .store(in: &bag)
         NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, self.player != nil else { return }
+                CrashLog.shared.island("iOS 的聲音重新啟動了：新的靜音音檔")
                 self.player = nil
                 self.keepAwake()
             }
@@ -82,11 +92,16 @@ final class LyricsIsland: ObservableObject {
                 let old = Activity<LyricsIslandAttributes>.activities
                 let state = Self.state(l.text, next: l.next, song: l.song)
                 let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)
-                if let a = try? Activity.request(attributes: LyricsIslandAttributes(song: l.song.trackName, artist: l.song.artistName),
-                                                 content: content, pushType: nil) {
+                do {
+                    let a = try Activity.request(attributes: LyricsIslandAttributes(song: l.song.trackName, artist: l.song.artistName),
+                                                 content: content, pushType: nil)
                     self.activity = a
                     self.sent = state
+                    self.watch(a)
+                    CrashLog.shared.island("App 打開：新的動態島（舊的 \(old.count) 個結束）")
                     Task { for x in old { await x.end(nil, dismissalPolicy: .immediate) } }
+                } catch {
+                    CrashLog.shared.island("App 打開：新的動態島不行：" + error.localizedDescription)
                 }
             }
             .store(in: &bag)
@@ -101,6 +116,8 @@ final class LyricsIsland: ObservableObject {
         sent = state
         keepAwake()
         let bg = UIApplication.shared.applicationState == .background
+        let quiet = player?.isPlaying == true ? "" : "・靜音音檔沒在播"
+        let shown = String(text.prefix(12))
         status = Date().formatted(date: .omitted, time: .standard) + "・" + (bg ? trs("背景") : trs("App 開著"))
             + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔沒在播"))
         // (high: before other Live Activities, where iOS lets it choose)
@@ -111,13 +128,59 @@ final class LyricsIsland: ObservableObject {
             activity = Activity<LyricsIslandAttributes>.activities.first { $0.activityState == .active }
         }
         if let a = activity {
-            Task { await a.update(content) }
+            CrashLog.shared.island("換行" + (bg ? "（背景）" : "") + quiet + "：" + shown)
+            Task {
+                await a.update(content)
+                if a.activityState != .active { CrashLog.shared.island("動態島收到了，可是它的狀態是 \(Self.name(a.activityState))") }
+            }
         } else if UIApplication.shared.applicationState == .active {
-            activity = try? Activity.request(attributes: LyricsIslandAttributes(song: song.trackName, artist: song.artistName),
+            do {
+                let a = try Activity.request(attributes: LyricsIslandAttributes(song: song.trackName, artist: song.artistName),
                                              content: content, pushType: nil)
+                activity = a
+                watch(a)
+                CrashLog.shared.island("新的動態島：" + shown)
+            } catch {
+                CrashLog.shared.island("新的動態島不行：" + error.localizedDescription)
+            }
         } else {
             // (none, and the app in the background: tried again with the next line, and when the app is opened)
+            CrashLog.shared.island("換行，可是沒有動態島，App 在背景不能開新的：" + shown)
             sent = nil
+        }
+    }
+
+    /// (動態島紀錄: the island ended or swiped away)
+    private func watch(_ a: Activity<LyricsIslandAttributes>) {
+        Task { [weak self] in
+            for await st in a.activityStateUpdates {
+                CrashLog.shared.island("動態島變成 " + Self.name(st))
+                if st != .active, self?.activity?.id == a.id { self?.activity = nil; self?.sent = nil }
+            }
+        }
+    }
+
+    private static func name(_ s: ActivityState) -> String {
+        switch s {
+        case .active: return "active"
+        case .ended: return "ended（結束）"
+        case .dismissed: return "dismissed（被滑掉）"
+        case .stale: return "stale（過時）"
+        case .pending: return "pending"
+        @unknown default: return "?"
+        }
+    }
+
+    private static func routeReason(_ r: UInt) -> String {
+        switch AVAudioSession.RouteChangeReason(rawValue: r) {
+        case .newDeviceAvailable: return "接上新的裝置"
+        case .oldDeviceUnavailable: return "裝置拿掉了"
+        case .categoryChange: return "聲音的種類換了"
+        case .override: return "override"
+        case .wakeFromSleep: return "醒來"
+        case .noSuitableRouteForCategory: return "沒有合適的路線"
+        case .routeConfigurationChange: return "設定變了"
+        default: return "\(r)"
         }
     }
 
@@ -127,6 +190,13 @@ final class LyricsIsland: ObservableObject {
         guard now.timeIntervalSince(aliveAt) >= 5 else { return }
         aliveAt = now
         let bg = UIApplication.shared.applicationState == .background
+        // (動態島紀錄: every 30 seconds, that the app is awake)
+        if now.timeIntervalSince(aliveLogged) >= 30 {
+            aliveLogged = now
+            let p = pos.map { String(format: "%d:%02d", Int(max(0, $0)) / 60, Int(max(0, $0)) % 60) } ?? "–"
+            CrashLog.shared.island("醒著・歌在 " + p + (bg ? "・背景" : "") + (player?.isPlaying == true ? "" : "・靜音音檔沒在播")
+                                   + (SongPlayer.shared.playing ? "" : "・暫停") + (activity == nil ? "・沒有動態島" : ""))
+        }
         let where_ = pos.map { String(format: "%d:%02d", Int(max(0, $0)) / 60, Int(max(0, $0)) % 60) } ?? "–"
         alive = now.formatted(date: .omitted, time: .standard) + "・" + trs("歌在") + " " + where_
             + "・" + (bg ? trs("背景") : trs("App 開著"))
@@ -143,6 +213,7 @@ final class LyricsIsland: ObservableObject {
 
     /// 動態島的歌詞 turned off, or nothing to show: the island and the silent sound go
     func stop() {
+        if last != nil || activity != nil { CrashLog.shared.island("動態島收起來（關掉了，或暫停太久）") }
         stopJob?.cancel(); stopJob = nil
         sent = nil
         last = nil
@@ -160,6 +231,7 @@ final class LyricsIsland: ObservableObject {
     }
 
     private func playing(_ p: Bool) {
+        if last != nil { CrashLog.shared.island(p ? "歌在播" : "歌暫停了") }
         stopJob?.cancel(); stopJob = nil
         guard !p, activity != nil else { return }
         // (paused: kept a minute and a half, in case it's played again)
@@ -177,8 +249,10 @@ final class LyricsIsland: ObservableObject {
             // (stopped by another app, a word's sound, a call: played again)
             if !p.isPlaying {
                 try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
-                try? AVAudioSession.sharedInstance().setActive(true)
-                p.play()
+                var err = ""
+                do { try AVAudioSession.sharedInstance().setActive(true) } catch { err = "：" + error.localizedDescription }
+                let ok = p.play()
+                CrashLog.shared.island("靜音音檔停了，再播放：" + (ok ? "好了" : "不行") + err)
             }
             return
         }
@@ -191,7 +265,8 @@ final class LyricsIsland: ObservableObject {
         // nothing and let the app sleep)
         p.volume = 1
         p.prepareToPlay()
-        p.play()
+        let ok = p.play()
+        CrashLog.shared.island("靜音音檔開始" + (ok ? "" : "：不行"))
         player = p
     }
 

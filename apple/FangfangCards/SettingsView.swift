@@ -950,7 +950,6 @@ private struct AboutSettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                UsageTiles()
                 NavigationLink { CrashLogView() } label: {
                     HStack {
                         Label(tr("當機紀錄"), systemImage: "exclamationmark.triangle").ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
@@ -966,6 +965,7 @@ private struct AboutSettings: View {
                     .contentShape(RoundedRectangle(cornerRadius: 18))
                 }
                 .buttonStyle(.fangPlain)
+                UsageTiles()
                 Text(tr("以下是每個語言的資料從哪裡來、用什麼授權。")).ffFont(.footnote).foregroundStyle(T.muted)
                     .padding(.top, 6)
                 InfoGrid(title: tr("資料來源・台語"), icon: "t.circle", tint: T.muted) {

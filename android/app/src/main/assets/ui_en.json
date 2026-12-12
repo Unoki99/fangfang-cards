@@ -2137,5 +2137,8 @@
  "清除當機紀錄": "Clear the crash log",
  "上次 App 開著，沒有關掉也沒有到背景就結束了：可能是當機，或是 iOS 因為用太多記憶體把它關掉。iOS 的當機報告如果有，會另外出現在這裡（有時候要等一下）。": "Last time the app ended while open, without being closed or sent to the background: a crash, or iOS closing it for using too much memory. iOS's own crash report, if there is one, appears here separately (sometimes a while later).",
  "動態島的歌詞開著，App 在背景的時候結束了：iOS 為了記憶體把它關掉，或是你自己滑掉的。": "With Dynamic Island lyrics on, the app ended while in the background: iOS closed it to free memory, or you swiped it away.",
- "App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。": "When the app crashes or ends suddenly, it's recorded here the next time it opens, with what it did before. iOS's own crash reports sometimes reach the app a while later. Tap one to copy or share it with the developer."
+ "App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。": "When the app crashes or ends suddenly, it's recorded here the next time it opens, with what it did before. iOS's own crash reports sometimes reach the app a while later. Tap one to copy or share it with the developer.",
+ "動態島紀錄": "Dynamic Island log",
+ "還沒有紀錄。": "Nothing recorded yet.",
+ "動態島的歌詞每一次換行、App 打開或到背景、靜音音檔停了又播放，都記在這裡。歌詞停住的時候，看那個時間前後：中間沒有紀錄，表示 App 在睡或被關掉了。": "Every new line sent to the Dynamic Island, the app opening or going to the background, and the silent sound stopping and starting again are recorded here. When the lyrics stand still, look around that time: no lines in between means the app was asleep or closed."
 }

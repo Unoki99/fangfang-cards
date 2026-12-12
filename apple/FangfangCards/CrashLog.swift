@@ -42,6 +42,37 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
     }
     private static var entriesFile: URL { folder.appendingPathComponent("entries.json") }
     private static var stepsFile: URL { folder.appendingPathComponent("steps.txt") }
+    private static var islandFile: URL { folder.appendingPathComponent("island.txt") }
+    private var islandLines: [String]?
+
+    /// 動態島紀錄: what the island was given and when, the silent sound, the app opened, closed and sent to the
+    /// background (with 動態島的歌詞 on; the last 600 lines). A gap in the times: the app was asleep, or closed.
+    func island(_ s: String) {
+        guard LyricsIsland.on else { return }
+        let line = Date().formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute().second()) + "  " + s
+        lock.lock()
+        if islandLines == nil {
+            islandLines = ((try? String(contentsOf: Self.islandFile, encoding: .utf8)) ?? "")
+                .split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+        }
+        islandLines!.append(line)
+        if islandLines!.count > 600 { islandLines!.removeFirst(islandLines!.count - 600) }
+        let text = islandLines!.joined(separator: "\n")
+        lock.unlock()
+        try? text.write(to: Self.islandFile, atomically: true, encoding: .utf8)
+    }
+
+    var islandText: String {
+        lock.lock(); defer { lock.unlock() }
+        if let l = islandLines { return l.joined(separator: "\n") }
+        return (try? String(contentsOf: Self.islandFile, encoding: .utf8)) ?? ""
+    }
+
+    func clearIsland() {
+        lock.lock(); islandLines = []; lock.unlock()
+        try? FileManager.default.removeItem(at: Self.islandFile)
+        objectWillChange.send()
+    }
 
     /// at launch (FangfangCardsApp)
     func start() {
@@ -53,7 +84,9 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         let ud = UserDefaults.standard
         let before = (try? String(contentsOf: Self.stepsFile, encoding: .utf8)) ?? ""
         // (the last time: still running when it ended, and how)
-        if ud.bool(forKey: Self.runningKey) {
+        let lastPhase = ud.string(forKey: Self.phaseKey) ?? ""
+        let wasRunning = ud.bool(forKey: Self.runningKey)
+        if wasRunning {
             let phase = ud.string(forKey: Self.phaseKey) ?? ""
             if phase == "active" || phase == "inactive" {
                 add(Entry(date: Date(), kind: "ended", title: trs("App 開著的時候突然結束"),
@@ -70,10 +103,12 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         lock.lock(); steps = []; lock.unlock()
         let info = Bundle.main.infoDictionary
         note("打開 App " + (info?["CFBundleShortVersionString"] as? String ?? "") + " (" + (info?["CFBundleVersion"] as? String ?? "") + ")")
+        island("打開 App" + (!wasRunning ? "" : lastPhase == "background" ? "（上次在背景的時候被關掉）" : "（上次開著的時候突然結束）"))
         MXMetricManager.shared.add(self)
         // (iOS asking for memory back: often what comes before being closed)
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
             CrashLog.shared.note("iOS：記憶體不夠")
+            CrashLog.shared.island("iOS：記憶體不夠")
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             UserDefaults.standard.set(false, forKey: CrashLog.runningKey)
@@ -94,6 +129,7 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         UserDefaults.standard.set(s, forKey: Self.phaseKey)
         UserDefaults.standard.set(LyricsIsland.on, forKey: Self.islandKey)
         note(s == "active" ? "App 開著" : s == "inactive" ? "App 暫停" : "App 到背景")
+        island(s == "active" ? "App 開著" : s == "inactive" ? "App 暫停" : "App 到背景")
     }
 
     /// one step the app took (kept: the last 80, written down at once, so they're there after a crash)
@@ -217,6 +253,19 @@ struct CrashLogView: View {
                 Text(tr("App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
+            if LyricsIsland.on || !log.islandText.isEmpty {
+                Section {
+                    NavigationLink {
+                        CrashLogEntryView(entry: CrashLog.Entry(date: Date(), kind: "island", title: trs("動態島紀錄"),
+                                                                text: log.islandText.isEmpty ? trs("還沒有紀錄。") : log.islandText),
+                                          clear: { log.clearIsland() })
+                    } label: {
+                        Text(tr("動態島紀錄")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                    }
+                } footer: {
+                    Text(tr("動態島的歌詞每一次換行、App 打開或到背景、靜音音檔停了又播放，都記在這裡。歌詞停住的時候，看那個時間前後：中間沒有紀錄，表示 App 在睡或被關掉了。"))
+                }
+            }
             if log.entries.isEmpty {
                 Section {
                     Text(tr("還沒有當機紀錄。")).ffFont(.subheadline).foregroundStyle(T.muted)
@@ -249,7 +298,9 @@ struct CrashLogView: View {
 
 private struct CrashLogEntryView: View {
     let entry: CrashLog.Entry
+    var clear: (() -> Void)? = nil
     @State private var copied = false
+    @Environment(\.dismiss) private var dismiss
 
     private var full: String {
         entry.title + "\n" + entry.date.formatted(date: .abbreviated, time: .standard) + "\n\n" + entry.text
@@ -266,6 +317,10 @@ private struct CrashLogEntryView: View {
                     .softButton()
                     ShareLink(item: full) { Label(tr("分享"), systemImage: "square.and.arrow.up") }
                         .softButton()
+                    if let clear {
+                        Button { clear(); dismiss() } label: { Label(tr("清除"), systemImage: "trash") }
+                            .softButton()
+                    }
                 }
                 Text(full)
                     .font(.system(.footnote, design: .monospaced))
