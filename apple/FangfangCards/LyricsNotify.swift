@@ -108,7 +108,8 @@ final class LyricsNotify {
             c.threadIdentifier = "lyrics-\(song.id)"
             c.interruptionLevel = .active
             c.relevanceScore = 1
-            let wait = l.t - pos
+            // (half a second early: it takes a moment to slide in, and is there as the line starts)
+            let wait = l.t - pos - Self.early
             let trigger = wait < 0.5 ? nil : UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
             let id = "lyrics-\(song.id)-\(Int(l.t * 100))-\(i)"
             center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
@@ -121,7 +122,7 @@ final class LyricsNotify {
     private func tidy(_ pos: Double) {
         var done: [String] = []
         waiting.removeAll { id in
-            guard let t = Self.time(id), t <= pos else { return false }
+            guard let t = Self.time(id), t - Self.early <= pos else { return false }
             done.append(id)
             return true
         }
@@ -132,6 +133,9 @@ final class LyricsNotify {
             shownIds = Array(shownIds.suffix(1))
         }
     }
+
+    /// how much earlier than the line each notification comes
+    static let early = 0.5
 
     private static func time(_ id: String) -> Double? {
         let p = id.split(separator: "-")
