@@ -1359,13 +1359,21 @@ final class RadioClip {
 final class RadioAlarmDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = RadioAlarmDelegate()
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        // (歌詞通知's 停止 button: no more for this song)
+        if response.notification.request.identifier.hasPrefix("lyrics-") {
+            let song = response.notification.request.content.userInfo["song"] as? Int
+            if response.actionIdentifier == LyricsNotify.stopAction { await MainActor.run { LyricsNotify.shared.stopForSong(song) } }
+            return
+        }
         guard response.notification.request.identifier == "radioAlarm" else { return }
         let id = response.notification.request.content.userInfo["station"] as? String
         await MainActor.run { RadioPlayer.shared.alarmTapped(id) }
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // (the app is open: the radio is already starting, no banner needed)
-        notification.request.identifier == "radioAlarm" ? [] : [.banner, .sound]
+        // (歌詞通知: the lyrics are on the screen already)
+        let id = notification.request.identifier
+        return id == "radioAlarm" || id.hasPrefix("lyrics-") ? [] : [.banner, .sound]
     }
 }
 

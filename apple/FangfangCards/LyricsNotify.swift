@@ -17,6 +17,12 @@ final class LyricsNotify {
     nonisolated static let readingKey = "lyricsNotifyReading"
     nonisolated static let transKey = "lyricsNotifyTrans"
     nonisolated static var on: Bool { UserDefaults.standard.bool(forKey: key) }
+    nonisolated static let earlyKey = "lyricsNotifyEarly"
+    nonisolated static let stopAction = "lyricsStop"
+    /// how much earlier than the line each notification comes (設定, 0 to 3 seconds; half a second at first)
+    nonisolated static var early: Double { UserDefaults.standard.object(forKey: earlyKey) as? Double ?? 0.5 }
+    /// (停止 pressed on a notification: none for this song)
+    private static let stoppedKey = "lyricsNotifyStopped"
 
     private let center = UNUserNotificationCenter.current()
     /// what was handed to iOS: the song, where it was then and when, and the last line's time
@@ -27,6 +33,7 @@ final class LyricsNotify {
     private var lastCheck = Date.distantPast
     /// (planned without a translation, though one was wanted: planned again once it's made)
     private var noTrans = false
+    private var catsSet = false
     /// (a line's reading and translation, worked out once a song)
     private var bodies: [String: String] = [:]
     private var bodiesFor = 0
@@ -34,6 +41,34 @@ final class LyricsNotify {
     /// asked for when the setting is turned on: notifications without sound or badge
     func ask() {
         center.requestAuthorization(options: [.alert]) { _, _ in }
+        categories()
+    }
+
+    /// the 停止 button under each notification (press and hold, or pull it down)
+    func categories() {
+        let stop = UNNotificationAction(identifier: Self.stopAction, title: trs("這首歌不要再通知"), options: [])
+        let cat = UNNotificationCategory(identifier: "lyrics", actions: [stop], intentIdentifiers: [], options: [])
+        center.getNotificationCategories { have in
+            let others = have.filter { $0.identifier != "lyrics" }
+            UNUserNotificationCenter.current().setNotificationCategories(others.union([cat]))
+        }
+    }
+
+    /// 停止 pressed: the ones waiting taken back (all of them, also from before the app was closed), none again
+    /// till another song
+    func stopForSong(_ song: Int?) {
+        let id = song ?? planned?.song ?? LyricsBridge.shared.song?.id
+        if let id { UserDefaults.standard.set(id, forKey: Self.stoppedKey) }
+        clear()
+        center.getPendingNotificationRequests { reqs in
+            let ids = reqs.map(\.identifier).filter { $0.hasPrefix("lyrics-") }
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        }
+        center.getDeliveredNotifications { ns in
+            let ids = ns.map(\.request.identifier).filter { $0.hasPrefix("lyrics-") }
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        }
+        CrashLog.shared.note("歌詞通知：這首歌停止")
     }
 
     /// (LyricsBridge's clock: about once a second it looks)
@@ -42,6 +77,14 @@ final class LyricsNotify {
         guard now.timeIntervalSince(lastCheck) >= 1 else { return }
         lastCheck = now
         guard Self.on, let song, !cues.isEmpty else { clear(); return }
+        if !catsSet { catsSet = true; categories() }
+        // (停止 pressed for this song: none till another)
+        if let stopped = UserDefaults.standard.object(forKey: Self.stoppedKey) as? Int {
+            if stopped == song.id { if planned != nil { clear() }; return }
+            UserDefaults.standard.removeObject(forKey: Self.stoppedKey)
+        }
+        // (the app kept awake in the background: a jump in the song, a pause, another song seen and followed)
+        if SongPlayer.shared.playing { LyricsIsland.shared.keepAwakeForNotify() }
         guard SongPlayer.shared.playing else {
             // (paused: none come meanwhile)
             if planned != nil { clear() }
@@ -123,6 +166,8 @@ final class LyricsNotify {
             c.body = lines.joined(separator: "\n")
             c.sound = nil
             c.threadIdentifier = "lyrics-\(song.id)"
+            c.categoryIdentifier = "lyrics"
+            c.userInfo = ["song": song.id]
             c.interruptionLevel = .active
             c.relevanceScore = 1
             // (half a second early: it takes a moment to slide in, and is there as the line starts)
@@ -151,9 +196,6 @@ final class LyricsNotify {
         }
     }
 
-    /// how much earlier than the line each notification comes
-    static let early = 0.5
-
     private static func time(_ id: String) -> Double? {
         let p = id.split(separator: "-")
         guard p.count >= 4, let n = Double(p[p.count - 2]) else { return nil }
@@ -166,6 +208,7 @@ struct LyricsNotifySettingsSection: View {
     @AppStorage(LyricsNotify.key) private var on = false
     @AppStorage(LyricsNotify.readingKey) private var reading = true
     @AppStorage(LyricsNotify.transKey) private var trans = false
+    @AppStorage(LyricsNotify.earlyKey) private var early = 0.5
 
     var body: some View {
         Section {
@@ -178,9 +221,13 @@ struct LyricsNotifySettingsSection: View {
                     .onChange(of: reading) { _, _ in LyricsNotify.shared.replan() }
                 Toggle(tr("通知裡有翻譯"), isOn: $trans)
                     .onChange(of: trans) { _, _ in LyricsNotify.shared.replan() }
+                Stepper(value: $early, in: 0...3, step: 0.1) {
+                    Text(tr("比歌詞早 \(String(format: "%.1f", early)) 秒"))
+                }
+                .onChange(of: early) { _, _ in LyricsNotify.shared.replan() }
             }
         } footer: {
-            Text(tr("用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。App 醒著的時候會跟著歌對時：跳到別的地方、暫停、換歌都會重新排；App 睡著的時候暫停，排好的還是會來，到 App 醒來為止。通知只能是一般的文字，沒有聲調顏色。翻譯如果還沒做，會自動用 AI 翻成在歌詞「譯」那裡選的語言。"))
+            Text(tr("用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。為了跟著歌，App 在背景放一個沒有聲音的音檔保持醒著：跳到別的地方、暫停、換歌都會重新排（暫停一分半之後就不再保持醒著）。按住一個通知可以選「這首歌不要再通知」。通知只能是一般的文字，沒有聲調顏色。翻譯如果還沒做，會自動用 AI 翻成在歌詞「譯」那裡選的語言。"))
         }
     }
 }

@@ -233,7 +233,7 @@ final class LyricsIsland: ObservableObject {
     private func playing(_ p: Bool) {
         if last != nil { CrashLog.shared.island(p ? "歌在播" : "歌暫停了") }
         stopJob?.cancel(); stopJob = nil
-        guard !p, activity != nil else { return }
+        guard !p, activity != nil || player != nil else { return }
         // (paused: kept a minute and a half, in case it's played again)
         stopJob = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 90_000_000_000)
@@ -241,6 +241,9 @@ final class LyricsIsland: ObservableObject {
             self?.stop()
         }
     }
+
+    /// (歌詞通知: the app kept awake the same way, so it sees jumps, pauses and new songs while in the background)
+    func keepAwakeForNotify() { keepAwake() }
 
     /// the silent sound that keeps the app running behind Apple Music (not needed while the app's own radio plays)
     private func keepAwake() {
