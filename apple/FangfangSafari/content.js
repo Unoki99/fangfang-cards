@@ -4245,8 +4245,9 @@
         const g = videoGroup();
         if (!g) return;
         const now = Date.now() / 1000, old = seenAll[g.id];
-        if (old && old[2] === st.known && now - old[3] < 600) return;
-        const v = [g.name, g.u, st.known, now];
+        if (old && old[2] === st.known && old[4] === (st.lang || "") && now - old[3] < 600) return;
+        // (and the language its subtitles were read in, for 影片懂多少 by language)
+        const v = [g.name, g.u, st.known, now, st.lang || ""];
         seenCache[g.id] = v; seenAll[g.id] = v;
         const ids = Object.keys(seenAll);
         if (ids.length > 300) for (const id of ids.sort((a, b) => seenAll[a][3] - seenAll[b][3]).slice(0, ids.length - 300)) delete seenAll[id];

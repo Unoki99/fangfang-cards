@@ -951,11 +951,44 @@ final class Store: ObservableObject {
     func isGroup(_ id: String) -> Bool { (progress.groupTime[id] ?? -1) > 0 }
     func groupName(_ id: String) -> String { progress.groupInfo[id]?.first ?? id }
     /// Safari 查詞's 懂 % of a video when it was last watched (and its name and address, if the app has none yet)
-    func noteSeen(_ id: String, name: String, url: String, pct: Double, at t: Double) {
+    func noteSeen(_ id: String, name: String, url: String, pct: Double, at t: Double, lang: String = "") {
         guard !id.isEmpty, t > (progress.seen[id].flatMap { $0.count >= 2 ? $0[1] : nil } ?? 0) else { return }
-        progress.seen[id] = [pct, t]
+        // (the language its subtitles were read in, as a number: kept from before when not sent)
+        let code = Store.seenLangCodes[lang] ?? progress.seen[id].flatMap { $0.count > 2 ? $0[2] : nil }
+        progress.seen[id] = code.map { [pct, t, $0] } ?? [pct, t]
         if progress.groupInfo[id] == nil { progress.groupInfo[id] = [name.isEmpty ? id : name, url, ""] }
         save()
+    }
+    /// 影片懂多少 by language: the languages' numbers as kept in seen's third place
+    static let seenLangCodes: [String: Double] = ["zh": 1, "tw": 2, "yue": 3, "hak": 4, "sv": 5, "eng": 6, "ja": 7]
+    static let seenLangNames: [(String, String)] = [("zh", "華語"), ("tw", "台語"), ("yue", "粵語"), ("hak", "客語"),
+                                                    ("sv", "瑞典語"), ("eng", "英語"), ("ja", "日語")]
+    /// a video's language: the one its subtitles were read in; for one from before that was kept, the language of
+    /// the words picked from it (nil: not known)
+    func seenLang(_ id: String) -> String? {
+        if let v = progress.seen[id], v.count > 2, let l = Store.seenLangCodes.first(where: { $0.value == v[2] })?.key { return l }
+        let p = id + "\u{1}"
+        var count: [String: Int] = [:]
+        for (wk, t) in progress.groupWords where t > 0 && wk.hasPrefix(p) {
+            count[Store.keyLang(String(wk.dropFirst(p.count))), default: 0] += 1
+        }
+        return count.max { $0.value < $1.value }?.key
+    }
+    /// (as the add-on tells a key's language: by the first letter of its reading)
+    static func keyLang(_ key: String) -> String {
+        let parts = key.split(separator: "\t", omittingEmptySubsequences: false)
+        guard parts.count > 1, let c = parts[1].unicodeScalars.first else { return "tw" }
+        switch c {
+        case "粵": return "yue"
+        case "客": return "hak"
+        case "日": return "ja"
+        case "瑞": return "sv"
+        case "英": return "eng"
+        case "˙", "字": return "zh"
+        default:
+            let v = c.value
+            return (0x3100...0x312F).contains(v) || (0x31A0...0x31BF).contains(v) ? "zh" : "tw"
+        }
     }
     func groupURL(_ id: String) -> URL? { (progress.groupInfo[id]?.dropFirst().first).flatMap { URL(string: $0) } }
     func groupDate(_ id: String) -> Date { Date(timeIntervalSince1970: abs(progress.groupTime[id] ?? 0)) }
@@ -1809,7 +1842,9 @@ final class Store: ObservableObject {
             for (s, i) in obj["foundInfo"] as? [String: [String]] ?? [:] where p.foundInfo[s] == nil { p.foundInfo[s] = i }
             // 影片懂多少: each video's newest
             for (k, v) in obj["seen"] as? [String: [Double]] ?? [:] where v.count >= 2 && v[1] > (p.seen[k].flatMap { $0.count >= 2 ? $0[1] : nil } ?? 0) {
-                p.seen[k] = Array(v.prefix(2))
+                // (its language kept when the newer one came without it)
+                let lang = v.count > 2 ? v[2] : p.seen[k].flatMap { $0.count > 2 ? $0[2] : nil }
+                p.seen[k] = Array(v.prefix(2)) + (lang.map { [$0] } ?? [])
             }
             for (k, t) in obj["groupWords"] as? [String: Double] ?? [:] where abs(t) > abs(p.groupWords[k] ?? 0) {
                 p.groupWords[k] = t

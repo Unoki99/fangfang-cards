@@ -347,6 +347,8 @@ struct ProfileButton: View {
 /// a narrow phone)
 struct ProfileView: View {
     @EnvironmentObject var store: Store
+    /// (影片懂多少's language: the tile drawn again when it's changed)
+    @AppStorage(VideoLangMenu.key) private var videoLang = ""
     @Environment(\.dismiss) private var dismiss
     /// 選擇 (the levels' tile): levels being picked, to mark their words 熟悉 all at once
     @State private var picking = false
@@ -363,11 +365,14 @@ struct ProfileView: View {
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }
                     tile(tr("認識的詞"), "checkmark.seal") { wordsTile }
                     // (tapped: each day's videos and how much of them you understood)
-                    NavigationLink { VideoDaysView().environmentObject(store) } label: {
-                        tile(tr("影片懂多少"), "play.rectangle") { videoTile }
-                            .contentShape(Rectangle())
+                    // (the language chosen above it; the rest opens the days)
+                    tile(tr("影片懂多少"), "play.rectangle") {
+                        VideoLangMenu().environmentObject(store)
+                        NavigationLink { VideoDaysView().environmentObject(store) } label: {
+                            videoTile.contentShape(Rectangle())
+                        }
+                        .buttonStyle(.fangPlain)
                     }
-                    .buttonStyle(.fangPlain)
                     tile(tr("聽的時間"), "headphones") { listenTile }
                     if store.isZh || !store.freqTopics.isEmpty { tile(levelTitle, FrequencyRing.icon) { levelTile } }
                 }
@@ -613,6 +618,8 @@ struct ProfileView: View {
         let seen = store.progress.seen.filter { $0.value.count >= 2 }
         var ids = Set(seen.keys)
         for (id, t) in store.progress.groupTime where t > 0 && !(words[id] ?? []).isEmpty { ids.insert(id) }
+        // (only the language chosen, if one is)
+        if !videoLang.isEmpty { ids = ids.filter { store.seenLang($0) == videoLang } }
         let rows = ids.map { id -> (name: String, pct: Double?, k: Int, n: Int, date: Date) in
             let ws = words[id] ?? []
             let k = ws.filter { store.progress.status[$0] == 1 }.count
@@ -733,6 +740,7 @@ struct VideoBars: View {
 struct VideoDaysView: View {
     @EnvironmentObject var store: Store
     @AppStorage("videoDaysLinks") private var links = false
+    @AppStorage(VideoLangMenu.key) private var lang = ""
     @State private var open: Set<Date> = []
 
     private struct Video: Identifiable { let id: String; let name: String; let url: URL?; let pct: Double; let date: Date }
@@ -742,6 +750,7 @@ struct VideoDaysView: View {
         let vs = store.progress.seen.compactMap { id, v -> Video? in
             // (懂 0 %: read before the add-on had your words, or none it knew: not counted)
             guard v.count >= 2, v[0] > 0 else { return nil }
+            if !lang.isEmpty, store.seenLang(id) != lang { return nil }
             return Video(id: id, name: store.groupName(id), url: store.groupURL(id), pct: v[0] / 100,
                          date: Date(timeIntervalSince1970: v[1]))
         }
@@ -754,6 +763,9 @@ struct VideoDaysView: View {
         let ds = days
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                VideoLangMenu().environmentObject(store)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
                 Toggle(tr("顯示影片的連結"), isOn: $links)
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
@@ -828,5 +840,27 @@ struct VideoDaysView: View {
             }
         }
         .frame(height: 5)
+    }
+}
+
+/// 影片懂多少: which language's videos (全部, or one of those your videos are in); kept, the same in the tile and the days
+struct VideoLangMenu: View {
+    static let key = "videoLang"
+    @EnvironmentObject var store: Store
+    @AppStorage(VideoLangMenu.key) private var lang = ""
+
+    var body: some View {
+        let present = Set(store.progress.seen.keys.compactMap { store.seenLang($0) })
+        let langs = Store.seenLangNames.filter { present.contains($0.0) || $0.0 == lang }
+        HStack {
+            Text(tr("語言")).ffFont(.subheadline).foregroundStyle(T.glyph)
+            Spacer()
+            Picker(tr("語言"), selection: $lang) {
+                Text(tr("全部")).tag("")
+                ForEach(langs, id: \.0) { l in Text(trs(l.1)).tag(l.0) }
+            }
+            .pickerStyle(.menu)
+            .tint(T.blueInk)
+        }
     }
 }

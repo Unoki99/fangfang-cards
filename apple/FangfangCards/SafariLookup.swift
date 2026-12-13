@@ -39,7 +39,8 @@ enum SafariImport {
            let vids = try? JSONSerialization.jsonObject(with: d) as? [String: [Any]] {
             for (id, v) in vids where v.count >= 4 {
                 store.noteSeen(id, name: v[0] as? String ?? "", url: v[1] as? String ?? "",
-                               pct: (v[2] as? NSNumber)?.doubleValue ?? 0, at: (v[3] as? NSNumber)?.doubleValue ?? 0)
+                               pct: (v[2] as? NSNumber)?.doubleValue ?? 0, at: (v[3] as? NSNumber)?.doubleValue ?? 0,
+                               lang: v.count > 4 ? v[4] as? String ?? "" : "")
             }
         }
         guard let q = items.first(where: { $0.name == "ops" })?.value, let data = unpack(q),

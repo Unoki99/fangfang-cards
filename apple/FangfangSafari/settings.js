@@ -231,7 +231,9 @@ async function ffFolderBuild(queue) {
     // (each video's 懂 % as it was last, and its name)
     const all = (await ffStore.get(["ffSeenAll"]).catch(() => ({}))).ffSeenAll || {};
     const seen = {}, groupInfo = {};
-    for (const [id, [name, u, pct, t]] of Object.entries(all)) { seen[id] = [pct, t]; groupInfo[id] = [name, u, ""]; }
+    // (the language as a number, as the app keeps it: 1 華語, 2 台語, 3 粵語, 4 客語, 5 瑞典語, 6 英語, 7 日語)
+    const LC = { zh: 1, tw: 2, yue: 3, hak: 4, sv: 5, eng: 6, ja: 7 };
+    for (const [id, [name, u, pct, t, lang]] of Object.entries(all)) { seen[id] = LC[lang] ? [pct, t, LC[lang]] : [pct, t]; groupInfo[id] = [name, u, ""]; }
     for (const [id, i] of Object.entries(mine.gi || {})) if (!groupInfo[id]) groupInfo[id] = i;
     // (the sentences the words were saved from, kept used by the fi entries of sentences still kept)
     const found = mine.f || {}, foundInfo = {};
