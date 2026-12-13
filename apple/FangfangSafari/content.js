@@ -1253,6 +1253,7 @@
             clear();
             // (the room made between the lines taken away again)
             for (const el of document.querySelectorAll(".ff-anno-gap")) el.classList.remove("ff-anno-gap");
+            for (const el of document.querySelectorAll(".ff-anno-pad")) el.classList.remove("ff-anno-pad");
             return;
         }
         const meta = await getMeta();
@@ -1296,13 +1297,38 @@
         };
         const tones = {};
         let into = box;
-        const label = (x, y, up, size, parts) => {
+        // (the places taken by labels already, on the screen: a label that would cover another isn't drawn)
+        const taken = [];
+        const free = (l, t, r, b) => !taken.some(o => l < o.r && r > o.l && t < o.b && b > o.t);
+        // (x, y: where it goes in its layer; sx, sy: where that is on the screen; maxW: no wider, cut with …)
+        const label = (x, y, up, size, parts, scrX, scrY, maxW) => {
+            const text = parts.map(p => p.t).join("");
+            // (its width guessed from its letters: Latin about half the size, Han and kana the full size)
+            let w = 6;
+            for (const ch of text) w += /[\u2e80-\uffff]/.test(ch) ? size : size * 0.56;
+            if (maxW) w = Math.min(w, maxW);
+            const l = scrX - w / 2, r = scrX + w / 2, t = up ? scrY - size * 1.2 : scrY, b = up ? scrY : scrY + size * 1.2;
+            if (!free(l, t, r, b)) return false;
+            taken.push({ l, t, r, b });
             const d = document.createElement("div");
             d.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,${up ? "-100%" : "0"});white-space:nowrap;` +
                 `font:600 ${size}px/1.15 -apple-system,"PingFang TC",sans-serif;color:#eef0f6;background:rgba(22,23,28,.82);` +
-                "padding:0 3px;border-radius:4px;letter-spacing:0;";
+                "padding:0 3px;border-radius:4px;letter-spacing:0;" +
+                (maxW ? `max-width:${Math.round(maxW)}px;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;` : "");
             for (const p of parts) { const sp = document.createElement("span"); sp.textContent = p.t; if (p.c) sp.style.color = "#" + p.c; d.appendChild(sp); }
             into.appendChild(d);
+            return true;
+        };
+        // (the word really there on the screen: not cut off by a box that hides what doesn't fit, like a comment
+        // shown in a few lines with 閱讀更多, nor under something else)
+        const seen = (node, b) => {
+            const x = b.left + b.width / 2, y = b.top + b.height / 2;
+            if (x < 0 || y < 0 || x > vw || y > vh) return false;
+            let top = document.elementFromPoint(x, y);
+            // (inside a shadow root: the element there)
+            while (top && top.shadowRoot) { const inner = top.shadowRoot.elementFromPoint(x, y); if (!inner || inner === top) break; top = inner; }
+            const el = node.parentElement;
+            return !!top && (top === el || el.contains(top) || top.contains(el));
         };
         const markedOf = (entry, word) => {
             const head = entry.k ? entry.k.split("\t")[0] : word;
@@ -1317,7 +1343,10 @@
         if (!document.getElementById("ff-anno-gap-style")) {
             const st = document.createElement("style");
             st.id = "ff-anno-gap-style";
-            st.textContent = ".ff-anno-gap { line-height: 2.7 !important; }";
+            // (and room above the first line and below the last: the block the text is in gets a little padding, so
+            // the readings and meanings don't cover the text above and below it, like the name over a comment)
+            st.textContent = ".ff-anno-gap { line-height: 2.7 !important; }\n" +
+                ".ff-anno-pad { padding-top: 0.8em !important; padding-bottom: 0.8em !important; }";
             (document.head || document.documentElement).appendChild(st);
         }
         nodes.forEach((node, ni) => {
@@ -1325,8 +1354,13 @@
             const el = node.parentElement;
             if (!el || el.classList.contains("ff-anno-gap")) return;
             const chars = [...node.nodeValue];
-            if ((seg.data[ni] || []).some(([i, len, list]) => { const e = subsEntry(list, L) || list[0]; return e && markedOf(e, chars.slice(i, i + len).join("")); }))
+            if ((seg.data[ni] || []).some(([i, len, list]) => { const e = subsEntry(list, L) || list[0]; return e && markedOf(e, chars.slice(i, i + len).join("")); })) {
                 el.classList.add("ff-anno-gap");
+                // (the block it's in: the nearest that isn't a part of a line)
+                let blk = el;
+                while (blk && blk !== document.body && /^inline/.test(getComputedStyle(blk).display)) blk = blk.parentElement;
+                if (blk && blk !== document.body && blk !== document.documentElement) blk.classList.add("ff-anno-pad");
+            }
         });
         let n = 0;
         nodes.forEach((node, ni) => {
@@ -1356,19 +1390,23 @@
                 r.setStart(node, pos); r.setEnd(node, pos + word.length);
                 const rects = r.getClientRects();
                 const b = r.getBoundingClientRect();
-                // (on one line, on screen)
+                // (on one line, on screen, and seen)
                 if (!(rects.length === 1 && b.width > 0 && b.bottom > -40 && b.top < vh + 40 && b.right > 0 && b.left < vw)) continue;
+                if (!seen(node, b)) continue;
                 n++;
                 let parts = {};
                 try { parts = subsParts(entry, L, meta) || {}; } catch (err) { parts = {}; }
-                const cx = b.left + b.width / 2 + ox;
+                const cx = b.left + b.width / 2 + ox, scx = b.left + b.width / 2;
                 if (rd && parts.r && parts.r.length) {
                     label(cx, b.top + oy - 1, true, rdSize,
-                        parts.r.map((sg, j) => ({ t: j && L === "zh" && !sg.t.startsWith(" ") ? " " + sg.t : sg.t, c: sg.c })));
+                        parts.r.map((sg, j) => ({ t: j && L === "zh" && !sg.t.startsWith(" ") ? " " + sg.t : sg.t, c: sg.c })),
+                        scx, b.top - 1, 0);
                 }
                 if (gl) {
-                    const g = subsGloss(entry);
-                    if (g) label(cx, b.bottom + oy + 1, false, glSize, [{ t: g }]);
+                    // (the meaning short, as wide as the word and a little more: long ones cut with …)
+                    let g = subsGloss(entry);
+                    if (g && /^[\x00-\u024f]/.test(g)) g = g.split(/[,;]/)[0].trim();
+                    if (g) label(cx, b.bottom + oy + 1, false, glSize, [{ t: g }], scx, b.bottom + 1, Math.max(b.width + 24, glSize * 5));
                 }
                 // (the word's characters in their tone colours)
                 const cols = (parts.h || []).flatMap(sg => [...sg.t].map(() => sg.c || null));
@@ -1398,6 +1436,17 @@
     }
     window.addEventListener("scroll", pageMarks, { passive: true });
     window.addEventListener("resize", pageMarks, { passive: true });
+    // (the page grows or changes its layout, e.g. YouTube's comments coming in or one opened with 閱讀更多: the
+    // labels made again where the words now are)
+    try {
+        let lastH = 0;
+        new ResizeObserver(() => {
+            const h = document.documentElement.scrollHeight;
+            if (Math.abs(h - lastH) < 2 || !prefs.pageAnno) return;
+            lastH = h;
+            pageMarks();
+        }).observe(document.documentElement);
+    } catch (e) {}
     // (a part of the page that scrolls on its own)
     document.addEventListener("scroll", e => { if (e.target !== document && prefs.pageAnno) pageMarks(); }, { passive: true, capture: true });
 
