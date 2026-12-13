@@ -3145,6 +3145,10 @@
 #ff-subs .swapbox .line .t2 { white-space: normal; }
 /* 字跟著時間變大: the part said so far a little bigger, the one being said the biggest */
 #ff-subs.swell .tx .h, #ff-subs.swell .tx .sh, #ff-subs.swell .tx .su { display: inline-block; transform-origin: 50% 85%; transition: transform .22s ease-out; }
+/* (the line growing now: its characters each on a layer of their own, so the growing and shrinking is drawn by the
+   graphics chip, smooth however busy the page is, rather than by the page, which on a busy page (a chat beside the
+   video) skipped frames) */
+#ff-subs.swell .sw-live .h, #ff-subs.swell .sw-live .sh, #ff-subs.swell .sw-live .su { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 #ff-subs.swell .tx .sw1 { transform: scale(1.06); }
 #ff-subs.swell .tx .sw2 { transform: scale(1.3); }
 /* (words in letters (English, Swedish…): a little hop up instead of growing, so a long word doesn't cover the
@@ -4498,7 +4502,9 @@
         return line._sw;
     }
     function subsSwellClear(line) {
-        if (!line || !line._sw) return;
+        if (!line) return;
+        line.classList.remove("sw-live");
+        if (!line._sw) return;
         for (const u of line._sw.units) u.classList.remove("sw1", "sw2");
     }
     function subsSwell(t, at) {
@@ -4515,8 +4521,17 @@
         let k = sw.cum.findIndex(x => x > p * sw.total);
         if (k < 0) k = sw.units.length;
         if (target === st.swellEl && k === st.swellK) return;
+        if (st.swellEl !== target) target.classList.add("sw-live");
+        // (only the ones that change: the two around the step, or all of them for a new line or a jump)
+        const from = target === st.swellEl && Math.abs(k - st.swellK) <= 1 ? Math.max(0, Math.min(k, st.swellK) - 1) : 0;
+        const to = target === st.swellEl && Math.abs(k - st.swellK) <= 1 ? Math.min(sw.units.length - 1, Math.max(k, st.swellK) + 1) : sw.units.length - 1;
         st.swellEl = target; st.swellK = k;
-        sw.units.forEach((u, i) => { u.classList.toggle("sw1", i < k); u.classList.toggle("sw2", i === k); });
+        for (let i = from; i <= to; i++) {
+            const u = sw.units[i];
+            const a = i < k, b = i === k;
+            if (u.classList.contains("sw1") !== a) u.classList.toggle("sw1", a);
+            if (u.classList.contains("sw2") !== b) u.classList.toggle("sw2", b);
+        }
     }
 
     /// 字幕時間: how many seconds earlier (+) the subtitles are shown, at most 5 either way
