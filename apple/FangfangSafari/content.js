@@ -1259,8 +1259,11 @@
         const meta = await getMeta();
         if (!meta || run !== annoRun) return;
         const vh = window.innerHeight, vw = window.innerWidth;
+        // (a video full screen: only the words shown in it; the page behind it is hidden)
+        const fs = document.fullscreenElement || document.webkitFullscreenElement || null;
         const nodes = textNodesInView().filter(n => {
             if (n.parentElement && n.parentElement.closest("#ff-subs,#ff-anno,#ff-anno-fixed")) return false;
+            if (fs && !fs.contains(n)) return false;
             const r = document.createRange(); r.selectNodeContents(n);
             const b = r.getBoundingClientRect();
             return b.bottom > -80 && b.top < vh + 80 && b.width > 0;
@@ -1436,6 +1439,8 @@
     }
     window.addEventListener("scroll", pageMarks, { passive: true });
     window.addEventListener("resize", pageMarks, { passive: true });
+    // (a video going full screen or back: the labels made again, for what's shown now)
+    for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => { if (prefs.pageAnno) pageMarks(); });
     // (the page grows or changes its layout, e.g. YouTube's comments coming in or one opened with 閱讀更多: the
     // labels made again where the words now are)
     try {
