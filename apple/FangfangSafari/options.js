@@ -181,16 +181,20 @@
         i.addEventListener("input", () => {
             const c = i.value.trim().slice(-1).toLowerCase();
             if (!c) return;
-            const other = name === "keyKnown" ? "keyNew" : "keyKnown";
-            if (c === String(prefs[other]).toLowerCase()) { i.value = String(prefs[name]).toUpperCase(); return; }
+            // (not a key already used by one of the other two)
+            const others = ["keyKnown", "keyNew", "keySave"].filter(n => n !== name);
+            if (others.some(n => c === String(prefs[n] || { keyKnown: "a", keyNew: "s", keySave: "d" }[n]).toLowerCase())) {
+                i.value = String(prefs[name] || "").toUpperCase(); return;
+            }
             prefs[name] = c; i.value = c.toUpperCase(); ffSave(prefs);
         });
         return i;
     };
     tile(kbG, ffT("認識"), ffT("標成認識，傳到 App 時變成熟悉"), keyBox("keyKnown"));
-    tile(kbG, ffT("不熟＋收藏"), ffT("加到不熟並收藏，連同那一句"), keyBox("keyNew"));
+    tile(kbG, ffT("不熟"), ffT("加到不熟，連同那一句（不收藏）"), keyBox("keyNew"));
+    tile(kbG, ffT("不熟＋收藏"), ffT("收藏，連同那一句；也會加到不熟"), keyBox("keySave"));
     tip(kb, "how", ffT("標了什麼會跳出小提示，按「傳到 App」時一起傳。"));
-    tip(kb, "warn", ffT("預設是 A 和 S，因為 YouTube 用 K、J、L 和數字鍵。游標不在詞上時，按鍵照網站原本的用法。"));
+    tip(kb, "warn", ffT("預設是 A、S 和 D，因為 YouTube 用 K、J、L 和數字鍵。游標不在詞上時，按鍵照網站原本的用法。"));
 
     // ── 影片字幕 ──
     const subPart = part("subs", ffT("影片字幕"), v("--subs"), ffT("YouTube 和 Viki 的字幕放在面板裡，正在說的那一句會亮。"));

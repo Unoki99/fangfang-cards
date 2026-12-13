@@ -68,9 +68,9 @@
         subsBg: "dark",
         // the language the subtitles are read in: "auto" (from the subtitles' own language), or zh / tw / yue / hak
         subsLang: "auto",
-        // keyKnown / keyNew: with the pointer on a word, the key that marks it 認識, and the one that marks it 不熟 and
-        // saves it (with its sentence); keys: on or off
-        keys: true, keyKnown: "a", keyNew: "s",
+        // keyKnown / keyNew / keySave: with the pointer on a word, the key that marks it 認識, the one that marks it 不熟
+        // (with its sentence), and the one that marks it 不熟 and saves it too; keys: on or off
+        keys: true, keyKnown: "a", keyNew: "s", keySave: "d",
         // subsFont: the subtitles' size (its own, apart from the card's; A− / A+ on the panel)
         subsFont: 1,
         // subs2: a second language shown under each line, small and grey ("en", "zh-hant"…; "" none), when the video has it
@@ -2020,11 +2020,13 @@
         hoverSoon(e);
     }, { capture: true, passive: true });
 
-    // ── keys: the word under the pointer, 認識 (A) or 不熟 + 收藏 (S), without opening anything ──────────
+    // ── keys: the word under the pointer, 認識 (A), 不熟 (S) or 不熟 + 收藏 (D), without opening anything ──────
     document.addEventListener("keydown", async e => {
         if (!alive() || !prefs.keys || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
         const k = (e.key || "").toLowerCase();
-        const want = k === String(prefs.keyKnown || "a").toLowerCase() ? "known" : (k === String(prefs.keyNew || "s").toLowerCase() ? "new" : "");
+        const want = k === String(prefs.keyKnown || "a").toLowerCase() ? "known"
+            : k === String(prefs.keyNew || "s").toLowerCase() ? "new"
+            : k === String(prefs.keySave || "d").toLowerCase() ? "save" : "";
         if (!want) return;
         // (typing somewhere: not ours)
         const a = document.activeElement;
@@ -2065,13 +2067,18 @@
         keyMark(want, pick.k, sentence, lang, sc ? sc.tr : "");
     }, true);
 
-    /// A / S on a word: 認識, or 不熟 + 收藏 (with its sentence)
+    /// A / S / D on a word: 認識; 不熟 (with its sentence); or 不熟 + 收藏 (saving it marks it 不熟 too)
     function keyMark(want, key, sentence, lang, trans) {
         const han = key.split("\t")[0];
         if (want === "known") {
             queue = queue.filter(q => !(q.k === key && (q.w === "unknown" || q.w === "known")));
             queue.push({ k: key, w: "known", h: han, t: Date.now() });
             localAdd(han, keyLang(key)); saveKnownLocal();
+        } else if (want === "new") {
+            // (only 不熟: not put in 收藏, so it isn't filled with every word met)
+            queue = queue.filter(q => !(q.k === key && (q.w === "known" || q.w === "unknown")));
+            queue.push(withGroup({ k: key, w: "unknown", h: han, x: sentence, tr: trans || "", t: Date.now() }));
+            localDel(han, keyLang(key)); saveKnownLocal();
         } else {
             queue = queue.filter(q => !(q.k === key && (q.w === "known" || q.w === "unknown" || q.w === "saved")));
             queue.push(withGroup({ k: key, w: "unknown", h: han, x: sentence, tr: trans || "", t: Date.now() }));
@@ -2084,7 +2091,8 @@
         if (subs && subs.key) subsColour(subs.key);
         if (isOpen() && last && !card.querySelector(".set")) redraw();
         const NAMES = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語"), sv: ffT("瑞典語"), eng: ffT("英語") };
-        toast((want === "known" ? ffT("認識：") : ffT("不熟＋收藏：")) + han + ffT("（") + NAMES[lang] + ffT("）"), want === "known" ? "#3fae66" : "#c9a227");
+        toast((want === "known" ? ffT("認識：") : want === "new" ? ffT("不熟：") : ffT("不熟＋收藏：")) + han + ffT("（") + NAMES[lang] + ffT("）"),
+            want === "known" ? "#3fae66" : want === "new" ? "#e0803a" : "#c9a227");
         if (subs) subsDefs(true);
     }
 
