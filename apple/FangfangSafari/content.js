@@ -1240,11 +1240,12 @@
     // get their reading over them in the tone colours and a short meaning under them, and the tone colours on the
     // word itself; in the language that's on. Drawn in a layer of their own over the page (the page itself isn't
     // changed), placed in the page so they scroll with it, and made again when the page stops scrolling.
-    let annoBox = null, annoRun = 0;
+    let annoBox = null, annoFixed = null, annoRun = 0;
     async function pageAnno() {
         const run = ++annoRun;
         const clear = () => {
             if (annoBox) { annoBox.remove(); annoBox = null; }
+            if (annoFixed) { annoFixed.remove(); annoFixed = null; }
             try { if (window.CSS && CSS.highlights) for (const k of [...CSS.highlights.keys()]) if (k.startsWith("ff-anno-")) CSS.highlights.delete(k); } catch (e) {}
         };
         const L = ["zh", "tw", "yue", "hak"].find(l => prefs[l]);
@@ -1258,7 +1259,7 @@
         if (!meta || run !== annoRun) return;
         const vh = window.innerHeight, vw = window.innerWidth;
         const nodes = textNodesInView().filter(n => {
-            if (n.parentElement && n.parentElement.closest("#ff-subs,#ff-anno")) return false;
+            if (n.parentElement && n.parentElement.closest("#ff-subs,#ff-anno,#ff-anno-fixed")) return false;
             const r = document.createRange(); r.selectNodeContents(n);
             const b = r.getBoundingClientRect();
             return b.bottom > -80 && b.top < vh + 80 && b.width > 0;
@@ -1273,14 +1274,35 @@
         box.id = "ff-anno";
         box.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483644;pointer-events:none;";
         const sx = window.scrollX, sy = window.scrollY;
+        // (words in a part of the page that stays put when the page scrolls, like YouTube's side menu and top bar:
+        // their labels in a layer that stays put too, placed on the screen rather than in the page)
+        const fbox = document.createElement("div");
+        fbox.id = "ff-anno-fixed";
+        fbox.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483644;pointer-events:none;";
+        const pinnedOf = new Map();
+        const pinned = el => {
+            const seen = [];
+            let e = el, res = false;
+            while (e && e.nodeType === 1) {
+                if (pinnedOf.has(e)) { res = pinnedOf.get(e); break; }
+                seen.push(e);
+                const pos = getComputedStyle(e).position;
+                if (pos === "fixed" || pos === "sticky") { res = true; break; }
+                // (inside a shadow root: on to the element it belongs to)
+                e = e.parentElement || (e.getRootNode && e.getRootNode().host) || null;
+            }
+            for (const x of seen) pinnedOf.set(x, res);
+            return res;
+        };
         const tones = {};
+        let into = box;
         const label = (x, y, up, size, parts) => {
             const d = document.createElement("div");
             d.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,${up ? "-100%" : "0"});white-space:nowrap;` +
                 `font:600 ${size}px/1.15 -apple-system,"PingFang TC",sans-serif;color:#eef0f6;background:rgba(22,23,28,.82);` +
                 "padding:0 3px;border-radius:4px;letter-spacing:0;";
             for (const p of parts) { const sp = document.createElement("span"); sp.textContent = p.t; if (p.c) sp.style.color = "#" + p.c; d.appendChild(sp); }
-            box.appendChild(d);
+            into.appendChild(d);
         };
         const markedOf = (entry, word) => {
             const head = entry.k ? entry.k.split("\t")[0] : word;
@@ -1318,6 +1340,10 @@
             // (the labels' size from the text's: readable, and fitting in the room made between the lines)
             const fs = parseFloat(getComputedStyle(node.parentElement).fontSize) || 16;
             const rdSize = Math.max(10, Math.round(fs * 0.6)), glSize = Math.max(10, Math.round(fs * 0.55));
+            const fixed = pinned(node.parentElement);
+            into = fixed ? fbox : box;
+            // (on the screen for a part that stays put; in the page for the rest)
+            const ox = fixed ? 0 : sx, oy = fixed ? 0 : sy;
             for (const [i, len, list] of seg.data[ni] || []) {
                 if (n >= 250) break;
                 if (i + len > chars.length) continue;
@@ -1335,14 +1361,14 @@
                 n++;
                 let parts = {};
                 try { parts = subsParts(entry, L, meta) || {}; } catch (err) { parts = {}; }
-                const cx = b.left + b.width / 2 + sx;
+                const cx = b.left + b.width / 2 + ox;
                 if (rd && parts.r && parts.r.length) {
-                    label(cx, b.top + sy - 1, true, rdSize,
+                    label(cx, b.top + oy - 1, true, rdSize,
                         parts.r.map((sg, j) => ({ t: j && L === "zh" && !sg.t.startsWith(" ") ? " " + sg.t : sg.t, c: sg.c })));
                 }
                 if (gl) {
                     const g = subsGloss(entry);
-                    if (g) label(cx, b.bottom + sy + 1, false, glSize, [{ t: g }]);
+                    if (g) label(cx, b.bottom + oy + 1, false, glSize, [{ t: g }]);
                 }
                 // (the word's characters in their tone colours)
                 const cols = (parts.h || []).flatMap(sg => [...sg.t].map(() => sg.c || null));
@@ -1358,6 +1384,7 @@
         clear();
         document.documentElement.appendChild(box);
         annoBox = box;
+        if (fbox.childNodes.length) { document.documentElement.appendChild(fbox); annoFixed = fbox; }
         if (window.CSS && CSS.highlights && window.Highlight) try {
             let style = document.getElementById("ff-anno-style");
             if (!style) { style = document.createElement("style"); style.id = "ff-anno-style"; (document.head || document.documentElement).appendChild(style); }
