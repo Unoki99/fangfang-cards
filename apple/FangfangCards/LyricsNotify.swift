@@ -37,6 +37,12 @@ final class LyricsNotify {
     /// (a line's reading and translation, worked out once a song)
     private var bodies: [String: String] = [:]
     private var bodiesFor = 0
+    /// (the song's language and its lines marked in other languages, when planned: changed in the lyrics, the
+    /// readings made again in the new one)
+    private var plannedSig = ""
+    private func langSig(_ song: LyricHit) -> String {
+        "\(SongLanguage.shared.lang(song, Store.shared))|\(SongLanguage.shared.marks(song))"
+    }
 
     /// asked for when the setting is turned on: notifications without sound or badge
     func ask() {
@@ -96,6 +102,7 @@ final class LyricsNotify {
             // (moved in the song, or the time ran out of lines handed over)
             if abs(expected - pos) > 1.5 || (p.more && p.until - pos < 120) { redo = true }
             if noTrans, !LyricsEnglish.shared.byWords(song).isEmpty { redo = true }
+            if langSig(song) != plannedSig { redo = true }
         }
         if redo { plan(pos: pos, cues: cues, texts: texts, song: song) }
         tidy(pos)
@@ -127,7 +134,9 @@ final class LyricsNotify {
             shownIds = []
         }
         waiting = []
-        if bodiesFor != song.id { bodies = [:]; bodiesFor = song.id }
+        let sig = langSig(song)
+        if bodiesFor != song.id || sig != plannedSig { bodies = [:]; bodiesFor = song.id }
+        plannedSig = sig
         // (the switches as 設定 shows them: on at first for the reading, until changed)
         let reading = UserDefaults.standard.object(forKey: Self.readingKey) as? Bool ?? true
         let wantTrans = UserDefaults.standard.object(forKey: Self.transKey) as? Bool ?? false
@@ -153,16 +162,33 @@ final class LyricsNotify {
             if list.count >= 60 { more = true; break }
             list.append((c.t, text))
         }
-        for (i, l) in list.enumerated() {
+        // (a line sung soon after the one before: iOS doesn't show a notification that comes while the one before is
+        // still sliding in, so the two come as one, at the first's time; at most three together)
+        var groups: [(t: Double, last: Double, texts: [String])] = []
+        for l in list {
+            if var g = groups.last, l.t - g.last < Self.minGap, g.texts.count < 3 {
+                g.texts.append(l.text); g.last = l.t
+                groups[groups.count - 1] = g
+            } else {
+                groups.append((l.t, l.t, [l.text]))
+            }
+        }
+        for (i, gr) in groups.enumerated() {
+            let l = (t: gr.t, text: gr.texts.joined(separator: "　"))
             let c = UNMutableNotificationContent()
             c.title = l.text
             var lines: [String] = []
             if reading {
-                if bodies[l.text] == nil { bodies[l.text] = LyricsIsland.readingText(l.text, song: song) }
-                if let r = bodies[l.text], !r.isEmpty { lines.append(r) }
+                var rs: [String] = []
+                for t in gr.texts {
+                    if bodies[t] == nil { bodies[t] = LyricsIsland.readingText(t, song: song) }
+                    if let r = bodies[t], !r.isEmpty { rs.append(r) }
+                }
+                if !rs.isEmpty { lines.append(rs.joined(separator: "　")) }
             }
             // (the translation knows a line by its words without the spaces around them)
-            if let t = trans[l.text.trimmingCharacters(in: .whitespaces)], !t.isEmpty { lines.append(t) }
+            let ts = gr.texts.compactMap { trans[$0.trimmingCharacters(in: .whitespaces)] }.filter { !$0.isEmpty }
+            if !ts.isEmpty { lines.append(ts.joined(separator: " / ")) }
             c.body = lines.joined(separator: "\n")
             c.sound = nil
             c.threadIdentifier = "lyrics-\(song.id)"
@@ -195,6 +221,9 @@ final class LyricsNotify {
             shownIds = Array(shownIds.suffix(1))
         }
     }
+
+    /// (closer than this to the one before: the two lines in one notification)
+    static let minGap = 1.2
 
     private static func time(_ id: String) -> Double? {
         let p = id.split(separator: "-")
