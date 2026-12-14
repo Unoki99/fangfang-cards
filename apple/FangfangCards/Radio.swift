@@ -1358,22 +1358,30 @@ final class RadioClip {
 /// the 電台鬧鐘's notification: tapped (or arriving while the app is open) → the station plays
 final class RadioAlarmDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = RadioAlarmDelegate()
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        // (歌詞通知's 停止 button: no more for this song)
-        if response.notification.request.identifier.hasPrefix("lyrics-") {
-            let song = response.notification.request.content.userInfo["song"] as? Int
-            if response.actionIdentifier == LyricsNotify.stopAction { await MainActor.run { LyricsNotify.shared.stopForSong(song) } }
-            return
+    // (with the completion handlers, not the async forms: iOS waits for the handler and expects it on the main thread;
+    // the async forms ran it on another thread, and tapping a notification closed the app)
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let id = response.notification.request.identifier
+        let info = response.notification.request.content.userInfo
+        let action = response.actionIdentifier
+        DispatchQueue.main.async {
+            if id.hasPrefix("lyrics-") {
+                // (歌詞通知's 這首歌不要再通知: no more for this song; tapped: the app just opens)
+                if action == LyricsNotify.stopAction { LyricsNotify.shared.stopForSong(info["song"] as? Int) }
+            } else if id == "radioAlarm" {
+                RadioPlayer.shared.alarmTapped(info["station"] as? String)
+            }
+            completionHandler()
         }
-        guard response.notification.request.identifier == "radioAlarm" else { return }
-        let id = response.notification.request.content.userInfo["station"] as? String
-        await MainActor.run { RadioPlayer.shared.alarmTapped(id) }
     }
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         // (the app is open: the radio is already starting, no banner needed)
         // (歌詞通知: the lyrics are on the screen already)
         let id = notification.request.identifier
-        return id == "radioAlarm" || id.hasPrefix("lyrics-") ? [] : [.banner, .sound]
+        let opts: UNNotificationPresentationOptions = id == "radioAlarm" || id.hasPrefix("lyrics-") ? [] : [.banner, .sound]
+        DispatchQueue.main.async { completionHandler(opts) }
     }
 }
 
