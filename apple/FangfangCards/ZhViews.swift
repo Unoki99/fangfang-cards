@@ -429,7 +429,39 @@ struct ZhEntryBody: View {
         return out
     }
 
+    /// 卷軸: the entry written as a scroll, or across as before (設定 kept)
+    @AppStorage(ScrollEntry.acrossKey) private var across = false
+
     var body: some View {
+        // (瑞典語 and 英語 are written across)
+        if AppTheme.current == .scroll && !across && !dict.isSv {
+            ScrollEntryView(m: scrollModel)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if AppTheme.current == .scroll && !dict.isSv {
+                    Button { across = false } label: { Label(tr("直寫"), systemImage: "text.justify").ffFont(.caption, .semibold) }
+                        .buttonStyle(.fangPlain).foregroundStyle(T.muted)
+                }
+                classicBody
+            }
+        }
+    }
+
+    private var scrollModel: ScrollEntryModel {
+        let syl = entry.syl(store.zhPlace)
+        var m = ScrollEntryModel(head: dict.hanText(entry.h, syl, base: T.glyph), reading: dict.reading(syl, store.zhRom))
+        m.audio = entry.audio ?? "tts:" + entry.h
+        m.tags = entry.pos
+        m.senses = entry.senses.map { s in
+            ScrollEntryModel.Sense(n: s.n, text: s.text, ex: s.ex.map { e in
+                ScrollEntryModel.Ex(text: e.h, trans: e.src.isEmpty ? nil : e.src)
+            })
+        }
+        m.english = (entry.en ?? "").split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(8).map { $0 }
+        return m
+    }
+
+    @ViewBuilder private var classicBody: some View {
         let syl = dict.isSv ? dict.svSyl(entry) : entry.syl(store.zhPlace)
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {

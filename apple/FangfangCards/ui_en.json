@@ -2340,5 +2340,9 @@
  "比歌詞早 {0} 秒": "{0} s before the lyrics",
  "用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。為了跟著歌，App 在背景放一個沒有聲音的音檔保持醒著：跳到別的地方、暫停、換歌都會重新排（暫停一分半之後就不再保持醒著）。按住一個通知可以選「這首歌不要再通知」。通知只能是一般的文字，沒有聲調顏色。翻譯如果還沒做，會自動用 AI 翻成在歌詞「譯」那裡選的語言。": "While a song with timed lyrics plays in Apple Music, each line comes as a silent notification when it's sung. They're handed to iOS ahead of time, so they keep coming while the app sleeps. To follow the song, the app plays a silent sound in the background to stay awake: a jump, a pause or another song and they're planned again (after a minute and a half paused it stops staying awake). Press and hold a notification for 'No more for this song'. Notifications are plain text, without tone colours. A translation not made yet is made by the AI, into the language chosen at 譯 in the lyrics.",
  "卷軸": "Scroll",
- "卷軸的顏色": "Scroll colours"
+ "卷軸的顏色": "Scroll colours",
+ "橫寫": "Across",
+ "直寫": "Downwards",
+ "往左滑繼續讀": "Slide left to read on",
+ "資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）；英文解釋：維基詞典（CC BY-SA 4.0）": "Sources: Ministry of Education Dictionary of Frequently-Used Taiwan Taigi (CC BY-ND 3.0 TW); English: Wiktionary (CC BY-SA 4.0)"
 }

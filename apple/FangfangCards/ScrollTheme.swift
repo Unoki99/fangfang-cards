@@ -57,22 +57,25 @@ struct ScrollBackground: View {
 /// column of vertical writing. `maxLength`: no longer than that (cut with …)
 struct Sideways: Layout {
     var maxLength: CGFloat? = nil
+    /// as long as the height there is (a long text wraps into more columns, the first on the right)
+    var fill = false
+    private func length(_ p: ProposedViewSize) -> CGFloat? { maxLength ?? (fill ? p.height : nil) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let s = subviews.first else { return .zero }
-        let sz = s.sizeThatFits(ProposedViewSize(width: maxLength, height: nil))
+        let sz = s.sizeThatFits(ProposedViewSize(width: length(proposal), height: nil))
         return CGSize(width: sz.height, height: sz.width)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let s = subviews.first else { return }
-        let sz = s.sizeThatFits(ProposedViewSize(width: maxLength, height: nil))
+        let sz = s.sizeThatFits(ProposedViewSize(width: length(ProposedViewSize(width: proposal.width, height: proposal.height ?? bounds.height)), height: nil))
         s.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(sz))
     }
 }
 
 extension View {
     /// on its side, for vertical writing (see Sideways)
-    func sideways(max: CGFloat? = nil) -> some View {
-        Sideways(maxLength: max) { self.rotationEffect(.degrees(90)) }
+    func sideways(max: CGFloat? = nil, fill: Bool = false) -> some View {
+        Sideways(maxLength: max, fill: fill) { self.rotationEffect(.degrees(90)) }
     }
 }
 
@@ -409,5 +412,242 @@ struct ScrollColumn: View {
         var t = shownDef(card.k, 0, d.t)
         if let r = t.range(of: "[。；;]", options: .regularExpression) { t = String(t[..<r.lowerBound]) }
         return t.trimmingCharacters(in: .whitespaces)
+    }
+}
+
+// MARK: - dictionary entries, written as a scroll
+
+/// what a dictionary entry shows on the scroll (made by DictEntryBody for 台語, ZhEntryBody for the 漢字 languages)
+struct ScrollEntryModel {
+    struct Ex { var text: String; var reading: AttributedString? = nil; var trans: String? = nil; var audio: String? = nil }
+    struct Sense { var n: Int; var pos: String = ""; var text: String; var ex: [Ex] = [] }
+    var head: AttributedString
+    /// how it's read (one syllable a character where they match), and a second reading (方音) if there is one
+    var reading: AttributedString
+    var reading2: AttributedString? = nil
+    var audio: String? = nil
+    var tags: [String] = []
+    var senses: [Sense] = []
+    var english: [String] = []
+    var source: String = ""
+}
+
+/// 設定: dictionary entries in 卷軸 written across as before (false: as a scroll)
+enum ScrollEntry {
+    static let acrossKey = "scrollEntryAcross"
+}
+
+/// an entry on a scroll: the word at the right in big characters with its reading beside them, then its kinds, then
+/// each meaning (its number, the meaning written downwards, its example sentences with their readings and 華語), then
+/// the English; the columns go on to the left as far as they need (slide to read on)
+struct ScrollEntryView: View {
+    let m: ScrollEntryModel
+    var onSave: AnyView? = nil
+    @AppStorage(ScrollEntry.acrossKey) private var across = false
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack {
+                Button { across = true } label: {
+                    Label(tr("橫寫"), systemImage: "text.alignleft").ffFont(.caption, .semibold)
+                }
+                .buttonStyle(.fangPlain).foregroundStyle(T.muted)
+                Spacer()
+                Text(tr("往左滑繼續讀")).ffFont(.caption2).foregroundStyle(T.muted)
+            }
+            // (laid out from the left end, last first; it starts at the right end, with the word)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 18) {
+                    if !m.source.isEmpty {
+                        Text(m.source).ffFont(.caption2).foregroundStyle(T.muted).sideways(fill: true)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    if !m.english.isEmpty { englishColumn }
+                    ForEach(Array(m.senses.enumerated().reversed()), id: \.offset) { _, s in senseColumns(s) }
+                    if !m.tags.isEmpty { tagColumn }
+                    headColumn
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
+            .defaultScrollAnchor(.trailing)
+            .containerRelativeFrame(.vertical) { h, _ in max(360, h * 0.86) }
+        }
+    }
+
+    /// the word: big characters, a syllable beside each, 方音 beside that
+    private var headColumn: some View {
+        let cs = VText.chars(m.head)
+        let syl = VText.syllables(m.reading)
+        let syl2 = m.reading2.map { VText.syllables($0) } ?? []
+        let size: CGFloat = cs.count <= 2 ? 64 : cs.count <= 4 ? 52 : 40
+        return VStack(spacing: 14) {
+            if syl.count == cs.count {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(cs.enumerated()), id: \.offset) { i, c in
+                        HStack(alignment: .center, spacing: 4) {
+                            Text(c).scaledFont(size, weight: .medium).fixedSize()
+                            piece(syl[i], 17).foregroundStyle(T.readingInk)
+                            if syl2.count == cs.count { piece(syl2[i], 15).foregroundStyle(T.purpleInk).hongimLine() }
+                        }
+                    }
+                }
+                .foregroundStyle(T.glyph).toneGlow()
+            } else {
+                HStack(alignment: .top, spacing: 6) {
+                    VerticalText(text: m.head, size: size, weight: .medium, spacing: 4).foregroundStyle(T.glyph)
+                    piece(m.reading, 17).foregroundStyle(T.readingInk)
+                    if let r2 = m.reading2 { piece(r2, 15).foregroundStyle(T.purpleInk).hongimLine() }
+                }
+                .toneGlow()
+            }
+            if let a = m.audio { PlayButton(path: a, size: 34) }
+            if let s = onSave { s }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.trailing, 4)
+        .overlay(alignment: .leading) { Rectangle().fill(T.fnEdge.opacity(0.5)).frame(width: 1).offset(x: -9) }
+    }
+
+    @ViewBuilder private func piece(_ a: AttributedString, _ size: CGFloat) -> some View {
+        if VText.upright(String(a.characters)) { VerticalText(text: a, size: size * 0.9) }
+        else { Text(a).latFont(size).fixedSize().sideways() }
+    }
+
+    private var tagColumn: some View {
+        VStack(spacing: 8) {
+            ForEach(m.tags, id: \.self) { t in
+                VerticalText(text: AttributedString(t), size: 13)
+                    .padding(.vertical, 6).padding(.horizontal, 3)
+                    .foregroundStyle(T.oliveInk)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(T.oliveEdge, lineWidth: 1))
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// a meaning: its number (in a seal), the meaning, its sentences (each with how it's read and its 華語)
+    @ViewBuilder private func senseColumns(_ s: ScrollEntryModel.Sense) -> some View {
+        // (right to left: the meaning, then each sentence with its reading and its 華語 to its left)
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(Array(s.ex.enumerated().reversed()), id: \.offset) { _, e in
+                HStack(alignment: .top, spacing: 4) {
+                    if let t = e.trans, !t.isEmpty {
+                        VerticalFlow(spacing: 0, reserve: 0) { flowPieces(t, size: 13, ink: T.muted) }
+                    }
+                    if let r = e.reading, !r.characters.isEmpty {
+                        Text(r).latFont(13).foregroundStyle(T.readingInk).toneGlow().sideways(fill: true)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    VStack(spacing: 6) {
+                        if let a = e.audio { PlayButton(path: a, size: 26) }
+                        VerticalFlow(spacing: 1, reserve: e.audio == nil ? 0 : 34) { flowPieces(e.text, size: 17, ink: T.linkInk) }
+                    }
+                }
+            }
+            VStack(spacing: 6) {
+                Text(Self.number(s.n)).ffFont(.subheadline, .bold)
+                    .foregroundStyle(T.unknownInk)
+                    .frame(width: 26, height: 26)
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(T.unknownEdge, lineWidth: 1.2))
+                if !s.pos.isEmpty {
+                    VerticalText(text: AttributedString(s.pos), size: 12).foregroundStyle(T.muted)
+                }
+                VerticalFlow(spacing: 1, reserve: 40 + (s.pos.isEmpty ? 0 : CGFloat(s.pos.count) * 16)) { flowPieces(s.text, size: 19, ink: T.glyph) }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.trailing, 6)
+        .overlay(alignment: .leading) { Rectangle().fill(T.fnEdge.opacity(0.3)).frame(width: 0.8).offset(x: -9) }
+    }
+
+    private var englishColumn: some View {
+        VStack(spacing: 6) {
+            Text(tr("英")).ffFont(.caption, .bold).foregroundStyle(T.muted)
+            Text(m.english.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n"))
+                .ffFont(.subheadline).foregroundStyle(T.glyph)
+                .sideways(fill: true)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// a text cut for writing downwards: each 漢字 (punctuation in its upright form) on its own, Latin words on their side
+    @ViewBuilder private func flowPieces(_ text: String, size: CGFloat, ink: Color) -> some View {
+        ForEach(Array(Self.tokens(text).enumerated()), id: \.offset) { _, t in
+            if t.upright {
+                Text(t.s).scaledFont(size).foregroundStyle(ink).fixedSize()
+            } else {
+                Text(t.s).latFont(size * 0.8).foregroundStyle(ink).fixedSize().sideways(max: nil)
+            }
+        }
+    }
+
+    static func tokens(_ text: String) -> [(s: String, upright: Bool)] {
+        var out: [(s: String, upright: Bool)] = []
+        var latin = ""
+        func flush() { if !latin.trimmingCharacters(in: .whitespaces).isEmpty { out.append((latin.trimmingCharacters(in: .whitespaces), false)) }; latin = "" }
+        for ch in text {
+            if ch == "\n" { flush(); continue }
+            let s = String(ch)
+            if VText.upright(s) || vertical[s] != nil || ch.unicodeScalars.first.map({ $0.value >= 0x3000 && $0.value < 0x3040 || $0.value >= 0xFF00 && $0.value < 0xFFF0 }) == true {
+                flush()
+                out.append((vertical[s] ?? s, true))
+            } else {
+                latin.append(ch)
+            }
+        }
+        flush()
+        return out
+    }
+    /// punctuation in its form for vertical writing
+    static let vertical: [String: String] = [
+        "，": "︐", "。": "︒", "、": "︑", "：": "︓", "；": "︔", "！": "︕", "？": "︖",
+        "「": "﹁", "」": "﹂", "『": "﹃", "』": "﹄", "（": "︵", "）": "︶", "《": "︽", "》": "︾",
+        "〈": "︿", "〉": "﹀", "—": "︱", "…": "︙", "【": "︻", "】": "︼", "～": "≀",
+    ]
+    static func number(_ n: Int) -> String {
+        let d = ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
+        if n < 10 { return d[n] }
+        if n < 20 { return "十" + (n % 10 == 0 ? "" : d[n % 10]) }
+        return d[n / 10] + "十" + (n % 10 == 0 ? "" : d[n % 10])
+    }
+}
+
+/// pieces written downwards, a new column to the left when the height runs out
+struct VerticalFlow: Layout {
+    var spacing: CGFloat = 1
+    /// room kept for what's above it in its column (a number, a button)
+    var reserve: CGFloat = 0
+    var columnGap: CGFloat = 6
+    private func columns(_ subviews: Subviews, height: CGFloat) -> [[(Int, CGSize)]] {
+        var cols: [[(Int, CGSize)]] = [[]]
+        var y: CGFloat = 0
+        for (i, s) in subviews.enumerated() {
+            let sz = s.sizeThatFits(.unspecified)
+            if y > 0 && y + sz.height > height { cols.append([]); y = 0 }
+            cols[cols.count - 1].append((i, sz))
+            y += sz.height + spacing
+        }
+        return cols
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let h = max(80, (proposal.height ?? 400) - reserve)
+        let cols = columns(subviews, height: h)
+        let w = cols.map { $0.map(\.1.width).max() ?? 0 }.reduce(0, +) + columnGap * CGFloat(max(0, cols.count - 1))
+        let used = cols.map { c in c.map(\.1.height).reduce(0, +) + spacing * CGFloat(max(0, c.count - 1)) }.max() ?? 0
+        return CGSize(width: w, height: min(h, used))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cols = columns(subviews, height: max(80, (proposal.height ?? bounds.height) - reserve))
+        var x = bounds.maxX
+        for c in cols {
+            let cw = c.map(\.1.width).max() ?? 0
+            var y = bounds.minY
+            for (i, sz) in c {
+                subviews[i].place(at: CGPoint(x: x - cw / 2, y: y), anchor: .top, proposal: ProposedViewSize(sz))
+                y += sz.height + spacing
+            }
+            x -= cw + columnGap
+        }
     }
 }

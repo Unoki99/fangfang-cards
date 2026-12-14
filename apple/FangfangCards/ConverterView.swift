@@ -1205,7 +1205,44 @@ struct DictEntryBody: View {
     private var han: String { Dict.hanOf(key) }
     @State private var tapped: DictKey?
 
+    /// 卷軸: the entry written as a scroll, or across as before (設定 kept)
+    @AppStorage(ScrollEntry.acrossKey) private var across = false
+
     var body: some View {
+        if AppTheme.current == .scroll && !across {
+            ScrollEntryView(m: scrollModel, onSave: AnyView(VStack(spacing: 8) { saveButton; star }))
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if AppTheme.current == .scroll {
+                    Button { across = false } label: { Label(tr("直寫"), systemImage: "text.justify") .ffFont(.caption, .semibold) }
+                        .buttonStyle(.fangPlain).foregroundStyle(T.muted)
+                }
+                classicBody
+            }
+        }
+    }
+
+    /// what the scroll shows: the word, its readings, its kinds, its meanings with their sentences, the English
+    private var scrollModel: ScrollEntryModel {
+        var m = ScrollEntryModel(head: dict.hanText(key, place, base: dict.isUser(key) ? T.ownInk : T.glyph),
+                                 reading: dict.wordText(key, rom, place))
+        if rom != 3 { m.reading2 = dict.wordText(key, 3, place) }
+        m.audio = dict.raw.au[key].map { Audio.wordPath($0) }
+        m.tags = wordClasses
+        m.senses = dict.senses(key).map { s in
+            ScrollEntryModel.Sense(n: s.n, pos: "", text: s.text, ex: s.ex.map { e in
+                ScrollEntryModel.Ex(text: e[0],
+                                    reading: e.count > 1 ? dict.sentenceText(e[1], rom, place: place, han: e[0], zh: e.count > 2 ? e[2] : nil) : nil,
+                                    trans: e.count > 2 ? e[2] : nil,
+                                    audio: e.count > 3 && !e[3].isEmpty ? Audio.examplePath(e[3]) : nil)
+            })
+        }
+        m.english = TwEnglish.meanings(key)
+        m.source = trs("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）；英文解釋：維基詞典（CC BY-SA 4.0）")
+        return m
+    }
+
+    @ViewBuilder private var classicBody: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
             let oth = dict.others(key, place)
