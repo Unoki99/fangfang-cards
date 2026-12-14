@@ -746,7 +746,7 @@ struct SongPlayerBar: View {
             .sheet(isPresented: $searching) {
                 NavigationStack { SongSearchView() }
                     .environmentObject(Store.shared)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(AppTheme.scheme)
                     .tint(AppTint.accent)
             }
         }

@@ -212,7 +212,7 @@ struct KnownView: View {
             }
         }
         .padding()
-        .frame(maxWidth: 560)
+        .frame(maxWidth: AppTheme.current == .scroll ? .infinity : 560)
         .frame(maxWidth: .infinity)
     }
 

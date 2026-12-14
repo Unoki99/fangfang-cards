@@ -234,14 +234,14 @@ struct MusicView: View {
         .sheet(isPresented: $importing) {
             NavigationStack { PlaylistImportView() }
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         #endif
         .sheet(isPresented: $searching) {
             NavigationStack { SongSearchView() }
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
     }

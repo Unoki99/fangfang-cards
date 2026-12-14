@@ -196,6 +196,7 @@ private struct LookSettings: View {
     @AppStorage(HoverGlow.key) private var hoverGlow = false
     @AppStorage(CustomColors.key) private var customColors = ""
     @AppStorage(DictFont.key) private var dictFont = 0
+    @AppStorage(AppTheme.scrollModeKey) private var scrollMode = 0
     @State private var fontReady = true
 
     var body: some View {
@@ -223,6 +224,21 @@ private struct LookSettings: View {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.name).tag($0.rawValue) }
                 }
                 .pickerStyle(.menu)
+                .onChange(of: theme) { _, t in
+                    // (卷軸 the first time: its writing in 文楷, if the font hasn't been chosen; 字體 above changes it)
+                    if t == AppTheme.scroll.rawValue, dictFont == 0, !UserDefaults.standard.bool(forKey: "scrollFontSet") {
+                        UserDefaults.standard.set(true, forKey: "scrollFontSet")
+                        dictFont = 2
+                    }
+                }
+                // 卷軸: 亮 (paper) or 暗 (ink stone)
+                if theme == AppTheme.scroll.rawValue {
+                    Picker(tr("卷軸的顏色"), selection: $scrollMode) {
+                        Text(tr("亮")).tag(0)
+                        Text(tr("暗")).tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                }
                 Toggle(tr("主題動畫"), isOn: $themeMotion)
                 Toggle(tr("省電動畫"), isOn: $motionSaver).disabled(!themeMotion)
                 // (with a trackpad or mouse: what can be pressed swells a little and lights up under the pointer)

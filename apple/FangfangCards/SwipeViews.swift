@@ -297,11 +297,13 @@ struct SwipeButtons: View {
     var onLeft: () -> Void
     var onRight: () -> Void
     var onUndo: (() -> Void)? = nil
+    /// 卷軸: the arrows of moving a word up (認識) or down (不熟)
+    var scroll = false
 
     var body: some View {
         HStack(spacing: 22) {
             // (← → on a keyboard: ArrowKeys on the deck, which comes before iPadOS's own use of the arrows)
-            round("xmark", leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
+            round(scroll ? "arrow.down" : "xmark", leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
             if let onUndo {
                 Button(action: onUndo) {
                     Image(systemName: "arrow.uturn.backward")
@@ -314,7 +316,7 @@ struct SwipeButtons: View {
                 .keyboardShortcut("z", modifiers: .command)
                 .accessibilityLabel(tr("復原"))
             }
-            round("checkmark", rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
+            round(scroll ? "arrow.up" : "checkmark", rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
         }
         // one piece of Liquid Glass across the three
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -348,7 +350,8 @@ struct NewDeckView: View {
     /// a phone on its side: the ✕ ↺ ✓ buttons shown (they're put away to start with)
     @AppStorage("sidewaysButtons") private var sideButtons = false
     /// room for the characters' cards on both sides of the big card: an iPad, or a phone on its side
-    private var wideSides: Bool { size.width >= 1150 || (size.width > size.height && size.width >= 560) }
+    /// (卷軸: none; the scroll is wide itself)
+    private var wideSides: Bool { AppTheme.current != .scroll && (size.width >= 1150 || (size.width > size.height && size.width >= 560)) }
     private var sideWidth: CGFloat { size.width >= 1150 ? 290 : max(150, (size.width - 80) * 0.27) }
     /// a phone on its side: smaller side cards
     private var smallSides: Bool { size.height < 520 }
@@ -391,8 +394,9 @@ struct NewDeckView: View {
                         store.mark(card, known: right)
                     }, undo: {
                         store.undo()
-                    }, buttons: !sideways || sideButtons)
-                    .frame(maxWidth: 560)
+                    }, buttons: !sideways || sideButtons,
+                    remark: { card, known in store.mark(card, known: known) })
+                    .frame(maxWidth: AppTheme.current == .scroll ? .infinity : 560)
                     .environment(\.compactCard, sideways)
                     // (the big card goes over the side cards when it's swiped)
                     .zIndex(1)
@@ -418,7 +422,7 @@ struct NewDeckView: View {
             }
         }
         .padding()
-        .frame(maxWidth: wideSides ? 1260 : 560)
+        .frame(maxWidth: AppTheme.current == .scroll ? .infinity : (wideSides ? 1260 : 560))
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .fullScreenCover(item: $writing) { WordWriteSheet(card: $0).environmentObject(store) }
@@ -498,21 +502,33 @@ struct DeckArea: View {
     var undo: (() -> Void)? = nil
     /// the ✕ ↺ ✓ buttons (not on a phone on its side: there's no room)
     var buttons = true
+    /// 卷軸: a word marked before changed with a tap (nil: it can only be looked at)
+    var remark: ((Card, Bool) -> Void)? = nil
     @EnvironmentObject var store: Store
 
     @State private var fling: SwipeStack.Fling?
+    /// (復原 pressed: 卷軸 takes its last marked word back)
+    @State private var undoTick = 0
     /// (⇧ on a keyboard: the top card's 詳細, ⇧ again closes it)
     @State private var detail: Card?
 
     var body: some View {
         VStack(spacing: 18) {
-            SwipeStack(cards: cards, onSwipe: onSwipe, fling: fling).frame(maxHeight: 680).frame(maxHeight: .infinity)
+            if AppTheme.current == .scroll {
+                // 卷軸: the words as a scroll's columns, marked by moving them up (認識) or down (不熟)
+                ScrollDeck(cards: cards, onSwipe: onSwipe, fling: fling, remark: remark, undoTick: undoTick,
+                           upLabel: rightLabel, downLabel: leftLabel)
+                    .frame(maxHeight: 720).frame(maxHeight: .infinity)
+            } else {
+                SwipeStack(cards: cards, onSwipe: onSwipe, fling: fling).frame(maxHeight: 680).frame(maxHeight: .infinity)
+            }
             if !cards.isEmpty && buttons {
                 // the buttons swipe the card too (so it falls apart the same way)
                 SwipeButtons(leftLabel: leftLabel, rightLabel: rightLabel, canUndo: store.canUndo,
                              onLeft: { fling = .init(right: false) },
                              onRight: { fling = .init(right: true) },
-                             onUndo: undo)
+                             onUndo: undo.map { u in { u(); undoTick += 1 } },
+                             scroll: AppTheme.current == .scroll)
             }
         }
         // ← and → on a keyboard (iPad, Mac): the card swiped left / right, like the buttons; ⇧ the top card's 詳細
@@ -524,7 +540,7 @@ struct DeckArea: View {
                           if detail != nil { detail = nil }
                           else if !ArrowKeys.closeSheet() { detail = cards.first }
                       },
-                      onBack: store.canUndo ? undo : nil)
+                      onBack: store.canUndo ? undo.map { u in { u(); undoTick += 1 } } : nil)
                 .frame(width: 0, height: 0)
         }
         .sheet(item: $detail) { c in CardSheet(card: c).environmentObject(store) }

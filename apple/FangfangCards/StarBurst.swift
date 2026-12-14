@@ -27,6 +27,7 @@ final class StarField: ObservableObject {
         case .winter: return [.snowflake, .snowflake, .star]
         case .sakura: return [.petal, .petal, .star]
         case .momiji: return [.maple, .maple, .leaf, .star]
+        case .scroll: return [.leaf, .star]
         }
     }
     @Published var stars: [Star] = []

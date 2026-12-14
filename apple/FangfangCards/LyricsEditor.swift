@@ -1227,7 +1227,7 @@ struct LyricsEditButton: View {
             .fullScreenCover(isPresented: $open) {
                 LyricsEditor(song: s)
                     .environmentObject(Store.shared)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(AppTheme.scheme)
                     .tint(AppTint.accent)
             }
         }

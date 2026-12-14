@@ -153,7 +153,7 @@ struct ButtonColorsPage: View {
             NavigationStack { pickSheet(f) }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
         }
         .onDisappear { if commit != nil { save(now: true) } }
     }

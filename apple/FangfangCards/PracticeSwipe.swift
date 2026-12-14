@@ -34,7 +34,7 @@ struct PracticeSwipeView: View {
                             .ffFont(.footnote).foregroundStyle(T.muted)
                         DeckArea(cards: Array(queue.prefix(4)), leftLabel: trs("不會"), rightLabel: trs("會"),
                                  onSwipe: { c, r in swiped(c, r) })
-                            .frame(maxWidth: 560)
+                            .frame(maxWidth: AppTheme.current == .scroll ? .infinity : 560)
                     }
                     .padding()
                     .frame(maxWidth: .infinity)

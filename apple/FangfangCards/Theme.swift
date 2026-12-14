@@ -12,8 +12,14 @@ extension Color {
 /// 主題 (設定 → 顯示 → 主題): 方方之夜 is the original look; 女巫小屋 a candle-lit witch's cottage; 星空 deep space;
 /// 苔蘚小窩 goblincore (moss, mushrooms, pebbles and little treasures); 雪夜 a snowy winter night. The tone colours stay the same in all of them.
 enum AppTheme: String, CaseIterable {
-    case night, witch, space, goblin, winter, sakura, momiji
+    case night, witch, space, goblin, winter, sakura, momiji, scroll
     static let key = "appTheme"
+    /// 卷軸's 亮 (paper) or 暗 (ink stone): 0 亮, 1 暗
+    static let scrollModeKey = "scrollMode"
+    /// 卷軸 in its bright form: light paper, dark ink (everything else in the app is dark)
+    nonisolated(unsafe) static var paper = false
+    /// the light or dark look iOS's own parts (menus, switches, sheets) take
+    static var scheme: ColorScheme { paper ? .light : .dark }
     /// read once per change (set from the app's root view), not on every colour lookup
     nonisolated(unsafe) static var current: AppTheme = AppTheme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .night
     var name: String {
@@ -25,17 +31,21 @@ enum AppTheme: String, CaseIterable {
         case .winter: return trs("雪夜")
         case .sakura: return trs("夜櫻")
         case .momiji: return trs("紅葉狩")
+        case .scroll: return trs("卷軸")
         }
     }
     /// letters and numbers in the theme's own style
     var fontDesign: Font.Design {
         switch self {
-        case .witch: return .serif
+        case .witch, .scroll: return .serif
         case .goblin: return .rounded
         default: return .default
         }
     }
-    static func sync(_ raw: String) { current = AppTheme(rawValue: raw) ?? .night }
+    static func sync(_ raw: String) {
+        current = AppTheme(rawValue: raw) ?? .night
+        paper = current == .scroll && UserDefaults.standard.integer(forKey: scrollModeKey) == 0
+    }
 }
 
 /// one theme's colours
@@ -81,8 +91,13 @@ private enum P {
     static let sakura = Palette(bg: 0x1d1418, key: 0x4c3440, keyEdge: 0x8e5d73, fn: 0x2a1c22, fnEdge: 0x5b3a49, glyph: 0xfdeff4, muted: 0xc7a9b6, blue: 0x353a5e, blueEdge: 0x5a66a8, blueInk: 0xd2d6ff, green: 0x37473a, greenEdge: 0x6a8a62, greenInk: 0xd6ecd0, purpleInk: 0xeacdf5, olive: 0x584a33, oliveEdge: 0xa88a52, oliveInk: 0xf6e3b5, rust: 0x5e3240, rustEdge: 0xb85878, rustInk: 0xffc8d8, pink: 0x6a3550, guessInk: 0xff7a6e, swapInk: 0xff9fd2, pinkEdge: 0xe07aa6, pinkInk: 0xffd3e6, ownInk: 0xd6b0ff, own: 0x4a3358, ownEdge: 0x8b5fb0)
     /// 紅葉狩: an autumn evening, maple red and gold
     static let momiji = Palette(bg: 0x1c130f, key: 0x4c2f22, keyEdge: 0x9a4f2c, fn: 0x2a1b14, fnEdge: 0x5e3524, glyph: 0xf9ece2, muted: 0xc6a898, blue: 0x2f3550, blueEdge: 0x56619a, blueInk: 0xd4d8ff, green: 0x3d4529, greenEdge: 0x7f8a3a, greenInk: 0xe4ecc0, purpleInk: 0xe9cfe6, olive: 0x5e4520, oliveEdge: 0xc9922e, oliveInk: 0xfde3a6, rust: 0x632a1c, rustEdge: 0xd2552b, rustInk: 0xffc6a8, pink: 0x5c2e34, guessInk: 0xff7a6e, swapInk: 0xff9fd2, pinkEdge: 0xb5545f, pinkInk: 0xf9cdd2, ownInk: 0xd0b0ef, own: 0x45304f, ownEdge: 0x86579f)
+    /// 卷軸, 亮: rice paper, pine-soot ink, a vermilion seal for 不熟, indigo for 認識
+    static let scrollPaper = Palette(bg: 0xf3eadb, key: 0xe7dbc2, keyEdge: 0xb59e78, fn: 0xece2cd, fnEdge: 0xc8b38f, glyph: 0x2a211a, muted: 0x7b6a55, blue: 0xdde3f0, blueEdge: 0x4a5e9c, blueInk: 0x26387a, green: 0xdfe8d4, greenEdge: 0x5b7d3c, greenInk: 0x2f5222, purpleInk: 0x6a3d8a, olive: 0xefe3c2, oliveEdge: 0x9e7c2a, oliveInk: 0x684f12, rust: 0xf3dbd0, rustEdge: 0xb23a22, rustInk: 0xa02c16, pink: 0xf3dce4, guessInk: 0xc0392b, swapInk: 0xab2f72, pinkEdge: 0xb0507a, pinkInk: 0x86284f, ownInk: 0x6a3fa0, own: 0xe9def2, ownEdge: 0x7c55b0)
+    /// 卷軸, 暗: an ink stone, the writing in pale paper colour
+    static let scrollInk = Palette(bg: 0x14110d, key: 0x3a3127, keyEdge: 0x6f5c43, fn: 0x211c16, fnEdge: 0x4a3e30, glyph: 0xeee4cf, muted: 0xa7997f, blue: 0x283049, blueEdge: 0x5468a8, blueInk: 0xc8d2ff, green: 0x2f3b27, greenEdge: 0x667f3d, greenInk: 0xdbe9c3, purpleInk: 0xe2cdee, olive: 0x4a3c22, oliveEdge: 0xa9893c, oliveInk: 0xf3dfab, rust: 0x4e261b, rustEdge: 0xc4513a, rustInk: 0xffbca5, pink: 0x4d2c3a, guessInk: 0xff7a6e, swapInk: 0xff9fd2, pinkEdge: 0x9e4f6e, pinkInk: 0xf7cee0, ownInk: 0xcfa8ff, own: 0x43304f, ownEdge: 0x7e52a0)
     static var now: Palette {
         switch AppTheme.current {
+        case .scroll: return AppTheme.paper ? scrollPaper : scrollInk
         case .night: return night
         case .witch: return witch
         case .space: return space
@@ -130,25 +145,25 @@ enum T {
     static var btnEdge: Color { en ? enEdge : sv ? svEdge : ja ? jaEdge : (hak ? hakEdge : (yue ? yueEdge : (zh ? zhEdge : twEdge))) }
     static var btnInk: Color { en ? enInk : sv ? svInk : ja ? jaInk : (hak ? hakInk : (yue ? yueInk : (zh ? zhInk : twInk))) }
     /// 英語's orange (the same in every theme)
-    static var enFill: Color { CustomColors.c("en.f", 0x5a3214) }
-    static var enEdge: Color { CustomColors.c("en.e", 0xf08a3c) }
-    static var enInk: Color { CustomColors.c("en.i", 0xffd2a8) }
+    static var enFill: Color { CustomColors.c("en.f", AppTheme.paper ? 0xf6e2cf : 0x5a3214) }
+    static var enEdge: Color { CustomColors.c("en.e", AppTheme.paper ? 0xc0661f : 0xf08a3c) }
+    static var enInk: Color { CustomColors.c("en.i", AppTheme.paper ? 0x7a3c0c : 0xffd2a8) }
     /// 瑞典語's teal (the same in every theme)
-    static var svFill: Color { CustomColors.c("sv.f", 0x0f4a4a) }
-    static var svEdge: Color { CustomColors.c("sv.e", 0x3fc9bd) }
-    static var svInk: Color { CustomColors.c("sv.i", 0x9cf0e6) }
+    static var svFill: Color { CustomColors.c("sv.f", AppTheme.paper ? 0xd5ecea : 0x0f4a4a) }
+    static var svEdge: Color { CustomColors.c("sv.e", AppTheme.paper ? 0x2a9a90 : 0x3fc9bd) }
+    static var svInk: Color { CustomColors.c("sv.i", AppTheme.paper ? 0x135a54 : 0x9cf0e6) }
     /// 日語's pink (the same in every theme)
-    static var jaFill: Color { CustomColors.c("ja.f", 0x5a2346) }
-    static var jaEdge: Color { CustomColors.c("ja.e", 0xff8cc6) }
-    static var jaInk: Color { CustomColors.c("ja.i", 0xffc9e4) }
+    static var jaFill: Color { CustomColors.c("ja.f", AppTheme.paper ? 0xf6dbe9 : 0x5a2346) }
+    static var jaEdge: Color { CustomColors.c("ja.e", AppTheme.paper ? 0xc9568f : 0xff8cc6) }
+    static var jaInk: Color { CustomColors.c("ja.i", AppTheme.paper ? 0x7d2453 : 0xffc9e4) }
     /// 台語's green (the same in every theme)
-    static var twFill: Color { CustomColors.c("tw.f", 0x1d4630) }
-    static var twEdge: Color { CustomColors.c("tw.e", 0x3fae66) }
-    static var twInk: Color { CustomColors.c("tw.i", 0xb6f0c8) }
+    static var twFill: Color { CustomColors.c("tw.f", AppTheme.paper ? 0xd9eadc : 0x1d4630) }
+    static var twEdge: Color { CustomColors.c("tw.e", AppTheme.paper ? 0x3a8f57 : 0x3fae66) }
+    static var twInk: Color { CustomColors.c("tw.i", AppTheme.paper ? 0x1f5c34 : 0xb6f0c8) }
     /// 客語's red (the same in every theme)
-    static var hakFill: Color { CustomColors.c("hak.f", 0x5a1e2a) }
-    static var hakEdge: Color { CustomColors.c("hak.e", 0xd8434f) }
-    static var hakInk: Color { CustomColors.c("hak.i", 0xffb3b8) }
+    static var hakFill: Color { CustomColors.c("hak.f", AppTheme.paper ? 0xf5d9db : 0x5a1e2a) }
+    static var hakEdge: Color { CustomColors.c("hak.e", AppTheme.paper ? 0xc0343f : 0xd8434f) }
+    static var hakInk: Color { CustomColors.c("hak.i", AppTheme.paper ? 0x7d1c25 : 0xffb3b8) }
     /// 華語's buttons: the theme's blue, unless chosen (設定 → 顏色與外觀 → 按鈕與標示的顏色)
     static var zhFill: Color { CustomColors.c("zh.f", P.now.blue) }
     static var zhEdge: Color { CustomColors.c("zh.e", P.now.blueEdge) }
@@ -164,8 +179,12 @@ enum T {
         case 5: return (svFill, svEdge, svInk)
         case 4: return (jaFill, jaEdge, jaInk)
         case 3: return (hakFill, hakEdge, hakInk)
-        case 2: return (CustomColors.c("yue.f", 0x5a4a14), CustomColors.c("yue.e", 0xc9a227), CustomColors.c("yue.i", 0xffe58a))
-        case 1: return (CustomColors.c("zh.f", 0x1f3d6b), CustomColors.c("zh.e", 0x4f7dff), CustomColors.c("zh.i", 0x9ad0ff))
+        case 2: return AppTheme.paper
+            ? (CustomColors.c("yue.f", 0xf3e9c4), CustomColors.c("yue.e", 0xa8841b), CustomColors.c("yue.i", 0x6b5208))
+            : (CustomColors.c("yue.f", 0x5a4a14), CustomColors.c("yue.e", 0xc9a227), CustomColors.c("yue.i", 0xffe58a))
+        case 1: return AppTheme.paper
+            ? (CustomColors.c("zh.f", 0xdbe5f5), CustomColors.c("zh.e", 0x3c66c9), CustomColors.c("zh.i", 0x1f3f84))
+            : (CustomColors.c("zh.f", 0x1f3d6b), CustomColors.c("zh.e", 0x4f7dff), CustomColors.c("zh.i", 0x9ad0ff))
         default: return (twFill, twEdge, twInk)
         }
     }

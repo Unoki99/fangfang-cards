@@ -552,6 +552,8 @@ enum YtOverlay {
 struct YtHost: View {
     @ObservedObject private var yt = YtPlayer.shared
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    /// (卷軸 亮 or 暗: everything drawn again when it changes)
+    @AppStorage(AppTheme.scrollModeKey) private var scrollMode = 0
     @AppStorage(CustomColors.key) private var customColors = ""
     @AppStorage(YtPlayer.siteKey) private var site = 0
     @Environment(\.horizontalSizeClass) private var hSize
@@ -566,7 +568,7 @@ struct YtHost: View {
     private let ctlH = 44.0
 
     var body: some View {
-        let _ = AppTheme.sync(theme)
+        let _ = (scrollMode, AppTheme.sync(theme))
         let _ = CustomColors.sync(customColors)
         let _ = yt.redraw
         GeometryReader { geo in
@@ -615,12 +617,12 @@ struct YtHost: View {
         .sheet(isPresented: $picking) {
             NavigationStack { LyricsPage(inSheet: true) }
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         .id(theme + customColors)
         .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppTheme.scheme)
         .tint(AppTint.accent)
     }
 
@@ -722,7 +724,7 @@ struct YtMusicSection: View {
         .sheet(isPresented: $picking) {
             NavigationStack { LyricsPage(inSheet: true) }
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
     }

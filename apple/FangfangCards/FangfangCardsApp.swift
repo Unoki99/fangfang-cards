@@ -9,6 +9,8 @@ struct FangfangCardsApp: App {
     @StateObject private var store = Store.shared
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    /// (卷軸 亮 or 暗: everything drawn again when it changes)
+    @AppStorage(AppTheme.scrollModeKey) private var scrollMode = 0
     /// 按鈕與標示的顏色 (drawn again when they change)
     @AppStorage(CustomColors.key) private var customColors = ""
 
@@ -32,10 +34,10 @@ struct FangfangCardsApp: App {
     var body: some Scene {
         WindowGroup {
             // the theme's colours are read while drawing: set it first, then draw everything again
-            let _ = AppTheme.sync(theme)
+            let _ = (scrollMode, AppTheme.sync(theme))
             let _ = CustomColors.sync(customColors)
             RootView()
-                .id(theme + customColors)
+                .id(theme + customColors + "\(scrollMode)")
                 // (above the .id: 設定 stays open when the theme, the language or 介面語言 changes)
                 .modifier(SettingsSheet())
                 .modifier(RadioSheetModifier())
@@ -48,7 +50,7 @@ struct FangfangCardsApp: App {
                     DictInstaller.shared.updateOutdated()
                 }
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
                 .macTextSize()
                 // Safari 查詞's 傳到 App: the words chosen there
@@ -216,13 +218,15 @@ struct SettingsSheet: ViewModifier {
     @ObservedObject private var router = Router.shared
     @AppStorage(UILang.key) private var uiLang = 0
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    /// (卷軸 亮 or 暗: everything drawn again when it changes)
+    @AppStorage(AppTheme.scrollModeKey) private var scrollMode = 0
     /// 按鈕與標示的顏色 (drawn again when they change)
     @AppStorage(CustomColors.key) private var customColors = ""
     func body(content: Content) -> some View {
         let _ = CustomColors.sync(customColors)
         return content
         .sheet(isPresented: $router.profileOpen) {
-            ProfileView().environmentObject(Store.shared).preferredColorScheme(.dark).tint(AppTint.accent)
+            ProfileView().environmentObject(Store.shared).preferredColorScheme(AppTheme.scheme).tint(AppTint.accent)
         }
         .sheet(isPresented: $router.settingsOpen) {
             NavigationStack {
@@ -232,7 +236,7 @@ struct SettingsSheet: ViewModifier {
             .environmentObject(Store.shared)
             .macTextSize()
             .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(AppTheme.scheme)
             .tint(AppTint.accent)
         }
     }

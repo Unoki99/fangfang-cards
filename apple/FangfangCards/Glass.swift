@@ -184,6 +184,7 @@ struct AppBackground: View {
         case .sakura: FallingThingsBackground(sakura: true)
         case .momiji: FallingThingsBackground(sakura: false)
         case .night: nightBody
+        case .scroll: ScrollBackground()
         }
     }
 

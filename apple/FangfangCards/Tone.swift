@@ -128,10 +128,10 @@ enum ToneColors {
     /// blue, 5 (入聲, where it's kept) like 2
     static func scColor(_ t: Int) -> Color? {
         switch t {
-        case 1: return red
-        case 2, 5: return teal
-        case 3: return purple
-        case 4: return blue
+        case 1: return onPaper(red)
+        case 2, 5: return onPaper(teal)
+        case 3: return onPaper(purple)
+        case 4: return onPaper(blue)
         default: return nil
         }
     }
@@ -169,17 +169,58 @@ enum ToneColors {
 
     private static func table(_ set: Int) -> [Int: Color] {
         lock.lock(); defer { lock.unlock() }
-        if let c = caches[set] { return c }
+        // (卷軸's paper: the same colours deeper, kept apart)
+        let k = set + (AppTheme.paper ? 100 : 0)
+        if let c = caches[k] { return c }
         var t: [Int: Color] = [:]
-        for tone in tones(set: set) { t[tone] = Color(hex: hex(set: set, tone)) }
-        caches[set] = t
+        for tone in tones(set: set) { t[tone] = Color(hex: AppTheme.paper ? onPaper(hex(set: set, tone)) : hex(set: set, tone)) }
+        caches[k] = t
         return t
+    }
+
+    /// a tone's colour for light paper (卷軸, 亮): the colours are made to glow on a dark ground; on paper the same hue,
+    /// darker and a little stronger, like coloured ink
+    static func onPaper(_ hex: UInt32) -> UInt32 {
+        let r = Double((hex >> 16) & 0xff) / 255, g = Double((hex >> 8) & 0xff) / 255, b = Double(hex & 0xff) / 255
+        let mx = max(r, g, b), mn = min(r, g, b), d = mx - mn
+        var h = 0.0
+        if d > 0 {
+            if mx == r { h = ((g - b) / d).truncatingRemainder(dividingBy: 6) }
+            else if mx == g { h = (b - r) / d + 2 }
+            else { h = (r - g) / d + 4 }
+            h /= 6; if h < 0 { h += 1 }
+        }
+        let sat = mx == 0 ? 0 : d / mx
+        // (yellow and green read lightest: taken down further)
+        let deg = h * 360
+        let v = mx * (deg > 40 && deg < 170 ? 0.5 : 0.62)
+        let s2 = sat < 0.15 ? sat : min(1, sat * 1.25 + 0.1)
+        let c = v * s2, x = c * (1 - abs((h * 6).truncatingRemainder(dividingBy: 2) - 1)), m = v - c
+        let (r1, g1, b1): (Double, Double, Double)
+        switch Int(h * 6) % 6 {
+        case 0: (r1, g1, b1) = (c, x, 0)
+        case 1: (r1, g1, b1) = (x, c, 0)
+        case 2: (r1, g1, b1) = (0, c, x)
+        case 3: (r1, g1, b1) = (0, x, c)
+        case 4: (r1, g1, b1) = (x, 0, c)
+        default: (r1, g1, b1) = (c, 0, x)
+        }
+        let to = { (u: Double) in UInt32(max(0, min(255, (u + m) * 255))) }
+        return to(r1) << 16 | to(g1) << 8 | to(b1)
+    }
+    /// the same for one of the fixed colours (客語's by pitch, 四川話's)
+    static func onPaper(_ c: Color?) -> Color? {
+        guard let c, AppTheme.paper else { return c }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let hex = UInt32(r * 255) << 16 | UInt32(g * 255) << 8 | UInt32(b * 255)
+        return Color(hex: onPaper(hex))
     }
 
     static func twColor(_ t: Int) -> Color? { table(0)[t] }
     static func zhColor(_ t: Int) -> Color? { table(1)[t] }
     static func yueColor(_ t: Int) -> Color? { table(2)[t] }
-    static func hakColor(_ t: Int) -> Color? { hakAccentColor(Lang.hakAccent, t, seven: system != 5) }
+    static func hakColor(_ t: Int) -> Color? { onPaper(hakAccentColor(Lang.hakAccent, t, seven: system != 5)) }
 
     /// 客語: each accent's tones by how they sound (調值, 教育部《臺灣客語辭典》's 聲調符號表): accent → category → pitch
     static let hakPitch: [[Int: String]] = [
@@ -693,7 +734,8 @@ struct ToneGlow: ViewModifier {
     @AppStorage(ToneColors.glowKey) private var glow = ToneColors.glowStandard
     @Environment(\.noToneGlow) private var off
     @ViewBuilder func body(content: Content) -> some View {
-        if system != 0 && glow && !off {
+        // (no glow on 卷軸's paper: ink doesn't glow)
+        if system != 0 && glow && !off && !AppTheme.paper {
             #if targetEnvironment(macCatalyst)
             // Mac: no blur (the Mac works every blur out again whenever anything on the page moves). A soft
             // halo instead: faint copies of the letters, a little to each side, in a ring of 8 and a wider

@@ -1124,7 +1124,7 @@ struct ZhConvertPane: View {
                     // (the 歌詞 page: a word you don't know yet underlined; 不熟 in yellow)
                     if lyrics, let k = x.key, let st = store.cardStatus(k), st != 1 {
                         let line: Text.LineStyle = st == 2 ? Text.LineStyle(pattern: .solid, color: T.oliveInk)
-                            : Text.LineStyle(pattern: .dot, color: Color.white.opacity(0.5))
+                            : Text.LineStyle(pattern: .dot, color: (AppTheme.paper ? T.muted : Color.white.opacity(0.5)))
                         a.underlineStyle = line
                     }
                     return (a, x.key != nil, x.newLine, 0)

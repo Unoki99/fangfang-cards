@@ -222,7 +222,7 @@ struct KaraokeView: View {
             KaraokeSettingsView()
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         .onAppear {

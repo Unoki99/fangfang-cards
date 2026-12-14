@@ -593,25 +593,25 @@ struct LyricsWindow: View {
             NavigationStack { LyricsLineList() }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         .fullScreenCover(isPresented: $karaokeOpen) {
             KaraokeView()
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         .fullScreenCover(item: $editorSong) { song in
             LyricsEditor(song: song)
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         .sheet(isPresented: $picking) {
             NavigationStack { LyricsPage(inSheet: true) }
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
     }
@@ -886,7 +886,7 @@ struct LyricsPage: View {
         .sheet(isPresented: $songSearch) {
             NavigationStack { SongSearchView() }
                 .environmentObject(Store.shared)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
         .sheet(isPresented: $ownPick) {
@@ -899,7 +899,7 @@ struct LyricsPage: View {
                 }
             }
             .environmentObject(Store.shared)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(AppTheme.scheme)
             .tint(AppTint.accent)
         }
         .toolbar {
@@ -1474,6 +1474,8 @@ enum LyricsOverlay {
 struct LyricsFloatHost: View {
     @EnvironmentObject var store: Store
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    /// (卷軸 亮 or 暗: everything drawn again when it changes)
+    @AppStorage(AppTheme.scrollModeKey) private var scrollMode = 0
     @AppStorage(CustomColors.key) private var customColors = ""
     @Environment(\.horizontalSizeClass) private var hSize
     /// how far it's been moved from its place at the bottom
@@ -1483,7 +1485,7 @@ struct LyricsFloatHost: View {
     @State private var size: CGSize = .zero
 
     var body: some View {
-        let _ = AppTheme.sync(theme)
+        let _ = (scrollMode, AppTheme.sync(theme))
         let _ = CustomColors.sync(customColors)
         GeometryReader { geo in
             let bottom = hSize == .compact ? 58.0 : 16.0
@@ -1507,7 +1509,7 @@ struct LyricsFloatHost: View {
         }
         .id(theme + customColors)
         .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(AppTheme.scheme)
         .tint(AppTint.accent)
         .macTextSize()
     }

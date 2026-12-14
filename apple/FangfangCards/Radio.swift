@@ -922,7 +922,7 @@ struct RadioSheetModifier: ViewModifier {
             .environmentObject(Store.shared)
             .macTextSize()
             .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(AppTheme.scheme)
             .tint(AppTint.accent)
         }
     }
@@ -985,8 +985,8 @@ struct RadioView: View {
         .appBackground()
         .navigationTitle(tr("電台"))
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $finding) { NavigationStack { RadioSearchView() }.preferredColorScheme(.dark).tint(AppTint.accent) }
-        .sheet(isPresented: $adding) { NavigationStack { RadioAddView() }.preferredColorScheme(.dark).tint(AppTint.accent) }
+        .sheet(isPresented: $finding) { NavigationStack { RadioSearchView() }.preferredColorScheme(AppTheme.scheme).tint(AppTint.accent) }
+        .sheet(isPresented: $adding) { NavigationStack { RadioAddView() }.preferredColorScheme(AppTheme.scheme).tint(AppTint.accent) }
     }
 
     @ViewBuilder private var nowSection: some View {
