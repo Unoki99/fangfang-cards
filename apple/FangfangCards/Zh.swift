@@ -575,12 +575,24 @@ struct ZhEntry {
     var row: Int32 = -1
     var nSenses = 0
     var seeOnly = false
+    /// (read from the quick copy: its meanings stay in the file, read when they're needed; where they are in it)
+    var lazySrc: ZhLazySenses? = nil
+    var lazyOff: Int32 = -1
     /// the meanings (with their sentences)
-    var senses: [ZhSense] { if let sql, row >= 0 { return sql.senses(row) }; return sensesMem }
+    var senses: [ZhSense] {
+        if let lazySrc, lazyOff >= 0 { return lazySrc.senses(Int(lazyOff)) }
+        if let sql, row >= 0 { return sql.senses(row) }
+        return sensesMem
+    }
+    /// the meanings' texts only (searching the meanings: their sentences not read)
+    var senseTexts: [String] {
+        if let lazySrc, lazyOff >= 0 { return lazySrc.texts(Int(lazyOff)) }
+        return senses.map(\.text)
+    }
     /// how many meanings, without reading them
-    var senseCount: Int { sql != nil && row >= 0 ? nSenses : sensesMem.count }
+    var senseCount: Int { (lazySrc != nil && lazyOff >= 0) || (sql != nil && row >= 0) ? nSenses : sensesMem.count }
     /// every meaning only says 參見 (see another word), without reading them
-    var onlySee: Bool { sql != nil && row >= 0 ? seeOnly : sensesMem.allSatisfy { $0.text.hasPrefix("參見") } }
+    var onlySee: Bool { (lazySrc != nil && lazyOff >= 0) || (sql != nil && row >= 0) ? seeOnly : sensesMem.allSatisfy { $0.text.hasPrefix("參見") } }
     /// the English meanings, one each (CC-CEDICT separates them with ;)
     var enList: [String] {
         (en ?? "").components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -996,8 +1008,8 @@ final class ZhDict: @unchecked Sendable {
         if obj["lang"] as? String == "hak" {
             let seps = CharacterSet(charactersIn: "、。；，;,：:（）()「」『』 　\n？！?!")
             for (i, e) in out.enumerated() {
-                for s in e.senses where !s.text.hasPrefix("參見") {
-                    for piece in s.text.components(separatedBy: seps) where !piece.isEmpty && piece.count <= 6 && piece != e.h {
+                for t in e.senseTexts where !t.hasPrefix("參見") {
+                    for piece in t.components(separatedBy: seps) where !piece.isEmpty && piece.count <= 6 && piece != e.h {
                         if byM[piece]?.last != i { byM[piece, default: []].append(i) }
                     }
                 }
@@ -1476,7 +1488,7 @@ final class ZhDict: @unchecked Sendable {
         var i = entries.count - 1
         while i >= 0, entries[i].own {
             let e = entries[i]
-            if e.h.lowercased().contains(low) || (e.alt?.contains(q) ?? false) || e.senses.contains(where: { $0.text.lowercased().contains(low) })
+            if e.h.lowercased().contains(low) || (e.alt?.contains(q) ?? false) || e.senseTexts.contains(where: { $0.lowercased().contains(low) })
                 || e.jp.contains(where: { $0.contains(q) }) || (e.en?.lowercased().contains(low) ?? false) { out.append(i) }
             i -= 1
         }
@@ -1614,12 +1626,12 @@ final class ZhDict: @unchecked Sendable {
                 }
                 if f.defs.count < 80 {
                     for i in entries.indices where entries[i].sql == nil && !seen.contains(i) && !f.defs.contains(i) {
-                        if entries[i].senses.contains(where: { $0.text.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
+                        if entries[i].senseTexts.contains(where: { $0.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
                     }
                 }
             } else {
                 for (i, e) in entries.enumerated() where !seen.contains(i) {
-                    if e.senses.contains(where: { $0.text.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
+                    if e.senseTexts.contains(where: { $0.contains(q) }) { f.defs.append(i); if f.defs.count >= 80 { break } }
                 }
             }
             return f
@@ -2076,6 +2088,12 @@ struct BinIn {
         return UInt32(littleEndian: v)
     }
     mutating func int() throws -> Int { Int(Int32(bitPattern: try u32())) }
+    /// a text passed over without reading it
+    mutating func skipStr() throws {
+        let n = Int(try u32())
+        guard n >= 0, o + n <= p.count else { throw CocoaError(.fileReadCorruptFile) }
+        o += n
+    }
     mutating func count() throws -> Int {
         let n = Int(try u32())
         guard n <= p.count else { throw CocoaError(.fileReadCorruptFile) }
@@ -2109,7 +2127,8 @@ struct BinIn {
 }
 
 extension ZhDict {
-    private static let quickVersion: UInt32 = 2
+    /// 3: the meanings in a part of their own, read when they're needed; the words in pieces, read side by side
+    private static let quickVersion: UInt32 = 3
     private static let quickMagic: UInt32 = 0x3146_4646      // "FFF1"
 
     private static func quickURL(_ src: URL, _ accent: Int) -> URL {
@@ -2171,31 +2190,46 @@ extension ZhDict {
         return made
     }
 
+    /// how many words in a piece of the quick copy (the pieces are read side by side, one per core)
+    private static let quickChunk = 2048
+
     private static func writeQuickFile(_ q: URL, stamp: String, head: Data, entries: [ZhEntry]) {
+        // the words (without their meanings), and the meanings apart, each word saying where its own are
+        var e = BinOut(), b = BinOut()
+        var chunkOffs: [UInt32] = []
+        for (i, x) in entries.enumerated() {
+            if i % quickChunk == 0 { chunkOffs.append(UInt32(e.d.count)) }
+            e.str(x.k); e.str(x.h); e.strs(x.tw); e.optStrs(x.lu); e.int(x.spec); e.optStr(x.alt)
+            let ss = x.senses
+            e.u32(UInt32(ss.count))
+            e.u32(ss.allSatisfy { $0.text.hasPrefix("參見") } ? 1 : 0)
+            e.u32(UInt32(b.d.count))
+            b.u32(UInt32(ss.count))
+            for s in ss {
+                b.str(s.text)
+                b.u32(UInt32(s.ex.count))
+                for z in s.ex { b.str(z.h); b.str(z.src); b.str(z.code) }
+            }
+            e.optStr(x.en); e.int(x.hsk); e.int(x.tocfl); e.int(x.extra ? 1 : (x.moe ? 2 : 0))
+            e.strs(x.pos); e.strs(x.syn); e.strs(x.ant); e.strs(x.eq); e.optStr(x.audio)
+            if let acc = x.acc {
+                e.u32(UInt32(acc.count))
+                for a in acc { e.optStrs(a) }
+            } else { e.u32(0xFFFF_FFFF) }
+            let others = x.otherWords.sorted { $0.key < $1.key }
+            e.u32(UInt32(others.count))
+            for (k, v) in others { e.int(k); e.str(v) }
+            e.strs(x.jp)
+        }
         var w = BinOut()
         w.u32(quickMagic)
         w.str(stamp)
         w.u32(UInt32(head.count)); w.d.append(head)
         w.u32(UInt32(entries.count))
-        for e in entries {
-            w.str(e.k); w.str(e.h); w.strs(e.tw); w.optStrs(e.lu); w.int(e.spec); w.optStr(e.alt)
-            w.u32(UInt32(e.senses.count))
-            for s in e.senses {
-                w.str(s.text)
-                w.u32(UInt32(s.ex.count))
-                for x in s.ex { w.str(x.h); w.str(x.src); w.str(x.code) }
-            }
-            w.optStr(e.en); w.int(e.hsk); w.int(e.tocfl); w.int(e.extra ? 1 : (e.moe ? 2 : 0))
-            w.strs(e.pos); w.strs(e.syn); w.strs(e.ant); w.strs(e.eq); w.optStr(e.audio)
-            if let acc = e.acc {
-                w.u32(UInt32(acc.count))
-                for a in acc { w.optStrs(a) }
-            } else { w.u32(0xFFFF_FFFF) }
-            let others = e.otherWords.sorted { $0.key < $1.key }
-            w.u32(UInt32(others.count))
-            for (k, v) in others { w.int(k); w.str(v) }
-            w.strs(e.jp)
-        }
+        w.u32(UInt32(chunkOffs.count))
+        for o in chunkOffs { w.u32(o) }
+        w.u32(UInt32(e.d.count)); w.d.append(e.d)
+        w.u32(UInt32(b.d.count)); w.d.append(b.d)
         let tmp = q.appendingPathExtension("tmp")
         do {
             try w.d.write(to: tmp, options: .atomic)
@@ -2204,8 +2238,11 @@ extension ZhDict {
         } catch { try? FileManager.default.removeItem(at: tmp) }
     }
 
+    /// the quick copy read: its head, then its words, a piece per core side by side; their meanings are left in the
+    /// file (mapped, not read), each word knowing where its own are
     private static func readQuickFile(_ q: URL, stamp: String, accent: Int) throws -> (obj: [String: Any], entries: [ZhEntry]) {
-        let data = try Data(contentsOf: q, options: .mappedIfSafe)
+        let data = try Data(contentsOf: q, options: .alwaysMapped)
+        let source = ZhLazySenses(data)
         return try data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) throws -> (obj: [String: Any], entries: [ZhEntry]) in
             var r = BinIn(raw)
             guard try r.u32() == quickMagic, try r.str() == stamp else { throw CocoaError(.fileReadCorruptFile) }
@@ -2214,39 +2251,107 @@ extension ZhDict {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let n = try r.count()
+            let nc = try r.count()
+            var offs0: [Int] = []
+            for _ in 0..<nc { offs0.append(Int(try r.u32())) }
+            let offs = offs0
+            let eLen = try r.count()
+            let eStart = r.o
+            guard eStart + eLen + 4 <= raw.count else { throw CocoaError(.fileReadCorruptFile) }
+            let bStart = eStart + eLen + 4
+            final class Parts: @unchecked Sendable {
+                var parts: [[ZhEntry]]
+                var failed = false
+                let lock = NSLock()
+                init(_ n: Int) { parts = Array(repeating: [], count: n) }
+            }
+            let box = Parts(nc)
+            let chunk = quickChunk
+            DispatchQueue.concurrentPerform(iterations: nc) { ci in
+                var r = BinIn(raw)
+                r.o = eStart + offs[ci]
+                let count = min(chunk, n - ci * chunk)
+                var local: [ZhEntry] = []
+                local.reserveCapacity(max(0, count))
+                do {
+                    for _ in 0..<max(0, count) {
+                        let k = try r.str(), h = try r.str(), tw = try r.strs(), lu = try r.optStrs(), spec = try r.int(), alt = try r.optStr()
+                        let ns = try r.count(), see = try r.u32() == 1, sOff = try r.count()
+                        let en = try r.optStr(), hsk = try r.int(), tocfl = try r.int(), src = try r.int()
+                        let pos = try r.strs(), syn = try r.strs(), ant = try r.strs(), eq = try r.strs(), audio = try r.optStr()
+                        var acc: [[String]?]? = nil
+                        let na = try r.u32()
+                        if na != 0xFFFF_FFFF {
+                            var a: [[String]?] = []
+                            for _ in 0..<Int(na) { a.append(try r.optStrs()) }
+                            acc = a
+                        }
+                        var others: [Int: String] = [:]
+                        for _ in 0..<(try r.count()) { let a = try r.int(); others[a] = try r.str() }
+                        let jp = try r.strs()
+                        var x = ZhEntry(k: k, h: h, tw: tw, lu: lu, spec: spec, alt: alt, sensesMem: [], en: en,
+                                        hsk: hsk, tocfl: tocfl, extra: src == 1, pos: pos, syn: syn, ant: ant,
+                                        eq: eq, audio: audio, acc: acc, otherWords: others, jp: jp).fromMoe(src == 2)
+                        x.lazySrc = source
+                        x.lazyOff = Int32(bStart + sOff)
+                        x.nSenses = ns
+                        x.seeOnly = see
+                        local.append(x)
+                    }
+                } catch {
+                    box.lock.lock(); box.failed = true; box.lock.unlock()
+                }
+                box.lock.lock(); box.parts[ci] = local; box.lock.unlock()
+            }
+            guard !box.failed else { throw CocoaError(.fileReadCorruptFile) }
             var out: [ZhEntry] = []
             out.reserveCapacity(n)
-            for _ in 0..<n {
-                let k = try r.str(), h = try r.str(), tw = try r.strs(), lu = try r.optStrs(), spec = try r.int(), alt = try r.optStr()
-                let ns = try r.count()
-                var senses: [ZhSense] = []
-                senses.reserveCapacity(ns)
-                for i in 0..<ns {
-                    let text = try r.str()
-                    let nx = try r.count()
-                    var ex: [ZhEx] = []
-                    for _ in 0..<nx { ex.append(ZhEx(h: try r.str(), src: try r.str(), code: try r.str())) }
-                    senses.append(ZhSense(n: i + 1, text: text, ex: ex))
-                }
-                let en = try r.optStr(), hsk = try r.int(), tocfl = try r.int(), src = try r.int()
-                let extra = src == 1
-                let pos = try r.strs(), syn = try r.strs(), ant = try r.strs(), eq = try r.strs(), audio = try r.optStr()
-                var acc: [[String]?]? = nil
-                let na = try r.u32()
-                if na != 0xFFFF_FFFF {
-                    var a: [[String]?] = []
-                    for _ in 0..<Int(na) { a.append(try r.optStrs()) }
-                    acc = a
-                }
-                var others: [Int: String] = [:]
-                for _ in 0..<(try r.count()) { let a = try r.int(); others[a] = try r.str() }
-                let jp = try r.strs()
-                out.append(ZhEntry(k: k, h: h, tw: tw, lu: lu, spec: spec, alt: alt, sensesMem: senses, en: en,
-                                   hsk: hsk, tocfl: tocfl, extra: extra, pos: pos, syn: syn, ant: ant,
-                                   eq: eq, audio: audio, acc: acc, otherWords: others, jp: jp).fromMoe(src == 2))
-            }
+            for p in box.parts { out.append(contentsOf: p) }
+            guard out.count == n else { throw CocoaError(.fileReadCorruptFile) }
             return (obj, out)
         }
+    }
+}
+
+/// a dictionary's meanings, left in its quick copy (mapped into memory, not read): a word's read when it's needed
+final class ZhLazySenses: @unchecked Sendable {
+    private let data: Data
+    init(_ data: Data) { self.data = data }
+
+    func senses(_ off: Int) -> [ZhSense] {
+        (try? data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) throws -> [ZhSense] in
+            var r = BinIn(raw)
+            r.o = off
+            let ns = try r.count()
+            var out: [ZhSense] = []
+            out.reserveCapacity(ns)
+            for i in 0..<ns {
+                let text = try r.str()
+                let nx = try r.count()
+                var ex: [ZhEx] = []
+                ex.reserveCapacity(nx)
+                for _ in 0..<nx { ex.append(ZhEx(h: try r.str(), src: try r.str(), code: try r.str())) }
+                out.append(ZhSense(n: i + 1, text: text, ex: ex))
+            }
+            return out
+        }) ?? []
+    }
+
+    /// the meanings' texts only, their sentences passed over
+    func texts(_ off: Int) -> [String] {
+        (try? data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) throws -> [String] in
+            var r = BinIn(raw)
+            r.o = off
+            let ns = try r.count()
+            var out: [String] = []
+            out.reserveCapacity(ns)
+            for _ in 0..<ns {
+                out.append(try r.str())
+                let nx = try r.count()
+                for _ in 0..<(nx * 3) { try r.skipStr() }
+            }
+            return out
+        }) ?? []
     }
 }
 

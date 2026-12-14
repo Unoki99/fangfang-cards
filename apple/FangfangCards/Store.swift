@@ -139,15 +139,29 @@ final class Store: ObservableObject {
         loaded = true
         // (the language used last is the one the app opens in, right away: its dictionary is read meanwhile and the
         // app can be used already; no 台語 first and a switch after)
-        if Lang.isZh { startIn(Lang.current) }
-        // both dictionaries are read when the app starts (in the background), so neither has to be waited for later
-        loadDict()
-        // (台語: the 華語 dictionary when it's installed, for its 近義詞 in the 台語 search; else the one used last)
-        if !Lang.isZh { if DataFiles.has("zh") { preloadMandarin() } else { preloadZh() } }
+        // (the dictionary of the language used comes first, alone: read side by side, the two dictionaries took
+        // the phone's cores and memory from each other, and the one wanted was ready later; the other one after it)
+        let zhFirst = Lang.isZh
+        if zhFirst { startIn(Lang.current) } else { loadDict() }
         migrateSenses()
         restoreBackupState()
         // (off the main thread: the app opens without waiting for iCloud's files)
         syncSoon()
+        Task {
+            // (the first one read, or given up on after 30 seconds)
+            let t0 = Date()
+            while Date().timeIntervalSince(t0) < 30 {
+                if zhFirst ? (zh != nil || zhError != nil) : (dict != nil || dictError != nil) { break }
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
+            if zhFirst {
+                // both dictionaries are read when the app starts (in the background), so neither has to be waited for later
+                loadDict()
+            } else {
+                // (台語: the 華語 dictionary when it's installed, for its 近義詞 in the 台語 search; else the one used last)
+                if DataFiles.has("zh") { preloadMandarin() } else { preloadZh() }
+            }
+        }
     }
 
     /// saves a moment later, off the main thread, so swiping never waits for the disk

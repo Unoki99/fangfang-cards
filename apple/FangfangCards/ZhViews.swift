@@ -19,6 +19,8 @@ struct ZhClassRef: Hashable { var cls: String? = nil }
 /// shows its content once the 華語 dictionary is loaded
 struct ZhGate<Content: View>: View {
     @EnvironmentObject var store: Store
+    /// 查詞: while waiting, the search box already (LookupWaiting)
+    var lookup = false
     @ViewBuilder let content: (ZhDict) -> Content
     var body: some View {
         Group {
@@ -37,6 +39,8 @@ struct ZhGate<Content: View>: View {
                     .navigationDestination(for: ZhClassRef.self) { r in
                         if let c = r.cls { ZhWordClassPage(dict: d, cls: c) } else { ZhWordClassListPage(dict: d) }
                     }
+            } else if lookup {
+                LookupWaiting(name: trs(Lang.names[max(Lang.current, 1)]))
             } else {
                 VStack(spacing: 12) {
                     ProgressView()

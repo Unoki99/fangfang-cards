@@ -64,9 +64,42 @@ struct WordEntrySheet: View {
     }
 }
 
+/// 查詞 while its dictionary is still being read: the search box already there (what's typed is searched the moment
+/// the dictionary is ready), with a line saying it's coming, instead of a page that only waits
+struct LookupWaiting: View {
+    let name: String
+    @AppStorage("lookupQuery") private var query = ""
+    @FocusState private var focused: Bool
+    var body: some View {
+        List {
+            Section {
+                TextField(tr("查詞"), text: $query)
+                    .scaledFont(18)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .focused($focused)
+                    .clearButton($query)
+            }
+            .listRowBackground(T.fn.opacity(0.7))
+            Section {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(query.isEmpty ? tr("\(name)詞典載入中，可以先打要查的詞。") : tr("\(name)詞典一載入好就查「\(query)」。"))
+                        .ffFont(.footnote).foregroundStyle(T.muted)
+                }
+            }
+            .listRowBackground(Color.clear)
+        }
+        .scrollContentBackground(.hidden)
+    }
+}
+
 /// shows its content once the dictionary is loaded
 struct DictGate<Content: View>: View {
     @EnvironmentObject var store: Store
+    /// 查詞: while waiting, the search box already (LookupWaiting)
+    var lookup = false
     @ViewBuilder let content: (Dict) -> Content
     var body: some View {
         Group {
@@ -74,6 +107,8 @@ struct DictGate<Content: View>: View {
                 content(d).dictDestinations(d)
             } else if let e = store.dictError {
                 Text(e).foregroundStyle(T.muted).padding()
+            } else if lookup {
+                LookupWaiting(name: trs("台語"))
             } else {
                 VStack(spacing: 12) {
                     ProgressView()
@@ -131,9 +166,9 @@ struct DictionaryView: View {
     @EnvironmentObject var store: Store
     var body: some View {
         if store.isZh {
-            ZhGate { z in ZhDictTabs(dict: z) }
+            ZhGate(lookup: true) { z in ZhDictTabs(dict: z) }
         } else {
-            DictGate { d in DictTabs(dict: d) }
+            DictGate(lookup: true) { d in DictTabs(dict: d) }
         }
     }
 }

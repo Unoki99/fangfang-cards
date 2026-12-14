@@ -334,6 +334,8 @@ struct TwMap<V: TwValue & Decodable>: Codable, Sequence {
     let mem: [String: V]?
     private let sql: TwSQL?
     private let name: String
+    /// (in memory: from 台語's quick copy, TwQuick.swift)
+    init(memOnly mem: [String: V]) { self.mem = mem; sql = nil; name = "" }
 
     init(from decoder: Decoder) throws {
         if let s = decoder.userInfo[.twSQL] as? TwSQL {
@@ -364,6 +366,7 @@ struct TwMap<V: TwValue & Decodable>: Codable, Sequence {
 struct TwTexts: Codable, Sequence {
     let mem: [String]?
     private let sql: TwSQL?
+    init(memOnly mem: [String]) { self.mem = mem; sql = nil }
 
     init(from decoder: Decoder) throws {
         if let s = decoder.userInfo[.twSQL] as? TwSQL { sql = s; mem = nil }
@@ -526,9 +529,20 @@ extension Dict {
             DictOpenInfo.record("dictMaps", secs: Date().timeIntervalSince(t1), sql: false)
             return d
         }
+        // (its quick copy, when there is one made from this dict.json: read side by side, no JSON)
+        if let raw = TwQuick.read(url) {
+            DictOpenInfo.record("dictRead", secs: Date().timeIntervalSince(t0), sql: false)
+            let t1 = Date()
+            let d = Dict(raw)
+            DictOpenInfo.record("dictMaps", secs: Date().timeIntervalSince(t1), sql: false)
+            return d
+        }
+        CrashLog.shared.note("詞典：沒有快速的副本，讀整個 dict.json")
         let data = try Data(contentsOf: url)
         let raw = try JSONDecoder().decode(DictRaw.self, from: data)
         if DictSQLJob.useCopies { DictSQLJob.run("dict") { TwSQL.write(url, raw: raw) } }
+        // (the quick copy for next time, in the background)
+        else { DictSQLJob.run("dictQuick") { TwQuick.write(raw, from: url); return nil } }
         DictOpenInfo.record("dictRead", secs: Date().timeIntervalSince(t0), sql: false)
         let t1 = Date()
         let d = Dict(raw)
