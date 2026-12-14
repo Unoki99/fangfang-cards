@@ -40,7 +40,7 @@ struct ZhGate<Content: View>: View {
                         if let c = r.cls { ZhWordClassPage(dict: d, cls: c) } else { ZhWordClassListPage(dict: d) }
                     }
             } else if lookup {
-                LookupWaiting(name: trs(Lang.names[max(Lang.current, 1)]))
+                LookupWaiting(name: trs(Lang.names[max(Lang.current, 1)]), tabs: 2)
             } else {
                 VStack(spacing: 12) {
                     ProgressView()
@@ -115,6 +115,35 @@ struct ZhLookupPane: View {
 
     /// 部首查字 (not 日語 / 瑞典語: the radicals are the 華語 data's), 依詞類列出, 單詞比較, the language's own (華語:
     /// 國語用詞 / 普通話用詞 / 四川話的詞; 日語: 助詞, 實驗室), 依常用度列出
+    private var placeholder: String { Lang.isEn ? tr("英文、中文或瑞典文，例如：run、ran、跑步、springa") : Lang.isSv ? tr("瑞典文、英文或中文，例如：läsa、bilarna、read、汽車") : Lang.isJa ? tr("漢字、假名、羅馬字或英文，例如：食べる、たべる、taberu、eat、食べなかった") : Lang.isHak ? tr("漢字、客語拼音、華語意思、英文或聲調，例如：食飯、*仔、siid fan、吃飯、eat、8-3") : Lang.isYue ? tr("漢字、粵拼、英文或聲調，例如：食飯、唔*、sikfaan、sik6 faan6、eat、6-6") : tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、ㄔㄈㄢ、eat、1-4") }
+    private var help: String {
+        Lang.isEn ? tr("可以查英文（變化過的形也可以：ran → run）、中文的意思（跑步）或瑞典文（springa）。英文的解釋找得到的詞也會列出來。\n讀音用 IPA：英式和美式（設定 → 語言與讀音 → 英語）。解釋要顯示英文、中文或瑞典文，也在那裡選。\n* 代表一個以上的字母，? 代表剛好一個：*ness → ness 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
+                     : Lang.isSv ? tr("可以查瑞典文（變化過的形也可以：bilarna → bil）、英文（read）或中文的意思（汽車）。\n每個詞分成詞素：詞根、前綴、後綴、連接音和詞尾各用一種顏色。點進一個詞，再點它的一個部分，看那個部分的意思和作用。\n* 代表一個以上的字母，? 代表剛好一個：*het → het 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
+                     : Lang.isJa ? tr("可以查漢字、假名、羅馬字（taberu）或英文（eat）。變化過的形也找得到：食べなかった、書かれた → 食べる、書く。英文的意思越接近（剛好是那個詞）排越前面。\n* 代表一個以上的字，? 代表剛好一個字：食* → 食開頭\n往右滑一個詞加到「不熟」，往左滑收藏。")
+                     : Lang.isHak ? tr("可以查漢字、客語拼音（不用打聲調：siid fan）、華語的意思（吃飯）或英文（eat）。\n* 代表一個以上的字，? 代表剛好一個字：\n*仔 → 仔結尾　食* → 食開頭\n打聲調類別的數字找聲調組合：1 陰平、2 上聲、3 去聲、4 陰入、5 陽平、7 陽去、8 陽入，例如 8-3。\n讀音照選的腔顯示。\n往右滑一個詞加到「不熟」，往左滑收藏。")
+                     : Lang.isYue ? tr("可以查漢字（正體或簡體）、粵拼（聲調可以不打，或用數字：sik6 faan6）或英文（eat、computer）。打華語的詞（聊天、沒有）會列出粵語的講法。\n* 代表一個以上的字，? 代表剛好一個字：\n唔* → 唔開頭的詞　*仔 → 仔結尾\n打聲調數字找聲調組合：1-4、6 6。\n往右滑一個詞加到「不熟」，往左滑收藏。")
+                     : tr("可以查漢字（正體或簡體）、拼音（聲調可以不打，或用數字：chi1fan4）、注音或英文（eat、computer）。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*子 → 子結尾　*水* → 水在中間　?子 → 兩個字、子結尾\n打聲調數字找聲調組合：1-4、3 3、2 0（0 或 5 = 輕聲）。\n讀音照上面選的「國語／普通話／四川話」和「拼音／注音」顯示（四川話拼音也可以查）。\n往右滑一個詞加到「不熟」，往左滑收藏。")
+    }
+    /// (the page as it looks, kept for LookupWaiting)
+    private var look: LookupLook {
+        var t: [LookupLook.Tile] = []
+        if !dict.isJa && !dict.isSv { t.append(.init(icon: "square.grid.3x3", title: trs("部首查字"))) }
+        t.append(.init(icon: "list.bullet.indent", title: trs("依詞類列出")))
+        t.append(.init(icon: "rectangle.split.2x1", title: trs("單詞比較")))
+        if dict.isJa {
+            t.append(.init(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")))
+            t.append(.init(icon: "slider.horizontal.3", title: trs("實驗室")))
+        }
+        let spec = [1, 2, ZhDict.sichuanSpec][min(max(store.zhPlace, 0), 2)]
+        if dict.lang == 1, !dict.specWords(spec).isEmpty {
+            t.append(.init(icon: spec == ZhDict.sichuanSpec ? "mountain.2" : "character.book.closed",
+                           title: spec == 1 ? trs("國語用詞") : spec == 2 ? trs("普通話用詞") : trs("四川話的詞"),
+                           count: dict.specWords(spec).count, cap: 1_000_000))
+        }
+        t.append(.init(icon: FrequencyRing.icon, title: trs("依常用度列出")))
+        return LookupLook(placeholder: placeholder, help: help, tiles: t)
+    }
+
     private var tiles: [AnyView] {
         var t: [AnyView] = []
         if !dict.isJa && !dict.isSv {
@@ -147,7 +176,7 @@ struct ZhLookupPane: View {
     var body: some View {
         List {
             Section {
-                TextField(Lang.isEn ? tr("英文、中文或瑞典文，例如：run、ran、跑步、springa") : Lang.isSv ? tr("瑞典文、英文或中文，例如：läsa、bilarna、read、汽車") : Lang.isJa ? tr("漢字、假名、羅馬字或英文，例如：食べる、たべる、taberu、eat、食べなかった") : Lang.isHak ? tr("漢字、客語拼音、華語意思、英文或聲調，例如：食飯、*仔、siid fan、吃飯、eat、8-3") : Lang.isYue ? tr("漢字、粵拼、英文或聲調，例如：食飯、唔*、sikfaan、sik6 faan6、eat、6-6") : tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、ㄔㄈㄢ、eat、1-4"), text: $query)
+                TextField(placeholder, text: $query)
                     .scaledFont(18)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -164,12 +193,7 @@ struct ZhLookupPane: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
             if query.isEmpty {
-                Text(Lang.isEn ? tr("可以查英文（變化過的形也可以：ran → run）、中文的意思（跑步）或瑞典文（springa）。英文的解釋找得到的詞也會列出來。\n讀音用 IPA：英式和美式（設定 → 語言與讀音 → 英語）。解釋要顯示英文、中文或瑞典文，也在那裡選。\n* 代表一個以上的字母，? 代表剛好一個：*ness → ness 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
-                     : Lang.isSv ? tr("可以查瑞典文（變化過的形也可以：bilarna → bil）、英文（read）或中文的意思（汽車）。\n每個詞分成詞素：詞根、前綴、後綴、連接音和詞尾各用一種顏色。點進一個詞，再點它的一個部分，看那個部分的意思和作用。\n* 代表一個以上的字母，? 代表剛好一個：*het → het 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
-                     : Lang.isJa ? tr("可以查漢字、假名、羅馬字（taberu）或英文（eat）。變化過的形也找得到：食べなかった、書かれた → 食べる、書く。英文的意思越接近（剛好是那個詞）排越前面。\n* 代表一個以上的字，? 代表剛好一個字：食* → 食開頭\n往右滑一個詞加到「不熟」，往左滑收藏。")
-                     : Lang.isHak ? tr("可以查漢字、客語拼音（不用打聲調：siid fan）、華語的意思（吃飯）或英文（eat）。\n* 代表一個以上的字，? 代表剛好一個字：\n*仔 → 仔結尾　食* → 食開頭\n打聲調類別的數字找聲調組合：1 陰平、2 上聲、3 去聲、4 陰入、5 陽平、7 陽去、8 陽入，例如 8-3。\n讀音照選的腔顯示。\n往右滑一個詞加到「不熟」，往左滑收藏。")
-                     : Lang.isYue ? tr("可以查漢字（正體或簡體）、粵拼（聲調可以不打，或用數字：sik6 faan6）或英文（eat、computer）。打華語的詞（聊天、沒有）會列出粵語的講法。\n* 代表一個以上的字，? 代表剛好一個字：\n唔* → 唔開頭的詞　*仔 → 仔結尾\n打聲調數字找聲調組合：1-4、6 6。\n往右滑一個詞加到「不熟」，往左滑收藏。")
-                     : tr("可以查漢字（正體或簡體）、拼音（聲調可以不打，或用數字：chi1fan4）、注音或英文（eat、computer）。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*子 → 子結尾　*水* → 水在中間　?子 → 兩個字、子結尾\n打聲調數字找聲調組合：1-4、3 3、2 0（0 或 5 = 輕聲）。\n讀音照上面選的「國語／普通話／四川話」和「拼音／注音」顯示（四川話拼音也可以查）。\n往右滑一個詞加到「不熟」，往左滑收藏。"))
+                Text(help)
                     .ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
             } else if found.empty && searched == query {
                 Text(tr("找不到「\(query)」。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
@@ -224,6 +248,8 @@ struct ZhLookupPane: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             search()
+            // (how the page looks, kept: shown at once the next time the app opens, while the dictionary is read)
+            LookupLook.save(look)
             // make the English search's text ahead of the first English search
             let d = dict
             Task.detached(priority: .utility) { d.warmEnglish() }

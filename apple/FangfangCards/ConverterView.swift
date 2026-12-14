@@ -64,34 +64,85 @@ struct WordEntrySheet: View {
     }
 }
 
-/// 查詞 while its dictionary is still being read: the search box already there (what's typed is searched the moment
-/// the dictionary is ready), with a line saying it's coming, instead of a page that only waits
+/// 查詞 as it looked the last time it was shown (per language): its search box's hint, its tiles, its help; kept so
+/// that while the dictionary is being read the page already looks the same (LookupWaiting)
+struct LookupLook: Codable {
+    struct Tile: Codable { var icon: String; var title: String; var count: Int? = nil; var cap = 0 }
+    var placeholder: String
+    var help: String
+    var tiles: [Tile]
+    private static func key() -> String { "lookupLook.\(Lang.current).\(UILang.english ? "en" : "zh")" }
+    static func save(_ l: LookupLook) {
+        if let d = try? JSONEncoder().encode(l) { UserDefaults.standard.set(d, forKey: key()) }
+    }
+    static func load() -> LookupLook? {
+        guard let d = UserDefaults.standard.data(forKey: key()) else { return nil }
+        return try? JSONDecoder().decode(LookupLook.self, from: d)
+    }
+}
+
+/// 查詞 while its dictionary is still being read: the page as it looked last time (its tabs, search box, tiles and
+/// help), so that the reading is barely noticed; what's typed is searched the moment the dictionary is ready. (The
+/// tiles open once it is.)
 struct LookupWaiting: View {
     let name: String
+    /// (查詞 / 收藏 / 自訂 above it: 1 台語's, 2 the 漢字 languages')
+    var tabs = 0
     @AppStorage("lookupQuery") private var query = ""
-    @FocusState private var focused: Bool
+    @AppStorage("dictTab") private var tab = 0
+    @AppStorage("zhDictTab") private var zhTab = 0
     var body: some View {
-        List {
-            Section {
-                TextField(tr("查詞"), text: $query)
-                    .scaledFont(18)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .submitLabel(.search)
-                    .focused($focused)
-                    .clearButton($query)
+        let look = LookupLook.load()
+        VStack(spacing: 0) {
+            if tabs == 1 {
+                Picker("", selection: .constant(tab == 1 || tab == 3 ? 0 : tab)) {
+                    Text(tr("查詞")).tag(0)
+                    Text(tr("收藏")).tag(2)
+                    Text(tr("自訂")).tag(4)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
+            } else if tabs == 2 {
+                Picker("", selection: .constant(zhTab)) {
+                    Text(tr("查詞")).tag(0)
+                    Text(tr("收藏")).tag(1)
+                    Text(tr("自訂")).tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             }
-            .listRowBackground(T.fn.opacity(0.7))
-            Section {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text(query.isEmpty ? tr("\(name)詞典載入中，可以先打要查的詞。") : tr("\(name)詞典一載入好就查「\(query)」。"))
-                        .ffFont(.footnote).foregroundStyle(T.muted)
+            List {
+                Section {
+                    TextField(look?.placeholder ?? trs("查詞"), text: $query)
+                        .scaledFont(18)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
+                        .clearButton($query)
+                }
+                .listRowBackground(T.fn.opacity(0.7))
+                if let look {
+                    Section {
+                    } header: {
+                        TileGrid(tiles: look.tiles.map { t in AnyView(TileLabel(icon: t.icon, title: t.title, count: t.count, cap: t.cap)) })
+                            .padding(.vertical, 4)
+                            .textCase(nil)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    }
+                    if query.isEmpty {
+                        Text(look.help).ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                    }
+                } else {
+                    // (the very first time, nothing kept yet: a line saying it's coming)
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(tr("\(name)詞典載入中，可以先打要查的詞。")).ffFont(.footnote).foregroundStyle(T.muted)
+                    }
+                    .listRowBackground(Color.clear)
                 }
             }
-            .listRowBackground(Color.clear)
+            .scrollContentBackground(.hidden)
         }
-        .scrollContentBackground(.hidden)
     }
 }
 
@@ -108,7 +159,7 @@ struct DictGate<Content: View>: View {
             } else if let e = store.dictError {
                 Text(e).foregroundStyle(T.muted).padding()
             } else if lookup {
-                LookupWaiting(name: trs("台語"))
+                LookupWaiting(name: trs("台語"), tabs: 1)
             } else {
                 VStack(spacing: 12) {
                     ProgressView()
@@ -2345,6 +2396,19 @@ struct LookupPane: View {
     }
 
     /// 部首查字, 依詞類列出, 單詞比較, 日語借詞, (a 腔口 chosen: its own words,) 依常用度列出
+    private var placeholder: String { tr("華語、台語漢字、羅馬字或方音，例如：醫院、食飯、tsiah png") }
+    private var help: String { tr("可以查華語、台語漢字、皓羅／台羅／白話字（聲調可以不打，例如 tsiah png）、方音或英文（eat）。\n往右滑一個詞加到「不熟」，往左滑收藏。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*仔 → 仔結尾　*水* → 水在中間　?仔 → 兩個字、仔結尾\n打聲調數字找聲調組合：4-5、2 2、817…") }
+    /// (the page as it looks, kept for LookupWaiting)
+    private var look: LookupLook {
+        var t: [LookupLook.Tile] = [.init(icon: "square.grid.3x3", title: trs("部首查字")), .init(icon: "list.bullet.indent", title: trs("依詞類列出")),
+                                    .init(icon: "rectangle.split.2x1", title: trs("單詞比較")), .init(icon: "globe.asia.australia", title: trs("日語借詞"))]
+        if place >= 0, place < dict.raw.places.count {
+            t.append(.init(icon: "mappin.and.ellipse", title: PlaceWordsPage.title(dict, place), count: PlaceWordsPage.words(dict, place).count, cap: 1_000_000))
+        }
+        t.append(.init(icon: FrequencyRing.icon, title: trs("依常用度列出")))
+        return LookupLook(placeholder: placeholder, help: help, tiles: t)
+    }
+
     private var tiles: [AnyView] {
         var t: [AnyView] = [
             AnyView(NavigationLink {
@@ -2371,7 +2435,7 @@ struct LookupPane: View {
     var body: some View {
         List {
             Section {
-                TextField(tr("華語、台語漢字、羅馬字或方音，例如：醫院、食飯、tsiah png"), text: $query)
+                TextField(placeholder, text: $query)
                     .scaledFont(18)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
@@ -2393,7 +2457,7 @@ struct LookupPane: View {
                 group(tr("台語詞「\(query)」（\(result.pattern.count == 300 ? "300+" : String(result.pattern.count))）"), result.pattern)
                 group(tr("華語「\(query)」的台語講法"), result.patternZh)
             } else if query.isEmpty {
-                Text(tr("可以查華語、台語漢字、皓羅／台羅／白話字（聲調可以不打，例如 tsiah png）、方音或英文（eat）。\n往右滑一個詞加到「不熟」，往左滑收藏。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*仔 → 仔結尾　*水* → 水在中間　?仔 → 兩個字、仔結尾\n打聲調數字找聲調組合：4-5、2 2、817…"))
+                Text(help)
                     .ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
             }
             if !result.tones.isEmpty {
@@ -2455,6 +2519,8 @@ struct LookupPane: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             search()
+            // (how the page looks, kept: shown at once the next time the app opens, while the dictionary is read)
+            LookupLook.save(look)
             // build the sentence index ahead of the first search (台語句子裡有「…」)
             let d = dict
             Task.detached(priority: .utility) { _ = d.sentences(with: ["\t"]) }
