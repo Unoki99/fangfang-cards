@@ -275,7 +275,7 @@ final class Store: ObservableObject {
         let list = zhList
         let accent = Lang.hakAccent
         ZhOwnWords.set(zhOwnSnapshot())
-        let t = Task.detached(priority: priority) { () -> Result<(ZhDict, Deck), Error> in
+        let t = Task.detached(priority: priority) { () async -> Result<(ZhDict, Deck), Error> in
             do {
                 let d: ZhDict
                 if let have = loadedDict { d = have } else {
@@ -285,6 +285,9 @@ final class Store: ObservableObject {
                     d = try ZhDict(data: try Data(contentsOf: url, options: .mappedIfSafe), accent: accent, from: url)
                     CrashLog.shared.note("詞典：讀好了 " + url.lastPathComponent)
                     if kind == 1 { DictOpenInfo.record("zh", secs: Date().timeIntervalSince(t0), sql: d.fromSQL) }
+                    // (詞典 can be used now; the cards are made after)
+                    let early = d
+                    await MainActor.run { self.zhEarlyReady(early) }
                     // 粵語, 客語: the radicals (部首查字) from the 華語 data, if it's there
                     if d.lang != 1, d.lang != 4, d.lang != 5, d.lang != 6, let zu = DataFiles.url("zh"),
                        let zd = try? Data(contentsOf: zu, options: .mappedIfSafe) { d.borrowRadicals(from: zd) }
@@ -327,7 +330,14 @@ final class Store: ObservableObject {
 
     /// a 華語 / 粵語 dictionary is read: keep it, and use its deck now (if that language is wanted) or keep it
     /// for switching
+    /// the dictionary read, before its cards are made (about a second more): 詞典 can be used already
+    @Published private(set) var zhEarly: ZhDict?
+    fileprivate func zhEarlyReady(_ d: ZhDict) {
+        if zh == nil, d.lang == Lang.current { zhEarly = d }
+    }
+
     private func useZh(_ d: ZhDict, deck d0: Deck) {
+        zhEarly = nil
         var deck = d0
         let kind = d.lang
         deck.kind = kind

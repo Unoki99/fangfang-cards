@@ -957,13 +957,20 @@ final class ZhDict: @unchecked Sendable {
         let ixStamp: String? = (fromSQL && obj["lang"] == nil)
             ? url.map { ZhIx.stamp($0, accent, "\(sichuan.count)|\(Self.sichuanData.eq.count)") } : nil
         let ix: ZhIx? = ixStamp.flatMap { st in url.flatMap { ZhIx.open($0, accent: accent, stamp: st) } }
-        let from = ix != nil ? baseCount : 0
-        var m = max(1, ix?.maxLen ?? 1)
         let tMaps = Date()
         let ja = obj["lang"] as? String == "ja"
         let sv = obj["lang"] as? String == "sv" || obj["lang"] as? String == "en"
-        var index: [String: Int] = [:], byHan: [String: [Int]] = [:]
-        var byPlain: [String: [Int]] = [:], byToned: [String: [Int]] = [:], byZy: [String: [Int]] = [:], byZyToned: [String: [Int]] = [:]
+        // (華語, 粵語, 客語: the maps of the dictionary's own words kept from the last time, when they're there;
+        // only the words added after them (四川話's, yours) put in here)
+        let keepMaps = ix == nil && !ja && !sv && url != nil
+        let mapsURL = keepMaps ? url.map { ZhMapsQuick.url($0, accent) } : nil
+        let mapsStamp = keepMaps ? url.map { ZhMapsQuick.stamp($0, accent, "\(baseCount)|\(sichuan.count)|\(Self.sichuanData.eq.count)|\(Self.sichuanData.words.count)") } : nil
+        let kept: ZhMapsQuick.Maps? = mapsURL.flatMap { u in mapsStamp.flatMap { ZhMapsQuick.read(u, stamp: $0) } }
+        let from = ix != nil || kept != nil ? baseCount : 0
+        var m = max(1, ix?.maxLen ?? kept?.maxLen ?? 1)
+        var index: [String: Int] = kept?.index ?? [:], byHan: [String: [Int]] = kept?.byHan ?? [:]
+        var byPlain: [String: [Int]] = kept?.byPlain ?? [:], byToned: [String: [Int]] = kept?.byToned ?? [:]
+        var byZy: [String: [Int]] = kept?.byZy ?? [:], byZyToned: [String: [Int]] = kept?.byZyToned ?? [:]
         var jk: [String] = []
         if ja { jk.reserveCapacity(out.count) }
         for (i, e) in out.enumerated() where i >= from {
@@ -1002,12 +1009,12 @@ final class ZhDict: @unchecked Sendable {
         entries = out
         jaKana = jk
         Simp.learn(out.map { e in (e.h, e.alt ?? e.h) })
-        var byM: [String: [Int]] = [:]
+        var byM: [String: [Int]] = kept?.byM ?? [:]
         for (i, e) in out.enumerated() where i >= from { for m in e.eq where byM[m]?.last != i { byM[m, default: []].append(i) } }
         // 客語: its meanings are written in 華語 ("聊天、閒談。"): each short piece of a meaning is a 華語 word for it
         if obj["lang"] as? String == "hak" {
             let seps = CharacterSet(charactersIn: "、。；，;,：:（）()「」『』 　\n？！?!")
-            for (i, e) in out.enumerated() {
+            for (i, e) in out.enumerated() where i >= from {
                 for t in e.senseTexts where !t.hasPrefix("參見") {
                     for piece in t.components(separatedBy: seps) where !piece.isEmpty && piece.count <= 6 && piece != e.h {
                         if byM[piece]?.last != i { byM[piece, default: []].append(i) }
@@ -1025,6 +1032,13 @@ final class ZhDict: @unchecked Sendable {
             byMandarin = ZhMap(byM)
             self.index = ZhIndex(index); self.byHan = ZhMap(byHan)
             self.byPlain = ZhMap(byPlain); self.byToned = ZhMap(byToned); self.byZy = ZhMap(byZy); self.byZyToned = ZhMap(byZyToned)
+            // (made now: kept for the next time, in the background)
+            if kept == nil, let u = mapsURL, let st = mapsStamp {
+                let maps = ZhMapsQuick.Maps(index: index, byHan: byHan, byPlain: byPlain, byToned: byToned, byZy: byZy,
+                                            byZyToned: byZyToned, byM: byM, maxLen: m)
+                let n = baseCount
+                DictSQLJob.run("zhMaps") { ZhMapsQuick.write(u, stamp: st, maps: maps, below: n); return nil }
+            }
             // (華語 from its SQLite copy, without the maps' copy yet: made now, in the background, for the next time)
             if let st = ixStamp, let u = url {
                 let idx = index, maps = [byHan, byPlain, byToned, byZy, byZyToned, byM], n = baseCount, mm = m
@@ -1032,7 +1046,7 @@ final class ZhDict: @unchecked Sendable {
             }
         }
         maxLen = min(m, 12)
-        if mandarin { DictOpenInfo.record("zhMaps", secs: Date().timeIntervalSince(tMaps), sql: ix != nil) }
+        if mandarin { DictOpenInfo.record("zhMaps", secs: Date().timeIntervalSince(tMaps), sql: ix != nil || kept != nil) }
         var cs: [ZhChar] = []
         for c in obj["c"] as? [[String: Any]] ?? [] {
             guard let h = c["h"] as? String else { continue }

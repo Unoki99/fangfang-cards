@@ -27,7 +27,7 @@ struct ZhGate<Content: View>: View {
             if store.missingDict {
                 // (its dictionary isn't installed: the page offers it; see the app's overlay)
                 Color.clear
-            } else if let d = store.zh {
+            } else if let d = store.zh ?? store.zhEarly {
                 content(d)
                     // (a new dictionary (華語 ↔ 粵語): everything made again, nothing kept from the other one, such as
                     // search results pointing into it)

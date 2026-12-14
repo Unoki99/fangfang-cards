@@ -192,3 +192,105 @@ enum TwQuick {
         } catch { try? FileManager.default.removeItem(at: tmp) }
     }
 }
+
+// MARK: - the search maps of 華語, 粵語 and 客語, kept
+//
+// Building the maps for finding a word (by its characters, its pinyin with and without tones, its 注音…) took 1.5 to
+// 2 seconds each time 華語 was opened. They're kept in a file of their own the first time (for the dictionary's own
+// words; your own words and 四川話's are added each time, they're few) and read back side by side, one map per core.
+
+enum ZhMapsQuick {
+    private static let magic: UInt32 = 0x3150_414D      // "MAP1"
+
+    struct Maps {
+        var index: [String: Int]
+        var byHan: [String: [Int]], byPlain: [String: [Int]], byToned: [String: [Int]]
+        var byZy: [String: [Int]], byZyToned: [String: [Int]], byM: [String: [Int]]
+        var maxLen: Int
+    }
+
+    static func url(_ src: URL, _ accent: Int) -> URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("ZhCache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(src.deletingPathExtension().lastPathComponent + "-\(accent).maps")
+    }
+
+    /// what they were made from: the dictionary file, the accent, how many words, and the app's version
+    static func stamp(_ src: URL, _ accent: Int, _ extra: String) -> String {
+        let a = try? FileManager.default.attributesOfItem(atPath: src.path)
+        let size = (a?[.size] as? NSNumber)?.int64Value ?? 0
+        let date = Int64((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
+        let info = Bundle.main.infoDictionary
+        let app = (info?["CFBundleShortVersionString"] as? String ?? "") + "/" + (info?["CFBundleVersion"] as? String ?? "")
+        return "1|\(src.lastPathComponent)|\(size)|\(date)|\(accent)|\(extra)|\(app)"
+    }
+
+    static func read(_ q: URL, stamp: String) -> Maps? {
+        guard let data = try? Data(contentsOf: q, options: .alwaysMapped) else { return nil }
+        return try? data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) throws -> Maps? in
+            var r = BinIn(raw)
+            guard try r.u32() == magic, try r.str() == stamp else { return nil }
+            let maxLen = try r.int()
+            let n = try r.count()
+            guard n == 7 else { return nil }
+            var s0: [Int] = []
+            for _ in 0..<n { s0.append(Int(try r.u32())) }
+            let starts = s0, base = r.o
+            final class Slots: @unchecked Sendable {
+                var index: [String: Int] = [:]
+                var maps: [[String: [Int]]] = Array(repeating: [:], count: 6)
+                var failed = false
+                let lock = NSLock()
+            }
+            let slots = Slots()
+            DispatchQueue.concurrentPerform(iterations: n) { i in
+                var r = BinIn(raw)
+                r.o = base + starts[i]
+                do {
+                    if i == 0 {
+                        let x = try [String: Int].read(&r)
+                        slots.lock.lock(); slots.index = x; slots.lock.unlock()
+                    } else {
+                        let x = try [String: [Int]].read(&r)
+                        slots.lock.lock(); slots.maps[i - 1] = x; slots.lock.unlock()
+                    }
+                } catch {
+                    slots.lock.lock(); slots.failed = true; slots.lock.unlock()
+                }
+            }
+            guard !slots.failed else { return nil }
+            let m = slots.maps
+            return Maps(index: slots.index, byHan: m[0], byPlain: m[1], byToned: m[2], byZy: m[3], byZyToned: m[4], byM: m[5], maxLen: maxLen)
+        } ?? nil
+    }
+
+    /// written (in the background): only the dictionary's own words (below `below`)
+    static func write(_ q: URL, stamp: String, maps: Maps, below: Int) {
+        let keep: ([String: [Int]]) -> [String: [Int]] = { m in
+            var o: [String: [Int]] = [:]
+            o.reserveCapacity(m.count)
+            for (k, v) in m { let f = v.filter { $0 < below }; if !f.isEmpty { o[k] = f } }
+            return o
+        }
+        var parts: [Data] = []
+        var w0 = BinOut(); maps.index.filter { $0.value < below }.write(&w0); parts.append(w0.d)
+        for m in [maps.byHan, maps.byPlain, maps.byToned, maps.byZy, maps.byZyToned, maps.byM] {
+            var w = BinOut(); keep(m).write(&w); parts.append(w.d)
+        }
+        var out = BinOut()
+        out.u32(magic)
+        out.str(stamp)
+        out.int(maps.maxLen)
+        out.u32(UInt32(parts.count))
+        var at = 0
+        for p in parts { out.u32(UInt32(at)); at += p.count }
+        for p in parts { out.d.append(p) }
+        let tmp = q.appendingPathExtension("tmp")
+        do {
+            try out.d.write(to: tmp, options: .atomic)
+            try? FileManager.default.removeItem(at: q)
+            try FileManager.default.moveItem(at: tmp, to: q)
+        } catch { try? FileManager.default.removeItem(at: tmp) }
+    }
+}
