@@ -310,7 +310,23 @@ enum GrammarFind {
     private static func langName(_ lang: Int) -> String {
         lang == 0 ? "Taiwanese Hokkien (台語)" : lang == 2 ? "Cantonese (粵語)" : lang == 3 ? "Hakka (客語)" : lang == 4 ? "Japanese" : "Mandarin Chinese (華語)"
     }
-    private static var answerLang: String { UILang.english ? "English" : "Traditional Chinese (繁體中文, Taiwan usage)" }
+    /// 設定: what the AI writes its explanations, comparisons, notes and corrections in
+    static let explainLangKey = "grammarExplainLang"
+    /// the choices: code, name ("": the app's own language)
+    static let explainLangs: [(String, String)] = [
+        ("", "跟 App 一樣"), ("zh", "繁體中文"), ("tw", "台語（漢字）"), ("en", "English"), ("sv", "Svenska"), ("ja", "日本語"), ("yue", "粵語（廣東話）"),
+    ]
+    private static var answerLang: String {
+        switch UserDefaults.standard.string(forKey: explainLangKey) ?? "" {
+        case "zh": return "Traditional Chinese (繁體中文, Taiwan usage)"
+        case "tw": return "Taiwanese Hokkien written in Han characters (台語漢字, following the Ministry of Education's recommended characters), with Taiwanese grammar terms explained simply"
+        case "en": return "English"
+        case "sv": return "Swedish"
+        case "ja": return "Japanese"
+        case "yue": return "written Cantonese (粵語白話文, traditional characters)"
+        default: return UILang.english ? "English" : "Traditional Chinese (繁體中文, Taiwan usage)"
+        }
+    }
 
     private static func structureNote(_ p: GrammarPoint) -> String {
         p.pattern.parts.count > 1
@@ -504,6 +520,7 @@ struct GrammarPointPage: View {
     @State private var practising = false
     @State private var linking = false
     @State private var showRejected = false
+    @AppStorage(GrammarFind.explainLangKey) private var explainLang = ""
 
     private var p: GrammarPoint? { gp.point(id) }
 
@@ -576,6 +593,11 @@ struct GrammarPointPage: View {
                 Label(busy == "explain" ? tr("AI 寫說明中…") : (p.aiText.isEmpty ? tr("請 AI 寫語法說明") : tr("請 AI 重寫說明")), systemImage: "sparkles")
             }
             .disabled(busy != nil || !Gemini.on)
+            // (which language the AI writes in)
+            Picker(tr("AI 用的語言"), selection: $explainLang) {
+                ForEach(GrammarFind.explainLangs, id: \.0) { l in Text(trs(l.1)).tag(l.0) }
+            }
+            .pickerStyle(.menu)
         } header: {
             Text(tr("說明"))
         } footer: {

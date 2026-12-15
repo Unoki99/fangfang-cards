@@ -2199,5 +2199,10 @@
  "第 {0} 個部分": "Part {0}",
  "用「{0}」造一個句子": "Write a sentence with 「{0}」",
  "用得對": "Used correctly",
- "還要改": "Needs fixing"
+ "還要改": "Needs fixing",
+ "AI 用的語言": "AI's language",
+ "跟 App 一樣": "Same as the app",
+ "繁體中文": "Traditional Chinese",
+ "台語（漢字）": "Taiwanese (Han characters)",
+ "粵語（廣東話）": "Cantonese"
 }
