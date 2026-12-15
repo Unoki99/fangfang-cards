@@ -1028,24 +1028,34 @@ struct GrammarReviewView: View {
 @MainActor
 enum GrammarInk {
     static func pieces(_ text: String, store: Store, pattern: GrammarPattern? = nil, codes: String = "", trans: String = "",
-                       base: Color = T.glyph) -> (pieces: [AttributedString], reading: AttributedString?) {
+                       base: Color = T.glyph) -> (pieces: [AttributedString], reading: AttributedString?, keys: [String?]) {
         let rom = UserDefaults.standard.integer(forKey: "rom")
         let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
         let sys = ToneColors.system
         var whole: AttributedString
         var lengths: [Int]
+        var keys: [String?] = []
         var reading: AttributedString? = nil
         if store.isZh, let z = store.zh {
             let ps = z.convertPieces(text)
             whole = AttributedString()
             lengths = []
-            for p in ps { let a = z.sentenceHan([p], store.zhPlace, base: base); whole += a; lengths.append(a.characters.count) }
+            for p in ps {
+                let a = z.sentenceHan([p], store.zhPlace, base: base); whole += a; lengths.append(a.characters.count)
+                keys.append(p.tw != nil ? z.entry(for: p)?.k : nil)
+            }
             reading = z.sentence(ps, store.zhRom, store.zhPlace)
         } else if let d = store.dict, !codes.isEmpty {
-            // (a dictionary sentence: its own reading, character by character)
+            // (a dictionary sentence: its own reading and its words, as in the dictionary)
             let t = d.exampleTones(text, codes, place: place, zh: trans.isEmpty ? nil : trans)
             whole = sys != 0 ? d.hanToneText(text, tones: t.tones, system: sys, base: base) : { var a = AttributedString(text); a.foregroundColor = base; return a }()
-            lengths = Array(repeating: 1, count: whole.characters.count)
+            let ws = d.exampleWords(text, codes)
+            if ws.map(\.text).joined() == String(whole.characters) {
+                lengths = ws.map { $0.text.count }
+                keys = ws.map(\.key)
+            } else {
+                lengths = Array(repeating: 1, count: whole.characters.count)
+            }
             reading = d.sentenceText(codes, rom, place: place, han: text, zh: trans.isEmpty ? nil : trans)
         } else if let d = store.dict {
             // (any text: read the way 轉換 reads it)
@@ -1060,6 +1070,7 @@ enum GrammarInk {
                 if sys != 0, let i = p.item, i >= 0, let tt = tones[i] { a = d.hanToneText(p.text, tones: tt.tones, system: sys, base: base) }
                 else { a = AttributedString(p.text); a.foregroundColor = base }
                 whole += a; lengths.append(a.characters.count)
+                keys.append(p.item.flatMap { i in i >= 0 && i < r.items.count ? d.keyOf(r.items[i].current) : nil })
             }
             reading = AttributedString(e.pieces(r.items, mode: 1, rom: min(max(rom, 0), 2), place: place).map(\.text).joined())
         } else {
@@ -1086,7 +1097,8 @@ enum GrammarInk {
             i = j
         }
         if i < whole.endIndex { out.append(AttributedString(whole[i..<whole.endIndex])) }
-        return (out, reading)
+        while keys.count < out.count { keys.append(nil) }
+        return (out, reading, keys)
     }
 }
 
@@ -1097,6 +1109,9 @@ struct GrammarEntryView: View {
     var onPractise: () -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var gp = GrammarPoints.shared
+    /// a word tapped: its dictionary entry
+    @State private var word: GrammarWord?
+    struct GrammarWord: Identifiable { let id: String }
 
     var body: some View {
         if let p = gp.point(id) {
@@ -1123,7 +1138,7 @@ struct GrammarEntryView: View {
                                 ForEach(linked) { o in
                                     VStack(alignment: .leading, spacing: 6) {
                                         NavigationLink { GrammarPointPage(id: o.id).environmentObject(store) } label: {
-                                            words(GrammarInk.pieces(o.title, store: store).pieces, size: 22)
+                                            words(GrammarInk.pieces(o.title, store: store).pieces, keys: nil, size: 22)
                                         }
                                         .buttonStyle(.fangPlain)
                                         if let t = p.compare[o.id.uuidString] {
@@ -1141,13 +1156,17 @@ struct GrammarEntryView: View {
                 .frame(maxWidth: .infinity)
             }
             .appBackground()
+            .sheet(item: $word) { w in
+                if store.isZh, let z = store.zh { ZhEntrySheet(dict: z, key: w.id).environmentObject(store) }
+                else if let d = store.dict { WordEntrySheet(dict: d, key: w.id).environmentObject(store) }
+            }
         }
     }
 
     private func head(_ p: GrammarPoint) -> some View {
         let ink = GrammarInk.pieces(p.title, store: store)
         return VStack(alignment: .leading, spacing: 8) {
-            words(ink.pieces, size: 44)
+            words(ink.pieces, keys: ink.keys, size: 44)
             if let r = ink.reading, !r.characters.isEmpty {
                 Text(r).latFont(18).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
             }
@@ -1165,7 +1184,7 @@ struct GrammarEntryView: View {
     private func example(_ p: GrammarPoint, _ e: GrammarPoint.Example) -> some View {
         let ink = GrammarInk.pieces(e.text, store: store, pattern: p.pattern, codes: e.codes, trans: e.trans, base: T.linkInk)
         return VStack(alignment: .leading, spacing: 3) {
-            words(ink.pieces, size: 20)
+            words(ink.pieces, keys: ink.keys, size: 20)
             if let r = ink.reading, !r.characters.isEmpty {
                 Text(r).latFont(14).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
             }
@@ -1173,10 +1192,13 @@ struct GrammarEntryView: View {
         }
     }
 
-    private func words(_ ps: [AttributedString], size: CGFloat) -> some View {
-        SwellWords(pieces: ps.map { ($0, true, false, 0) }, lineSpacing: -4, vPad: 5) { _ in }
-            .scaledFont(size)
-            .toneGlow()
+    /// the words, each swelling under the pointer or a finger (their glow is SwellWords' own, as in the
+    /// dictionary's sentences); one that's a dictionary word opens its entry when tapped
+    private func words(_ ps: [AttributedString], keys: [String?]?, size: CGFloat) -> some View {
+        SwellWords(pieces: ps.indices.map { i in (ps[i], keys?[i] != nil, false, 0) }, lineSpacing: -4, vPad: 5) { i in
+            if let k = keys?[i] { word = GrammarWord(id: k) }
+        }
+        .scaledFont(size)
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
