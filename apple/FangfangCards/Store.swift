@@ -1816,6 +1816,8 @@ final class Store: ObservableObject {
     /// Returns how many words changed. (Worked on a copy and put back once: changing `progress` a word at a time
     /// recounted everything after every word, which made a big backup take a long time.)
     func mergeProgress(_ obj: [String: Any]) -> Int {
+        // 語法點: another device's put together with these
+        GrammarPoints.shared.merge(obj["grammar"])
         var p = progress
         let r = Self.merge(&p, obj, from: 0, to: Int.max, isWord: isWord)
         progress = p
@@ -1948,6 +1950,8 @@ final class Store: ObservableObject {
             "srs": progress.srs, "log": progress.log,
             "groupTime": progress.groupTime, "groupInfo": progress.groupInfo, "groupWords": progress.groupWords,
             "seen": progress.seen, "found": progress.found, "foundInfo": progress.foundInfo,
+            // 語法點 (with the ones deleted, so they stay deleted on the other devices)
+            "grammar": GrammarPoints.shared.syncObject(),
         ]
         return (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])) ?? Data()
     }

@@ -97,6 +97,44 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
     var due = Date()
     var attempts: [Attempt] = []
     var made = Date()
+    /// last changed (備份與同步: of two devices' copies, the newer is kept)
+    var edited = Date()
+
+    init(lang: Int, title: String) { self.lang = lang; self.title = title }
+
+    // (read with everything but its name and language optional: a point kept by an older version, or sent by
+    // another device's, is read all the same)
+    enum CodingKeys: String, CodingKey {
+        case id, lang, title, mine, aiText, examples, rejected, links, compare, level, due, attempts, made, edited
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        lang = try c.decode(Int.self, forKey: .lang)
+        title = try c.decode(String.self, forKey: .title)
+        mine = try c.decodeIfPresent(String.self, forKey: .mine) ?? ""
+        aiText = try c.decodeIfPresent(String.self, forKey: .aiText) ?? ""
+        examples = try c.decodeIfPresent([Example].self, forKey: .examples) ?? []
+        rejected = try c.decodeIfPresent([String].self, forKey: .rejected) ?? []
+        links = try c.decodeIfPresent([UUID].self, forKey: .links) ?? []
+        compare = try c.decodeIfPresent([String: String].self, forKey: .compare) ?? [:]
+        level = try c.decodeIfPresent(Int.self, forKey: .level) ?? 0
+        due = try c.decodeIfPresent(Date.self, forKey: .due) ?? Date()
+        attempts = try c.decodeIfPresent([Attempt].self, forKey: .attempts) ?? []
+        made = try c.decodeIfPresent(Date.self, forKey: .made) ?? Date()
+        edited = try c.decodeIfPresent(Date.self, forKey: .edited) ?? made
+    }
+
+    /// the ladder worked out again from the answers (two devices' answers put together)
+    mutating func replay() {
+        guard !attempts.isEmpty else { return }
+        var l = 0, d = made
+        for a in attempts.sorted(by: { $0.date < $1.date }) {
+            if a.right { l = min(Self.steps.count - 1, l + 1); d = a.date.addingTimeInterval(Self.steps[l] * 86400) }
+            else { l = max(0, l - 1); d = a.date.addingTimeInterval(10 * 60) }
+        }
+        level = l; due = d
+    }
 
     var pattern: GrammarPattern { GrammarPattern(title) }
     var good: [Example] { examples.filter { $0.ai != false } }
@@ -113,19 +151,65 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
 final class GrammarPoints: ObservableObject {
     static let shared = GrammarPoints()
     @Published private(set) var all: [GrammarPoint] = []
+    /// points deleted, and when (備份與同步: so another device's copy doesn't bring them back)
+    private var deleted: [String: Date] = [:]
 
-    private static var file: URL {
+    private static var dir: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("grammarPoints.json")
+        return dir
     }
+    private static var file: URL { dir.appendingPathComponent("grammarPoints.json") }
+    private static var deletedFile: URL { dir.appendingPathComponent("grammarPointsDeleted.json") }
 
     init() {
         if let d = try? Data(contentsOf: Self.file), let a = try? JSONDecoder().decode([GrammarPoint].self, from: d) { all = a }
+        if let d = try? Data(contentsOf: Self.deletedFile), let a = try? JSONDecoder().decode([String: Date].self, from: d) { deleted = a }
     }
 
     private func save() {
         if let d = try? JSONEncoder().encode(all) { try? d.write(to: Self.file, options: .atomic) }
+        if let d = try? JSONEncoder().encode(deleted) { try? d.write(to: Self.deletedFile, options: .atomic) }
+    }
+
+    // MARK: 備份與同步
+
+    /// what goes into this device's file in the sync folder
+    func syncObject() -> [String: Any] {
+        let pts = (try? JSONEncoder().encode(all)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? []
+        return ["points": pts, "deleted": deleted.mapValues { $0.timeIntervalSinceReferenceDate }]
+    }
+
+    /// another device's points put together with these: the newer copy of each point kept, both devices' answers
+    /// put together (its level and next practice worked out from all of them), the deleted ones deleted here too
+    func merge(_ any: Any?) {
+        guard let o = any as? [String: Any] else { return }
+        var changed = false
+        for (k, t) in o["deleted"] as? [String: Double] ?? [:] {
+            let d = Date(timeIntervalSinceReferenceDate: t)
+            if (deleted[k] ?? .distantPast) < d { deleted[k] = d; changed = true }
+        }
+        let before = all.count
+        all.removeAll { p in (deleted[p.id.uuidString]).map { $0 >= p.edited } ?? false }
+        if all.count != before { changed = true }
+        let theirs: [GrammarPoint] = (o["points"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+            .flatMap { try? JSONDecoder().decode([GrammarPoint].self, from: $0) } ?? []
+        func key(_ a: GrammarPoint.Attempt) -> String { "\(Int(a.date.timeIntervalSince1970 * 1000))|\(a.kind)|\(a.right)" }
+        for q in theirs {
+            if let d = deleted[q.id.uuidString], d >= q.edited { continue }
+            guard let i = all.firstIndex(where: { $0.id == q.id }) else { all.append(q); changed = true; continue }
+            let mine = all[i]
+            var m = mine.edited >= q.edited ? mine : q
+            var seen = Set(mine.attempts.map(key))
+            var att = mine.attempts
+            for a in q.attempts where seen.insert(key(a)).inserted { att.append(a) }
+            att.sort { $0.date < $1.date }
+            m.attempts = att
+            m.rejected = Array(Set(mine.rejected + q.rejected))
+            if att.count != mine.attempts.count { m.replay() }
+            if m != mine { all[i] = m; changed = true }
+        }
+        if changed { save() }
     }
 
     func of(_ lang: Int) -> [GrammarPoint] { all.filter { $0.lang == lang } }
@@ -141,12 +225,15 @@ final class GrammarPoints: ObservableObject {
 
     func update(_ p: GrammarPoint) {
         guard let i = all.firstIndex(where: { $0.id == p.id }) else { return }
-        all[i] = p
+        var q = p
+        q.edited = Date()
+        all[i] = q
         save()
     }
 
     func remove(_ id: UUID) {
         all.removeAll { $0.id == id }
+        deleted[id.uuidString] = Date()
         for i in all.indices { all[i].links.removeAll { $0 == id }; all[i].compare[id.uuidString] = nil }
         save()
     }
@@ -154,6 +241,7 @@ final class GrammarPoints: ObservableObject {
     /// two points linked (both ways), to be told apart
     func link(_ a: UUID, _ b: UUID, on: Bool) {
         guard a != b else { return }
+        for i in all.indices where all[i].id == a || all[i].id == b { all[i].edited = Date() }
         for i in all.indices {
             if all[i].id == a { if on { if !all[i].links.contains(b) { all[i].links.append(b) } } else { all[i].links.removeAll { $0 == b } } }
             if all[i].id == b { if on { if !all[i].links.contains(a) { all[i].links.append(a) } } else { all[i].links.removeAll { $0 == a } } }
@@ -166,6 +254,7 @@ final class GrammarPoints: ObservableObject {
         guard let i = all.firstIndex(where: { $0.id == id }) else { return }
         var p = all[i]
         p.attempts.append(.init(date: Date(), right: right, kind: kind))
+        p.edited = Date()
         if p.attempts.count > 200 { p.attempts.removeFirst(p.attempts.count - 200) }
         if right {
             p.level = min(GrammarPoint.steps.count - 1, p.level + 1)
