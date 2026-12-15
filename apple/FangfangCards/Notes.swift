@@ -1,0 +1,1460 @@
+import SwiftUI
+import UIKit
+
+// 轉換 → 筆記: notes of your own about the language. What's written in the language learnt is read with the
+// dictionary (its tone colours, words that swell and open their entry; in 台語 each word's reading can be picked, as in
+// 轉換 and 歌詞), a word's meaning and the dictionary's sentences can be put in, and a finished note reads like a
+// dictionary entry. Notes can be gathered under a theme.
+
+// MARK: - the notes
+
+extension KeyedDecodingContainer {
+    /// a field read if it's there (a note kept by an older version, or sent by another device's, is read all the same)
+    func nv<T: Decodable>(_ k: Key, _ d: T) -> T { (try? decodeIfPresent(T.self, forKey: k)).flatMap { $0 } ?? d }
+}
+
+struct NoteExample: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var text: String
+    /// 台語: its reading (the dictionary's template); 華語 and the others: its reading code
+    var codes = ""
+    /// 台語: its 華語; the others: where it's from
+    var trans = ""
+    var audio = ""
+    init(text: String, codes: String = "", trans: String = "", audio: String = "") {
+        self.text = text; self.codes = codes; self.trans = trans; self.audio = audio
+    }
+    enum CodingKeys: String, CodingKey { case id, text, codes, trans, audio }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = c.nv(.id, UUID()); text = c.nv(.text, ""); codes = c.nv(.codes, ""); trans = c.nv(.trans, ""); audio = c.nv(.audio, "")
+    }
+}
+
+struct NoteBlock: Codable, Equatable, Identifiable {
+    enum Kind: Int { case text = 0, heading = 1, meaning = 2, example = 3, callout = 4 }
+    var id = UUID()
+    var kind: Kind = .text
+    /// text, heading, callout: what's written; meaning: the meaning; example: the sentence
+    var text = ""
+    /// text, callout: the AI's translation; example: its 華語 (台語) or where it's from
+    var trans = ""
+    /// meaning, example: the dictionary word (its key)
+    var key = ""
+    /// meaning: the word as shown, its number in the entry, its word class
+    var word = ""
+    var sense = 0
+    var pos = ""
+    /// example: its reading and recording
+    var codes = ""
+    var audio = ""
+    /// meaning: the dictionary's sentences picked for it
+    var examples: [NoteExample] = []
+
+    init(kind: Kind, text: String = "") { self.kind = kind; self.text = text }
+    var isWriting: Bool { kind == .text || kind == .heading || kind == .callout }
+
+    enum CodingKeys: String, CodingKey { case id, kind, text, trans, key, word, sense, pos, codes, audio, examples }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = c.nv(.id, UUID())
+        kind = Kind(rawValue: c.nv(.kind, 0)) ?? .text
+        text = c.nv(.text, ""); trans = c.nv(.trans, ""); key = c.nv(.key, ""); word = c.nv(.word, "")
+        sense = c.nv(.sense, 0); pos = c.nv(.pos, ""); codes = c.nv(.codes, ""); audio = c.nv(.audio, "")
+        examples = c.nv(.examples, [])
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(kind.rawValue, forKey: .kind); try c.encode(text, forKey: .text)
+        if !trans.isEmpty { try c.encode(trans, forKey: .trans) }
+        if !key.isEmpty { try c.encode(key, forKey: .key) }
+        if !word.isEmpty { try c.encode(word, forKey: .word) }
+        if sense != 0 { try c.encode(sense, forKey: .sense) }
+        if !pos.isEmpty { try c.encode(pos, forKey: .pos) }
+        if !codes.isEmpty { try c.encode(codes, forKey: .codes) }
+        if !audio.isEmpty { try c.encode(audio, forKey: .audio) }
+        if !examples.isEmpty { try c.encode(examples, forKey: .examples) }
+    }
+}
+
+struct Note: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var lang: Int
+    var title: String
+    /// the theme it's gathered under ("": none)
+    var theme = ""
+    var blocks: [NoteBlock] = []
+    var made = Date()
+    /// last changed (備份與同步: of two devices' copies, the newer is kept)
+    var edited = Date()
+
+    init(lang: Int, title: String, theme: String = "") { self.lang = lang; self.title = title; self.theme = theme }
+    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = c.nv(.id, UUID()); lang = c.nv(.lang, 0); title = c.nv(.title, ""); theme = c.nv(.theme, "")
+        blocks = c.nv(.blocks, []); made = c.nv(.made, Date()); edited = c.nv(.edited, made)
+    }
+
+    /// the first lines written (for the list)
+    var snippet: String {
+        blocks.first { $0.isWriting && !$0.text.isEmpty }?.text.replacingOccurrences(of: "\n", with: " ") ?? ""
+    }
+    var wordCount: Int { blocks.filter { $0.kind == .meaning }.count }
+    func matches(_ q: String) -> Bool {
+        guard !q.isEmpty else { return true }
+        if title.localizedCaseInsensitiveContains(q) || theme.localizedCaseInsensitiveContains(q) { return true }
+        return blocks.contains { b in
+            b.text.localizedCaseInsensitiveContains(q) || b.word.localizedCaseInsensitiveContains(q)
+                || b.trans.localizedCaseInsensitiveContains(q) || b.examples.contains { $0.text.localizedCaseInsensitiveContains(q) }
+        }
+    }
+}
+
+@MainActor
+final class Notes: ObservableObject {
+    static let shared = Notes()
+    @Published private(set) var all: [Note] = []
+    /// notes deleted, and when (備份與同步: so another device's copy doesn't bring them back)
+    private var deleted: [String: Date] = [:]
+
+    private static var dir: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+    private static var file: URL { dir.appendingPathComponent("notes.json") }
+    private static var deletedFile: URL { dir.appendingPathComponent("notesDeleted.json") }
+
+    init() {
+        if let d = try? Data(contentsOf: Self.file), let a = try? JSONDecoder().decode([Note].self, from: d) { all = a }
+        if let d = try? Data(contentsOf: Self.deletedFile), let a = try? JSONDecoder().decode([String: Date].self, from: d) { deleted = a }
+    }
+
+    private func save() {
+        if let d = try? JSONEncoder().encode(all) { try? d.write(to: Self.file, options: .atomic) }
+        if let d = try? JSONEncoder().encode(deleted) { try? d.write(to: Self.deletedFile, options: .atomic) }
+    }
+
+    func of(_ lang: Int) -> [Note] { all.filter { $0.lang == lang } }
+    func note(_ id: UUID) -> Note? { all.first { $0.id == id } }
+    func themes(_ lang: Int) -> [String] {
+        Array(Set(of(lang).map(\.theme).filter { !$0.isEmpty })).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    @discardableResult
+    func add(_ title: String, lang: Int, theme: String) -> Note {
+        var n = Note(lang: lang, title: title.trimmingCharacters(in: .whitespacesAndNewlines), theme: theme)
+        n.blocks = [NoteBlock(kind: .text)]
+        all.append(n)
+        save()
+        return n
+    }
+
+    /// a note as changed (only when it really changed: its date says when it was last changed)
+    func update(_ n: Note) {
+        guard let i = all.firstIndex(where: { $0.id == n.id }), all[i] != n else { return }
+        var q = n
+        q.edited = Date()
+        all[i] = q
+        save()
+    }
+
+    func remove(_ id: UUID) {
+        all.removeAll { $0.id == id }
+        deleted[id.uuidString] = Date()
+        save()
+    }
+
+    func setTheme(_ id: UUID, _ theme: String) {
+        guard var n = note(id) else { return }
+        n.theme = theme
+        update(n)
+    }
+
+    /// a theme renamed (or taken apart: "", its notes under no theme)
+    func renameTheme(_ old: String, to new: String, lang: Int) {
+        let t = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        for i in all.indices where all[i].lang == lang && all[i].theme == old {
+            all[i].theme = t
+            all[i].edited = Date()
+        }
+        save()
+    }
+
+    // MARK: 備份與同步
+
+    func syncObject() -> [String: Any] {
+        let ns = (try? JSONEncoder().encode(all)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? []
+        return ["notes": ns, "deleted": deleted.mapValues { $0.timeIntervalSinceReferenceDate }]
+    }
+
+    /// another device's notes put together with these: the newer copy of each kept, the deleted ones deleted here too
+    func merge(_ any: Any?) {
+        guard let o = any as? [String: Any] else { return }
+        var changed = false
+        for (k, t) in o["deleted"] as? [String: Double] ?? [:] {
+            let d = Date(timeIntervalSinceReferenceDate: t)
+            if (deleted[k] ?? .distantPast) < d { deleted[k] = d; changed = true }
+        }
+        let before = all.count
+        all.removeAll { n in (deleted[n.id.uuidString]).map { $0 >= n.edited } ?? false }
+        if all.count != before { changed = true }
+        let theirs: [Note] = (o["notes"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+            .flatMap { try? JSONDecoder().decode([Note].self, from: $0) } ?? []
+        for q in theirs {
+            if let d = deleted[q.id.uuidString], d >= q.edited { continue }
+            guard let i = all.firstIndex(where: { $0.id == q.id }) else { all.append(q); changed = true; continue }
+            if q.edited > all[i].edited { all[i] = q; changed = true }
+        }
+        if changed { save() }
+    }
+}
+
+// MARK: - reading what's written with the dictionary
+
+/// a word whose reading can be picked (台語): where it is (its line), and the choices
+struct NoteChoice {
+    let scope: String
+    let run: String
+    let item: Int
+    let opts: [Opt]
+    let sel: Int
+    let unsure: Bool
+}
+
+struct NoteLine {
+    var pieces: [AttributedString] = []
+    var keys: [String?] = []
+    var choices: [NoteChoice?] = []
+    var reading: AttributedString? = nil
+}
+
+@MainActor
+enum NoteInk {
+    /// the language learnt's characters (漢字, kana, 注音 and 方音, their punctuation)
+    static func isTarget(_ u: Unicode.Scalar) -> Bool {
+        switch u.value {
+        case 0x02C7, 0x02C9...0x02CB, 0x02D9, 0x3000...0x303F, 0x3040...0x30FF, 0x3100...0x312F, 0x31A0...0x31FF,
+             0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xFF00...0xFFEF, 0x20000...0x3FFFF:
+            return true
+        default: return false
+        }
+    }
+
+    /// the text in runs of the language learnt and of anything else (瑞典語, 英語: all of it is the language learnt)
+    static func runs(_ s: String, all: Bool) -> [(text: String, target: Bool)] {
+        if all { return s.isEmpty ? [] : [(s, true)] }
+        var out: [(String, Bool)] = []
+        var cur = "", curT = false
+        for ch in s {
+            let t = ch.unicodeScalars.first.map { isTarget($0) } ?? false
+            if cur.isEmpty { curT = t; cur.append(ch); continue }
+            if ch == " " || t == curT { cur.append(ch) } else { out.append((cur, curT)); cur = String(ch); curT = t }
+        }
+        if !cur.isEmpty { out.append((cur, curT)) }
+        return out
+    }
+
+    /// other text cut at its spaces (so that it wraps)
+    static func words(_ s: String) -> [String] {
+        var out: [String] = []
+        var cur = "", gap = false
+        for ch in s {
+            if ch == " " || ch == "\t" { cur.append(ch); gap = true }
+            else { if gap { out.append(cur); cur = ""; gap = false }; cur.append(ch) }
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
+    }
+
+    /// one line: its words in their tone colours (each with its dictionary word and, 台語, its reading choices) and how
+    /// it's read. scope: where it is (a 台語 reading picked is kept for that place); nil: no picking
+    static func line(_ s: String, store: Store, scope: String?, base: Color = T.glyph) -> NoteLine {
+        var out = NoteLine()
+        var rd = AttributedString()
+        func addReading(_ r: AttributedString) {
+            guard !r.characters.isEmpty else { return }
+            if !rd.characters.isEmpty { rd += AttributedString("  ") }
+            rd += r
+        }
+        for (ri, run) in runs(s, all: store.isSv).enumerated() {
+            if run.target {
+                if !store.isZh, let d = store.dict {
+                    addReading(tw(run.text, d, scope: scope.map { "note:\($0)|\(ri)" }, base: base, into: &out))
+                } else {
+                    let g = GrammarInk.pieces(run.text, store: store, base: base)
+                    out.pieces += g.pieces; out.keys += g.keys
+                    out.choices += Array(repeating: nil, count: g.pieces.count)
+                    if let r = g.reading { addReading(r) }
+                }
+            } else {
+                for w in words(run.text) {
+                    var a = AttributedString(w); a.swiftUI.foregroundColor = base
+                    out.pieces.append(a); out.keys.append(nil); out.choices.append(nil)
+                }
+            }
+        }
+        out.reading = rd.characters.isEmpty ? nil : rd
+        return out
+    }
+
+    /// 台語: read the way 轉換 reads it, the readings picked for this place first
+    private static func tw(_ text: String, _ d: Dict, scope: String?, base: Color, into out: inout NoteLine) -> AttributedString {
+        let rom = UserDefaults.standard.integer(forKey: "rom")
+        let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
+        let sys = ToneColors.system
+        let e = GrammarInk.engine(d)
+        e.songKey = scope
+        defer { e.songKey = nil }
+        let r = e.convert(text)
+        let ps = e.pieces(r.items, mode: 0, rom: rom, place: place)
+        let tones = d.convItemTones(r.items, place)
+        for p in ps {
+            var a: AttributedString
+            if sys != 0, let i = p.item, i >= 0, let tt = tones[i] { a = d.hanToneText(p.text, tones: tt.tones, system: sys, base: base) }
+            else { a = AttributedString(p.text); a.swiftUI.foregroundColor = base }
+            out.pieces.append(a)
+            if let i = p.item, i >= 0, i < r.items.count {
+                let it = r.items[i]
+                out.keys.append(it.opts.isEmpty ? nil : d.keyOf(it.current))
+                if let scope, it.opts.count > 1 {
+                    out.choices.append(NoteChoice(scope: scope, run: text, item: i, opts: it.opts, sel: it.sel, unsure: it.unsure))
+                } else { out.choices.append(nil) }
+            } else {
+                out.keys.append(nil); out.choices.append(nil)
+            }
+        }
+        return AttributedString(e.pieces(r.items, mode: 1, rom: min(max(rom, 0), 2), place: place).map(\.text).joined())
+    }
+
+    /// a reading picked for a word (kept for that place in the note, as 歌詞 keeps it for that place in the song)
+    static func choose(_ c: NoteChoice, _ i: Int, store: Store) {
+        guard let d = store.dict else { return }
+        let e = GrammarInk.engine(d)
+        e.songKey = c.scope
+        defer { e.songKey = nil }
+        var r = e.convert(c.run)
+        guard r.items.indices.contains(c.item), r.items[c.item].opts.indices.contains(i) else { return }
+        r.items[c.item].sel = i
+        r.items[c.item].likely = nil
+        e.remember(r.items, c.item)
+    }
+
+    /// while writing: the colours of what's written (lines read differently from what's typed are left as they are)
+    static func uiColours(_ text: String, store: Store, scope: String) -> [(NSRange, UIColor)] {
+        var out: [(NSRange, UIColor)] = []
+        var at = 0
+        for (li, ln) in text.components(separatedBy: "\n").enumerated() {
+            let len = (ln as NSString).length
+            defer { at += len + 1 }
+            guard !ln.isEmpty, ln.unicodeScalars.contains(where: { isTarget($0) }) || store.isSv else { continue }
+            let l = line(ln, store: store, scope: "\(scope)|\(li)")
+            guard l.pieces.map({ String($0.characters) }).joined() == ln else { continue }
+            var o = at
+            for p in l.pieces {
+                for run in p.runs {
+                    let n = (String(p[run.range].characters) as NSString).length
+                    if let c = run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] {
+                        out.append((NSRange(location: o, length: n), UIColor(c)))
+                    }
+                    o += n
+                }
+            }
+        }
+        return out
+    }
+}
+
+// MARK: - the list
+
+struct NotesView: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var notes = Notes.shared
+    @State private var query = ""
+    /// the theme shown (nil: all)
+    @State private var theme: String?
+    @State private var askNew = false
+    @State private var newTitle = ""
+    @State private var open: UUID?
+    @State private var renaming: String?
+    @State private var renameText = ""
+
+    private var lang: Int { Lang.current }
+    private var shown: [Note] {
+        notes.of(lang).filter { (theme == nil || $0.theme == theme) && $0.matches(query) }.sorted { $0.edited > $1.edited }
+    }
+
+    var body: some View {
+        let themes = notes.themes(lang)
+        List {
+            Section {
+                Button { newTitle = ""; askNew = true } label: {
+                    Label(tr("新筆記"), systemImage: "square.and.pencil").ffFont(.body, .semibold)
+                }
+                .keyboardShortcut("n", modifiers: .command)
+            } footer: {
+                if notes.of(lang).isEmpty {
+                    Text(tr("寫下你學到的東西。用要學的語言寫的字會自動連到詞典：有聲調顏色，點一下就看詞典。選一個詞按「加意思」可以從詞典挑意思和例句。幾篇筆記可以放在同一個主題下。"))
+                }
+            }
+            if !themes.isEmpty {
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            chip(trs("全部"), on: theme == nil) { theme = nil }
+                            ForEach(themes, id: \.self) { t in chip(t, on: theme == t) { theme = t } }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
+            }
+            let ns = shown
+            if theme == nil {
+                ForEach(themes, id: \.self) { t in
+                    let in_ = ns.filter { $0.theme == t }
+                    if !in_.isEmpty { Section { rows(in_) } header: { themeHeader(t, count: in_.count) } }
+                }
+                let loose = ns.filter { $0.theme.isEmpty }
+                if !loose.isEmpty {
+                    Section { rows(loose) } header: { if !themes.isEmpty { Text(tr("沒有主題")) } }
+                }
+            } else if let t = theme {
+                Section { rows(ns) } header: { themeHeader(t, count: ns.count) }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .appBackground()
+        .searchable(text: $query, prompt: Text(tr("找筆記")))
+        .navigationDestination(item: $open) { id in NotePage(id: id).environmentObject(store) }
+        .alert(tr("新筆記"), isPresented: $askNew) {
+            TextField(tr("標題"), text: $newTitle)
+            Button(tr("建立")) {
+                let t = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return }
+                open = notes.add(t, lang: lang, theme: theme ?? "").id
+            }
+            Button(tr("取消"), role: .cancel) {}
+        } message: {
+            Text(tr("每篇筆記都要有標題。"))
+        }
+        .alert(tr("主題改名"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(tr("主題"), text: $renameText)
+            Button(tr("好")) {
+                if let old = renaming, !renameText.trimmingCharacters(in: .whitespaces).isEmpty {
+                    notes.renameTheme(old, to: renameText, lang: lang)
+                    if theme == old { theme = renameText.trimmingCharacters(in: .whitespacesAndNewlines) }
+                }
+                renaming = nil
+            }
+            Button(tr("取消"), role: .cancel) { renaming = nil }
+        }
+    }
+
+    private func chip(_ t: String, on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: { withAnimation(.snappy) { act() } }) {
+            Text(t).ffFont(.subheadline, on ? .semibold : nil)
+                .foregroundStyle(on ? T.glyph : T.muted)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(on ? T.btn.opacity(0.7) : T.fn.opacity(0.6)))
+                .overlay(Capsule().stroke(on ? T.fnEdge : Color.clear, lineWidth: 1))
+        }
+        .buttonStyle(.fangPlain)
+    }
+
+    private func themeHeader(_ t: String, count: Int) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "folder")
+            Text(t)
+            Text("\(count)").foregroundStyle(T.muted)
+            Spacer()
+            Menu {
+                Button { renameText = t; renaming = t } label: { Label(tr("改名"), systemImage: "pencil") }
+                Button { notes.renameTheme(t, to: "", lang: lang); if theme == t { theme = nil } } label: {
+                    Label(tr("拆開主題（筆記留著）"), systemImage: "folder.badge.minus")
+                }
+            } label: { Image(systemName: "ellipsis.circle") }
+        }
+        .textCase(nil)
+    }
+
+    @ViewBuilder private func rows(_ ns: [Note]) -> some View {
+        ForEach(ns) { n in
+            NavigationLink { NotePage(id: n.id).environmentObject(store) } label: { row(n) }
+                .contextMenu {
+                    Menu {
+                        Button(tr("沒有主題")) { notes.setTheme(n.id, "") }
+                        ForEach(notes.themes(lang), id: \.self) { t in Button(t) { notes.setTheme(n.id, t) } }
+                    } label: { Label(tr("移到主題"), systemImage: "folder") }
+                    Button(role: .destructive) { notes.remove(n.id) } label: { Label(tr("刪除"), systemImage: "trash") }
+                }
+        }
+        .onDelete { ix in for i in ix { notes.remove(ns[i].id) } }
+    }
+
+    private func row(_ n: Note) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(n.title).scaledFont(18, weight: .semibold).foregroundStyle(T.glyph).lineLimit(1)
+            if !n.snippet.isEmpty { Text(n.snippet).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
+            HStack(spacing: 8) {
+                if n.wordCount > 0 { Text(tr("\(n.wordCount) 個詞")) }
+                Text(n.edited.formatted(.relative(presentation: .named)))
+            }
+            .ffFont(.caption2).foregroundStyle(T.muted)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - one note
+
+struct NotePage: View {
+    let id: UUID
+    @EnvironmentObject var store: Store
+    @ObservedObject private var notes = Notes.shared
+    /// writing it (nil: a new note is written, one with something in it is read)
+    @State private var editing: Bool?
+    @State private var draft: Note?
+    @State private var saving: Task<Void, Never>?
+    @AppStorage("noteReadings") private var readings = true
+
+    var body: some View {
+        if let n = notes.note(id) {
+            let edit = editing ?? !n.blocks.contains { !($0.isWriting && $0.text.isEmpty) }
+            Group {
+                if edit, let b = Binding($draft) { NoteEditor(draft: b) } else { NoteEntryView(note: n) }
+            }
+            .navigationTitle(edit ? "" : n.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if !edit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { readings.toggle() } label: {
+                            Image(systemName: readings ? "textformat.abc.dottedunderline" : "textformat.abc")
+                        }
+                        .accessibilityLabel(tr("讀音"))
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(edit ? tr("完成") : tr("編輯")) {
+                        if edit { commit(); editing = false } else { draft = n; editing = true }
+                    }
+                    .disabled(edit && (draft?.title.trimmingCharacters(in: .whitespaces).isEmpty ?? false))
+                    .keyboardShortcut("e", modifiers: .command)
+                }
+            }
+            .onAppear {
+                if draft == nil { draft = n }
+                // (decided once: a new note stays open for writing while what's typed is being kept)
+                if editing == nil { editing = edit }
+            }
+            .onChange(of: draft) {
+                saving?.cancel()
+                saving = Task {
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    guard !Task.isCancelled else { return }
+                    commit()
+                }
+            }
+            .onDisappear { saving?.cancel(); commit() }
+        } else {
+            Text(tr("這篇筆記已經刪掉了。")).foregroundStyle(T.muted)
+        }
+    }
+
+    /// the draft kept (a title left empty: the old one stays; empty paragraphs at the end left out)
+    private func commit() {
+        guard var d = draft, let old = notes.note(id) else { return }
+        if d.title.trimmingCharacters(in: .whitespaces).isEmpty { d.title = old.title }
+        while d.blocks.count > 1, let l = d.blocks.last, l.isWriting, l.text.isEmpty, l.trans.isEmpty { d.blocks.removeLast() }
+        notes.update(d)
+    }
+}
+
+/// a note when it's done: like a dictionary entry: its title big, what's written in tone colours (its words swell and
+/// open their entry; a 台語 word with several readings gets its choices), the meanings and sentences as the
+/// dictionary shows them
+struct NoteEntryView: View {
+    let note: Note
+    @EnvironmentObject var store: Store
+    @AppStorage("noteReadings") private var readings = true
+    @State private var tap: NoteTap?
+    /// (a reading picked: drawn again)
+    @State private var picks = 0
+
+    var body: some View {
+        let _ = picks
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                head
+                ForEach(note.blocks) { b in block(b) }
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 18)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .appBackground()
+        .sheet(item: $tap) { t in
+            if let c = t.choice, let d = store.dict {
+                NoteChoiceSheet(dict: d, choice: c) { picks += 1 }.environmentObject(store)
+            } else if let k = t.key {
+                if store.isZh, let z = store.zh { ZhEntrySheet(dict: z, key: k).environmentObject(store) }
+                else if let d = store.dict { WordEntrySheet(dict: d, key: k).environmentObject(store) }
+            }
+        }
+    }
+
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let l = NoteInk.line(note.title, store: store, scope: "t:\(note.id.uuidString)")
+            words(l, size: 34, weight: .semibold)
+            if readings, let r = l.reading {
+                Text(r).latFont(17).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
+            }
+            HStack(spacing: 8) {
+                if !note.theme.isEmpty { Chip(text: note.theme, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
+                Text(note.edited.formatted(date: .abbreviated, time: .omitted)).ffFont(.caption).foregroundStyle(T.muted)
+            }
+        }
+        .padding(.bottom, 4)
+    }
+
+    @ViewBuilder private func block(_ b: NoteBlock) -> some View {
+        switch b.kind {
+        case .heading:
+            VStack(alignment: .leading, spacing: 6) {
+                lines(b, size: 26, weight: .semibold)
+                Rectangle().fill(T.fnEdge).frame(height: 1)
+            }
+            .padding(.top, 8)
+        case .callout:
+            VStack(alignment: .leading, spacing: 6) {
+                lines(b, size: 19)
+                translation(b)
+            }
+            .padding(.vertical, 10).padding(.leading, 14).padding(.trailing, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(T.olive.opacity(0.35)))
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2).fill(T.oliveEdge).frame(width: 4).padding(.vertical, 6)
+            }
+        case .meaning:
+            meaning(b)
+        case .example:
+            VStack(alignment: .leading, spacing: 4) {
+                example(NoteExample(text: b.text, codes: b.codes, trans: b.trans, audio: b.audio), key: b.key)
+                if !b.word.isEmpty {
+                    Button { tap = NoteTap(key: b.key) } label: {
+                        Text(tr("例句，來自「\(b.word)」")).ffFont(.caption).foregroundStyle(T.muted)
+                    }
+                    .buttonStyle(.fangPlain)
+                    .padding(.leading, 18)
+                }
+            }
+        case .text:
+            VStack(alignment: .leading, spacing: 6) {
+                lines(b, size: 19)
+                translation(b)
+            }
+        }
+    }
+
+    /// what's written, a line at a time, each with how it's read under it
+    private func lines(_ b: NoteBlock, size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(b.text.components(separatedBy: "\n").enumerated()), id: \.offset) { li, s in
+                if s.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Color.clear.frame(height: size * 0.5)
+                } else {
+                    let l = NoteInk.line(s, store: store, scope: "\(b.id.uuidString)|\(li)")
+                    VStack(alignment: .leading, spacing: 1) {
+                        words(l, size: size, weight: weight)
+                        if readings, let r = l.reading {
+                            Text(r).latFont(size * 0.72).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func translation(_ b: NoteBlock) -> some View {
+        if !b.trans.isEmpty {
+            Text(b.trans).ffFont(.subheadline).foregroundStyle(T.muted).textSelection(.enabled)
+        }
+    }
+
+    /// the words, each swelling under the pointer or a finger (their glow is SwellWords' own, as in the dictionary's
+    /// sentences); one with several readings is marked and gives its choices, another opens its dictionary entry
+    private func words(_ l: NoteLine, size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        SwellWords(pieces: l.pieces.indices.map { i -> (text: AttributedString, tap: Bool, newLine: Bool, mark: Int) in
+            let c = l.choices[i]
+            return (l.pieces[i], l.keys[i] != nil || c != nil, false, c == nil ? 0 : (c!.unsure ? 4 : 3))
+        }, lineSpacing: -4, vPad: 5) { i in
+            if let c = l.choices[i] { tap = NoteTap(choice: c) }
+            else if let k = l.keys[i] { tap = NoteTap(key: k) }
+        }
+        .scaledFont(size, weight: weight)
+    }
+
+    /// a meaning as the dictionary shows it: the word (opens its entry) and its reading, the meaning, its sentences
+    private func meaning(_ b: NoteBlock) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Button { tap = NoteTap(key: b.key) } label: {
+                    Text(headWord(b)).scaledFont(26, weight: .semibold).toneGlow()
+                }
+                .buttonStyle(.fangPlain)
+                if let r = headReading(b) { Text(r).latFont(16).foregroundStyle(T.readingInk).toneGlow() }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if b.sense > 0 { Text("\(b.sense).").ffFont(.subheadline, .bold).foregroundStyle(T.muted) }
+                if !b.pos.isEmpty { Chip(text: b.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
+                Text(b.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                Spacer(minLength: 4)
+                if b.sense > 0, !b.key.isEmpty { SenseSaveButton(item: SavedSense(key: b.key, sense: b.sense - 1), store: store) }
+            }
+            ForEach(b.examples) { e in example(e, key: b.key).padding(.leading, 18) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
+    }
+
+    private func headWord(_ b: NoteBlock) -> AttributedString {
+        if store.isZh, let z = store.zh, let e = z.entry(b.key) { return z.hanText(e.h, e.syl(store.zhPlace), base: T.glyph) }
+        if !store.isZh, let d = store.dict, b.key.contains("\t") {
+            let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
+            if ToneColors.system != 0 { return d.wordHanToneText(b.key, place, system: ToneColors.system, base: T.glyph) }
+        }
+        var a = AttributedString(b.word.isEmpty ? Dict.hanOf(b.key) : b.word); a.swiftUI.foregroundColor = T.glyph
+        return a
+    }
+
+    private func headReading(_ b: NoteBlock) -> AttributedString? {
+        if store.isZh, let z = store.zh, let e = z.entry(b.key) { return z.reading(e.syl(store.zhPlace), store.zhRom) }
+        if !store.isZh, let d = store.dict, b.key.contains("\t") {
+            let rom = UserDefaults.standard.integer(forKey: "rom")
+            let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
+            return d.wordText(b.key, rom, place)
+        }
+        return nil
+    }
+
+    /// a sentence as the dictionary shows it
+    @ViewBuilder private func example(_ e: NoteExample, key: String) -> some View {
+        if store.isZh, let z = store.zh {
+            ZhExampleBlock(dict: z, ex: ZhEx(h: e.text, src: e.trans, code: e.codes))
+        } else if let d = store.dict {
+            ExampleBlock(dict: d, ex: [e.text, e.codes, e.trans, e.audio], own: key.isEmpty ? nil : key, onWord: { tap = NoteTap(key: $0) })
+        } else {
+            Text(e.text).scaledFont(18).foregroundStyle(T.linkInk)
+        }
+    }
+}
+
+struct NoteTap: Identifiable {
+    let id = UUID()
+    var choice: NoteChoice? = nil
+    var key: String? = nil
+}
+
+/// 台語: a word's readings to pick from (as in 轉換), and its dictionary entry
+struct NoteChoiceSheet: View {
+    let dict: Dict
+    let choice: NoteChoice
+    let onPick: () -> Void
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("rom") private var rom = 0
+    @AppStorage("place") private var place = -1
+    @State private var sel: Int?
+
+    var body: some View {
+        let now = sel ?? choice.sel
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(Array(choice.opts.enumerated()), id: \.offset) { i, o in
+                        Button {
+                            NoteInk.choose(choice, i, store: store)
+                            withAnimation(.snappy) { sel = i }
+                            onPick()
+                        } label: { option(o, on: i == now) }
+                        .buttonStyle(.fangPlain)
+                    }
+                } header: {
+                    Text(tr("選讀音／漢字"))
+                } footer: {
+                    Text(tr("選的讀音只算筆記裡這個地方。"))
+                }
+                if choice.opts.indices.contains(now), let k = dict.keyOf(choice.opts[now]) {
+                    Section {
+                        NavigationLink { DictEntryView(dict: dict, key: k) } label: {
+                            Label(tr("看詞典：\(Dict.hanOf(k))"), systemImage: "book")
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .appBackground()
+            .navigationTitle(choice.opts.indices.contains(now) ? (choice.opts[now].han ?? "") : "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .dictDestinations(dict)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func option(_ o: Opt, on: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? T.greenInk : T.muted)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(o.han ?? "—").scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
+                    if let cs = o.codes {
+                        let c = cs.joined(separator: " ")
+                        Text(dict.codes(c, rom, place)).latFont(17).foregroundStyle(T.readingInk)
+                        Text(dict.codes(c, 3, place)).ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
+                    }
+                    if let l = o.label { Chip(text: l) }
+                }
+                if let k = dict.keyOf(o), let g = gloss(k) {
+                    Text(g).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.75)).lineLimit(2).multilineTextAlignment(.leading)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    private func gloss(_ k: String) -> String? {
+        if let g = dict.gl[k], !g.isEmpty { return g.prefix(5).map { $0.t }.joined(separator: "、") }
+        return dict.defText(k).map {
+            $0.replacingOccurrences(of: #"\d+\.\s*"#, with: "", options: .regularExpression).replacingOccurrences(of: "\n", with: "／")
+        }
+    }
+}
+
+// MARK: - writing a note
+
+/// which paragraph is being written, what's chosen in it, and which one should take the keyboard next
+@MainActor
+final class NoteEditState: ObservableObject {
+    var focus: UUID?
+    var selText = ""
+    @Published var want: UUID?
+}
+
+struct NoteEditor: View {
+    @Binding var draft: Note
+    @EnvironmentObject var store: Store
+    @ObservedObject private var notes = Notes.shared
+    @StateObject private var ed = NoteEditState()
+    @State private var picking: NotePick?
+    @State private var askTheme = false
+    @State private var newTheme = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            Section {
+                TextField(tr("標題（一定要有）"), text: $draft.title)
+                    .scaledFont(26, weight: .semibold)
+                themeMenu
+            }
+            Section {
+                ForEach($draft.blocks) { $b in row($b) }
+                    .onDelete { draft.blocks.remove(atOffsets: $0) }
+                    .onMove { draft.blocks.move(fromOffsets: $0, toOffset: $1) }
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let error { Text(error).foregroundStyle(T.unknownInk) }
+                    Text(tr("選一個詞（不選也可以）按「加意思」，從詞典挑一個意思和例句。按住一段可以拖動，往左滑刪掉。"))
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .appBackground()
+        .safeAreaInset(edge: .bottom) { bar }
+        .sheet(item: $picking) { p in
+            NoteMeaningPicker(pick: p) { bs in insert(bs, after: p.after) }.environmentObject(store)
+        }
+        .alert(tr("新主題"), isPresented: $askTheme) {
+            TextField(tr("主題"), text: $newTheme)
+            Button(tr("好")) {
+                let t = newTheme.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty { draft.theme = t }
+            }
+            Button(tr("取消"), role: .cancel) {}
+        }
+    }
+
+    private var themeMenu: some View {
+        Menu {
+            Button(tr("沒有主題")) { draft.theme = "" }
+            ForEach(notes.themes(draft.lang), id: \.self) { t in Button(t) { draft.theme = t } }
+            Divider()
+            Button { newTheme = ""; askTheme = true } label: { Label(tr("新主題…"), systemImage: "folder.badge.plus") }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "folder")
+                Text(draft.theme.isEmpty ? tr("主題：沒有") : draft.theme)
+                Image(systemName: "chevron.up.chevron.down").ffFont(.caption2)
+            }
+            .ffFont(.subheadline)
+            .foregroundStyle(T.muted)
+        }
+    }
+
+    @ViewBuilder private func row(_ b: Binding<NoteBlock>) -> some View {
+        let v = b.wrappedValue
+        switch v.kind {
+        case .text, .heading, .callout:
+            VStack(alignment: .leading, spacing: 4) {
+                if v.kind != .text {
+                    Text(v.kind == .heading ? tr("標題") : tr("重點")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
+                }
+                NoteTextView(text: b.text, id: v.id, size: v.kind == .heading ? 24 : 19, bold: v.kind == .heading, ed: ed,
+                             colours: { [store] t in NoteInk.uiColours(t, store: store, scope: v.id.uuidString) })
+                    .overlay(alignment: .topLeading) {
+                        if v.text.isEmpty {
+                            Text(v.kind == .heading ? tr("小標題") : tr("寫點什麼…"))
+                                .scaledFont(v.kind == .heading ? 24 : 19).foregroundStyle(T.muted.opacity(0.7))
+                                .padding(.top, 6).allowsHitTesting(false)
+                        }
+                    }
+                if !v.trans.isEmpty {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(v.trans).ffFont(.subheadline).foregroundStyle(T.muted)
+                        Spacer()
+                        Button { b.wrappedValue.trans = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.borderless).foregroundStyle(T.muted)
+                    }
+                }
+            }
+            .listRowBackground(v.kind == .callout ? T.olive.opacity(0.35) : nil)
+        case .meaning:
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "text.book.closed").foregroundStyle(T.muted)
+                    Text(v.word).scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
+                    Text((v.sense > 0 ? "\(v.sense). " : "") + v.text).ffFont(.subheadline).foregroundStyle(T.glyph).lineLimit(2)
+                }
+                if !v.examples.isEmpty {
+                    Text(tr("例句 \(v.examples.count)")).ffFont(.caption).foregroundStyle(T.muted).padding(.leading, 28)
+                }
+            }
+            .padding(.vertical, 2)
+        case .example:
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "quote.opening").foregroundStyle(T.muted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(v.text).scaledFont(18).foregroundStyle(T.linkInk).lineLimit(2)
+                    if !v.trans.isEmpty { Text(v.trans).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1) }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    /// the tools, over the keyboard
+    private var bar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                tool(tr("加意思"), "text.book.closed") { openPicker() }
+                    .keyboardShortcut("m", modifiers: .command)
+                tool(tr("新的一段"), "plus") { addBlock(.text) }
+                tool(tr("標題"), "textformat.size") { toggleKind(.heading) }
+                tool(tr("重點"), "exclamationmark.bubble") { toggleKind(.callout) }
+                tool(busy ? tr("翻譯中…") : tr("翻譯"), "character.bubble") { translate() }
+                    .disabled(busy)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+        }
+        .background(.bar)
+    }
+
+    private func tool(_ t: String, _ icon: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Label(t, systemImage: icon).ffFont(.subheadline, .semibold) }
+            .softButton()
+    }
+
+    /// the paragraph being written (or the last one)
+    private var current: Int? {
+        if let f = ed.focus, let i = draft.blocks.firstIndex(where: { $0.id == f }) { return i }
+        return draft.blocks.lastIndex { $0.isWriting }
+    }
+
+    private func addBlock(_ k: NoteBlock.Kind) {
+        let b = NoteBlock(kind: k)
+        let at = current.map { $0 + 1 } ?? draft.blocks.count
+        draft.blocks.insert(b, at: min(at, draft.blocks.count))
+        ed.focus = b.id
+        ed.want = b.id
+    }
+
+    private func toggleKind(_ k: NoteBlock.Kind) {
+        guard let i = current, draft.blocks[i].isWriting else { addBlock(k); return }
+        draft.blocks[i].kind = draft.blocks[i].kind == k ? .text : k
+    }
+
+    private func openPicker() {
+        let i = current
+        let b = i.map { draft.blocks[$0] }
+        let sel = b != nil && ed.focus == b?.id ? ed.selText.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        // the paragraph's dictionary words, to pick from without choosing one in the text
+        var cands: [NoteCand] = [], seen = Set<String>()
+        if let b, b.isWriting {
+            for (li, s) in b.text.components(separatedBy: "\n").enumerated() where !s.isEmpty {
+                let l = NoteInk.line(s, store: store, scope: "\(b.id.uuidString)|\(li)")
+                for j in l.pieces.indices {
+                    guard let k = l.keys[j], seen.insert(k).inserted else { continue }
+                    let t = String(l.pieces[j].characters).trimmingCharacters(in: .whitespaces)
+                    if !t.isEmpty { cands.append(NoteCand(text: t, key: k)) }
+                }
+            }
+        }
+        picking = NotePick(after: b?.id, word: sel, candidates: cands)
+    }
+
+    /// the meanings and sentences picked, after the paragraph they're for (and a new paragraph after them when they
+    /// end the note, to go on writing)
+    private func insert(_ bs: [NoteBlock], after: UUID?) {
+        guard !bs.isEmpty else { return }
+        let at = after.flatMap { a in draft.blocks.firstIndex { $0.id == a } }.map { $0 + 1 } ?? draft.blocks.count
+        draft.blocks.insert(contentsOf: bs, at: at)
+        if at + bs.count >= draft.blocks.count {
+            let p = NoteBlock(kind: .text)
+            draft.blocks.append(p)
+            ed.focus = p.id
+            ed.want = p.id
+        }
+    }
+
+    private func translate() {
+        guard let i = current, draft.blocks[i].isWriting else { return }
+        let b = draft.blocks[i]
+        let text = b.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        busy = true; error = nil
+        let lang = draft.lang
+        Task {
+            do {
+                let prompt = """
+                Translate this note written by a learner of \(GrammarFind.langName(lang)) into \(GrammarFind.answerLang). Parts already in that language stay as they are. Translate naturally and faithfully; keep line breaks. Answer JSON only: {"text":"…"}
+                Text: \(text)
+                """
+                let j = try await Gemini.ask(prompt, fast: true)
+                let t = (j["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if let k = draft.blocks.firstIndex(where: { $0.id == b.id }) { draft.blocks[k].trans = t }
+            } catch { self.error = Gemini.message(error) }
+            busy = false
+        }
+    }
+}
+
+// MARK: - the text box (UIKit: what's chosen in it is needed, and the words dip when they're written)
+
+struct NoteTextView: UIViewRepresentable {
+    @Binding var text: String
+    let id: UUID
+    var size: CGFloat
+    var bold = false
+    @ObservedObject var ed: NoteEditState
+    let colours: @MainActor (String) -> [(NSRange, UIColor)]
+
+    private var font: UIFont {
+        UIFont.systemFont(ofSize: UIFontMetrics.default.scaledValue(for: size), weight: bold ? .semibold : .regular)
+    }
+
+    func makeCoordinator() -> Coord { Coord(self) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let v = UITextView()
+        v.isScrollEnabled = false
+        v.backgroundColor = .clear
+        v.textContainerInset = UIEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
+        v.textContainer.lineFragmentPadding = 0
+        v.font = font
+        v.textColor = UIColor(T.glyph)
+        v.text = text
+        v.delegate = context.coordinator
+        v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        context.coordinator.view = v
+        context.coordinator.recolour(now: true)
+        return v
+    }
+
+    func updateUIView(_ v: UITextView, context: Context) {
+        let c = context.coordinator
+        c.parent = self
+        if v.font?.pointSize != font.pointSize || v.font?.fontDescriptor.symbolicTraits != font.fontDescriptor.symbolicTraits {
+            v.font = font
+            c.recolour(now: true)
+        }
+        if v.text != text, v.markedTextRange == nil {
+            v.text = text
+            c.recolour(now: true)
+        }
+        if ed.want == id {
+            Task { @MainActor in
+                ed.want = nil
+                v.becomeFirstResponder()
+            }
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        let w = proposal.width ?? 320
+        guard w.isFinite, w > 0 else { return nil }
+        let s = uiView.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
+        return CGSize(width: w, height: max(s.height, font.lineHeight + 12))
+    }
+
+    @MainActor
+    final class Coord: NSObject, UITextViewDelegate {
+        var parent: NoteTextView
+        weak var view: UITextView?
+        private var work: Task<Void, Never>?
+        /// where the text being put together by the keyboard (注音, 拼音, kana) starts
+        private var markStart: Int?
+        /// a word just written with a space after it
+        private var pendingDip: NSRange?
+        private var dipping = 0
+
+        init(_ p: NoteTextView) { parent = p }
+
+        private var plain: [NSAttributedString.Key: Any] { [.font: parent.font, .foregroundColor: UIColor(T.glyph)] }
+
+        func textViewDidBeginEditing(_ t: UITextView) { parent.ed.focus = parent.id }
+
+        func textViewDidChangeSelection(_ t: UITextView) {
+            guard parent.ed.focus == parent.id || t.isFirstResponder else { return }
+            parent.ed.focus = parent.id
+            let r = t.selectedRange
+            let ns = (t.text ?? "") as NSString
+            parent.ed.selText = r.length > 0 && NSMaxRange(r) <= ns.length ? ns.substring(with: r) : ""
+        }
+
+        func textView(_ t: UITextView, shouldChangeTextIn r: NSRange, replacementText s: String) -> Bool {
+            // a space (or a new line, or a full stop) after a word: that word is written
+            if t.markedTextRange == nil, r.length == 0, s == " " || s == "\n" || s == "." || s == "," || s == "!" || s == "?" {
+                pendingDip = wordBefore((t.text ?? "") as NSString, r.location)
+            }
+            return true
+        }
+
+        func textViewDidChange(_ t: UITextView) {
+            parent.text = t.text ?? ""
+            if dipping > 0 { t.typingAttributes = plain }
+            if let m = t.markedTextRange {
+                if markStart == nil { markStart = t.offset(from: t.beginningOfDocument, to: m.start) }
+            } else if let s = markStart {
+                // the keyboard's characters chosen and put in (Enter, or a candidate picked): they're written
+                markStart = nil
+                let end = t.selectedRange.location
+                if end > s { let r = NSRange(location: s, length: end - s); Task { @MainActor in self.dip(r) } }
+            }
+            if let p = pendingDip { pendingDip = nil; Task { @MainActor in self.dip(p) } }
+            recolour()
+        }
+
+        private func wordBefore(_ ns: NSString, _ loc: Int) -> NSRange? {
+            var i = loc
+            let stop = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
+            while i > 0, loc - i < 40 {
+                let c = ns.character(at: i - 1)
+                guard let u = Unicode.Scalar(c), !stop.contains(u) else { break }
+                i -= 1
+            }
+            return i < loc ? NSRange(location: i, length: loc - i) : nil
+        }
+
+        // MARK: the tone colours, while writing
+
+        func recolour(now: Bool = false) {
+            work?.cancel()
+            work = Task { @MainActor [weak self] in
+                if !now { try? await Task.sleep(nanoseconds: 300_000_000) }
+                guard !Task.isCancelled else { return }
+                self?.applyColours()
+            }
+        }
+
+        private func applyColours() {
+            guard let t = view else { return }
+            if t.markedTextRange != nil || dipping > 0 { recolour(); return }
+            let text = t.text ?? ""
+            let all = NSRange(location: 0, length: (text as NSString).length)
+            let cs = parent.colours(text)
+            let st = t.textStorage
+            st.beginEditing()
+            st.addAttribute(.foregroundColor, value: UIColor(T.glyph), range: all)
+            st.addAttribute(.font, value: parent.font, range: all)
+            for (r, c) in cs where NSMaxRange(r) <= all.length { st.addAttribute(.foregroundColor, value: c, range: r) }
+            st.endEditing()
+            t.typingAttributes = plain
+        }
+
+        // MARK: a word written dips, and comes up again
+
+        private func dip(_ r: NSRange) {
+            guard !UIAccessibility.isReduceMotionEnabled, let t = view, r.length > 0,
+                  NSMaxRange(r) <= ((t.text ?? "") as NSString).length,
+                  let a = t.position(from: t.beginningOfDocument, offset: r.location),
+                  let b = t.position(from: a, offset: r.length),
+                  let tr = t.textRange(from: a, to: b) else { return }
+            t.layoutIfNeeded()
+            let rects = t.selectionRects(for: tr).map(\.rect).filter { $0.width > 0.5 && $0.height > 0.5 && $0.origin.x.isFinite }
+            var snaps: [UIView] = []
+            for rc in rects {
+                let box = rc.insetBy(dx: -1, dy: -2)
+                if let s = t.resizableSnapshotView(from: box, afterScreenUpdates: false, withCapInsets: .zero) {
+                    s.frame = box
+                    snaps.append(s)
+                }
+            }
+            guard !snaps.isEmpty else { return }
+            // the copies move; the text under them is hidden meanwhile
+            let saved = t.textStorage.attributedSubstring(from: r)
+            dipping += 1
+            t.textStorage.addAttribute(.foregroundColor, value: UIColor.clear, range: r)
+            t.typingAttributes = plain
+            for s in snaps { t.addSubview(s) }
+            let d = (t.font?.pointSize ?? 18) * 0.18
+            UIView.animate(withDuration: 0.11, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                for s in snaps { s.transform = CGAffineTransform(translationX: 0, y: d).scaledBy(x: 0.96, y: 0.96) }
+            } completion: { _ in
+                MainActor.assumeIsolated {
+                    UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.45, initialSpringVelocity: 0.6,
+                                   options: [.allowUserInteraction]) {
+                        for s in snaps { s.transform = .identity }
+                    } completion: { _ in
+                        MainActor.assumeIsolated {
+                            for s in snaps { s.removeFromSuperview() }
+                            self.restore(saved, r)
+                        }
+                    }
+                }
+            }
+        }
+
+        private func restore(_ saved: NSAttributedString, _ r: NSRange) {
+            dipping -= 1
+            guard let t = view else { return }
+            let ns = (t.text ?? "") as NSString
+            if NSMaxRange(r) <= ns.length, ns.substring(with: r) == saved.string {
+                saved.enumerateAttribute(.foregroundColor, in: NSRange(location: 0, length: saved.length)) { v, sub, _ in
+                    t.textStorage.addAttribute(.foregroundColor, value: (v as? UIColor) ?? UIColor(T.glyph),
+                                               range: NSRange(location: r.location + sub.location, length: sub.length))
+                }
+            }
+            if dipping == 0 { recolour(now: true) }
+        }
+    }
+}
+
+// MARK: - 加意思: a meaning (and the dictionary's sentences) for a word
+
+struct NoteCand: Hashable { let text: String; let key: String }
+
+struct NotePick: Identifiable {
+    let id = UUID()
+    /// the paragraph it's for
+    let after: UUID?
+    /// what was chosen in the text
+    let word: String
+    /// the paragraph's dictionary words
+    let candidates: [NoteCand]
+}
+
+struct NoteMeaningPicker: View {
+    let pick: NotePick
+    let onAdd: ([NoteBlock]) -> Void
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("rom") private var rom = 0
+    @AppStorage("place") private var place = -1
+    @State private var query = ""
+    @State private var hits: [Hit] = []
+    /// the meanings picked ("key|n") and the sentences ("key|n|i")
+    @State private var senses = Set<String>()
+    @State private var exs = Set<String>()
+
+    struct Sense { let n: Int; let pos: String; let text: String; let ex: [NoteExample] }
+    struct Hit: Identifiable {
+        var id: String { key }
+        let key: String
+        let word: String
+        let head: AttributedString
+        let reading: AttributedString?
+        let senses: [Sense]
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField(tr("詞"), text: $query)
+                        .scaledFont(20)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .clearButton($query)
+                } footer: {
+                    Text(tr("點一個意思選它；它下面的例句也可以選。也可以只選例句。"))
+                }
+                if !pick.candidates.isEmpty {
+                    Section(tr("這段的詞")) {
+                        FlowLayout(spacing: 6) {
+                            ForEach(pick.candidates, id: \.self) { c in
+                                Button { query = c.text } label: {
+                                    Text(c.text).scaledFont(18)
+                                        .foregroundStyle(query == c.text ? T.glyph : T.linkInk)
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(Capsule().fill(query == c.text ? T.btn.opacity(0.7) : T.fn.opacity(0.6)))
+                                }
+                                .buttonStyle(.fangPlain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+                ForEach(hits) { h in
+                    Section {
+                        ForEach(h.senses, id: \.n) { s in senseRows(h, s) }
+                        if h.senses.isEmpty { Text(tr("這個詞沒有意思可以選。")).foregroundStyle(T.muted) }
+                    } header: {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(h.head).scaledFont(24, weight: .semibold).toneGlow()
+                            if let r = h.reading { Text(r).latFont(15).foregroundStyle(T.readingInk) }
+                        }
+                        .textCase(nil)
+                    }
+                }
+                if hits.isEmpty, !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text(tr("詞典裡沒有這個詞。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .appBackground()
+            .navigationTitle(tr("加意思"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(senses.isEmpty && exs.isEmpty ? tr("加入") : tr("加入（\(senses.count + exs.count)）")) { add() }
+                        .disabled(senses.isEmpty && exs.isEmpty)
+                        .keyboardShortcut(.return, modifiers: .command)
+                }
+            }
+            .task(id: query) { find() }
+            .onAppear {
+                if query.isEmpty { query = pick.word.isEmpty ? (pick.candidates.count == 1 ? pick.candidates[0].text : "") : pick.word }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    @ViewBuilder private func senseRows(_ h: Hit, _ s: Sense) -> some View {
+        let sk = "\(h.key)|\(s.n)"
+        Button { toggle(&senses, sk) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: senses.contains(sk) ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(senses.contains(sk) ? T.greenInk : T.muted)
+                Text("\(s.n).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
+                if !s.pos.isEmpty { Chip(text: s.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
+                Text(s.text).ffFont(.body).foregroundStyle(T.glyph).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.fangPlain)
+        ForEach(Array(s.ex.enumerated()), id: \.offset) { i, e in
+            let ek = "\(sk)|\(i)"
+            Button { toggle(&exs, ek) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: exs.contains(ek) ? "checkmark.square.fill" : "square")
+                        .foregroundStyle(exs.contains(ek) ? T.greenInk : T.muted)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.text).scaledFont(17).foregroundStyle(T.linkInk).multilineTextAlignment(.leading)
+                        if !e.trans.isEmpty { Text(e.trans).ffFont(.caption).foregroundStyle(T.muted) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 26)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.fangPlain)
+        }
+    }
+
+    private func toggle(_ s: inout Set<String>, _ k: String) {
+        if s.contains(k) { s.remove(k) } else { s.insert(k) }
+    }
+
+    private func find() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { hits = []; return }
+        let pinned = pick.candidates.first { $0.text == q }?.key
+        var out: [Hit] = []
+        if store.isZh, let z = store.zh {
+            var ix = z.byHan[q] ?? []
+            if ix.isEmpty { ix = Array(z.search(q, place: store.zhPlace).words.prefix(6)) }
+            var es = ix.prefix(8).map { z.entries[$0] }
+            if let p = pinned, let e = z.entry(p) { es.removeAll { $0.k == p }; es.insert(e, at: 0) }
+            for e in es {
+                let ss = e.senses.map { s in
+                    Sense(n: s.n, pos: "", text: s.text, ex: s.ex.map { NoteExample(text: $0.h, codes: $0.code, trans: $0.src) })
+                }
+                out.append(Hit(key: e.k, word: e.h, head: z.hanText(e.h, e.syl(store.zhPlace), base: T.glyph),
+                               reading: z.reading(e.syl(store.zhPlace), store.zhRom), senses: ss))
+            }
+        } else if let d = store.dict {
+            var keys = (d.hanMap[q] ?? []).map { q + "\t" + $0 }.filter { d.baseKeys.contains($0) || d.isUser($0) }
+            if let p = pinned { keys.removeAll { $0 == p }; keys.insert(p, at: 0) }
+            for k in keys {
+                let ss = d.senses(k).map { s in
+                    Sense(n: s.n, pos: s.pos, text: s.text, ex: s.ex.compactMap { x in
+                        x.isEmpty ? nil : NoteExample(text: x[0], codes: x.count > 1 ? x[1] : "", trans: x.count > 2 ? x[2] : "", audio: x.count > 3 ? x[3] : "")
+                    })
+                }
+                let sys = ToneColors.system
+                var head = AttributedString(Dict.hanOf(k)); head.swiftUI.foregroundColor = T.glyph
+                if sys != 0 { head = d.wordHanToneText(k, place, system: sys, base: T.glyph) }
+                out.append(Hit(key: k, word: Dict.hanOf(k), head: head, reading: d.wordText(k, rom, place), senses: ss))
+            }
+        }
+        hits = out
+    }
+
+    private func add() {
+        var bs: [NoteBlock] = []
+        for h in hits {
+            for s in h.senses {
+                let sk = "\(h.key)|\(s.n)"
+                let picked = s.ex.indices.filter { exs.contains("\(sk)|\($0)") }.map { s.ex[$0] }
+                if senses.contains(sk) {
+                    var b = NoteBlock(kind: .meaning, text: s.text)
+                    b.key = h.key; b.word = h.word; b.sense = s.n; b.pos = s.pos
+                    b.examples = picked
+                    bs.append(b)
+                } else {
+                    for e in picked {
+                        var b = NoteBlock(kind: .example, text: e.text)
+                        b.key = h.key; b.word = h.word; b.codes = e.codes; b.trans = e.trans; b.audio = e.audio
+                        bs.append(b)
+                    }
+                }
+            }
+        }
+        onAdd(bs)
+        dismiss()
+    }
+}

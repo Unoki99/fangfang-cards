@@ -178,21 +178,26 @@ struct DictGate<Content: View>: View {
 /// 轉換: 漢字 ⇄ 皓羅 ⇄ 方音, all native and offline (only audio uses the network).
 struct ConverterView: View {
     @EnvironmentObject var store: Store
-    /// 0 轉換, 1 讀音 (a word in 台語, 華語 and 粵語 side by side), 2 歌詞 (the radio's song), 3 語法 (華語 grammar check)
+    /// 0 轉換, 1 讀音 (a word in 台語, 華語 and 粵語 side by side), 2 歌詞 (the radio's song), 3 語法 (華語 grammar check),
+    /// 5 筆記 (notes of your own)
     @AppStorage("convertTab") private var tab = 0
     var body: some View {
         VStack(spacing: 0) {
             // (歌詞 isn't here any more: it's in the 電台與音樂 window, its button at the bottom)
-            Picker("", selection: Binding(get: { tab == 1 || tab == 3 ? tab : 0 }, set: { tab = $0 })) {
+            Picker("", selection: Binding(get: { tab == 1 || tab == 3 || tab == 5 ? tab : 0 }, set: { tab = $0 })) {
                 Text(tr("轉換")).tag(0)
                 Text(tr("讀音")).tag(1)
                 Text(tr("語法")).tag(3)
+                Text(tr("筆記")).tag(5)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
                 if tab == 1 {
                     ReadingsPane()
+                } else if tab == 5 {
+                    // 筆記: once the dictionary is read (what's written is read with it)
+                    if store.isZh { ZhGate { _ in NotesView() } } else { DictGate { _ in NotesView() } }
                 } else if tab == 3 {
                     // 華語 語法檢查 (offline; AI as a second step)
                     GrammarPane()

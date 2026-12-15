@@ -310,7 +310,7 @@ enum GrammarFind {
         }.value
     }
 
-    private static func langName(_ lang: Int) -> String {
+    static func langName(_ lang: Int) -> String {
         lang == 0 ? "Taiwanese Hokkien (台語)" : lang == 2 ? "Cantonese (粵語)" : lang == 3 ? "Hakka (客語)" : lang == 4 ? "Japanese" : "Mandarin Chinese (華語)"
     }
     /// 設定: what the AI writes its explanations, comparisons, notes and corrections in
@@ -319,7 +319,7 @@ enum GrammarFind {
     static let explainLangs: [(String, String)] = [
         ("", "跟 App 一樣"), ("zh", "繁體中文"), ("tw", "台語（漢字）"), ("en", "English"), ("sv", "Svenska"), ("ja", "日本語"), ("yue", "粵語（廣東話）"),
     ]
-    private static var answerLang: String {
+    static var answerLang: String {
         switch UserDefaults.standard.string(forKey: explainLangKey) ?? "" {
         case "zh": return "Traditional Chinese (繁體中文, Taiwan usage)"
         case "tw": return "Taiwanese Hokkien written in Han characters (台語漢字, following the Ministry of Education's recommended characters), with Taiwanese grammar terms explained simply"
@@ -1027,6 +1027,14 @@ struct GrammarReviewView: View {
 /// with how it's read; the grammar point's parts underlined
 @MainActor
 enum GrammarInk {
+    /// one reader of 台語 kept (making one for every line of a note was slow)
+    private static var cached: (ObjectIdentifier, ConvertEngine)?
+    static func engine(_ d: Dict) -> ConvertEngine {
+        if let c = cached, c.0 == ObjectIdentifier(d) { return c.1 }
+        let e = ConvertEngine(dict: d)
+        cached = (ObjectIdentifier(d), e)
+        return e
+    }
     static func pieces(_ text: String, store: Store, pattern: GrammarPattern? = nil, codes: String = "", trans: String = "",
                        base: Color = T.glyph) -> (pieces: [AttributedString], reading: AttributedString?, keys: [String?]) {
         let rom = UserDefaults.standard.integer(forKey: "rom")
@@ -1059,7 +1067,7 @@ enum GrammarInk {
             reading = d.sentenceText(codes, rom, place: place, han: text, zh: trans.isEmpty ? nil : trans)
         } else if let d = store.dict {
             // (any text: read the way 轉換 reads it)
-            let e = ConvertEngine(dict: d)
+            let e = engine(d)
             let r = e.convert(text)
             let ps = e.pieces(r.items, mode: 0, rom: rom, place: place)
             let tones = d.convItemTones(r.items, place)

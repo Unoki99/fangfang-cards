@@ -1818,6 +1818,8 @@ final class Store: ObservableObject {
     func mergeProgress(_ obj: [String: Any]) -> Int {
         // 語法點: another device's put together with these
         GrammarPoints.shared.merge(obj["grammar"])
+        // 筆記 too
+        Notes.shared.merge(obj["notes"])
         var p = progress
         let r = Self.merge(&p, obj, from: 0, to: Int.max, isWord: isWord)
         progress = p
@@ -1952,6 +1954,8 @@ final class Store: ObservableObject {
             "seen": progress.seen, "found": progress.found, "foundInfo": progress.foundInfo,
             // 語法點 (with the ones deleted, so they stay deleted on the other devices)
             "grammar": GrammarPoints.shared.syncObject(),
+            // 筆記 (with the ones deleted)
+            "notes": Notes.shared.syncObject(),
         ]
         return (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])) ?? Data()
     }
