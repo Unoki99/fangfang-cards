@@ -331,6 +331,11 @@ enum GrammarFind {
         }
     }
 
+    /// (whatever language the explanation is in, the language learnt stays in its characters)
+    private static var keepHan: String {
+        "Whatever language you write in, always write the grammar point, its parts, every example sentence and every word or phrase of the language being learnt in its original Chinese characters (never only romanised, never only translated); a translation may follow in parentheses."
+    }
+
     private static func structureNote(_ p: GrammarPoint) -> String {
         p.pattern.parts.count > 1
             ? "This structure has \(p.pattern.parts.count) separated parts (\(p.pattern.shown)); a sentence only has it when all the parts are there AND they work together as this one structure (not just the same characters appearing by chance or in another meaning). A part written with ／ may be any of its alternatives."
@@ -343,6 +348,7 @@ enum GrammarFind {
         You are a linguist teaching \(langName(p.lang)) grammar to an advanced learner. Explain the grammar point 「\(p.title)」 in \(answerLang).
         \(p.mine.isEmpty ? "" : "The learner's own notes (build on them, correct them if wrong): \(p.mine)\n")\(structureNote(p))
         Go into the grammar itself, not a general gloss: its form (each part and what can fill each slot: which word classes, phrases or clauses), its syntactic position, what each part contributes and how the parts relate (concession, condition, sequence…), its semantic and pragmatic effect, restrictions (aspect, negation, subjects, word order, register), how it differs from the closest similar structures, and typical learner mistakes. Then give 3 short natural example sentences, each with the parts marked with 【】.
+        \(keepHan)
         Plain text with short headed sections (no markdown symbols like # or *). Answer JSON only: {"text":"…"}.
         """
         let j = try await Gemini.ask(prompt, think: true)
@@ -352,7 +358,7 @@ enum GrammarFind {
     /// what tells two points apart
     static func compare(_ a: GrammarPoint, _ b: GrammarPoint) async throws -> String {
         let prompt = """
-        You are a linguist teaching \(langName(a.lang)) grammar. The learner confuses 「\(a.title)」 and 「\(b.title)」. In \(answerLang), explain precisely what tells them apart: form, meaning, the relation between the clauses, restrictions, register, and when one can't replace the other. Give 2 minimal-pair examples (same sentence with each, and why one is odd or different). Plain text, short sections, no markdown symbols. Answer JSON only: {"text":"…"}.
+        You are a linguist teaching \(langName(a.lang)) grammar. The learner confuses 「\(a.title)」 and 「\(b.title)」. In \(answerLang), explain precisely what tells them apart: form, meaning, the relation between the clauses, restrictions, register, and when one can't replace the other. Give 2 minimal-pair examples (same sentence with each, and why one is odd or different). \(keepHan) Plain text, short sections, no markdown symbols. Answer JSON only: {"text":"…"}.
         """
         let j = try await Gemini.ask(prompt, think: true)
         return (j["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -366,6 +372,7 @@ enum GrammarFind {
         You are a strict but kind \(langName(p.lang)) teacher. The learner wrote a sentence to practise the grammar point 「\(p.title)」.
         \(structureNote(p))
         Sentence: \(sentence)
+        \(keepHan)
         Judge: does it use this grammar point (all its parts, working together as the structure), correctly and naturally? Also note other grammar mistakes.
         Answer JSON only: {"uses":true,"right":true,"corrected":"the sentence corrected (same as given if nothing to change)","explain":"in \(answerLang), short: what's right or wrong about the use of the grammar point, and any other mistake"}
         """
@@ -495,12 +502,35 @@ struct GrammarPointPage: View {
     @State private var linking = false
     @State private var showRejected = false
     @State private var reviewing = false
+    /// writing it (nil: a new point is being written, one with something in it is read)
+    @State private var editing: Bool?
     @AppStorage(GrammarFind.explainLangKey) private var explainLang = ""
 
     private var p: GrammarPoint? { gp.point(id) }
 
     var body: some View {
         if let p {
+            let edit = editing ?? (p.mine.isEmpty && p.aiText.isEmpty && p.examples.isEmpty && p.pending.isEmpty)
+            Group {
+                if edit { editor(p) } else { GrammarEntryView(id: id, onPractise: { practising = true }) }
+            }
+            .navigationTitle(p.title)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(edit ? tr("完成") : tr("編輯")) { editing = !edit }
+                        .keyboardShortcut("e", modifiers: .command)
+                }
+            }
+            .onAppear { mine = p.mine }
+            .sheet(isPresented: $practising) { NavigationStack { GrammarPracticeView(ids: [id]).environmentObject(store) } }
+            .sheet(isPresented: $reviewing) { NavigationStack { GrammarReviewView(id: id).environmentObject(store) } }
+            .sheet(isPresented: $linking) { NavigationStack { linkPicker(p) } }
+        } else {
+            Text(tr("這個語法點已經刪掉了。")).foregroundStyle(T.muted)
+        }
+    }
+
+    @ViewBuilder private func editor(_ p: GrammarPoint) -> some View {
             List {
                 Section {
                     TextField(tr("語法點"), text: Binding(get: { p.title }, set: { var q = p; q.title = $0; gp.update(q) }))
@@ -522,14 +552,6 @@ struct GrammarPointPage: View {
             }
             .scrollContentBackground(.hidden)
             .appBackground()
-            .navigationTitle(p.title)
-            .onAppear { mine = p.mine }
-            .sheet(isPresented: $practising) { NavigationStack { GrammarPracticeView(ids: [id]).environmentObject(store) } }
-            .sheet(isPresented: $reviewing) { NavigationStack { GrammarReviewView(id: id).environmentObject(store) } }
-            .sheet(isPresented: $linking) { NavigationStack { linkPicker(p) } }
-        } else {
-            Text(tr("這個語法點已經刪掉了。")).foregroundStyle(T.muted)
-        }
     }
 
     /// the last answers, right or wrong, as small bars (the learning curve)
@@ -996,5 +1018,172 @@ struct GrammarReviewView: View {
         q.pending.insert(e, at: 0)
         gp.update(q)
         last = nil
+    }
+}
+
+// MARK: - a grammar point, as it's read
+
+/// text of the language learnt in its tone colours, cut into words (each swells under the pointer or the finger),
+/// with how it's read; the grammar point's parts underlined
+@MainActor
+enum GrammarInk {
+    static func pieces(_ text: String, store: Store, pattern: GrammarPattern? = nil, codes: String = "", trans: String = "",
+                       base: Color = T.glyph) -> (pieces: [AttributedString], reading: AttributedString?) {
+        let rom = UserDefaults.standard.integer(forKey: "rom")
+        let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
+        let sys = ToneColors.system
+        var whole: AttributedString
+        var lengths: [Int]
+        var reading: AttributedString? = nil
+        if store.isZh, let z = store.zh {
+            let ps = z.convertPieces(text)
+            whole = AttributedString()
+            lengths = []
+            for p in ps { let a = z.sentenceHan([p], store.zhPlace, base: base); whole += a; lengths.append(a.characters.count) }
+            reading = z.sentence(ps, store.zhRom, store.zhPlace)
+        } else if let d = store.dict, !codes.isEmpty {
+            // (a dictionary sentence: its own reading, character by character)
+            let t = d.exampleTones(text, codes, place: place, zh: trans.isEmpty ? nil : trans)
+            whole = sys != 0 ? d.hanToneText(text, tones: t.tones, system: sys, base: base) : { var a = AttributedString(text); a.foregroundColor = base; return a }()
+            lengths = Array(repeating: 1, count: whole.characters.count)
+            reading = d.sentenceText(codes, rom, place: place, han: text, zh: trans.isEmpty ? nil : trans)
+        } else if let d = store.dict {
+            // (any text: read the way 轉換 reads it)
+            let e = ConvertEngine(dict: d)
+            let r = e.convert(text)
+            let ps = e.pieces(r.items, mode: 0, rom: rom, place: place)
+            let tones = d.convItemTones(r.items, place)
+            whole = AttributedString()
+            lengths = []
+            for p in ps {
+                var a: AttributedString
+                if sys != 0, let i = p.item, i >= 0, let tt = tones[i] { a = d.hanToneText(p.text, tones: tt.tones, system: sys, base: base) }
+                else { a = AttributedString(p.text); a.foregroundColor = base }
+                whole += a; lengths.append(a.characters.count)
+            }
+            reading = AttributedString(e.pieces(r.items, mode: 1, rom: min(max(rom, 0), 2), place: place).map(\.text).joined())
+        } else {
+            whole = AttributedString(text); whole.foregroundColor = base
+            lengths = Array(repeating: 1, count: whole.characters.count)
+        }
+        // (the grammar point's parts: underlined, a little heavier)
+        if let pattern, let rs = pattern.match(String(whole.characters)) {
+            let plain = String(whole.characters)
+            for r in rs {
+                let a = plain.distance(from: plain.startIndex, to: r.lowerBound), b = plain.distance(from: plain.startIndex, to: r.upperBound)
+                let lo = whole.characters.index(whole.startIndex, offsetBy: a), hi = whole.characters.index(whole.startIndex, offsetBy: b)
+                whole[lo..<hi].underlineStyle = Text.LineStyle(pattern: .solid, color: T.unknownInk)
+                whole[lo..<hi].inlinePresentationIntent = .stronglyEmphasized
+            }
+        }
+        // cut into its words again
+        var out: [AttributedString] = []
+        var i = whole.startIndex
+        for n in lengths where n > 0 {
+            guard i < whole.endIndex else { break }
+            let j = whole.characters.index(i, offsetBy: n, limitedBy: whole.endIndex) ?? whole.endIndex
+            out.append(AttributedString(whole[i..<j]))
+            i = j
+        }
+        if i < whole.endIndex { out.append(AttributedString(whole[i..<whole.endIndex])) }
+        return (out, reading)
+    }
+}
+
+/// a grammar point when it's done: like a dictionary entry: the point big in its tone colours, how it's read, the
+/// explanations, the example sentences (their words swell under the pointer or a finger), what tells it apart
+struct GrammarEntryView: View {
+    let id: UUID
+    var onPractise: () -> Void
+    @EnvironmentObject var store: Store
+    @ObservedObject private var gp = GrammarPoints.shared
+
+    var body: some View {
+        if let p = gp.point(id) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    head(p)
+                    if !p.mine.isEmpty { section(tr("說明")) { Text(p.mine).scaledFont(17).foregroundStyle(T.glyph).textSelection(.enabled) } }
+                    if !p.aiText.isEmpty {
+                        section(tr("語法")) {
+                            Text(p.aiText).scaledFont(16).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
+                        }
+                    }
+                    if !p.good.isEmpty {
+                        section(tr("例句")) {
+                            VStack(alignment: .leading, spacing: 16) {
+                                ForEach(p.good) { e in example(p, e) }
+                            }
+                        }
+                    }
+                    let linked = p.links.compactMap { gp.point($0) }
+                    if !linked.isEmpty {
+                        section(tr("要分清楚")) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                ForEach(linked) { o in
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        NavigationLink { GrammarPointPage(id: o.id).environmentObject(store) } label: {
+                                            words(GrammarInk.pieces(o.title, store: store).pieces, size: 22)
+                                        }
+                                        .buttonStyle(.fangPlain)
+                                        if let t = p.compare[o.id.uuidString] {
+                                            Text(t).scaledFont(15).foregroundStyle(T.glyph).lineSpacing(3).textSelection(.enabled)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 18)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .appBackground()
+        }
+    }
+
+    private func head(_ p: GrammarPoint) -> some View {
+        let ink = GrammarInk.pieces(p.title, store: store)
+        return VStack(alignment: .leading, spacing: 8) {
+            words(ink.pieces, size: 44)
+            if let r = ink.reading, !r.characters.isEmpty {
+                Text(r).latFont(18).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
+            }
+            HStack(spacing: 12) {
+                GrammarLevelBar(level: p.level)
+                if let a = p.accuracy { Text(tr("最近答對 \(Int(a * 100))%")).ffFont(.caption).foregroundStyle(T.muted) }
+                Spacer()
+                Button(action: onPractise) { Label(tr("練習"), systemImage: "figure.run") }
+                    .softButton()
+                    .keyboardShortcut("p", modifiers: .command)
+            }
+        }
+    }
+
+    private func example(_ p: GrammarPoint, _ e: GrammarPoint.Example) -> some View {
+        let ink = GrammarInk.pieces(e.text, store: store, pattern: p.pattern, codes: e.codes, trans: e.trans, base: T.linkInk)
+        return VStack(alignment: .leading, spacing: 3) {
+            words(ink.pieces, size: 20)
+            if let r = ink.reading, !r.characters.isEmpty {
+                Text(r).latFont(14).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
+            }
+            if !e.trans.isEmpty { Text(e.trans).ffFont(.subheadline).foregroundStyle(T.muted).textSelection(.enabled) }
+        }
+    }
+
+    private func words(_ ps: [AttributedString], size: CGFloat) -> some View {
+        SwellWords(pieces: ps.map { ($0, true, false, 0) }, lineSpacing: -4, vPad: 5) { _ in }
+            .scaledFont(size)
+            .toneGlow()
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).ffFont(.caption, .bold).foregroundStyle(T.muted).textCase(.uppercase)
+            c()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
