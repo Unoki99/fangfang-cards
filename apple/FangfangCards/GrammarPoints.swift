@@ -89,6 +89,8 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
     var examples: [Example] = []
     /// not this structure (the AI said, or you took it out): not offered again
     var rejected: [String] = []
+    /// found in the dictionary, not looked at yet (swiped: kept as examples, or not this structure)
+    var pending: [Example] = []
     var links: [UUID] = []
     /// what tells this one and a linked one apart (the AI), by the other's id
     var compare: [String: String] = [:]
@@ -105,7 +107,7 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
     // (read with everything but its name and language optional: a point kept by an older version, or sent by
     // another device's, is read all the same)
     enum CodingKeys: String, CodingKey {
-        case id, lang, title, mine, aiText, examples, rejected, links, compare, level, due, attempts, made, edited
+        case id, lang, title, mine, aiText, examples, rejected, pending, links, compare, level, due, attempts, made, edited
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -116,6 +118,7 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
         aiText = try c.decodeIfPresent(String.self, forKey: .aiText) ?? ""
         examples = try c.decodeIfPresent([Example].self, forKey: .examples) ?? []
         rejected = try c.decodeIfPresent([String].self, forKey: .rejected) ?? []
+        pending = try c.decodeIfPresent([Example].self, forKey: .pending) ?? []
         links = try c.decodeIfPresent([UUID].self, forKey: .links) ?? []
         compare = try c.decodeIfPresent([String: String].self, forKey: .compare) ?? [:]
         level = try c.decodeIfPresent(Int.self, forKey: .level) ?? 0
@@ -276,7 +279,7 @@ enum GrammarFind {
     static func candidates(_ p: GrammarPoint, dict: Dict?, zh: ZhDict?, limit: Int = 120) async -> [GrammarPoint.Example] {
         let pat = p.pattern
         guard !pat.isEmpty else { return [] }
-        let skip = Set(p.examples.map(\.text) + p.rejected)
+        let skip = Set(p.examples.map(\.text) + p.rejected + p.pending.map(\.text))
         return await Task.detached(priority: .userInitiated) { () -> [GrammarPoint.Example] in
             var out: [GrammarPoint.Example] = []
             var seen = Set<String>()
@@ -332,35 +335,6 @@ enum GrammarFind {
         p.pattern.parts.count > 1
             ? "This structure has \(p.pattern.parts.count) separated parts (\(p.pattern.shown)); a sentence only has it when all the parts are there AND they work together as this one structure (not just the same characters appearing by chance or in another meaning). A part written with ／ may be any of its alternatives."
             : "This structure is \(p.pattern.shown); a sentence only has it when that word or construction is used with THIS grammatical function and meaning (not the same characters in another word or another use)."
-    }
-
-    /// the AI keeps the sentences that really use the structure (in pieces of 40), with a short note on how
-    static func sort(_ p: GrammarPoint, _ cands: [GrammarPoint.Example]) async throws -> [GrammarPoint.Example] {
-        var out: [GrammarPoint.Example] = []
-        var i = 0
-        while i < cands.count {
-            let part = Array(cands[i..<min(i + 40, cands.count)])
-            let list = part.enumerated().map { "\($0.offset): \($0.element.text)" }.joined(separator: "\n")
-            let prompt = """
-            You are a precise grammarian of \(langName(p.lang)). The learner is studying the grammar point 「\(p.title)」.
-            \(p.mine.isEmpty ? "" : "The learner's own description of it: \(p.mine)\n")\(structureNote(p))
-            For each numbered sentence below, decide whether it really uses this grammar point in that sense.
-            Answer JSON only: {"r":[{"i":0,"ok":true,"note":"…"}]} with one item per sentence. "note": for ok ones, a short phrase (under 20 characters, in \(answerLang)) on how the structure works in this sentence; for the others, why not (e.g. 「都」here means "all", not part of 連…都).
-            Sentences:
-            \(list)
-            """
-            let j = try await Gemini.ask(prompt, think: true)
-            let rs = j["r"] as? [[String: Any]] ?? []
-            var verdict: [Int: (Bool, String)] = [:]
-            for r in rs { if let n = (r["i"] as? NSNumber)?.intValue { verdict[n] = ((r["ok"] as? Bool) ?? false, r["note"] as? String ?? "") } }
-            for (n, c) in part.enumerated() {
-                var e = c
-                if let v = verdict[n] { e.ai = v.0; e.note = v.1 } else { e.ai = nil }
-                out.append(e)
-            }
-            i += 40
-        }
-        return out
     }
 
     /// the AI's explanation of the point's grammar (not a general one)
@@ -520,6 +494,7 @@ struct GrammarPointPage: View {
     @State private var practising = false
     @State private var linking = false
     @State private var showRejected = false
+    @State private var reviewing = false
     @AppStorage(GrammarFind.explainLangKey) private var explainLang = ""
 
     private var p: GrammarPoint? { gp.point(id) }
@@ -550,6 +525,7 @@ struct GrammarPointPage: View {
             .navigationTitle(p.title)
             .onAppear { mine = p.mine }
             .sheet(isPresented: $practising) { NavigationStack { GrammarPracticeView(ids: [id]).environmentObject(store) } }
+            .sheet(isPresented: $reviewing) { NavigationStack { GrammarReviewView(id: id).environmentObject(store) } }
             .sheet(isPresented: $linking) { NavigationStack { linkPicker(p) } }
         } else {
             Text(tr("這個語法點已經刪掉了。")).foregroundStyle(T.muted)
@@ -608,55 +584,36 @@ struct GrammarPointPage: View {
     @ViewBuilder private func examples(_ p: GrammarPoint) -> some View {
         Section {
             ForEach(p.examples.filter { showRejected || $0.ai != false }) { e in exampleRow(p, e) }
-            HStack {
-                Button {
-                    run("find") {
-                        let found = await GrammarFind.candidates(p, dict: store.isZh ? nil : store.dict, zh: store.isZh ? store.zh : nil)
-                        if found.isEmpty { error = trs("詞典裡沒有新的例句有這個結構的全部部分。"); return }
-                        var sorted = found
-                        if Gemini.on { sorted = try await GrammarFind.sort(p, found) }
-                        guard var q = gp.point(id) else { return }
-                        q.examples += sorted.filter { $0.ai != false }
-                        q.rejected += sorted.filter { $0.ai == false }.map(\.text)
-                        gp.update(q)
-                    }
-                } label: {
-                    Label(busy == "find" ? (Gemini.on ? tr("找例句、AI 篩選中…") : tr("找例句中…")) : tr("從詞典找例句"), systemImage: "text.magnifyingglass")
+            if !p.pending.isEmpty {
+                Button { reviewing = true } label: {
+                    Label(tr("挑例句：還有 \(p.pending.count) 句"), systemImage: "hand.draw")
                 }
-                .disabled(busy != nil || p.pattern.isEmpty)
-                .keyboardShortcut("f", modifiers: [.command, .shift])
-                Spacer()
-                if p.examples.contains(where: { $0.ai == nil }) && Gemini.on {
-                    Button(tr("AI 檢查")) {
-                        run("sort") {
-                            let un = p.examples.filter { $0.ai == nil }
-                            let sorted = try await GrammarFind.sort(p, un)
-                            guard var q = gp.point(id) else { return }
-                            let done = Dictionary(sorted.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                            q.examples = q.examples.compactMap { e in
-                                guard let s = done[e.id] else { return e }
-                                return s.ai == false ? nil : s
-                            }
-                            q.rejected += sorted.filter { $0.ai == false }.map(\.text)
-                            gp.update(q)
-                        }
-                    }
-                    .softButton()
-                    .disabled(busy != nil)
-                }
+                .keyboardShortcut("r", modifiers: .command)
             }
+            Button {
+                run("find") {
+                    let found = await GrammarFind.candidates(p, dict: store.isZh ? nil : store.dict, zh: store.isZh ? store.zh : nil)
+                    if found.isEmpty { error = trs("詞典裡沒有新的例句有這個結構的全部部分。"); return }
+                    guard var q = gp.point(id) else { return }
+                    q.pending += found
+                    gp.update(q)
+                    reviewing = true
+                }
+            } label: {
+                Label(busy == "find" ? tr("找例句中…") : tr("從詞典找例句"), systemImage: "text.magnifyingglass")
+            }
+            .disabled(busy != nil || p.pattern.isEmpty)
+            .keyboardShortcut("f", modifiers: [.command, .shift])
         } header: {
             Text(tr("例句（\(p.good.count)）"))
         } footer: {
-            Text(Gemini.on ? tr("找到的句子 AI 會一句一句看，只留下真的是這個語法點的。綠色的勾：AI 看過。往左滑拿掉一句。")
-                           : tr("沒有 AI 的時候，有全部部分的句子都會列出來，不一定都是這個語法點。"))
+            Text(tr("找到有全部部分的句子以後，一句一句挑：往右滑留下當例句，往左滑不是這個語法點（不會再出現）。例句往左滑可以拿掉。"))
         }
     }
 
     private func exampleRow(_ p: GrammarPoint, _ e: GrammarPoint.Example) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if e.ai == true { Image(systemName: "checkmark.seal.fill").ffFont(.caption).foregroundStyle(T.correctInk) }
                 Text(GrammarHighlight.text(e.text, p.pattern)).scaledFont(18).textSelection(.enabled)
             }
             if !store.isZh, !e.codes.isEmpty, let d = store.dict {
@@ -942,5 +899,102 @@ struct GrammarPracticeView: View {
             } catch { self.error = Gemini.message(error) }
             busy = false
         }
+    }
+}
+
+// MARK: - picking the examples
+
+/// the sentences found, one at a time: right (or →) keeps it as an example, left (or ←) says it isn't this structure
+/// (it isn't offered again); ↺ (⌘Z) takes the last one back
+struct GrammarReviewView: View {
+    let id: UUID
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var gp = GrammarPoints.shared
+    @AppStorage("rom") private var rom = 0
+    @AppStorage("place") private var place = -1
+    @State private var drag: CGFloat = 0
+    @State private var last: (GrammarPoint.Example, Bool)?
+
+    var body: some View {
+        VStack(spacing: 18) {
+            if let p = gp.point(id) {
+                if let e = p.pending.first {
+                    Text(tr("是「\(p.title)」嗎？")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    card(p, e)
+                        .offset(x: drag)
+                        .rotationEffect(.degrees(Double(drag) / 30))
+                        .gesture(DragGesture(minimumDistance: 12)
+                            .onChanged { drag = $0.translation.width }
+                            .onEnded { v in
+                                let w = v.translation.width + v.predictedEndTranslation.width * 0.2
+                                if abs(w) > 110 { decide(w > 0) } else { withAnimation(.spring) { drag = 0 } }
+                            })
+                        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: drag)
+                    HStack(spacing: 22) {
+                        Button { decide(false) } label: {
+                            Label(tr("不是"), systemImage: "xmark").frame(minWidth: 110)
+                        }
+                        .softButton()
+                        .keyboardShortcut(.leftArrow, modifiers: [])
+                        Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                            .softButton()
+                            .disabled(last == nil)
+                            .keyboardShortcut("z", modifiers: .command)
+                            .accessibilityLabel(tr("復原"))
+                        Button { decide(true) } label: {
+                            Label(tr("留下"), systemImage: "checkmark").frame(minWidth: 110)
+                        }
+                        .prominentButton()
+                        .keyboardShortcut(.rightArrow, modifiers: [])
+                    }
+                    Text(tr("還有 \(p.pending.count) 句・已經留下 \(p.examples.count) 句")).ffFont(.caption).foregroundStyle(T.muted)
+                } else {
+                    Text(tr("都挑好了")).scaledFont(22, weight: .bold)
+                    Text(tr("留下 \(p.examples.count) 句例句")).foregroundStyle(T.muted)
+                    Button(tr("完成")) { dismiss() }.prominentButton().keyboardShortcut(.defaultAction)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding()
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .appBackground()
+        .navigationTitle(tr("挑例句"))
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("結束")) { dismiss() }.keyboardShortcut(.cancelAction) } }
+    }
+
+    private func card(_ p: GrammarPoint, _ e: GrammarPoint.Example) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(GrammarHighlight.text(e.text, p.pattern)).scaledFont(24).lineSpacing(6)
+            if !store.isZh, !e.codes.isEmpty, let d = store.dict {
+                Text(d.sentenceText(e.codes, rom, place: place, han: e.text, zh: e.trans)).latFont(15).foregroundStyle(T.readingInk)
+            }
+            if !e.trans.isEmpty { Text(e.trans).ffFont(.subheadline).foregroundStyle(T.muted) }
+            if !e.entry.isEmpty { Text(tr("出自「\(e.entry)」")).ffFont(.caption).foregroundStyle(T.muted) }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.85)))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(drag > 40 ? T.knownEdge : drag < -40 ? T.unknownEdge : T.fnEdge, lineWidth: 2))
+    }
+
+    private func decide(_ keep: Bool) {
+        guard var q = gp.point(id), let e = q.pending.first else { return }
+        q.pending.removeFirst()
+        if keep { q.examples.append(e) } else { q.rejected.append(e.text) }
+        gp.update(q)
+        last = (e, keep)
+        drag = 0
+    }
+
+    private func undo() {
+        guard let l = last, var q = gp.point(id) else { return }
+        let (e, kept) = l
+        if kept { q.examples.removeAll { $0.id == e.id } } else { q.rejected.removeAll { $0 == e.text } }
+        q.pending.insert(e, at: 0)
+        gp.update(q)
+        last = nil
     }
 }
