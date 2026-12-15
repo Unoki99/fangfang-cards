@@ -108,6 +108,30 @@ struct GrammarPane: View {
                     .softButton()
                     .disabled(history.items.isEmpty)
                 }
+                // 語法點: the structures you're learning, their explanations, sentences and practice
+                NavigationLink { GrammarPointsView() } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "square.stack.3d.up").scaledFont(18).foregroundStyle(T.purpleInk)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("語法點")).ffFont(.body, .semibold).foregroundStyle(T.glyph)
+                            Text(tr("你在學的語法結構：說明、詞典裡的例句、要分清楚的、練習")).ffFont(.caption).foregroundStyle(T.muted)
+                        }
+                        Spacer()
+                        let due = GrammarPoints.shared.of(Lang.current).filter { $0.due <= Date() }.count
+                        if due > 0 {
+                            Text("\(due)").ffFont(.caption, .bold).foregroundStyle(T.unknownInk)
+                                .padding(.horizontal, 7).padding(.vertical, 2)
+                                .overlay(Capsule().stroke(T.unknownEdge, lineWidth: 1))
+                        }
+                        Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.fnEdge, lineWidth: 1.2))
+                    .contentShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.fangPlain)
+                .keyboardShortcut("g", modifiers: [.command, .shift])
                 input
                 Button { check() } label: {
                     HStack(spacing: 8) {
