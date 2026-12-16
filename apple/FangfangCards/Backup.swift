@@ -79,16 +79,20 @@ extension Store {
             let others = devices ? Store.readOthers(folder, prefix: prefix, own: own) : []
             let lyrics = OwnLyrics.scan(folder)
             if ok { folder.stopAccessingSecurityScopedResource() }
-            let (data, plan, changed, came) = await MainActor.run { () -> (Data, OwnLyrics.Plan, Int, Int) in
+            // (the other devices' files read here, off the main thread: at start-up the app stood still meanwhile)
+            let theirs = SendBox(others.compactMap { d -> [String: Any]? in
+                guard let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                      obj["app"] as? String == "fangfang-cards" else { return nil }
+                return obj
+            })
+            let (obj, plan, changed, came) = await MainActor.run { () -> (SendBox<[String: Any]>, OwnLyrics.Plan, Int, Int) in
                 var changed = 0
-                for d in others {
-                    if let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-                       obj["app"] as? String == "fangfang-cards" { changed += self.mergeProgress(obj) }
-                }
+                for o in theirs.v { changed += self.mergeProgress(o) }
                 if changed > 0 { self.save() }
                 let r = OwnLyrics.shared.apply(lyrics)
-                return (self.backupData(), r.plan, changed, r.came)
+                return (SendBox(self.backupObject()), r.plan, changed, r.came)
             }
+            let data = Store.serialize(obj.v)
             let ok2 = folder.startAccessingSecurityScopedResource()
             OwnLyrics.perform(plan)
             let wrote = Store.writeOwn(data, folder: folder, own: own)
@@ -267,4 +271,12 @@ private enum SyncState {
     static var running = false
     static var again = false
     static var waiters: [(String) -> Void] = []
+}
+
+
+/// something handed between the main thread and the background as it is (the backup's JSON objects: read and made
+/// on one side, used on the other, never both at once)
+struct SendBox<T>: @unchecked Sendable {
+    let v: T
+    init(_ v: T) { self.v = v }
 }

@@ -110,32 +110,77 @@ final class Store: ObservableObject {
 
     // MARK: loading
 
+    /// 台語's cards as read from cards.json (nil: not installed)
+    private struct TwLoad { var deck: Deck; var syl: [String: [String]]; var places: [String] }
+    private var loadStarted = false
+
+    /// reads 台語's cards (off the main thread)
+    private nonisolated static func readTaigi() -> Result<TwLoad?, Error> {
+        guard let url = DataFiles.url("cards"), let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return .success(nil) }
+        do {
+            let file = try JSONDecoder().decode(DeckFile.self, from: data)
+            var d = Deck(cards: file.cards, kind: 0)
+            d.byKey.reserveCapacity(file.cards.count)
+            for (i, c) in file.cards.enumerated() { d.byKey[c.k] = c; d.rank[c.k] = i }
+            for c in file.cards.prefix(4000) { d.pools[c.syllables, default: []].append(c) }
+            d.topics = file.topics ?? []
+            return .success(TwLoad(deck: d, syl: file.syl ?? [:], places: file.places ?? []))
+        } catch { return .failure(error) }
+    }
+
+    /// the app starting: nothing heavy on the main thread, so the pages are drawn and answer at once. Your progress
+    /// is read first (in the background); the app opening in 台語 waits for 台語's cards too (also in the
+    /// background, the spinner going meanwhile); opening in another language, its pages come at once and 台語's
+    /// cards are read behind them
     func load() {
-        guard !loaded else { return }
-        // (no 台語 data yet: the app still opens, and offers to install it — 設定 → 詞典資料)
-        if let url = DataFiles.url("cards"), let data = try? Data(contentsOf: url) {
-            do {
-                let deck = try JSONDecoder().decode(DeckFile.self, from: data)
-                cards = deck.cards
-                syl = deck.syl ?? [:]
-                places = deck.places ?? []
-                topics = deck.topics ?? []
-            } catch {
-                loadError = "字典讀取失敗：\(error.localizedDescription)"; return
+        guard !loaded, !loadStarted else { return }
+        loadStarted = true
+        let pURL = progressURL
+        let twFirst = !Lang.isZh
+        Task {
+            async let tw = Task.detached(priority: twFirst ? .userInitiated : .utility) { Store.readTaigi() }.value
+            let p = await Task.detached(priority: .userInitiated) { () -> Progress? in
+                guard let d = try? Data(contentsOf: pURL) else { return nil }
+                return try? JSONDecoder().decode(Progress.self, from: d)
+            }.value
+            if let p { progress = p }
+            if twFirst {
+                guard applyTaigi(await tw) else { return }
+                startUp()
+            } else {
+                startUp()
+                _ = applyTaigi(await tw)
             }
-        } else {
+        }
+    }
+
+    /// 台語's cards read: shown (台語 mode) or kept for switching; false: they couldn't be read
+    private func applyTaigi(_ r: Result<TwLoad?, Error>) -> Bool {
+        switch r {
+        case .failure(let e):
+            loadError = "字典讀取失敗：\(e.localizedDescription)"
+            return false
+        case .success(nil):
             taigiMissing = true
+            return true
+        case .success(let t?):
+            syl = t.syl
+            places = t.places
+            if !loaded || lang == 0 {
+                byKey = t.deck.byKey; rank = t.deck.rank; pools = t.deck.pools; topics = t.deck.topics
+                cards = t.deck.cards
+                makeFreqTopics()
+                if loaded { recount(); listVersion += 1 }
+            } else {
+                // (another language is shown: 台語's cards wait for switching back)
+                makeFreqTopics(t.deck.cards)
+                if other == nil || other?.kind == 0 { other = t.deck }
+            }
+            return true
         }
-        for (i, c) in cards.enumerated() {
-            byKey[c.k] = c
-            rank[c.k] = i
-        }
-        for c in cards.prefix(4000) { pools[c.syllables, default: []].append(c) }
-        makeFreqTopics()
-        if let d = try? Data(contentsOf: progressURL),
-           let p = try? JSONDecoder().decode(Progress.self, from: d) {
-            progress = p
-        }
+    }
+
+    private func startUp() {
         loaded = true
         // (the language used last is the one the app opens in, right away: its dictionary is read meanwhile and the
         // app can be used already; no 台語 first and a switch after)
@@ -171,10 +216,14 @@ final class Store: ObservableObject {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 700_000_000)
-            guard !Task.isCancelled, let self, self.loaded,
-                  let d = try? JSONEncoder().encode(self.progress) else { return }
+            guard !Task.isCancelled, let self, self.loaded else { return }
+            // (made into JSON off the main thread too: with many words it took a moment, and the app stood still)
+            let p = self.progress
             let url = self.progressURL
-            await Task.detached { try? d.write(to: url, options: .atomic) }.value
+            await Task.detached(priority: .utility) {
+                guard let d = try? JSONEncoder().encode(p) else { return }
+                try? d.write(to: url, options: .atomic)
+            }.value
         }
     }
 
@@ -1942,7 +1991,14 @@ final class Store: ObservableObject {
         return "已匯入，更新了 \(n) 個詞。"
     }
 
-    func backupData() -> Data {
+    func backupData() -> Data { Store.serialize(backupObject()) }
+
+    /// the backup made into its file (off the main thread where it can be: with many words it took a moment)
+    nonisolated static func serialize(_ obj: [String: Any]) -> Data {
+        (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+    }
+
+    func backupObject() -> [String: Any] {
         let obj: [String: Any] = [
             "app": "fangfang-cards", "version": 1,
             "exported": ISO8601DateFormatter().string(from: Date()),
@@ -1957,7 +2013,7 @@ final class Store: ObservableObject {
             // 筆記 (with the ones deleted)
             "notes": Notes.shared.syncObject(),
         ]
-        return (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+        return obj
     }
 
     /// Accepts this app's backup, or a 方方 website / Safari extension backup
