@@ -33,7 +33,8 @@ enum Gemini {
     /// turned on, and ready
     static var on: Bool { UserDefaults.standard.bool(forKey: onKey) && ready(apple: useApple, key: key) }
 
-    enum Failure: Error, Equatable { case noKey, http(Int, String), empty }
+    /// cut: the answer stopped before it was done (why, as Google says it: MAX_TOKENS, SAFETY…)
+    enum Failure: Error, Equatable { case noKey, http(Int, String), empty, cut(String) }
 
     /// the model quick questions go to (looking a word up, translating an example): Flash-Lite answers in about
     /// half the time; when your key can't use it, the model chosen in 設定 is used instead
@@ -77,13 +78,16 @@ enum Gemini {
                 return try await post(prompt, model: p.m, think: p.think)
             } catch {
                 last = error
-                if isTimeout(error) {
+                // (written down: 設定 → 用法及資料來源 → 當機紀錄 shows what went wrong)
+                CrashLog.shared.note("Gemini（\(p.m)\(p.think ? "，想" : "")）沒成功：" + describe(error))
+                if isTimeout(error) || error as? Failure == .cut("MAX_TOKENS") {
                     // (too slow: the same again would be too; straight to thinking less)
                     guard p.think else { throw error }
                     if let j = plan.indices.first(where: { $0 > i && !plan[$0].think }) { i = j } else { plan.append((model, false, 0)); i = plan.count - 1 }
                     continue
                 }
-                guard isBusy(error) else { throw error }
+                // (an answer that couldn't be read, or stopped: asked again too)
+                guard isBusy(error) || error as? Failure == .empty || { if case .cut? = error as? Failure { return true }; return false }() else { throw error }
                 i += 1
             }
         }
@@ -91,6 +95,18 @@ enum Gemini {
     }
 
     private static func isTimeout(_ e: Error) -> Bool { (e as? URLError)?.code == .timedOut }
+
+    /// an error as it is, for the log
+    private static func describe(_ e: Error) -> String {
+        if let u = e as? URLError { return "URLError \(u.code.rawValue) \(u.localizedDescription)" }
+        guard let f = e as? Failure else { return String(describing: e) }
+        switch f {
+        case .noKey: return "沒有金鑰"
+        case .http(let c, let m): return "HTTP \(c) " + String(m.prefix(160))
+        case .empty: return "回答讀不懂"
+        case .cut(let r): return "回答沒寫完（\(r)）"
+        }
+    }
 
     private static func isBusy(_ e: Error) -> Bool {
         if let u = e as? URLError { return u.code == .networkConnectionLost }
@@ -110,7 +126,9 @@ enum Gemini {
         r.timeoutInterval = think ? 150 : 45
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-        var config: [String: Any] = ["responseMimeType": "application/json", "thinkingConfig": thinkingConfig(think, model: m)]
+        // (room for a long answer: the thinking counts too, and an answer cut off is JSON that can't be read)
+        var config: [String: Any] = ["responseMimeType": "application/json", "thinkingConfig": thinkingConfig(think, model: m),
+                                     "maxOutputTokens": think ? 32768 : 8192]
         // (the newer models don't take a temperature any more)
         if m == "gemini-2.5-flash" || m == "gemini-3.5-flash" { config["temperature"] = 0.2 }
         let body: [String: Any] = [
@@ -125,14 +143,21 @@ enum Gemini {
             let msg = (o?["error"] as? [String: Any])?["message"] as? String ?? ""
             throw Failure.http(code, msg)
         }
-        guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let c = (o["candidates"] as? [[String: Any]])?.first,
-              let parts = (c["content"] as? [String: Any])?["parts"] as? [[String: Any]] else { throw Failure.empty }
+        guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw Failure.empty }
+        guard let c = (o["candidates"] as? [[String: Any]])?.first else {
+            // (refused before answering)
+            if let b = (o["promptFeedback"] as? [String: Any])?["blockReason"] as? String { throw Failure.cut(b) }
+            throw Failure.empty
+        }
+        let finish = c["finishReason"] as? String ?? "STOP"
+        guard let parts = (c["content"] as? [String: Any])?["parts"] as? [[String: Any]] else {
+            throw finish == "STOP" ? Failure.empty : Failure.cut(finish)
+        }
         // (a thought, if one comes back, isn't the answer)
         var text = parts.filter { ($0["thought"] as? Bool) != true }.compactMap { $0["text"] as? String }.joined()
         // (sometimes inside a ```json block)
         text = text.replacingOccurrences(of: "```json", with: "").replacingOccurrences(of: "```", with: "")
-        guard let j = jsonObject(text) else { throw Failure.empty }
+        guard let j = jsonObject(text) else { throw finish == "STOP" ? Failure.empty : Failure.cut(finish) }
         return j
     }
 
@@ -167,6 +192,9 @@ enum Gemini {
             if [500, 502, 503, 504].contains(c) { return tr("Gemini 的伺服器現在很忙（\(c)）：試了幾次，也換了模型，都沒有回答。過一下再試。") }
             return tr("Gemini 沒有回答（\(c)）。") + (m.isEmpty ? "" : "\n" + m)
         case .empty: return tr("Gemini 的回答讀不懂。")
+        case .cut(let r):
+            if r == "MAX_TOKENS" { return tr("Gemini 的回答太長，沒寫完（試了幾次）。") }
+            return tr("Gemini 沒有寫完回答（\(r)）。")
         }
     }
 

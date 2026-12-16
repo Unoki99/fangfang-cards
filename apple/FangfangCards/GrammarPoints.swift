@@ -361,30 +361,55 @@ enum GrammarFind {
     /// the AI's explanation of the point's grammar (not a general one)
     /// the AI's explanation, a box each (GrammarRubric)
     static func explain(_ p: GrammarPoint) async throws -> [String: String] {
+        // (in two halves, asked at the same time: each answer half as long, so quicker, and not cut off; one half
+        // failing still leaves the other)
+        async let a = explainPart(p, ["summary", "form", "position", "meaning"])
+        async let b = explainPart(p, ["limits", "contrast", "mistakes", "examples"])
+        var ra: Result<[String: String], Error>, rb: Result<[String: String], Error>
+        do { ra = .success(try await a) } catch { ra = .failure(error) }
+        do { rb = .success(try await b) } catch { rb = .failure(error) }
+        var out: [String: String] = [:]
+        if case .success(let x) = ra { out.merge(x) { o, _ in o } }
+        if case .success(let x) = rb { out.merge(x) { o, _ in o } }
+        if out.isEmpty {
+            if case .failure(let e) = ra { throw e }
+            if case .failure(let e) = rb { throw e }
+        }
+        return out
+    }
+
+    private static let partAsks: [String: String] = [
+        "summary": "1–2 sentences: what the structure does.",
+        "form": "each part and what can fill each slot (which word classes, phrases or clauses).",
+        "position": "its syntactic position (where the parts and the subject go).",
+        "meaning": "what each part contributes, how the parts relate (concession, condition, sequence…), its semantic and pragmatic effect.",
+        "limits": "restrictions (aspect, negation, subjects, word order, register).",
+        "contrast": "how it differs from the closest similar structures.",
+        "mistakes": "typical learner mistakes.",
+        "examples": "3 short natural example sentences, one per line, each with the parts marked with 【】.",
+    ]
+
+    private static func explainPart(_ p: GrammarPoint, _ ids: [String]) async throws -> [String: String] {
         let own = p.ownText
+        let asks = ids.map { "\"\($0)\": " + (partAsks[$0] ?? "") }.joined(separator: "\n")
+        let shape = "{" + ids.map { "\"\($0)\":\"…\"" }.joined(separator: ",") + "}"
         let prompt = """
         You are a linguist teaching \(langName(p.lang)) grammar to an advanced learner. Explain the grammar point 「\(p.title)」 in \(answerLang).
         \(own.isEmpty ? "" : "The learner's own notes (build on them, correct them if wrong): \(own)\n")\(structureNote(p))
-        Go into the grammar itself, not a general gloss. Write each part separately:
-        "summary": 1–2 sentences: what the structure does.
-        "form": each part and what can fill each slot (which word classes, phrases or clauses).
-        "position": its syntactic position (where the parts and the subject go).
-        "meaning": what each part contributes, how the parts relate (concession, condition, sequence…), its semantic and pragmatic effect.
-        "limits": restrictions (aspect, negation, subjects, word order, register).
-        "contrast": how it differs from the closest similar structures.
-        "mistakes": typical learner mistakes.
-        "examples": 3 short natural example sentences, one per line, each with the parts marked with 【】.
+        Go into the grammar itself, not a general gloss. Write only these parts, each separately, concise but precise:
+        \(asks)
         \(keepHan)
-        Plain text inside each part, no headings in them, no markdown symbols like # or *; short lists may use "1." lines. Answer JSON only: {"summary":"…","form":"…","position":"…","meaning":"…","limits":"…","contrast":"…","mistakes":"…","examples":"…"}
+        Plain text inside each part, no headings in them, no markdown symbols like # or *; short lists may use "1." lines. Answer JSON only: \(shape)
         """
         let j = try await Gemini.ask(prompt, think: true)
         var out: [String: String] = [:]
-        for r in GrammarRubric.all {
-            let t = (j[r.id] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !t.isEmpty { out[r.id] = t }
+        for id in ids {
+            let t = (j[id] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { out[id] = t }
         }
         // (an answer not in parts: cut at its headings)
         if out.isEmpty, let t = j["text"] as? String { out = GrammarRubric.split(t) }
+        if out.isEmpty { throw Gemini.Failure.empty }
         return out
     }
 

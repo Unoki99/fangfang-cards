@@ -2256,5 +2256,7 @@
  "比較": "Contrast",
  "常見錯誤": "Mistakes",
  "Gemini 的伺服器現在很忙（{0}）：試了幾次，也換了模型，都沒有回答。過一下再試。": "Gemini's servers are busy ({0}): tried several times, with the other model too, and got no answer. Try again in a while.",
- "Gemini 太久沒有回答，連少想一點也是。過一下再試。": "Gemini took too long to answer, even when asked to think less. Try again in a while."
+ "Gemini 太久沒有回答，連少想一點也是。過一下再試。": "Gemini took too long to answer, even when asked to think less. Try again in a while.",
+ "Gemini 的回答太長，沒寫完（試了幾次）。": "Gemini's answer was too long and got cut off (tried several times).",
+ "Gemini 沒有寫完回答（{0}）。": "Gemini didn't finish its answer ({0})."
 }
