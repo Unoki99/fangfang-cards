@@ -58,7 +58,47 @@ enum Gemini {
                 fastFailed = true
             }
         }
-        return try await post(prompt, model: model, think: think)
+        return try await patiently(prompt, think: think)
+    }
+
+    /// Google's servers busy (503 "high demand", 500, 502, 504, an overloaded 429) or the answer too slow: asked
+    /// again a moment later, then of the other model, and in the end with less thinking (a long answer thought
+    /// through could take longer than the wait). A wrong key, the day's free uses gone: said at once
+    private static func patiently(_ prompt: String, think: Bool) async throws -> [String: Any] {
+        let other = models.map(\.0).first { $0 != model } ?? model
+        var plan: [(m: String, think: Bool, wait: Double)] = [(model, think, 0), (model, think, 2), (other, think, 3)]
+        if think { plan.append((other, false, 1)) }
+        var last: Error = Failure.empty
+        var i = 0
+        while i < plan.count {
+            let p = plan[i]
+            if p.wait > 0 { try await Task.sleep(nanoseconds: UInt64(p.wait * 1_000_000_000)) }
+            do {
+                return try await post(prompt, model: p.m, think: p.think)
+            } catch {
+                last = error
+                if isTimeout(error) {
+                    // (too slow: the same again would be too; straight to thinking less)
+                    guard p.think else { throw error }
+                    if let j = plan.indices.first(where: { $0 > i && !plan[$0].think }) { i = j } else { plan.append((model, false, 0)); i = plan.count - 1 }
+                    continue
+                }
+                guard isBusy(error) else { throw error }
+                i += 1
+            }
+        }
+        throw last
+    }
+
+    private static func isTimeout(_ e: Error) -> Bool { (e as? URLError)?.code == .timedOut }
+
+    private static func isBusy(_ e: Error) -> Bool {
+        if let u = e as? URLError { return u.code == .networkConnectionLost }
+        guard case .http(let c, let m)? = e as? Failure else { return false }
+        if [500, 502, 503, 504].contains(c) { return true }
+        // (429: the free uses of the day gone is said at once; too many at a time, or overloaded, is waited out)
+        let l = m.lowercased()
+        return c == 429 && (l.contains("overload") || l.contains("demand") || l.contains("per minute") || l.contains("unavailable"))
     }
 
     private static func post(_ prompt: String, model m: String, think: Bool) async throws -> [String: Any] {
@@ -66,7 +106,8 @@ enum Gemini {
         guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/" + name + ":generateContent") else { throw Failure.empty }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
-        r.timeoutInterval = think ? 60 : 30
+        // (an answer thought through, as a grammar point's explanation in parts, can take over a minute)
+        r.timeoutInterval = think ? 150 : 45
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         var config: [String: Any] = ["responseMimeType": "application/json", "thinkingConfig": thinkingConfig(think, model: m)]
@@ -116,12 +157,14 @@ enum Gemini {
             }
         }
         if useApple, e as? Failure == .empty { return tr("Apple 智慧的回答讀不懂，再試一次。") }
+        if (e as? URLError)?.code == .timedOut { return tr("Gemini 太久沒有回答，連少想一點也是。過一下再試。") }
         guard let f = e as? Failure else { return tr("連不到 Gemini：") + e.localizedDescription }
         switch f {
         case .noKey: return tr("還沒有 Gemini 的 API 金鑰：設定 → 詞典 → Gemini。")
         case .http(let c, let m):
             if c == 400 || c == 401 || c == 403 { return tr("Gemini 不接受這個 API 金鑰（\(c)）。") + (m.isEmpty ? "" : "\n" + m) }
             if c == 429 { return tr("Gemini 現在太忙，或是今天用完了免費的次數（429）。") }
+            if [500, 502, 503, 504].contains(c) { return tr("Gemini 的伺服器現在很忙（\(c)）：試了幾次，也換了模型，都沒有回答。過一下再試。") }
             return tr("Gemini 沒有回答（\(c)）。") + (m.isEmpty ? "" : "\n" + m)
         case .empty: return tr("Gemini 的回答讀不懂。")
         }
