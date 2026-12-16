@@ -2433,5 +2433,13 @@
  "這個詞沒有意思可以選。": "This word has no meanings to pick.",
  "詞典裡沒有這個詞。": "This word isn't in the dictionary.",
  "加入（{0}）": "Add ({0})",
- "筆記": "Notes"
+ "筆記": "Notes",
+ "寫「{0}」…": "Write the {0} part…",
+ "概要": "Summary",
+ "結構": "Form",
+ "位置": "Position",
+ "意思與語氣": "Meaning",
+ "限制": "Restrictions",
+ "比較": "Contrast",
+ "常見錯誤": "Mistakes"
 }

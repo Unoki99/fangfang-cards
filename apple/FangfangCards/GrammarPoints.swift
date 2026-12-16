@@ -84,8 +84,12 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
     var id = UUID()
     var lang: Int
     var title: String
+    /// your own explanation: its 概要 box (mine) and the other boxes (parts, by GrammarRubric id)
     var mine: String = ""
+    var parts: [String: String] = [:]
+    /// the AI's explanation, a box each (aiText: one from before it was cut into boxes)
     var aiText: String = ""
+    var aiParts: [String: String] = [:]
     var examples: [Example] = []
     /// not this structure (the AI said, or you took it out): not offered again
     var rejected: [String] = []
@@ -107,7 +111,7 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
     // (read with everything but its name and language optional: a point kept by an older version, or sent by
     // another device's, is read all the same)
     enum CodingKeys: String, CodingKey {
-        case id, lang, title, mine, aiText, examples, rejected, pending, links, compare, level, due, attempts, made, edited
+        case id, lang, title, mine, parts, aiText, aiParts, examples, rejected, pending, links, compare, level, due, attempts, made, edited
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -116,6 +120,8 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
         title = try c.decode(String.self, forKey: .title)
         mine = try c.decodeIfPresent(String.self, forKey: .mine) ?? ""
         aiText = try c.decodeIfPresent(String.self, forKey: .aiText) ?? ""
+        parts = try c.decodeIfPresent([String: String].self, forKey: .parts) ?? [:]
+        aiParts = try c.decodeIfPresent([String: String].self, forKey: .aiParts) ?? [:]
         examples = try c.decodeIfPresent([Example].self, forKey: .examples) ?? []
         rejected = try c.decodeIfPresent([String].self, forKey: .rejected) ?? []
         pending = try c.decodeIfPresent([Example].self, forKey: .pending) ?? []
@@ -126,6 +132,16 @@ struct GrammarPoint: Codable, Identifiable, Equatable {
         attempts = try c.decodeIfPresent([Attempt].self, forKey: .attempts) ?? []
         made = try c.decodeIfPresent(Date.self, forKey: .made) ?? Date()
         edited = try c.decodeIfPresent(Date.self, forKey: .edited) ?? made
+    }
+
+    /// your own text for a box
+    func own(_ r: String) -> String { r == "summary" ? mine : parts[r] ?? "" }
+    /// the AI's text for a box (one written before the boxes: cut at its headings)
+    var aiSections: [String: String] { aiParts.isEmpty ? GrammarRubric.split(aiText) : aiParts }
+    var hasExplanation: Bool { !mine.isEmpty || parts.values.contains { !$0.isEmpty } || !aiText.isEmpty || !aiParts.isEmpty }
+    /// your own explanation, the boxes one after another (for the AI)
+    var ownText: String {
+        GrammarRubric.all.compactMap { r in let t = own(r.id); return t.isEmpty ? nil : r.en + ": " + t }.joined(separator: "\n")
     }
 
     /// the ladder worked out again from the answers (two devices' answers put together)
@@ -343,16 +359,33 @@ enum GrammarFind {
     }
 
     /// the AI's explanation of the point's grammar (not a general one)
-    static func explain(_ p: GrammarPoint) async throws -> String {
+    /// the AI's explanation, a box each (GrammarRubric)
+    static func explain(_ p: GrammarPoint) async throws -> [String: String] {
+        let own = p.ownText
         let prompt = """
         You are a linguist teaching \(langName(p.lang)) grammar to an advanced learner. Explain the grammar point 「\(p.title)」 in \(answerLang).
-        \(p.mine.isEmpty ? "" : "The learner's own notes (build on them, correct them if wrong): \(p.mine)\n")\(structureNote(p))
-        Go into the grammar itself, not a general gloss: its form (each part and what can fill each slot: which word classes, phrases or clauses), its syntactic position, what each part contributes and how the parts relate (concession, condition, sequence…), its semantic and pragmatic effect, restrictions (aspect, negation, subjects, word order, register), how it differs from the closest similar structures, and typical learner mistakes. Then give 3 short natural example sentences, each with the parts marked with 【】.
+        \(own.isEmpty ? "" : "The learner's own notes (build on them, correct them if wrong): \(own)\n")\(structureNote(p))
+        Go into the grammar itself, not a general gloss. Write each part separately:
+        "summary": 1–2 sentences: what the structure does.
+        "form": each part and what can fill each slot (which word classes, phrases or clauses).
+        "position": its syntactic position (where the parts and the subject go).
+        "meaning": what each part contributes, how the parts relate (concession, condition, sequence…), its semantic and pragmatic effect.
+        "limits": restrictions (aspect, negation, subjects, word order, register).
+        "contrast": how it differs from the closest similar structures.
+        "mistakes": typical learner mistakes.
+        "examples": 3 short natural example sentences, one per line, each with the parts marked with 【】.
         \(keepHan)
-        Plain text with short headed sections (no markdown symbols like # or *). Answer JSON only: {"text":"…"}.
+        Plain text inside each part, no headings in them, no markdown symbols like # or *; short lists may use "1." lines. Answer JSON only: {"summary":"…","form":"…","position":"…","meaning":"…","limits":"…","contrast":"…","mistakes":"…","examples":"…"}
         """
         let j = try await Gemini.ask(prompt, think: true)
-        return (j["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var out: [String: String] = [:]
+        for r in GrammarRubric.all {
+            let t = (j[r.id] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { out[r.id] = t }
+        }
+        // (an answer not in parts: cut at its headings)
+        if out.isEmpty, let t = j["text"] as? String { out = GrammarRubric.split(t) }
+        return out
     }
 
     /// what tells two points apart
@@ -496,6 +529,9 @@ struct GrammarPointPage: View {
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
     @State private var mine = ""
+    @State private var parts: [String: String] = [:]
+    /// the box being written
+    @State private var rubric = "summary"
     @State private var busy: String?
     @State private var error: String?
     @State private var practising = false
@@ -510,7 +546,7 @@ struct GrammarPointPage: View {
 
     var body: some View {
         if let p {
-            let edit = editing ?? (p.mine.isEmpty && p.aiText.isEmpty && p.examples.isEmpty && p.pending.isEmpty)
+            let edit = editing ?? (!p.hasExplanation && p.examples.isEmpty && p.pending.isEmpty)
             Group {
                 if edit { editor(p) } else { GrammarEntryView(id: id, onPractise: { practising = true }) }
             }
@@ -521,7 +557,7 @@ struct GrammarPointPage: View {
                         .keyboardShortcut("e", modifiers: .command)
                 }
             }
-            .onAppear { mine = p.mine }
+            .onAppear { mine = p.mine; parts = p.parts }
             .sheet(isPresented: $practising) { NavigationStack { GrammarPracticeView(ids: [id]).environmentObject(store) } }
             .sheet(isPresented: $reviewing) { NavigationStack { GrammarReviewView(id: id).environmentObject(store) } }
             .sheet(isPresented: $linking) { NavigationStack { linkPicker(p) } }
@@ -567,25 +603,44 @@ struct GrammarPointPage: View {
         .accessibilityLabel(tr("練習紀錄"))
     }
 
+    private func ownText(_ r: String) -> String { r == "summary" ? mine : parts[r] ?? "" }
+    private func setOwn(_ r: String, _ v: String) {
+        if r == "summary" { mine = v } else { parts[r] = v.isEmpty ? nil : v }
+        guard var q = gp.point(id) else { return }
+        q.mine = mine; q.parts = parts
+        gp.update(q)
+    }
+
     @ViewBuilder private func explanation(_ p: GrammarPoint) -> some View {
         Section {
-            TextEditor(text: $mine)
+            // your own explanation, a box at a time: the box picked above, written below
+            GrammarRubricButtons(selected: [rubric], filled: Set(GrammarRubric.all.map(\.id).filter { !ownText($0).isEmpty })) { r in
+                withAnimation(.snappy) { rubric = r }
+            }
+            .listRowSeparator(.hidden)
+            TextEditor(text: Binding(get: { ownText(rubric) }, set: { setOwn(rubric, $0) }))
                 .scaledFont(16)
                 .frame(minHeight: 90)
                 .scrollContentBackground(.hidden)
-                .onChange(of: mine) { _, v in if var q = gp.point(id), q.mine != v { q.mine = v; gp.update(q) } }
-            if !p.aiText.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                .overlay(alignment: .topLeading) {
+                    if ownText(rubric).isEmpty {
+                        Text(tr("寫「\(GrammarRubric.title(rubric))」…")).scaledFont(16).foregroundStyle(T.muted.opacity(0.7))
+                            .padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                    }
+                }
+            let ai = p.aiSections
+            if !ai.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
                     Label(Gemini.name, systemImage: "sparkles").ffFont(.caption, .bold).foregroundStyle(T.muted)
-                    Text(p.aiText).scaledFont(15).foregroundStyle(T.glyph).textSelection(.enabled)
+                    GrammarExplainBoxes(boxes: GrammarRubric.all.compactMap { r in ai[r.id].map { (r.id, "", $0) } })
                 }
             }
             Button {
                 run("explain") {
-                    var q = p; q.mine = mine
+                    var q = p; q.mine = mine; q.parts = parts
                     let t = try await GrammarFind.explain(q)
                     // (the point as it is now: changed meanwhile, kept)
-                    if var now = gp.point(id) { now.aiText = t; gp.update(now) }
+                    if var now = gp.point(id) { now.aiParts = t; now.aiText = ""; gp.update(now) }
                 }
             } label: {
                 Label(busy == "explain" ? tr("AI 寫說明中…") : (p.aiText.isEmpty ? tr("請 AI 寫語法說明") : tr("請 AI 重寫說明")), systemImage: "sparkles")
@@ -1126,12 +1181,12 @@ struct GrammarEntryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     head(p)
-                    if !p.mine.isEmpty { section(tr("說明")) { Text(p.mine).scaledFont(17).foregroundStyle(T.glyph).textSelection(.enabled) } }
-                    if !p.aiText.isEmpty {
-                        section(tr("語法")) {
-                            Text(p.aiText).scaledFont(16).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
-                        }
+                    let ai = p.aiSections
+                    let boxes = GrammarRubric.all.compactMap { r -> (String, String, String)? in
+                        let o = p.own(r.id), a = ai[r.id] ?? ""
+                        return o.isEmpty && a.isEmpty ? nil : (r.id, o, a)
                     }
+                    if !boxes.isEmpty { section(tr("說明")) { GrammarExplainBoxes(boxes: boxes, buttons: true) } }
                     if !p.good.isEmpty {
                         section(tr("例句")) {
                             VStack(alignment: .leading, spacing: 16) {
@@ -1215,5 +1270,166 @@ struct GrammarEntryView: View {
             c()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+
+// MARK: - the explanation, a box per part
+
+/// the parts an explanation is cut into
+struct GrammarRubric {
+    let id: String
+    let zh: String
+    let en: String
+    static let all: [GrammarRubric] = [
+        .init(id: "summary", zh: "概要", en: "Summary"),
+        .init(id: "form", zh: "結構", en: "Form"),
+        .init(id: "position", zh: "位置", en: "Position"),
+        .init(id: "meaning", zh: "意思與語氣", en: "Meaning"),
+        .init(id: "limits", zh: "限制", en: "Restrictions"),
+        .init(id: "contrast", zh: "比較", en: "Contrast"),
+        .init(id: "mistakes", zh: "常見錯誤", en: "Mistakes"),
+        .init(id: "examples", zh: "例子", en: "Examples"),
+    ]
+    /// its name in the app's language
+    static func title(_ id: String) -> String {
+        guard let r = all.first(where: { $0.id == id }) else { return id }
+        return UILang.english ? r.en : r.zh
+    }
+
+    /// which part a heading names
+    private static func of(_ heading: String) -> String? {
+        let h = heading.lowercased()
+        let words: [(String, [String])] = [
+            ("mistakes", ["mistake", "error", "錯誤", "偏誤", "誤用"]),
+            ("contrast", ["differ", "similar", "contrast", "compar", "versus", " vs", "區別", "比較", "差別", "不同"]),
+            ("limits", ["restrict", "constraint", "limit", "限制", "條件"]),
+            ("position", ["position", "syntactic", "word order", "位置", "句法", "語序"]),
+            ("meaning", ["semantic", "pragmatic", "meaning", "contribution", "function", "意思", "語意", "語用", "語氣", "功能"]),
+            ("form", ["form", "slot", "structure", "pattern", "結構", "形式", "句型"]),
+            ("examples", ["example", "例"]),
+            ("summary", ["summary", "overview", "概要", "總結"]),
+        ]
+        return words.first { $0.1.contains { h.contains($0) } }?.0
+    }
+
+    /// a heading line: short, no full stop, all capitals or ending with a colon
+    private static func heading(_ line: String) -> String? {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, t.count <= 60, !t.hasSuffix("."), !t.hasSuffix("。") else { return nil }
+        var h = t
+        if h.hasSuffix(":") || h.hasSuffix("：") { h.removeLast() }
+        else {
+            let letters = t.unicodeScalars.filter { CharacterSet.letters.contains($0) && $0.value < 0x2E80 }
+            let l = String(letters)
+            guard l.count >= 3, l == l.uppercased() else { return nil }
+        }
+        return of(h) == nil && !h.lowercased().hasPrefix("grammar point") ? nil : h
+    }
+
+    /// an explanation written in one piece, cut at its headings (what comes before them, or under a heading not
+    /// known: 概要)
+    static func split(_ text: String) -> [String: String] {
+        var out: [String: [String]] = [:]
+        var cur = "summary"
+        for line in text.components(separatedBy: "\n") {
+            if let h = heading(line) {
+                if h.lowercased().hasPrefix("grammar point") { continue }
+                cur = of(h) ?? "summary"
+                continue
+            }
+            out[cur, default: []].append(line)
+        }
+        var res: [String: String] = [:]
+        for (k, ls) in out {
+            let t = ls.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { res[k] = res[k].map { $0 + "\n\n" + t } ?? t }
+        }
+        return res
+    }
+}
+
+/// a button for each part; the ones picked light up red
+struct GrammarRubricButtons: View {
+    let ids: [String]
+    let selected: Set<String>
+    /// parts with something in them (the others are shown faint)
+    var filled: Set<String>? = nil
+    let onTap: (String) -> Void
+
+    init(ids: [String] = GrammarRubric.all.map(\.id), selected: Set<String>, filled: Set<String>? = nil, onTap: @escaping (String) -> Void) {
+        self.ids = ids; self.selected = selected; self.filled = filled; self.onTap = onTap
+    }
+
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(ids, id: \.self) { id in
+                let on = selected.contains(id)
+                let faint = filled.map { !$0.contains(id) } ?? false
+                Button { onTap(id) } label: {
+                    Text(GrammarRubric.title(id))
+                        .ffFont(.subheadline, on ? .semibold : nil)
+                        .foregroundStyle(on ? T.wrongInk : (faint ? T.muted.opacity(0.7) : T.glyph))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(on ? T.wrongInk.opacity(0.18) : T.fn.opacity(faint ? 0.3 : 0.6)))
+                        .overlay(Capsule().stroke(on ? T.wrongInk.opacity(0.85) : T.fnEdge.opacity(faint ? 0.3 : 0.7), lineWidth: on ? 1.5 : 1))
+                        .shadow(color: on ? T.wrongInk.opacity(0.45) : .clear, radius: on ? 6 : 0)
+                        .scaleEffect(on ? 1.04 : 1)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.fangPlain)
+                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: on)
+            }
+        }
+    }
+}
+
+/// the explanation's parts, each in its own box (as the dictionary's sentences are); with buttons: the ones pressed
+/// show only their boxes (none pressed: all of them)
+struct GrammarExplainBoxes: View {
+    /// (part, your text, the AI's text)
+    let boxes: [(String, String, String)]
+    var buttons = false
+    @State private var shown = Set<String>()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if buttons && boxes.count > 1 {
+                GrammarRubricButtons(ids: boxes.map(\.0), selected: shown) { id in
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                        if shown.contains(id) { shown.remove(id) } else { shown.insert(id) }
+                    }
+                }
+                .padding(.bottom, 2)
+            }
+            ForEach(boxes.filter { shown.isEmpty || shown.contains($0.0) }, id: \.0) { b in
+                box(b)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: -6)),
+                        removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))))
+            }
+        }
+    }
+
+    private func box(_ b: (String, String, String)) -> some View {
+        let lit = shown.contains(b.0)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(GrammarRubric.title(b.0))
+                .ffFont(.caption, .bold)
+                .foregroundStyle(lit ? T.wrongInk : T.muted)
+            if !b.1.isEmpty {
+                Text(b.1).scaledFont(17).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
+            }
+            if !b.2.isEmpty {
+                if !b.1.isEmpty {
+                    Label(Gemini.name, systemImage: "sparkles").ffFont(.caption2, .bold).foregroundStyle(T.muted).padding(.top, 2)
+                }
+                Text(b.2).scaledFont(16).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(lit ? T.wrongInk.opacity(0.5) : T.fnEdge.opacity(0.5), lineWidth: 1))
     }
 }
