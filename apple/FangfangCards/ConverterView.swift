@@ -84,8 +84,23 @@ struct LookupLook: Codable {
 /// 查詞 while its dictionary is still being read: the page as it looked last time (its tabs, search box, tiles and
 /// help), so that the reading is barely noticed; what's typed is searched the moment the dictionary is ready. (The
 /// tiles open once it is.)
+/// typing in the search box while the dictionary was read: the real page's box takes the keyboard over (so it isn't
+/// put away mid-word)
+@MainActor enum LookupFocus {
+    static var carry = false
+    /// when the box last let go of the keyboard (the waiting page being taken away does that too)
+    static var lostAt: Date?
+    /// typing when the real page came
+    static func take() -> Bool {
+        let t = carry || (lostAt.map { Date().timeIntervalSince($0) < 0.5 } ?? false)
+        carry = false; lostAt = nil
+        return t
+    }
+}
+
 struct LookupWaiting: View {
     let name: String
+    @FocusState private var typing: Bool
     /// (查詞 / 收藏 / 自訂 above it: 1 台語's, 2 the 漢字 languages')
     var tabs = 0
     @AppStorage("lookupQuery") private var query = ""
@@ -111,6 +126,8 @@ struct LookupWaiting: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             }
+            // (iPad, Mac: laid out as the real page is, the results on the left and the word on the right)
+            EntrySplit {
             List {
                 Section {
                     TextField(look?.placeholder ?? trs("查詞"), text: $query)
@@ -119,6 +136,11 @@ struct LookupWaiting: View {
                         .textInputAutocapitalization(.never)
                         .submitLabel(.search)
                         .clearButton($query)
+                        .focused($typing)
+                        .onChange(of: typing) { _, v in
+                            LookupFocus.carry = v
+                            if !v { LookupFocus.lostAt = Date() }
+                        }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
                 if let look {
@@ -142,7 +164,10 @@ struct LookupWaiting: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            } detail: { _ in EmptyView() }
         }
+        // (the dictionary is ready: the page that replaces this one is drawn in at once, not faded)
+        .transaction { $0.animation = nil }
     }
 }
 
@@ -2374,6 +2399,7 @@ enum Lookup {
 }
 
 struct LookupPane: View {
+    @FocusState private var typing: Bool
     let dict: Dict
     @EnvironmentObject var store: Store
     @AppStorage("lookupQuery") private var query = ""
@@ -2441,6 +2467,7 @@ struct LookupPane: View {
         List {
             Section {
                 TextField(placeholder, text: $query)
+                    .focused($typing)
                     .scaledFont(18)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
@@ -2524,6 +2551,8 @@ struct LookupPane: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             search()
+            // (typed in while the dictionary was read: the keyboard stays, in this box now)
+            if LookupFocus.take() { Task { @MainActor in typing = true } }
             // (how the page looks, kept: shown at once the next time the app opens, while the dictionary is read)
             LookupLook.save(look)
             // build the sentence index ahead of the first search (台語句子裡有「…」)

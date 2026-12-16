@@ -89,6 +89,7 @@ struct ZhDictTabs: View {
 // MARK: 查詞
 
 struct ZhLookupPane: View {
+    @FocusState private var typing: Bool
     @AppStorage(SearchOrder.key) private var searchOrder = ""
     let dict: ZhDict
     @EnvironmentObject var store: Store
@@ -177,6 +178,7 @@ struct ZhLookupPane: View {
         List {
             Section {
                 TextField(placeholder, text: $query)
+                    .focused($typing)
                     .scaledFont(18)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -248,6 +250,8 @@ struct ZhLookupPane: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
             search()
+            // (typed in while the dictionary was read: the keyboard stays, in this box now)
+            if LookupFocus.take() { Task { @MainActor in typing = true } }
             // (how the page looks, kept: shown at once the next time the app opens, while the dictionary is read)
             LookupLook.save(look)
             // make the English search's text ahead of the first English search
