@@ -1126,7 +1126,7 @@ struct NoteTextView: UIViewRepresentable {
         private var work: Task<Void, Never>?
         /// where the text being put together by the keyboard (注音, 拼音, kana) starts
         private var markStart: Int?
-        /// a word just written with a space after it
+        /// a letter just typed (it dips as it comes)
         private var pendingDip: NSRange?
         private var dipping = 0
 
@@ -1145,9 +1145,10 @@ struct NoteTextView: UIViewRepresentable {
         }
 
         func textView(_ t: UITextView, shouldChangeTextIn r: NSRange, replacementText s: String) -> Bool {
-            // a space (or a new line, or a full stop) after a word: that word is written
-            if t.markedTextRange == nil, r.length == 0, s == " " || s == "\n" || s == "." || s == "," || s == "!" || s == "?" {
-                pendingDip = wordBefore((t.text ?? "") as NSString, r.location)
+            // a letter typed (not one the keyboard is still putting together, not a space, not text pasted): it dips
+            if t.markedTextRange == nil, r.length == 0, s.count == 1,
+               let c = s.first, !c.isWhitespace, !c.isNewline {
+                pendingDip = NSRange(location: r.location, length: (s as NSString).length)
             }
             return true
         }
@@ -1161,21 +1162,32 @@ struct NoteTextView: UIViewRepresentable {
                 // the keyboard's characters chosen and put in (Enter, or a candidate picked): they're written
                 markStart = nil
                 let end = t.selectedRange.location
-                if end > s { let r = NSRange(location: s, length: end - s); Task { @MainActor in self.dip(r) } }
+                if end > s { ripple(NSRange(location: s, length: end - s)) }
             }
-            if let p = pendingDip { pendingDip = nil; Task { @MainActor in self.dip(p) } }
+            if let p = pendingDip { pendingDip = nil; Task { @MainActor in self.dip(p, depth: 0.15) } }
             recolour()
         }
 
-        private func wordBefore(_ ns: NSString, _ loc: Int) -> NSRange? {
-            var i = loc
-            let stop = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
-            while i > 0, loc - i < 40 {
-                let c = ns.character(at: i - 1)
-                guard let u = Unicode.Scalar(c), !stop.contains(u) else { break }
-                i -= 1
+        /// the characters the keyboard put in: each dips in turn, a moment after the one before (a wave along them,
+        /// not the whole piece at once)
+        private func ripple(_ r: NSRange) {
+            let ns = (view?.text ?? "") as NSString
+            guard NSMaxRange(r) <= ns.length else { return }
+            var parts: [NSRange] = []
+            var i = r.location
+            while i < NSMaxRange(r), parts.count < 40 {
+                let c = ns.rangeOfComposedCharacterSequence(at: i)
+                if !ns.substring(with: c).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { parts.append(c) }
+                i = NSMaxRange(c)
             }
-            return i < loc ? NSRange(location: i, length: loc - i) : nil
+            // (a long piece: the wave quicker, so it's over in about half a second)
+            let step = min(0.06, 0.55 / Double(max(1, parts.count)))
+            for (n, c) in parts.enumerated() {
+                Task { @MainActor [weak self] in
+                    if n > 0 { try? await Task.sleep(nanoseconds: UInt64(Double(n) * step * 1_000_000_000)) }
+                    self?.dip(c, depth: 0.2)
+                }
+            }
         }
 
         // MARK: the tone colours, while writing
@@ -1204,9 +1216,9 @@ struct NoteTextView: UIViewRepresentable {
             t.typingAttributes = plain
         }
 
-        // MARK: a word written dips, and comes up again
+        // MARK: what's written dips, and comes up again (a letter as it's typed; the keyboard's characters one by one)
 
-        private func dip(_ r: NSRange) {
+        private func dip(_ r: NSRange, depth: CGFloat) {
             guard !UIAccessibility.isReduceMotionEnabled, let t = view, r.length > 0,
                   NSMaxRange(r) <= ((t.text ?? "") as NSString).length,
                   let a = t.position(from: t.beginningOfDocument, offset: r.location),
@@ -1217,7 +1229,8 @@ struct NoteTextView: UIViewRepresentable {
             var snaps: [UIView] = []
             for rc in rects {
                 let box = rc.insetBy(dx: -1, dy: -2)
-                if let s = t.resizableSnapshotView(from: box, afterScreenUpdates: false, withCapInsets: .zero) {
+                // (drawn first: a letter just typed may not be on the screen yet)
+                if let s = t.resizableSnapshotView(from: box, afterScreenUpdates: true, withCapInsets: .zero) {
                     s.frame = box
                     snaps.append(s)
                 }
@@ -1229,9 +1242,9 @@ struct NoteTextView: UIViewRepresentable {
             t.textStorage.addAttribute(.foregroundColor, value: UIColor.clear, range: r)
             t.typingAttributes = plain
             for s in snaps { t.addSubview(s) }
-            let d = (t.font?.pointSize ?? 18) * 0.18
-            UIView.animate(withDuration: 0.11, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-                for s in snaps { s.transform = CGAffineTransform(translationX: 0, y: d).scaledBy(x: 0.96, y: 0.96) }
+            let d = (t.font?.pointSize ?? 18) * depth
+            UIView.animate(withDuration: 0.1, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                for s in snaps { s.transform = CGAffineTransform(translationX: 0, y: d).scaledBy(x: 0.95, y: 0.95) }
             } completion: { _ in
                 MainActor.assumeIsolated {
                     UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.45, initialSpringVelocity: 0.6,
