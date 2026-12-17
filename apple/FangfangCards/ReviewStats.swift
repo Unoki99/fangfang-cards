@@ -742,6 +742,8 @@ struct VideoDaysView: View {
     @AppStorage("videoDaysLinks") private var links = false
     @AppStorage(VideoLangMenu.key) private var lang = ""
     @State private var open: Set<Date> = []
+    @ObservedObject private var vw = VideoWords.shared
+    @State private var askClear = false
 
     private struct Video: Identifiable { let id: String; let name: String; let url: URL?; let pct: Double; let date: Date }
 
@@ -769,6 +771,21 @@ struct VideoDaysView: View {
                 Toggle(tr("顯示影片的連結"), isOn: $links)
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
+                // (the videos' word lists: kept apart from your progress; cleared, the words stay as they are)
+                let total = vw.total
+                if total > 0 {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tr("影片的詞清單：\(total) 個詞")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                            Text(tr("打開一天，點影片的「詞」看它的詞。")).ffFont(.caption).foregroundStyle(T.muted)
+                        }
+                        Spacer()
+                        Button(role: .destructive) { askClear = true } label: { Label(tr("清掉"), systemImage: "trash") }
+                            .softButton()
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
+                }
                 if ds.isEmpty {
                     Text(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」（或同步），就會有每個影片你懂多少。"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
@@ -784,6 +801,12 @@ struct VideoDaysView: View {
         .appBackground()
         .navigationTitle(tr("每天的影片"))
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { vw.load() }
+        .confirmationDialog(tr("清掉所有影片的詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
+            Button(tr("清掉"), role: .destructive) { withAnimation { vw.clearAll() } }
+        } message: {
+            Text(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"))
+        }
     }
 
     private func dayCard(_ day: Date, _ vs: [Video], _ avg: Double) -> some View {
@@ -815,6 +838,14 @@ struct VideoDaysView: View {
                         }
                         Spacer(minLength: 6)
                         Text(trs("懂") + " \(Int((v.pct * 100).rounded()))%").ffFont(.caption, .semibold).monospacedDigit().foregroundStyle(T.blueInk)
+                        // (its words you didn't know, if they were sent)
+                        let n = vw.count(v.id)
+                        if n > 0 {
+                            NavigationLink { VideoWordsView(id: v.id, name: v.name).environmentObject(store) } label: {
+                                Label(tr("詞 \(n)"), systemImage: "list.bullet").ffFont(.caption, .semibold)
+                            }
+                            .softButton()
+                        }
                         if links, let u = v.url {
                             Link(destination: u) {
                                 Image(systemName: "arrow.up.right.square").ffFont(.body)

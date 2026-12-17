@@ -1,0 +1,236 @@
+import SwiftUI
+
+// 每天的影片 → a video → its words: the words of a video's subtitles you didn't know when you watched it (不熟, or
+// never marked), as Safari 查詞 / the add-on sends them with 傳到 App, each with the subtitle line it was in. Kept in a
+// file of their own (videoWords.json): not in your progress, not in 備份與同步, and read only when a video's words are
+// looked at, so they cost nothing meanwhile. 清掉 empties the lists only: what's 熟悉 and 不熟 stays as it is.
+
+@MainActor
+final class VideoWords: ObservableObject {
+    static let shared = VideoWords()
+    /// video id → its words, [key, the subtitle line], in the order they came in the video
+    @Published private(set) var lists: [String: [[String]]] = [:]
+    private var read = false
+
+    private static var file: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("videoWords.json")
+    }
+
+    /// (read the first time they're needed)
+    func load() {
+        guard !read else { return }
+        read = true
+        if let d = try? Data(contentsOf: Self.file), let o = try? JSONDecoder().decode([String: [[String]]].self, from: d) { lists = o }
+    }
+
+    private func save() {
+        let l = lists
+        Task.detached(priority: .utility) {
+            if let d = try? JSONEncoder().encode(l) { try? d.write(to: VideoWords.file, options: .atomic) }
+        }
+    }
+
+    /// (load() first: the page showing them calls it when it appears)
+    func count(_ id: String) -> Int { lists[id]?.count ?? 0 }
+    var total: Int { lists.values.reduce(0) { $0 + $1.count } }
+
+    /// a video's words as sent: the ones it has already kept, the new ones after them
+    func add(_ incoming: [String: [[String]]]) {
+        load()
+        for (id, ws) in incoming {
+            var have = lists[id] ?? []
+            var seen = Set(have.compactMap(\.first))
+            for w in ws where !w.isEmpty && !w[0].isEmpty && seen.insert(w[0]).inserted {
+                have.append([w[0], w.count > 1 ? String(w[1].prefix(120)) : ""])
+            }
+            lists[id] = have
+        }
+        save()
+    }
+
+    /// one video's list taken away (its words stay 熟悉 / 不熟 as they are)
+    func clear(_ id: String) { load(); lists[id] = nil; save() }
+    /// every list taken away (the words' 熟悉 / 不熟 untouched)
+    func clearAll() { lists = [:]; read = true; save() }
+}
+
+/// a video's words: tap one to mark it 熟悉 (tapped again: 不熟), or swipe; 完成 puts the ones not marked into 不熟
+struct VideoWordsView: View {
+    let id: String
+    let name: String
+    @EnvironmentObject var store: Store
+    @ObservedObject private var vw = VideoWords.shared
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("rom") private var rom = 0
+    @AppStorage("place") private var place = -1
+    /// which words: 0 not 熟悉 yet (沒標 and 不熟), 1 沒標, 2 不熟, 3 熟悉, 4 all
+    @AppStorage("videoWordsShow") private var show = 0
+    /// marked here while their language isn't the one open (they go in when it is): shown as marked meanwhile
+    @State private var local: [String: Int] = [:]
+    @State private var entry: VideoWordEntry?
+    @State private var askClear = false
+    @State private var askRest = false
+
+    struct VideoWordEntry: Identifiable { let id: String }
+
+    private var words: [[String]] { vw.lists[id] ?? [] }
+    private func status(_ k: String) -> Int { local[k] ?? store.progress.status[k] ?? 0 }
+
+    var body: some View {
+        let all = words
+        let shown = all.filter { w in
+            let s = status(w[0])
+            switch show {
+            case 0: return s != 1
+            case 1: return s == 0
+            case 2: return s == 2
+            case 3: return s == 1
+            default: return true
+            }
+        }
+        let unmarked = all.filter { status($0[0]) == 0 }.count
+        List {
+            Section {
+                HStack(spacing: 14) {
+                    count(all.filter { status($0[0]) == 0 }.count, tr("沒標"), T.muted)
+                    count(all.filter { status($0[0]) == 2 }.count, tr("不熟"), T.unknownInk)
+                    count(all.filter { status($0[0]) == 1 }.count, tr("熟悉"), T.greenInk)
+                }
+                .frame(maxWidth: .infinity)
+                Picker(tr("顯示"), selection: $show.animation(.snappy)) {
+                    Text(tr("還不熟悉的")).tag(0)
+                    Text(tr("沒標")).tag(1)
+                    Text(tr("不熟")).tag(2)
+                    Text(tr("熟悉")).tag(3)
+                    Text(tr("全部")).tag(4)
+                }
+                .pickerStyle(.segmented)
+            } footer: {
+                Text(tr("點一個詞：熟悉（再點一下：不熟）。往右滑：熟悉，往左滑：不熟。看完了按「沒標的加到不熟」。"))
+            }
+            Section {
+                ForEach(shown, id: \.self) { w in row(w[0], w.count > 1 ? w[1] : "") }
+                if shown.isEmpty {
+                    Text(tr("這裡沒有詞。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                }
+            }
+            if unmarked > 0 {
+                Section {
+                    Button { askRest = true } label: {
+                        Label(tr("沒標的加到不熟（\(unmarked)）"), systemImage: "star")
+                            .ffFont(.body, .semibold).foregroundStyle(T.unknownInk)
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .appBackground()
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(role: .destructive) { askClear = true } label: { Label(tr("清掉這個影片的詞清單"), systemImage: "trash") }
+                } label: { Image(systemName: "ellipsis.circle") }
+            }
+        }
+        .confirmationDialog(tr("沒標的 \(unmarked) 個詞加到不熟？"), isPresented: $askRest, titleVisibility: .visible) {
+            Button(tr("加到不熟")) {
+                let ks = words.map { $0[0] }.filter { status($0) == 0 }
+                mark(ks, 2)
+            }
+        }
+        .confirmationDialog(tr("清掉這個影片的詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
+            Button(tr("清掉"), role: .destructive) { vw.clear(id); dismiss() }
+        } message: {
+            Text(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"))
+        }
+        .sheet(item: $entry) { e in
+            if store.isZh, let z = store.zh { ZhEntrySheet(dict: z, key: e.id).environmentObject(store) }
+            else if let d = store.dict { WordEntrySheet(dict: d, key: e.id).environmentObject(store) }
+        }
+    }
+
+    private func count(_ n: Int, _ label: String, _ c: Color) -> some View {
+        VStack(spacing: 2) {
+            Text("\(n)").ffFont(.title3, .bold, mono: true).foregroundStyle(c).contentTransition(.numericText())
+            Text(label).ffFont(.caption).foregroundStyle(T.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func row(_ k: String, _ line: String) -> some View {
+        let s = status(k)
+        let here = Lang.kind(k) == store.lang
+        return Button {
+            mark([k], s == 1 ? 2 : 1)
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(head(k)).scaledFont(22, weight: .semibold).foregroundStyle(T.glyph)
+                        Text(reading(k)).latFont(15).foregroundStyle(T.readingInk)
+                    }
+                    if !line.isEmpty {
+                        Text(line).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 6)
+                badge(s)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.fangPlain)
+        .swipeActions(edge: .leading) {
+            Button { mark([k], 1) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.greenInk)
+        }
+        .swipeActions(edge: .trailing) {
+            Button { mark([k], 2) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.unknownInk)
+        }
+        .contextMenu {
+            if here {
+                Button { entry = VideoWordEntry(id: k) } label: { Label(tr("看詞典"), systemImage: "book") }
+            }
+            Button { mark([k], 1) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
+            Button { mark([k], 2) } label: { Label(tr("不熟"), systemImage: "star") }
+        }
+    }
+
+    @ViewBuilder private func badge(_ s: Int) -> some View {
+        Group {
+            switch s {
+            case 1: Label(tr("熟悉"), systemImage: "checkmark.circle.fill").foregroundStyle(T.greenInk)
+            case 2: Label(tr("不熟"), systemImage: "star.fill").foregroundStyle(T.unknownInk)
+            default: Label(tr("沒標"), systemImage: "circle.dashed").foregroundStyle(T.muted)
+            }
+        }
+        .ffFont(.caption, .semibold)
+        .labelStyle(.titleAndIcon)
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .id(s)
+    }
+
+    /// marked: put in at once if it's of the language open, else when that language is opened (as 傳到 App's words)
+    private func mark(_ ks: [String], _ st: Int) {
+        guard !ks.isEmpty else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+            for k in ks { local[k] = st }
+        }
+        SafariImport.queue(ks.map { [$0, st == 1 ? "k" : "u"] }, store)
+        // (put in now: shown from the words' own status again)
+        for k in ks where store.progress.status[k] == st { local[k] = nil }
+    }
+
+    private func head(_ k: String) -> String { Lang.charOf(k) ?? String(k.split(separator: "\t").first ?? "") }
+
+    private func reading(_ k: String) -> AttributedString {
+        if Lang.kind(k) == store.lang {
+            if store.isZh, let z = store.zh, let e = z.entry(k) { return z.reading(e.syl(store.zhPlace), store.zhRom) }
+            if !store.isZh, let d = store.dict, d.baseKeys.contains(k) || d.isUser(k) { return d.wordText(k, rom, place) }
+        }
+        let parts = k.split(separator: "\t")
+        return AttributedString(parts.count > 1 ? String(parts[1]) : "")
+    }
+}

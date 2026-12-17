@@ -247,6 +247,20 @@ extension View {
         toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }
     }
 
+    /// a page opened inside a tab (語法點, a note…): the spelling / language / tone colours menu and ⚙︎ at the
+    /// right, as on the tab's own page (they're the app's core: always to hand)
+    func pageTools() -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 10) {
+                    CompactReadingMenu()
+                    SettingsButton()
+                }
+                .fixedSize()
+            }
+        }
+    }
+
     /// a main page (tab): its name isn't shown (the tab bar shows it; it's still the back button's label).
     /// At the right, always in this order: the page's own buttons, spelling / 腔口 / 調, ⚙︎ last.
     func rootPage(_ title: String) -> some View { modifier(RootPageBar(title: title, extra: EmptyView())) }

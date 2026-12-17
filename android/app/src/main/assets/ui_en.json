@@ -2271,5 +2271,18 @@
  "做 PDF 中…": "Making the PDF…",
  "做 PDF（{0} 個語法點）": "Make the PDF ({0} grammar points)",
  "匯出 PDF": "Export PDF",
- "白話": "In plain words"
+ "白話": "In plain words",
+ "沒標": "Unmarked",
+ "還不熟悉的": "Not known yet",
+ "點一個詞：熟悉（再點一下：不熟）。往右滑：熟悉，往左滑：不熟。看完了按「沒標的加到不熟」。": "Tap a word: known (tap again: unknown). Swipe right: known, swipe left: unknown. When you're done, press \"Add unmarked to unknown\".",
+ "這裡沒有詞。": "No words here.",
+ "沒標的加到不熟（{0}）": "Add unmarked to unknown ({0})",
+ "清掉這個影片的詞清單": "Clear this video's word list",
+ "沒標的 {0} 個詞加到不熟？": "Add the {0} unmarked words to unknown?",
+ "清掉這個影片的詞清單？": "Clear this video's word list?",
+ "只清掉清單。詞是熟悉還是不熟，都不會改。": "Only the list is cleared. Whether words are known or unknown stays as it is.",
+ "影片的詞清單：{0} 個詞": "Videos' word lists: {0} words",
+ "打開一天，點影片的「詞」看它的詞。": "Open a day and tap a video's \"Words\" to see them.",
+ "清掉所有影片的詞清單？": "Clear all videos' word lists?",
+ "詞 {0}": "Words {0}"
 }

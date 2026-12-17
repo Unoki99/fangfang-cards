@@ -495,6 +495,7 @@ struct GrammarPointsView: View {
         .scrollContentBackground(.hidden)
         .appBackground()
         .navigationTitle(tr("語法點"))
+        .pageTools()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
@@ -588,6 +589,7 @@ struct GrammarPointPage: View {
                 if edit { editor(p) } else { GrammarEntryView(id: id, onPractise: { practising = true }) }
             }
             .navigationTitle(p.title)
+            .pageTools()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button(edit ? tr("完成") : tr("編輯")) { editing = !edit }

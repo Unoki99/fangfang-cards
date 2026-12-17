@@ -135,8 +135,9 @@
     }
     const store = browser.storage && browser.storage.local;
     if (store) {
-        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll"]).then(r => {
+        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords"]).then(r => {
             seenCache = r.ffSeen || {};
+            vidWords = r.ffVidWords || {};
             seenAll = r.ffSeenAll || {};
             localKnown = new Set(r.ffKnownLocal || []);
             grouped = new Set(r.ffGrouped || []);
@@ -158,6 +159,7 @@
             if (ch.ffWatch) watchCache = ch.ffWatch.newValue || {};
             if (ch.ffSeen) seenCache = ch.ffSeen.newValue || {};
             if (ch.ffSeenAll) seenAll = ch.ffSeenAll.newValue || {};
+            if (ch.ffVidWords) vidWords = ch.ffVidWords.newValue || {};
             if (ch.ffKnownLocal) { localKnown = new Set(ch.ffKnownLocal.newValue || []); pageMarks(); if (subs && subs.key) subsColour(subs.key); }
             if (ch.ffKnown) { setKnown(ch.ffKnown.newValue); if (subs && subs.key) subsColour(subs.key); pageMarks(); }
             if (ch.ffPrefs || ch.ffSaved) { if (!prefs.on && !(subs && subs.pausedBy) && !subsCard()) hide(); pageMarks(); }
@@ -1776,16 +1778,19 @@
         if (!queue.length) return;
         const op = w => w === "saved" ? "s" : (w === "known" ? "k" : (w === "group" ? "g" : "u"));
         const ops = queue.map(ffOp(op));
-        const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        const pack = o => btoa((b => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; })(new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         // (影片詞組: each word's video, its name and address)
         const groups = {};
         for (const q of queue) if (q.g) groups[q.g] = [q.gn || q.g, q.gu || ""];
         // (and the minutes watched with the subtitle panel, for 練習統計)
         // (kept in memory too, so the app opens straight from the tap: Safari only opens it from a tap)
         let w = Object.keys(groups).length ? "&gr=" + pack(groups) : "";
-        if (Object.keys(watchCache).length) { w = "&w=" + pack(watchCache); watchCache = {}; if (store) store.set({ ffWatch: {} }).catch(() => {}); }
+        // (added to the groups, not in their place: they were lost when there were minutes too)
+        if (Object.keys(watchCache).length) { w += "&w=" + pack(watchCache); watchCache = {}; if (store) store.set({ ffWatch: {} }).catch(() => {}); }
         // (and each video's 懂 %, for the app's 影片懂多少)
         if (Object.keys(seenCache).length) { w += "&vk=" + pack(seenCache); seenCache = {}; if (store) store.set({ ffSeen: {} }).catch(() => {}); }
+        // (and each video's words you didn't know, for the app's 每天的影片 → the video → its words)
+        if (Object.keys(vidWords).length) { w += "&vw=" + pack(vidWords); vidWords = {}; if (store) store.set({ ffVidWords: {} }).catch(() => {}); }
         const a = document.createElement("a");
         // (on Android, Firefox hands an intent:// link to the app)
         a.href = /Android/i.test(navigator.userAgent) ? "intent://safari?ops=" + pack(ops) + w + "#Intent;scheme=fangfangcards;end"
@@ -4249,10 +4254,40 @@
     // 影片懂多少 in the app: each video's 懂 % as it was last (video id → [its name, address, %, when in seconds]),
     // sent with 傳到 App (ffSeen, then emptied) and kept for the sync folder's file (ffSeenAll, the newest 300)
     let seenCache = {}, seenAll = {};
+    // each video's words you don't know (不熟, or never marked), with the subtitle line each was first in: sent with
+    // 傳到 App (ffVidWords, then emptied); a video's list sent once a page, again only when it changed
+    let vidWords = {};
+    const vidSent = {};
+    function noteVideoWords(st, g) {
+        const out = [], have = new Set();
+        for (const c of st.cues) {
+            if (!c.unk) continue;
+            for (const u of c.unk) {
+                const k = u.e && u.e.k;
+                if (!k || have.has(k)) continue;
+                const head = k.split("\t")[0];
+                if (isKnownIn(u.w, u.L) || isKnownIn(head, u.L)) continue;
+                have.add(k);
+                out.push([k, String(c.t || "").replace(/\s+/g, " ").trim().slice(0, 80)]);
+                if (out.length >= 500) break;
+            }
+            if (out.length >= 500) break;
+        }
+        if (!out.length) return;
+        const sig = out.map(x => x[0]).join("|");
+        if (vidSent[g.id] === sig) return;
+        vidSent[g.id] = sig;
+        vidWords[g.id] = out;
+        // (at most 20 videos waiting: the oldest let go)
+        const ids = Object.keys(vidWords);
+        if (ids.length > 20) delete vidWords[ids[0]];
+        store.set({ ffVidWords: vidWords }).catch(() => {});
+    }
     function noteSeen(st) {
         if (st.known == null || !store) return;
         const g = videoGroup();
         if (!g) return;
+        noteVideoWords(st, g);
         const now = Date.now() / 1000, old = seenAll[g.id];
         if (old && old[2] === st.known && old[4] === (st.lang || "") && now - old[3] < 600) return;
         // (and the language its subtitles were read in, for 影片懂多少 by language)

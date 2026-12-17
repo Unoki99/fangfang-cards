@@ -43,18 +43,21 @@ function ffSave(prefs) { return ffStore.set({ ffPrefs: prefs }).catch(() => {});
 
 /// the words chosen (加到不熟 / 收藏) and the minutes watched with the subtitle panel, to the app
 async function ffSend(queue, watch, seen) {
-    const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const pack = o => btoa((b => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; })(new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     const op = w => w === "saved" ? "s" : (w === "known" ? "k" : (w === "group" ? "g" : "u"));
     // (影片詞組: each word's group as a fourth, the groups' names and addresses in gr)
     const groups = {};
     for (const x of queue) if (x.g) groups[x.g] = [x.gn || x.g, x.gu || ""];
     const ops = queue.map(ffOp(op));
+    // (each video's words you didn't know, for the app's 每天的影片 → the video → its words)
+    const vw = (await ffStore.get(["ffVidWords"]).catch(() => ({}))).ffVidWords || {};
     const url = ffAppURL("ops=" + pack(ops) + (Object.keys(watch || {}).length ? "&w=" + pack(watch) : "") +
         (Object.keys(groups).length ? "&gr=" + pack(groups) : "") +
-        (seen && Object.keys(seen).length ? "&vk=" + pack(seen) : ""));
+        (seen && Object.keys(seen).length ? "&vk=" + pack(seen) : "") +
+        (Object.keys(vw).length ? "&vw=" + pack(vw) : ""));
     try { await browser.tabs.update({ url }); } catch (e) { window.open(url); }
     await ffKeepMine(queue);
-    await ffStore.set({ ffQueue: [], ffWatch: {}, ffSeen: {} }).catch(() => {});
+    await ffStore.set({ ffQueue: [], ffWatch: {}, ffSeen: {}, ffVidWords: {} }).catch(() => {});
     return url;
 }
 

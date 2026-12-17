@@ -12,6 +12,8 @@ import SwiftUI
 //     &w=<base64url of {"2026-11-14": minutes watched with the subtitle panel, …}> (optional)
 //     &gr=<base64url of {"yt:abc123": [the video's name, its address], …}> (optional: 影片詞組)
 //     &vk=<base64url of {"yt:abc123": [the video's name, its address, 懂 %, when], …}> (optional: 影片懂多少)
+//     &vw=<base64url of {"yt:abc123": [[key, the subtitle line], …], …}> (optional: the words of each video you didn't
+//      know, for 每天的影片 → the video → its words)
 // A word of a language the app can't open right now (a 華語 word while 台語 is on show) waits until it can.
 
 @MainActor
@@ -42,6 +44,11 @@ enum SafariImport {
                                pct: (v[2] as? NSNumber)?.doubleValue ?? 0, at: (v[3] as? NSNumber)?.doubleValue ?? 0,
                                lang: v.count > 4 ? v[4] as? String ?? "" : "")
             }
+        }
+        // (each video's words you didn't know: kept apart, see VideoWords)
+        if let vw = items.first(where: { $0.name == "vw" })?.value, let d = unpack(vw),
+           let lists = try? JSONSerialization.jsonObject(with: d) as? [String: [[String]]] {
+            VideoWords.shared.add(lists)
         }
         guard let q = items.first(where: { $0.name == "ops" })?.value, let data = unpack(q),
               let ops = try? JSONSerialization.jsonObject(with: data) as? [[String]] else { return 0 }
@@ -74,6 +81,18 @@ enum SafariImport {
         CrashLog.shared.note("Safari 的詞：放進 App（\(pending.count) 個）")
         let waiting = store.applySafari(groupOps: [], groups: [:], ops: pending)
         CrashLog.shared.note("Safari 的詞：放好了（還在等的 \(waiting.count) 個）")
+        UserDefaults.standard.set(waiting, forKey: pendingKey)
+    }
+
+    /// words marked in the app the way 傳到 App's are (熟悉 "k" / 不熟 "u"): put in now, or when their language is open
+    static func queue(_ ops: [[String]], _ store: Store) {
+        var pending = UserDefaults.standard.array(forKey: pendingKey) as? [[String]] ?? []
+        // (a word marked again: only its last mark)
+        let ks = Set(ops.map { $0[0] })
+        pending.removeAll { ks.contains($0.first ?? "") && ($0.count < 2 || $0[1] == "k" || $0[1] == "u") }
+        pending += ops
+        guard store.loaded else { UserDefaults.standard.set(pending, forKey: pendingKey); return }
+        let waiting = store.applySafari(groupOps: [], groups: [:], ops: pending)
         UserDefaults.standard.set(waiting, forKey: pendingKey)
     }
 

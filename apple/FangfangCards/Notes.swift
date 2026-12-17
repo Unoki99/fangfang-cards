@@ -527,6 +527,7 @@ struct NotePage: View {
                 if edit, let b = Binding($draft) { NoteEditor(draft: b) } else { NoteEntryView(note: n) }
             }
             .navigationTitle(edit ? "" : n.title)
+            .pageTools()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !edit {
