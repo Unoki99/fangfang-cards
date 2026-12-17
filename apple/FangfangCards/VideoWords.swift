@@ -12,7 +12,8 @@ final class VideoWords: ObservableObject {
     @Published private(set) var lists: [String: [[String]]] = [:]
     private var read = false
 
-    private static var file: URL {
+    /// (nonisolated: written to in the background)
+    nonisolated private static var file: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("videoWords.json")
