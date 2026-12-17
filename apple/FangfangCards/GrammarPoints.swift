@@ -363,8 +363,8 @@ enum GrammarFind {
     static func explain(_ p: GrammarPoint) async throws -> [String: String] {
         // (in two halves, asked at the same time: each answer half as long, so quicker, and not cut off; one half
         // failing still leaves the other)
-        async let a = explainPart(p, ["summary", "form", "position", "meaning"])
-        async let b = explainPart(p, ["limits", "contrast", "mistakes", "examples"])
+        async let a = explainPart(p, ["summary", "plain", "form", "position"])
+        async let b = explainPart(p, ["meaning", "limits", "contrast", "mistakes", "examples"])
         var ra: Result<[String: String], Error>, rb: Result<[String: String], Error>
         do { ra = .success(try await a) } catch { ra = .failure(error) }
         do { rb = .success(try await b) } catch { rb = .failure(error) }
@@ -380,6 +380,7 @@ enum GrammarFind {
 
     private static let partAsks: [String: String] = [
         "summary": "1–2 sentences: what the structure does.",
+        "plain": "a clear, everyday definition for someone who reads the explanation's language: what it means, said simply; the closest way(s) to say the same thing in the explanation's language (e.g. in English \"not only … but also\", \"both … and\"), and where that equivalent fits and where it doesn't; then 2 example sentences, each followed by a natural translation into the explanation's language that shows which words carry the structure's meaning.",
         "form": "each part and what can fill each slot (which word classes, phrases or clauses).",
         "position": "its syntactic position (where the parts and the subject go).",
         "meaning": "what each part contributes, how the parts relate (concession, condition, sequence…), its semantic and pragmatic effect.",
@@ -1319,6 +1320,7 @@ struct GrammarRubric {
     let en: String
     static let all: [GrammarRubric] = [
         .init(id: "summary", zh: "概要", en: "Summary"),
+        .init(id: "plain", zh: "白話", en: "In plain words"),
         .init(id: "form", zh: "結構", en: "Form"),
         .init(id: "position", zh: "位置", en: "Position"),
         .init(id: "meaning", zh: "意思與語氣", en: "Meaning"),
@@ -1341,6 +1343,7 @@ struct GrammarRubric {
             ("contrast", ["differ", "similar", "contrast", "compar", "versus", " vs", "區別", "比較", "差別", "不同"]),
             ("limits", ["restrict", "constraint", "limit", "限制", "條件"]),
             ("position", ["position", "syntactic", "word order", "位置", "句法", "語序"]),
+            ("plain", ["plain", "equivalent", "in english", "白話", "簡單說", "對應"]),
             ("meaning", ["semantic", "pragmatic", "meaning", "contribution", "function", "意思", "語意", "語用", "語氣", "功能"]),
             ("form", ["form", "slot", "structure", "pattern", "結構", "形式", "句型"]),
             ("examples", ["example", "例"]),
