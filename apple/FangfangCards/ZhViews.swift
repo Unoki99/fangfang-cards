@@ -487,7 +487,7 @@ struct ZhEntryBody: View {
         m.audio = entry.audio ?? "tts:" + entry.h
         m.tags = entry.pos
         m.senses = entry.senses.map { s in
-            ScrollEntryModel.Sense(n: s.n, text: s.text, ex: s.ex.map { e in
+            ScrollEntryModel.Sense(n: s.n, pos: s.pos, text: s.text, ex: s.ex.map { e in
                 ScrollEntryModel.Ex(text: e.h, trans: e.src.isEmpty ? nil : e.src)
             })
         }
@@ -772,6 +772,8 @@ struct ZhEntryBody: View {
             // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
             if !(dict.isSv && entry.svHideEnglish) { HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(s.n).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
+                // (its word class, as the 台語 dictionary's meanings show theirs)
+                if !s.pos.isEmpty { Chip(text: s.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
                 Text(s.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 Spacer(minLength: 4)
                 ZhSenseCopyButton(dict: dict, key: entry.k, sense: s.n - 1)

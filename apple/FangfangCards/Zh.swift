@@ -494,8 +494,27 @@ struct ZhEx {
 
 struct ZhSense {
     let n: Int
-    let text: String
+    /// as kept: its word class first, between two \u{1}, when it has one ("\u{1}名詞\u{1}…"; the quick copy keeps it
+    /// so, with no change to its format)
+    let raw: String
     let ex: [ZhEx]
+
+    init(n: Int, text: String, ex: [ZhEx]) { self.n = n; self.raw = text; self.ex = ex }
+    init(n: Int, text: String, pos: String, ex: [ZhEx]) {
+        self.init(n: n, text: pos.isEmpty ? text : "\u{1}" + pos + "\u{1}" + text, ex: ex)
+    }
+
+    /// the meaning (its word class taken off)
+    var text: String { Self.strip(raw) }
+    /// its word class (名詞, 動詞…; "" when the dictionary doesn't say)
+    var pos: String {
+        guard raw.hasPrefix("\u{1}"), let e = raw.dropFirst().firstIndex(of: "\u{1}") else { return "" }
+        return String(raw[raw.index(after: raw.startIndex)..<e])
+    }
+    static func strip(_ t: String) -> String {
+        guard t.hasPrefix("\u{1}"), let e = t.dropFirst().firstIndex(of: "\u{1}") else { return t }
+        return String(t[t.index(after: e)...])
+    }
 }
 
 extension ZhEntry {
@@ -772,7 +791,9 @@ final class ZhDict: @unchecked Sendable {
         for (i, d) in (e["d"] as? [[Any]] ?? []).enumerated() {
             let t = d.first as? String ?? ""
             let xs = (d.count > 1 ? d[1] as? [[String]] : nil) ?? []
-            senses.append(ZhSense(n: i + 1, text: t, ex: xs.map { ZhEx(h: $0[0], src: $0.count > 1 ? $0[1] : "", code: $0.count > 2 ? $0[2] : "") }))
+            // (its word class, third, when the dictionary gives one)
+            let pos = (d.count > 2 ? d[2] as? String : nil) ?? ""
+            senses.append(ZhSense(n: i + 1, text: t, pos: pos, ex: xs.map { ZhEx(h: $0[0], src: $0.count > 1 ? $0[1] : "", code: $0.count > 2 ? $0[2] : "") }))
         }
         return ZhEntry(k: k, h: h, tw: s.components(separatedBy: " "),
                        lu: (e["l"] as? String)?.components(separatedBy: " "),
@@ -2220,7 +2241,7 @@ extension ZhDict {
             e.u32(UInt32(b.d.count))
             b.u32(UInt32(ss.count))
             for s in ss {
-                b.str(s.text)
+                b.str(s.raw)
                 b.u32(UInt32(s.ex.count))
                 for z in s.ex { b.str(z.h); b.str(z.src); b.str(z.code) }
             }
@@ -2360,7 +2381,7 @@ final class ZhLazySenses: @unchecked Sendable {
             var out: [String] = []
             out.reserveCapacity(ns)
             for _ in 0..<ns {
-                out.append(try r.str())
+                out.append(ZhSense.strip(try r.str()))
                 let nx = try r.count()
                 for _ in 0..<(nx * 3) { try r.skipStr() }
             }

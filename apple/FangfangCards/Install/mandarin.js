@@ -6,6 +6,17 @@
 // And the input method codes (tools/build_inputcodes.py): buildInputCodes({cjBase, cjExt, wubi, out, cedict})
 "use strict";
 
+// the dictionaries' own word classes (名, 動…: 《重編國語辭典修訂本》, and 《兩岸常用詞典》 where it gives them), named as the
+// HSK / TOCFL ones are; one not known kept as it is when short
+const MOE_POS = { "名": "名詞", "動": "動詞", "形": "形容詞", "副": "副詞", "介": "介詞", "連": "連詞", "助": "助詞",
+    "代": "代詞", "量": "量詞", "數": "數詞", "歎": "嘆詞", "嘆": "嘆詞", "狀": "擬聲詞", "語助": "助詞", "綴": "詞綴",
+    "前綴": "前綴", "後綴": "後綴" };
+function posName(t) {
+    t = String(t || "").replace(/[〈〉\[\]［］]/g, "").trim();
+    if (!t) return "";
+    return MOE_POS[t] || (t.length <= 4 ? t : "");
+}
+
 /** a CSV file's rows as objects by the header (Python's csv.DictReader; a BOM at the start is left out) */
 function readCsvDicts(path) {
     let t = host.readText(path);
@@ -157,7 +168,7 @@ function buildMandarin(a) {
                 else head = "";
                 const quoted = q => (q[1].includes("‧") || q[1].includes("•") || q[1].includes("《") || q[1].includes("〈")) ? 1 : 0;
                 const sorted = exs.map((q, i) => [q, i]).sort((x, y) => quoted(x[0]) - quoted(y[0]) || x[1] - y[1]).map(x => x[0]);
-                defs.push([t, sorted]);
+                defs.push([t, sorted, posName(x.type)]);
             }
             if (!defs.length) continue;
             let k = title + "\t" + sylTw.filter(s => s[0]).map(s => s[0]).join(" ");
@@ -559,7 +570,7 @@ function buildMandarin(a) {
                         if (q && q !== title) exs.push([q, ""]);
                     }
                 }
-                defs.push([t, exs.concat(moeQuotes(x))]);
+                defs.push([t, exs.concat(moeQuotes(x)), posName(x.type)]);
             }
             if (!defs.length) continue;
             let k = title + "\t" + syl.filter(x => x[0]).map(x => x[0]).join(" ");
@@ -573,7 +584,7 @@ function buildMandarin(a) {
 
     // the 兩岸 dictionary's words get its quotations too (the same word and reading): each with the meaning most like
     // the one it's quoted for (the characters both meanings use); none where no meaning is alike
-    let nQ = 0;
+    let nQ = 0, nPos = 0;
     for (const en of entries) {
         if (en.moe || !moeByTitle.has(en.h)) continue;
         const zs = en.tw.filter(x => x[0]).map(x => x[0]).join("");
@@ -584,7 +595,8 @@ function buildMandarin(a) {
                 if (hz !== zs) continue;
                 for (const x of h.definitions || []) {
                     const qs = moeQuotes(x);
-                    if (!qs.length) continue;
+                    const ty = posName(x.type);
+                    if (!qs.length && !ty) continue;
                     const theirs = hanSet(cleanDef(x.def || ""));
                     let best = 0, bi = -1;
                     mine.forEach((m, i) => {
@@ -595,6 +607,8 @@ function buildMandarin(a) {
                         if (j > best) { best = j; bi = i; }
                     });
                     if (bi < 0 || best < 0.3) continue;
+                    // (its word class, when the 兩岸 meaning has none of its own)
+                    if (ty && !en.defs[bi][2]) { en.defs[bi][2] = ty; nPos++; }
                     const exs = en.defs[bi][1];
                     for (const q of qs) if (!exs.some(x0 => x0[0] === q[0])) { exs.push(q); nQ++; }
                 }
@@ -602,6 +616,7 @@ function buildMandarin(a) {
         }
     }
     host.log("《重編國語辭典修訂本》: " + nQ + " quotations added to the 兩岸 dictionary's words");
+    host.log("《重編國語辭典修訂本》: " + nPos + " word classes given to the 兩岸 dictionary's meanings");
 
     host.progress(0.45, "整理例句的讀音…");
     const outEntries = [];
@@ -609,7 +624,12 @@ function buildMandarin(a) {
         if (idx % 5000 === 0) host.progress(0.45 + 0.25 * idx / entries.length, "整理例句的讀音…");
         const tw = en.tw;
         const own = [en.h, tw, luDiffers(en) ? en.lu : null];
-        const ds = en.defs.map(([t, exs]) => [t, exs.map(([q, src]) => [q, src, segment(q, own).map(pieceCode).join("|")])]);
+        const ds = en.defs.map(([t, exs, ty]) => {
+            const d = [t, exs.map(([q, src]) => [q, src, segment(q, own).map(pieceCode).join("|")])];
+            // (its word class, when known: 名詞, 動詞…)
+            if (ty) d.push(ty);
+            return d;
+        });
         const c = { k: en.k, h: en.h, s: zyStr(tw), d: ds };
         if (luDiffers(en)) c.l = zyStr(en.lu);
         if (en.sp) c.p = en.sp;

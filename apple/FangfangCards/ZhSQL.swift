@@ -270,7 +270,7 @@ final class ZhSQL: @unchecked Sendable {
     private static func senses(_ ss: [ZhSense], _ w: inout BinOut) {
         w.u32(UInt32(ss.count))
         for s in ss {
-            w.int(s.n); w.str(s.text)
+            w.int(s.n); w.str(s.raw)
             w.u32(UInt32(s.ex.count))
             for x in s.ex { w.str(x.h); w.str(x.src); w.str(x.code) }
         }

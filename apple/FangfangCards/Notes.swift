@@ -1425,7 +1425,7 @@ struct NoteMeaningPicker: View {
             if let p = pinned, let e = z.entry(p) { es.removeAll { $0.k == p }; es.insert(e, at: 0) }
             for e in es {
                 let ss = e.senses.map { s in
-                    Sense(n: s.n, pos: "", text: s.text, ex: s.ex.map { NoteExample(text: $0.h, codes: $0.code, trans: $0.src) })
+                    Sense(n: s.n, pos: s.pos, text: s.text, ex: s.ex.map { NoteExample(text: $0.h, codes: $0.code, trans: $0.src) })
                 }
                 out.append(Hit(key: e.k, word: e.h, head: z.hanText(e.h, e.syl(store.zhPlace), base: T.glyph),
                                reading: z.reading(e.syl(store.zhPlace), store.zhRom), senses: ss))
