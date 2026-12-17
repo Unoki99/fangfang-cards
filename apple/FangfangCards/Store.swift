@@ -113,6 +113,13 @@ final class Store: ObservableObject {
     /// 台語's cards as read from cards.json (nil: not installed)
     private struct TwLoad { var deck: Deck; var syl: [String: [String]]; var places: [String] }
     private var loadStarted = false
+    private var loadTask: Task<Void, Never>?
+
+    /// everything read (the Shortcuts actions: they act on your progress at once, so they wait for it)
+    func ready() async {
+        load()
+        await loadTask?.value
+    }
 
     /// reads 台語's cards (off the main thread)
     private nonisolated static func readTaigi() -> Result<TwLoad?, Error> {
@@ -137,7 +144,7 @@ final class Store: ObservableObject {
         loadStarted = true
         let pURL = progressURL
         let twFirst = !Lang.isZh
-        Task {
+        loadTask = Task {
             async let tw = Task.detached(priority: twFirst ? .userInitiated : .utility) { Store.readTaigi() }.value
             let p = await Task.detached(priority: .userInitiated) { () -> Progress? in
                 guard let d = try? Data(contentsOf: pURL) else { return nil }
