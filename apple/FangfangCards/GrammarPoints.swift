@@ -447,6 +447,7 @@ struct GrammarPointsView: View {
     @ObservedObject private var gp = GrammarPoints.shared
     @State private var newTitle = ""
     @State private var practising: [UUID]?
+    @State private var exporting = false
     @FocusState private var addFocus: Bool
 
     private var lang: Int { Lang.current }
@@ -493,6 +494,16 @@ struct GrammarPointsView: View {
         .scrollContentBackground(.hidden)
         .appBackground()
         .navigationTitle(tr("語法點"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
+                    .disabled(points.isEmpty)
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+            }
+        }
+        .sheet(isPresented: $exporting) {
+            GrammarExportSheet(points: points).environmentObject(store)
+        }
         .sheet(isPresented: Binding(get: { practising != nil }, set: { if !$0 { practising = nil } })) {
             NavigationStack { GrammarPracticeView(ids: practising ?? []).environmentObject(store) }
         }
