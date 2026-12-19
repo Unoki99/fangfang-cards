@@ -2523,5 +2523,7 @@
  "熟悉的": "Known",
  "常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過。點一個詞看它的解釋。": "Most common first. Blue = known, orange = learning, white = not seen yet. Tap a word to see its entry.",
  "熟悉 {0} 詞・不熟 {1} 詞・認識 {2} 字": "Known {0} words · Learning {1} words · {2} characters known",
- "另外認識 {0} 個漢字（漢字卡，不算在詞裡）": "Plus {0} characters known (character cards, not counted as words)"
+ "另外認識 {0} 個漢字（漢字卡，不算在詞裡）": "Plus {0} characters known (character cards, not counted as words)",
+ "含 {0} 個用漢字卡學的字（已經是單字詞的字只算一次）": "Includes {0} characters from character cards (a character that's already a one-character word counts once)",
+ "熟悉 {0}（含漢字 {1}）・不熟 {2}": "Known {0} (incl. {1} characters) · Learning {2}"
 }

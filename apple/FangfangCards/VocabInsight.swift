@@ -7,21 +7,55 @@ extension Store {
     /// videos or Safari 查詞; not the character cards): how many, per language (0 台語 … 6 英語)
     func knownWordsByLang() -> [Int: Int] {
         var out: [Int: Int] = [:]
-        for (k, v) in progress.status where v == 1 && Lang.charOf(k) == nil { out[Lang.kind(k), default: 0] += 1 }
-        return out
+        for l in 0..<Lang.names.count { out[l] = 0 }
+        let c = Store.wordCounts(progress.status)
+        for (l, n) in c.known.enumerated() { out[l] = n }
+        return out.filter { $0.value > 0 }
     }
-    /// the language shown: how many character cards (漢字卡) are 熟悉 (counted apart from the words)
+    /// every language's words, 熟悉 and 不熟: the character cards (漢字卡) counted as words too, since a character
+    /// is a word of its own; but one only once: not when the same character is already one of your one-character
+    /// words (好 the word and 好 the character card are one word). `chars`: the 熟悉 characters counted that way
+    nonisolated static func wordCounts(_ status: [String: Int]) -> (known: [Int], unknown: [Int], chars: [Int]) {
+        let n = Lang.names.count
+        var known = Array(repeating: 0, count: n), unknown = known, chars = known
+        var singles = Array(repeating: Set<String>(), count: n)
+        for (k, s) in status where s == 1 || s == 2 {
+            guard Lang.charOf(k) == nil else { continue }
+            let l = min(max(Lang.kind(k), 0), n - 1)
+            if s == 1 { known[l] += 1 } else { unknown[l] += 1 }
+            if let h = k.split(separator: "\t", maxSplits: 1).first, h.count == 1 { singles[l].insert(String(h)) }
+        }
+        for (k, s) in status where s == 1 || s == 2 {
+            guard let ch = Lang.charOf(k) else { continue }
+            let l = min(max(Lang.kind(k), 0), n - 1)
+            guard !singles[l].contains(ch) else { continue }
+            if s == 1 { known[l] += 1; chars[l] += 1 } else { unknown[l] += 1 }
+        }
+        return (known, unknown, chars)
+    }
+    /// the language shown: how many of its 熟悉 words are characters known only from the character cards
     func knownCharCount() -> Int {
-        progress.status.reduce(0) { n, e in e.value == 1 && Lang.charOf(e.key) != nil && Lang.kind(e.key) == lang ? n + 1 : n }
+        let c = Store.wordCounts(progress.status).chars
+        return lang < c.count ? c[lang] : 0
     }
-    /// the language shown: its 熟悉 words' keys (not the character cards)
+    /// the language shown: its 熟悉 words' keys, the character cards' too (a character you know already as a
+    /// one-character word left out: VocabAnalysis counts each written form once)
     func knownWordKeys() -> [String] {
-        progress.status.compactMap { k, v in v == 1 && Lang.charOf(k) == nil && Lang.kind(k) == lang ? k : nil }
+        progress.status.compactMap { k, v in v == 1 && Lang.kind(k) == lang ? k : nil }
     }
     /// of the language shown's 熟悉 words, how many are on the word list chosen (HSK / TOCFL …)
     func knownOnList() -> Int {
         let st = progress.status
-        return cards.reduce(0) { n, c in Lang.charOf(c.k) == nil && st[c.k] == 1 ? n + 1 : n }
+        // (the list's character cards too, a character only once, as wordCounts does)
+        var singles = Set<String>()
+        for (k, v) in st where v == 1 && Lang.charOf(k) == nil && Lang.kind(k) == lang {
+            if let h = k.split(separator: "\t", maxSplits: 1).first, h.count == 1 { singles.insert(String(h)) }
+        }
+        return cards.reduce(0) { n, c in
+            guard st[c.k] == 1 else { return n }
+            if let ch = Lang.charOf(c.k), singles.contains(ch) { return n }
+            return n + 1
+        }
     }
     /// how common a word is: its place among the language's words, the most common 1 (nil: a rare word, or not known)
     nonisolated static func commonRank(_ key: String, zh: ZhDict?, taigi: [String: Int]) -> Int? {
@@ -64,6 +98,9 @@ struct VocabAnalysis: Sendable {
             return latin ? h.lowercased() : h
         }
         func isHan(_ c: Character) -> Bool { c.unicodeScalars.first.map { Zhuyin.isHan($0) } ?? false }
+        // (a character card whose character you know already as a one-character word: the same word, left out)
+        let wordHeads = Set(keys.filter { Lang.charOf($0) == nil }.map(head))
+        let keys = keys.filter { k in Lang.charOf(k).map { !wordHeads.contains($0) } ?? true }
         // the words you know, by how they're written (the more common reading's key kept for each)
         var keyOf: [String: String] = [:]
         var rankOf: [String: Int] = [:]
@@ -210,7 +247,7 @@ struct KnownTotalCard: View {
                 }
             }
             if chars > 0 {
-                Text(tr("另外認識 \(chars) 個漢字（漢字卡，不算在詞裡）")).ffFont(.subheadline).foregroundStyle(T.glyph)
+                Text(tr("含 \(chars) 個用漢字卡學的字（已經是單字詞的字只算一次）")).ffFont(.caption).foregroundStyle(T.muted)
             }
             Text(tr("算的是整本詞典裡標成熟悉的詞（滑卡、詞典、歌詞、影片和 Safari 查詞標的都算），不只詞表裡的；下面每個等級只算那個詞表的詞。點這裡看這些詞怎麼組成。"))
                 .ffFont(.caption).foregroundStyle(T.muted)
@@ -275,7 +312,9 @@ struct VocabInsightView: View {
         .navigationTitle(tr("詞彙分析"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $open) { r in
-            if store.isZh, let d = store.zh {
+            if store.isZh, let d = store.zh, let ch = Lang.charOf(r.id), d.charIndex[ch] != nil {
+                ZhCharSheet(dict: d, ch: ch).environmentObject(store)
+            } else if store.isZh, let d = store.zh, Lang.charOf(r.id) == nil {
                 ZhEntrySheet(dict: d, key: r.id).environmentObject(store)
             } else if let c = store.card(for: r.id) {
                 CardSheet(card: c).environmentObject(store)
