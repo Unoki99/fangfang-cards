@@ -160,6 +160,8 @@ struct LookUpSnippetView: View {
     let lang: Int
     let rows: [SnippetRow]
     let more: Bool
+    /// the chosen language's glass: one piece, which slides (and wobbles) from the old language to the new one
+    @Namespace private var glass
 
     /// Liquid Glass, drawn by hand: the window is the system's glass, and this view draws no box of its own on it.
     /// (The system's .glass button styles and lazy grids aren't drawn in a Shortcuts window: with them it came out
@@ -229,6 +231,8 @@ struct LookUpSnippetView: View {
                 }
             }
         }
+        // (a language chosen: the window is drawn again with it, and the glass moves over in a soft spring)
+        .animation(.spring(response: 0.5, dampingFraction: 0.68), value: lang)
     }
 
     private func languageButton(_ l: Int) -> some View {
@@ -240,9 +244,19 @@ struct LookUpSnippetView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(on ? Color.white : c.edge)
+                .contentTransition(.interpolate)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .snippetGlass(Capsule(), tint: c.edge, filled: on, glow: on)
+                // the others: clear glass, edged in their colour
+                .snippetGlass(Capsule(), tint: c.edge, glow: false)
+                // the chosen one: the coloured glass on top, the same piece wherever it is
+                .background {
+                    if on {
+                        Capsule().fill(Color.clear)
+                            .snippetGlass(Capsule(), tint: c.edge, filled: true, glow: true)
+                            .matchedGeometryEffect(id: "chosen", in: glass)
+                    }
+                }
         }
         .buttonStyle(.plain)
     }
