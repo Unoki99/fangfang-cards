@@ -1227,6 +1227,17 @@ struct NoteTextView: UIViewRepresentable {
             t.layoutIfNeeded()
             let rects = t.selectionRects(for: tr).map(\.rect).filter { $0.width > 0.5 && $0.height > 0.5 && $0.origin.x.isFinite }
             var snaps: [UIView] = []
+            // the text cursor kept out of the copies (it stands right after the letter just typed, and would otherwise
+            // dip along with it and leave a line behind for a moment)
+            let tint = t.tintColor
+            let cursors = t.interactions.compactMap { ($0 as? UITextSelectionDisplayInteraction)?.cursorView }
+                .filter { !$0.isHidden }
+            t.tintColor = .clear
+            for c in cursors { c.isHidden = true }
+            defer {
+                for c in cursors { c.isHidden = false }
+                t.tintColor = tint
+            }
             for rc in rects {
                 let box = rc.insetBy(dx: -1, dy: -2)
                 // (drawn first: a letter just typed may not be on the screen yet)
