@@ -525,7 +525,7 @@ private fun NoteMeaningPicker(block: NoteBlock?, onClose: () -> Unit, onAdd: (Li
             if (Store.isZh && z != null) {
                 val es = (z.byHan[q] ?: emptyList<Int>()).take(8).map { z.entries[it] }.toMutableList()
                 if (pinned != null) z.entry(pinned)?.let { e -> es.removeAll { it.k == pinned }; es.add(0, e) }
-                for (e in es) out.add(Hit(e.k, e.h, e.senses.map { s -> Sense(s.n, "", s.text, s.ex.map { listOf(it.h, it.code, it.src, "") }) }))
+                for (e in es) out.add(Hit(e.k, e.h, e.senses.map { s -> Sense(s.n, s.pos, s.text, s.ex.map { listOf(it.h, it.code, it.src, "") }) }))
             } else if (d != null) {
                 val keys = (d.hanMap[q] ?: emptyList<String>()).map { q + "\t" + it }.filter { d.baseKeys.contains(it) || d.isUser(it) }.toMutableList()
                 if (pinned != null) { keys.remove(pinned); keys.add(0, pinned) }

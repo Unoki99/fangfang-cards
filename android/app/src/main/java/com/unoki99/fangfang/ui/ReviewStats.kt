@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.material3.Text
@@ -388,11 +390,13 @@ private fun VideoTile() {
     val seen = p.seen.filter { it.value.size >= 2 }
     val ids = HashSet(seen.keys)
     for ((id, t) in p.groupTime) if (t > 0 && !words[id].isNullOrEmpty()) ids.add(id)
-    data class V(val name: String, val pct: Double?, val k: Int, val n: Int, val date: Double)
+    data class V(val id: String, val name: String, val pct: Double?, val k: Int, val n: Int, val date: Double)
+    val nav = LocalNav.current
+    VideoWords.load()
     val rows = ids.map { id ->
         val ws = words[id] ?: emptyList<String>()
         // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
-        V(Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
+        V(id, Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
     }.filter { it.pct != null || it.n > 0 }.sortedBy { it.date }
     if (rows.isEmpty()) { Txt(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」，就會有每個影片你懂多少。"), ff(FF.Footnote), T.muted); return }
     // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
@@ -401,10 +405,27 @@ private fun VideoTile() {
     for (r in rows.takeLast(6).asReversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(r.name, ff(FF.Caption), T.glyph, Modifier.weight(1f), maxLines = 1)
         if (r.n > 0) Txt(tr("選的詞") + " ${r.k}/${r.n}", ff(FF.Caption2), T.muted)
+        // (its words you didn't know, if the add-on sent them)
+        val vw = VideoWords.count(r.id)
+        if (vw > 0) TextButton({ nav.push(Route.VideoWordsList(r.id, r.name)) }) { Txt(tr("詞 {0}", vw.toString()), ff(FF.Caption, FontWeight.SemiBold), T.btnInk) }
         Txt(r.pct?.let { tr("懂") + " ${Math.round(it * 100)}%" } ?: "—", ff(FF.Caption, FontWeight.SemiBold), T.glyph)
         Txt(fmt.format(Date((r.date * 1000).toLong())), ff(FF.Caption2), T.muted)
     }
     Txt(tr("每一條是一個影片（從左到右，舊到新）：懂 = 看的時候字幕裡的詞你認識多少；選的詞 = 你從那裡選的詞，現在認識幾個。"), ff(FF.Caption2), T.muted)
+    // (the videos' word lists: kept apart from your progress; cleared, the words stay as they are)
+    val total = VideoWords.total
+    if (total > 0) {
+        var ask by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(tr("影片的詞清單：{0} 個詞", total.toString()), ff(FF.Caption), T.muted, Modifier.weight(1f))
+            TextButton({ ask = true }) { Txt(tr("清掉"), ff(FF.Caption), T.unknownInk) }
+        }
+        if (ask) AlertDialog(onDismissRequest = { ask = false },
+            title = { Txt(tr("清掉所有影片的詞清單？"), ff(FF.Headline)) },
+            text = { Txt(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"), ff(FF.Body), T.muted) },
+            confirmButton = { TextButton({ ask = false; VideoWords.clearAll() }) { Txt(tr("清掉"), ff(FF.Body), T.unknownInk) } },
+            dismissButton = { TextButton({ ask = false }) { Txt(tr("取消"), ff(FF.Body)) } })
+    }
 }
 
 /** spaced review, every language */

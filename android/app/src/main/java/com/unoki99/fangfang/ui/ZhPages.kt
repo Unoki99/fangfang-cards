@@ -1053,6 +1053,8 @@ private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry) {
                 // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
                 if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Txt("${s.n}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
+                    // (its word class, as the 台語 dictionary's meanings show theirs)
+                    if (s.pos.isNotEmpty()) Chip(s.pos, fill = T.fn, edge = T.fnEdge, ink = T.muted)
                     Txt(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f))
                     CopyIconButton {
                         SenseCopy.zhText(z, e.k, s.n - 1, Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.zhCopyTpl.value, Prefs.zhCopyEx.value, Prefs.zhCopySep.value)

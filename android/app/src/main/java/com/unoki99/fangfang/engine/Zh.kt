@@ -397,7 +397,8 @@ class ZhEx(val h: String, val src: String, val code: String) {
     /** 華語: a quotation from an old book (where it's from names the book: 《紅樓夢．第三回》, 唐．李白〈靜夜思〉) */
     val isQuote: Boolean get() = src.contains("《") || src.contains("〈") || src.contains("‧") || src.contains("•")
 }
-class ZhSense(val n: Int, val text: String, val ex: List<ZhEx>)
+/** pos: its word class (名詞, 動詞…; "" when the dictionary doesn't say) */
+class ZhSense(val n: Int, val text: String, val ex: List<ZhEx>, val pos: String = "")
 
 class ZhEntry(
     val k: String, val h: String,
@@ -913,9 +914,12 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                         val parts = j.strList()
                         xs.add(ZhEx(parts[0], parts.getOrElse(1) { "" }, parts.getOrElse(2) { "" }))
                     }
+                    // (its word class, third, when the dictionary gives one)
+                    var pos = ""
+                    if (j.hasNext()) { if (j.peek() == '"') pos = j.nextString() else j.skip() }
                     while (j.hasNext()) j.skip()
                     j.endArray()
-                    senses.add(ZhSense(senses.size + 1, t, xs))
+                    senses.add(ZhSense(senses.size + 1, t, xs, pos))
                 }
                 else -> j.skip()
             }

@@ -43,6 +43,9 @@ object BrowserImport {
                         (l[2] as? Number)?.toDouble() ?: 0.0, (l[3] as? Number)?.toDouble() ?: 0.0)
                 }
         }
+        // (each video's words you didn't know: kept apart, see VideoWords)
+        uri.getQueryParameter("vw")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
+            ?.let { com.unoki99.fangfang.ui.VideoWords.add(it) }
         val ops = uri.getQueryParameter("ops")?.let { unpack(it) }?.let { try { JReader(it).any() as? List<Any?> } catch (_: Exception) { null } }
             ?.mapNotNull { (it as? List<Any?>)?.map { x -> x as? String ?: "" } } ?: return 0
         val groups = uri.getQueryParameter("gr")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
@@ -61,6 +64,16 @@ object BrowserImport {
         keep(Store.applyBrowser(ops, groups, p))
         Store.saveNow()
         return ops.size
+    }
+
+    /** words marked in the app the way the add-on's are (熟悉 "k" / 不熟 "u"): put in now, or when their language is open */
+    fun queue(ops: List<List<String>>) {
+        val ks = ops.map { it[0] }.toSet()
+        val p = pending().filter { !(it.isNotEmpty() && it[0] in ks && (it.size < 2 || it[1] == "k" || it[1] == "u")) }.toMutableList()
+        p.addAll(ops)
+        if (!Store.loaded) { keep(p); return }
+        keep(Store.applyBrowser(emptyList(), emptyMap(), p))
+        Store.saveNow()
     }
 
     /** the words waiting: put in where the app can (the rest keep waiting) */

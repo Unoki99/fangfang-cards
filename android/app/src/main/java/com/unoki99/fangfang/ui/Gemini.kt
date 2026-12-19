@@ -73,18 +73,50 @@ object Gemini {
                 if (e.code == 400 || e.code == 403 || e.code == 404) fastFailed = true else throw e
             }
         }
-        return post(prompt, model, think)
+        return patiently(prompt, think)
+    }
+
+    /** Google's servers busy (503 "high demand", 500, 502, 504, an overloaded 429), the answer too slow, cut off or
+     *  unreadable: asked again a moment later, then of the other model, and in the end with less thinking. A wrong key,
+     *  the day's free uses gone: said at once */
+    private suspend fun patiently(prompt: String, think: Boolean): JSONObject {
+        val other = if (model.startsWith("gemini-3")) "gemini-2.5-flash" else "gemini-3.5-flash"
+        val plan = mutableListOf(Triple(model, think, 0L), Triple(model, think, 2000L), Triple(other, think, 3000L))
+        if (think) plan.add(Triple(other, false, 1000L))
+        var last: Exception = Failure(0, "")
+        var i = 0
+        while (i < plan.size) {
+            val (m, t, wait) = plan[i]
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            try { return post(prompt, m, t) } catch (e: Exception) {
+                last = e
+                val timeout = e is java.net.SocketTimeoutException
+                if (timeout) {
+                    if (!t) throw e
+                    val j = plan.indices.firstOrNull { it > i && !plan[it].second }
+                    if (j != null) i = j else { plan.add(Triple(model, false, 0L)); i = plan.size - 1 }
+                    continue
+                }
+                val f = e as? Failure
+                val busy = f != null && (f.code in listOf(0, 500, 502, 503, 504) ||
+                    (f.code == 429 && f.msg.lowercase().let { it.contains("overload") || it.contains("demand") || it.contains("per minute") || it.contains("unavailable") }))
+                if (!busy && e !is java.io.IOException) throw e
+                if (f != null && f.code !in listOf(0, 429, 500, 502, 503, 504)) throw e
+                i++
+            }
+        }
+        throw last
     }
 
     private suspend fun post(prompt: String, m: String, think: Boolean): JSONObject = withContext(Dispatchers.IO) {
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = if (think) 60000 else 30000
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = if (think) 150000 else 45000
         c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", key)
         val config = JSONObject().put("responseMimeType", "application/json").put("thinkingConfig", thinking(think, m))
         // (the newer models don't take a temperature any more)
         if (m == "gemini-2.5-flash" || m == "gemini-3.5-flash") config.put("temperature", 0.2)
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", config)
+            .put("generationConfig", config.put("maxOutputTokens", if (think) 32768 else 8192))
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = c.responseCode
         if (code != 200) {

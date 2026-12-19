@@ -14,6 +14,8 @@ sealed class Route {
     data class GrammarPointPage(val id: String) : Route()
     /** 轉換 → 筆記 → a note */
     data class NotePage(val id: String) : Route()
+    /** 我的進度 → a video → its words you didn't know */
+    data class VideoWordsList(val id: String, val name: String) : Route()
     data class Keys(val title: String, val keys: List<String>) : Route()
     data class Sentences(val title: String, val hits: List<SentenceHit>) : Route()
     data class Places(val groups: List<PlaceGroup>) : Route()
