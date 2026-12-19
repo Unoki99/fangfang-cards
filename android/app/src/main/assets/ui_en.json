@@ -2300,5 +2300,9 @@
  "寫一段華語…": "Write some Mandarin…",
  "檢查中…": "Checking…",
  "在設定裡打開 Gemini，AI 就能檢查你寫的句子。": "Turn on Gemini in Settings and the AI can check what you write.",
- "沒有錯，寫得很自然。": "No mistakes; it reads naturally."
+ "沒有錯，寫得很自然。": "No mistakes; it reads naturally.",
+ "藏讀音": "Hide readings",
+ "主題：": "Theme: ",
+ "在一段下面按「加意思」，從詞典挑一個意思和例句。": "Press Add meaning under a paragraph to pick a meaning and sentences from the dictionary.",
+ "刪掉這篇筆記": "Delete this note"
 }

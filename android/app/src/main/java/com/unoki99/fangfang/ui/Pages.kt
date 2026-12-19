@@ -75,6 +75,7 @@ fun RoutePage(r: Route, onBack: () -> Unit) {
         is Route.ZhEntry -> { ZhGate(r.key) { z -> EntryFont { ZhEntryPage(z, r.key, onBack) } }; return }
         is Route.GrammarList -> { GrammarPointsPage(onBack); return }
         is Route.GrammarPointPage -> { GrammarPointPage(r.id, onBack); return }
+        is Route.NotePage -> { NotePage(r.id, onBack); return }
         is Route.ZhLevel -> { LevelWordsPage(r.level, onBack); return }
         is Route.VideoGroups -> { VideoGroupsPage(onBack); return }
         is Route.ScopeEditor -> { ScopeEditorPage(r.name, onBack); return }

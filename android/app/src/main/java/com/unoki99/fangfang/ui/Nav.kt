@@ -12,6 +12,8 @@ sealed class Route {
     /** 轉換 → 語法 → 語法點, and one of them */
     object GrammarList : Route()
     data class GrammarPointPage(val id: String) : Route()
+    /** 轉換 → 筆記 → a note */
+    data class NotePage(val id: String) : Route()
     data class Keys(val title: String, val keys: List<String>) : Route()
     data class Sentences(val title: String, val hits: List<SentenceHit>) : Route()
     data class Places(val groups: List<PlaceGroup>) : Route()

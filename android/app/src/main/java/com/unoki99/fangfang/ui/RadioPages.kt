@@ -329,10 +329,11 @@ private fun LyricsScreen() {
  *  opens it (華語: its entry in 華語 詞典; 台語: the 台語 word the converter finds for it); a click beside the words
  *  still looks up the whole line */
 @Composable
-internal fun LyricWords(line: String, size: Float = 20f, color: androidx.compose.ui.graphics.Color = T.glyph, center: Boolean = false) {
+internal fun LyricWords(line: String, size: Float = 20f, color: androidx.compose.ui.graphics.Color = T.glyph, center: Boolean = false,
+                        weight: androidx.compose.ui.text.font.FontWeight? = null, note: String? = null) {
     val zk = listOf(Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
-    // (in their tone colours: 華語's and 台語's alike, LyricText.kt)
-    val words = remember(line, zk, Store.isZh, Store.lang, LyricPicks.songKey, LyricPicks.lang, LyricPicks.version) { lyricWords(line) }
+    // (in their tone colours: 華語's and 台語's alike, LyricText.kt; 筆記: note says where the line is in the note)
+    val words = remember(line, zk, Store.isZh, Store.lang, LyricPicks.songKey, LyricPicks.lang, LyricPicks.version, note) { lyricWords(line, note) }
     if (words.isEmpty()) { Txt(line, sz(size), color); return }
     // (a 台語 word with several readings: its readings to pick from, YtLyricsPages.kt)
     var menu by remember { mutableStateOf(-1) }
@@ -344,7 +345,7 @@ internal fun LyricWords(line: String, size: Float = 20f, color: androidx.compose
         onTap = { i -> val w = words.getOrNull(i); if (w?.pick != null) menu = i else if (w?.open != null) { if (openHere != null) openHere(w) else w.open.invoke() } },
     ) { i, hot ->
         Box {
-            Text(words[i].text, style = sz(size), color = color, modifier = Modifier.swell(hot).padding(vertical = 2.dp)
+            Text(words[i].text, style = sz(size, weight ?: androidx.compose.ui.text.font.FontWeight.Normal), color = color, modifier = Modifier.swell(hot).padding(vertical = 2.dp)
                 .then(if (words[i].pick != null) Modifier.dottedUnder() else Modifier))
             if (menu == i) ReadingMenu(words[i]) { menu = -1 }
         }
