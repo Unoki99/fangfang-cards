@@ -298,6 +298,8 @@ private struct SplitPotionLiquid: View, Animatable {
 enum LevelRoute: Hashable {
     case level(Int, String)
     case chars
+    /// 詞彙分析: the words you know, what they're made of
+    case insight
 }
 
 struct HSKProgressView: View {
@@ -347,6 +349,11 @@ struct HSKProgressView: View {
                     }
                 }
                 if let doneNote { Text(doneNote).ffFont(.caption).foregroundStyle(T.greenInk) }
+                // every word you know (the whole dictionary's, not only the list's); tap: 詞彙分析
+                if !picking {
+                    NavigationLink(value: LevelRoute.insight) { KnownTotalCard() }
+                        .buttonStyle(.fangPlain)
+                }
                 // 華語: the word list switched right here too (HSK 3.0 ⇄ TOCFL), not only in 新詞
                 if store.lang == 1 || store.isEn {
                     Picker(tr("詞表"), selection: $store.zhList) {
@@ -425,6 +432,7 @@ struct HSKProgressView: View {
             switch r {
             case .level(let id, let name): LevelWordsView(level: id, name: name)
             case .chars: ZhCharListView()
+            case .insight: VocabInsightView()
             }
         }
     }

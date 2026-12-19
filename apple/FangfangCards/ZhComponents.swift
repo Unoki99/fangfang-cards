@@ -11,10 +11,10 @@ struct ZhComponentsPage: View {
     /// the part tapped (its characters shown under it), per character
     @State private var open: [String: String] = [:]
 
-    /// a word with 漢字, in a dictionary that has the parts (華語; 粵語 when zh.json is there; 客語)
+    /// a word with 漢字, in 華語, 粵語 or 客語 (the page has the words with it too; the parts when the dictionary
+    /// has them: 華語; 粵語 when zh.json is there; 客語)
     static func shows(_ dict: ZhDict, _ e: ZhEntry) -> Bool {
-        (1...3).contains(dict.lang) && !dict.radicalInside.isEmpty
-            && e.h.unicodeScalars.contains { Zhuyin.isHan($0) }
+        (1...3).contains(dict.lang) && e.h.unicodeScalars.contains { Zhuyin.isHan($0) }
     }
 
     private var chars: [String] {

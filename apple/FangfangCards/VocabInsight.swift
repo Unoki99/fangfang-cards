@@ -1,0 +1,584 @@
+import SwiftUI
+
+// MARK: how many words you know (every language), and what they're made of
+
+extension Store {
+    /// the 熟悉 words of every language (the whole dictionary's: swiped, marked in the dictionary, from lyrics,
+    /// videos or Safari 查詞; not the character cards): how many, per language (0 台語 … 6 英語)
+    func knownWordsByLang() -> [Int: Int] {
+        var out: [Int: Int] = [:]
+        for (k, v) in progress.status where v == 1 && Lang.charOf(k) == nil { out[Lang.kind(k), default: 0] += 1 }
+        return out
+    }
+    /// the language shown: its 熟悉 words' keys (not the character cards)
+    func knownWordKeys() -> [String] {
+        progress.status.compactMap { k, v in v == 1 && Lang.charOf(k) == nil && Lang.kind(k) == lang ? k : nil }
+    }
+    /// of the language shown's 熟悉 words, how many are on the word list chosen (HSK / TOCFL …)
+    func knownOnList() -> Int {
+        let st = progress.status
+        return cards.reduce(0) { n, c in Lang.charOf(c.k) == nil && st[c.k] == 1 ? n + 1 : n }
+    }
+    /// how common a word is: its place among the language's words, the most common 1 (nil: a rare word, or not known)
+    nonisolated static func commonRank(_ key: String, zh: ZhDict?, taigi: [String: Int]) -> Int? {
+        if let d = zh {
+            guard let i = d.index[key], i < d.cardCount else { return nil }
+            return i + 1
+        }
+        return taigi[key].map { $0 + 1 }
+    }
+}
+
+/// the 熟悉 words, sorted out: single characters, words made of other words you know, and words of their own
+struct VocabAnalysis: Sendable {
+    struct Word: Sendable, Hashable {
+        let key: String
+        let head: String
+        /// the words you know it's made of (empty: not made of them)
+        let parts: [String]
+        let rank: Int?
+    }
+    struct Part: Sendable, Hashable {
+        let head: String
+        let key: String
+        /// how many of your words have it as a part
+        let uses: Int
+        let rank: Int?
+        /// those words
+        let words: [Word]
+    }
+    var total = 0
+    var single: [Word] = []
+    var composed: [Word] = []
+    var alone: [Word] = []
+    var parts: [Part] = []
+
+    nonisolated static func make(keys: [String], lang: Int, zh: ZhDict?, taigi: [String: Int]) -> VocabAnalysis {
+        let latin = lang == 5 || lang == 6
+        func head(_ k: String) -> String {
+            let h = k.split(separator: "\t", maxSplits: 1).first.map(String.init) ?? k
+            return latin ? h.lowercased() : h
+        }
+        func isHan(_ c: Character) -> Bool { c.unicodeScalars.first.map { Zhuyin.isHan($0) } ?? false }
+        // the words you know, by how they're written (the more common reading's key kept for each)
+        var keyOf: [String: String] = [:]
+        var rankOf: [String: Int] = [:]
+        for k in keys {
+            let h = head(k)
+            let r = Store.commonRank(k, zh: zh, taigi: taigi)
+            if let r { rankOf[k] = r }
+            if let o = keyOf[h], let ro = rankOf[o], r == nil || ro <= r! { continue }
+            keyOf[h] = k
+        }
+        let heads = Set(keyOf.keys)
+        let maxLen = latin ? 24 : 12
+        var a = VocabAnalysis()
+        a.total = keys.count
+        var uses: [String: [Word]] = [:]
+        for k in keys {
+            let h = head(k)
+            let cs = Array(h)
+            let r = rankOf[k]
+            if cs.count == 1 && isHan(cs[0]) {
+                a.single.append(Word(key: k, head: h, parts: [], rank: r))
+                continue
+            }
+            // the fewest words you know that make it up, end to end (瑞典語: an s may join two of them, as in
+            // arbetsdag); the word itself doesn't count, a part of one letter only if it's a 漢字
+            let n = cs.count
+            var best = [Int](repeating: Int.max, count: n + 1)
+            var prev = [Int](repeating: -1, count: n + 1)
+            var joint = [Bool](repeating: false, count: n + 1)
+            best[0] = 0
+            if n >= 2 {
+                for i in 0..<n where best[i] != Int.max {
+                    for len in 1...min(maxLen, n - i) {
+                        let j = i + len
+                        if i == 0 && j == n { continue }
+                        if len == 1 && !isHan(cs[i]) { continue }
+                        guard heads.contains(String(cs[i..<j])) else { continue }
+                        if best[i] + 1 < best[j] { best[j] = best[i] + 1; prev[j] = i; joint[j] = false }
+                    }
+                    if lang == 5, i > 0, i + 1 < n, cs[i] == "s", best[i] < best[i + 1] {
+                        best[i + 1] = best[i]; prev[i + 1] = i; joint[i + 1] = true
+                    }
+                }
+            }
+            guard best[n] != Int.max, best[n] >= 2 else {
+                a.alone.append(Word(key: k, head: h, parts: [], rank: r))
+                continue
+            }
+            var parts: [String] = []
+            var j = n
+            while j > 0 {
+                let i = prev[j]
+                if !joint[j] { parts.insert(String(cs[i..<j]), at: 0) }
+                j = i
+            }
+            let w = Word(key: k, head: h, parts: parts, rank: r)
+            a.composed.append(w)
+            for p in Set(parts) { uses[p, default: []].append(w) }
+        }
+        func byRank(_ x: Word, _ y: Word) -> Bool {
+            switch (x.rank, y.rank) {
+            case let (p?, q?): return p != q ? p < q : x.head < y.head
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return x.head < y.head
+            }
+        }
+        a.single.sort(by: byRank); a.composed.sort(by: byRank); a.alone.sort(by: byRank)
+        a.parts = uses.map { p, ws in
+            let k = keyOf[p] ?? p
+            return Part(head: p, key: k, uses: ws.count, rank: rankOf[k], words: ws.sorted(by: byRank))
+        }
+        .sorted { x, y in
+            if x.uses != y.uses { return x.uses > y.uses }
+            return (x.rank ?? .max, x.head) < (y.rank ?? .max, y.head)
+        }
+        return a
+    }
+}
+
+/// how common a word is, said in a few words (the place among the language's words)
+func commonLabel(_ r: Int?) -> String {
+    guard let r else { return trs("少用") }
+    if r <= 1000 { return tr("很常用・第 \(r)") }
+    if r <= 5000 { return tr("常用・第 \(r)") }
+    return tr("較少用・第 \(r)")
+}
+
+private let composedTint = Color(hex: 0x6eaaff)
+private let aloneTint = Color(hex: 0xa66bff)
+private let singleTint = Color(hex: 0x3fd6c6)
+
+/// 學習進度's first box: all the words you know in the language shown (the whole dictionary's, not only the word
+/// list's), the other languages' too; tap: what they're made of
+struct KnownTotalCard: View {
+    @EnvironmentObject var store: Store
+    @State private var byLang: [Int: Int] = [:]
+    @State private var onList = 0
+    @State private var grown = false
+
+    var body: some View {
+        let total = byLang[store.lang] ?? 0
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
+                Text(tr("全部熟悉的詞")).ffFont(.headline).foregroundStyle(T.glyph)
+                Spacer()
+                Text("\(total)").ffFont(.title, .bold).foregroundStyle(T.glyph)
+                    .contentTransition(.numericText())
+            }
+            // (華語 / 英語: how many of them are on the word list chosen)
+            if (store.lang == 1 || store.isEn) && total > 0 {
+                let off = max(0, total - onList)
+                GeometryReader { g in
+                    HStack(spacing: 2) {
+                        Capsule().fill(composedTint)
+                            .frame(width: grown ? max(4, g.size.width * CGFloat(onList) / CGFloat(total)) : 4)
+                        Capsule().fill(aloneTint.opacity(0.8))
+                            .frame(width: grown && off > 0 ? max(4, g.size.width * CGFloat(off) / CGFloat(total) - 2) : 0)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .frame(height: 8)
+                HStack(spacing: 12) {
+                    legend(composedTint, tr("\(Lang.listNames[min(store.zhList, Lang.listNames.count - 1)]) 詞表裡 \(onList)"))
+                    legend(aloneTint, tr("詞表外 \(off)"))
+                }
+            }
+            // every language you know words of
+            let langs = byLang.keys.filter { (byLang[$0] ?? 0) > 0 }.sorted()
+            if langs.count > 1 {
+                FlowLayout(spacing: 6) {
+                    ForEach(langs, id: \.self) { l in
+                        let on = l == store.lang
+                        HStack(spacing: 5) {
+                            Text(trs(Lang.names[l])).ffFont(.caption, .semibold)
+                            Text("\(byLang[l] ?? 0)").ffFont(.caption, .bold)
+                        }
+                        .foregroundStyle(on ? T.btnInk : T.glyph)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Capsule().fill(on ? T.btn : T.fn.opacity(0.8)))
+                    }
+                }
+            }
+            Text(tr("算的是整本詞典裡標成熟悉的詞（滑卡、詞典、歌詞、影片和 Safari 查詞標的都算），不只詞表裡的；下面每個等級只算那個詞表的詞。點這裡看這些詞怎麼組成。"))
+                .ffFont(.caption).foregroundStyle(T.muted)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
+        .task(id: "\(store.knownCount)-\(store.lang)-\(store.zhList)") {
+            let b = store.knownWordsByLang()
+            let o = store.knownOnList()
+            withAnimation(.snappy) { byLang = b; onList = o }
+            if !grown { withAnimation(.spring(response: 0.7, dampingFraction: 0.8).delay(0.1)) { grown = true } }
+        }
+    }
+
+    private func legend(_ c: Color, _ t: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(c).frame(width: 8, height: 8)
+            Text(t).ffFont(.caption).foregroundStyle(T.muted)
+        }
+    }
+}
+
+/// 詞彙分析: the words you know, sorted out: made of other words you know, words of their own, single characters;
+/// and the words that make up the most of the others, with how common they are
+struct VocabInsightView: View {
+    @EnvironmentObject var store: Store
+    @State private var a: VocabAnalysis?
+    /// 0 組合詞, 1 獨立的詞, 2 單字詞
+    @State private var tab = 0
+    @State private var shown = 60
+    @State private var partsShown = 15
+    @State private var openPart: String?
+    @State private var open: VocabWordRef?
+    @State private var grown = false
+
+    private var han: Bool { store.lang <= 4 }
+    private struct Kind: Identifiable { let name: String; let count: Int; let tint: Color; let id: Int }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let a {
+                    if a.total == 0 {
+                        Text(tr("還沒有熟悉的詞。往右滑一張卡，或在詞典裡把詞標成熟悉，這裡就會開始算。"))
+                            .ffFont(.subheadline).foregroundStyle(T.muted)
+                    } else {
+                        summary(a)
+                        partsBox(a)
+                        wordsBox(a)
+                    }
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }.padding(.top, 40)
+                }
+            }
+            .padding()
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+        .appBackground()
+        .navigationTitle(tr("詞彙分析"))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $open) { r in
+            if store.isZh, let d = store.zh {
+                ZhEntrySheet(dict: d, key: r.id).environmentObject(store)
+            } else if let c = store.card(for: r.id) {
+                CardSheet(card: c).environmentObject(store)
+            }
+        }
+        .task(id: "\(store.knownCount)-\(store.lang)") {
+            let keys = store.knownWordKeys()
+            let lang = store.lang
+            let zh = store.isZh ? store.zh : nil
+            let tw = store.isZh ? [:] : store.taigiRank
+            let r = await Task.detached(priority: .userInitiated) {
+                VocabAnalysis.make(keys: keys, lang: lang, zh: zh, taigi: tw)
+            }.value
+            withAnimation(.snappy) { a = r }
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            withAnimation(.spring(response: 0.8, dampingFraction: 0.82)) { grown = true }
+        }
+    }
+
+    // MARK: the three kinds, in one bar
+
+    private func summary(_ a: VocabAnalysis) -> some View {
+        var kinds = [Kind(name: trs("組合詞"), count: a.composed.count, tint: composedTint, id: 0),
+                     Kind(name: trs("獨立的詞"), count: a.alone.count, tint: aloneTint, id: 1)]
+        if han { kinds.append(Kind(name: trs("單字詞"), count: a.single.count, tint: singleTint, id: 2)) }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(a.total)").ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
+                    .contentTransition(.numericText())
+                Text(tr("個\(trs(Lang.names[store.lang]))詞是熟悉的")).ffFont(.subheadline).foregroundStyle(T.muted)
+            }
+            GeometryReader { g in
+                HStack(spacing: 3) {
+                    ForEach(kinds) { k in
+                        let w = a.total > 0 ? CGFloat(k.count) / CGFloat(a.total) : 0
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(k.tint.opacity(tab == k.id ? 1 : 0.55))
+                            .frame(width: grown ? max(k.count > 0 ? 6 : 0, (g.size.width - 6) * w) : 0)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(height: 14)
+            HStack(spacing: 8) {
+                ForEach(kinds) { k in
+                    Button {
+                        withAnimation(.snappy) { tab = k.id; shown = 60 }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 5) {
+                                Circle().fill(k.tint).frame(width: 8, height: 8)
+                                Text(k.name).ffFont(.caption, .semibold).foregroundStyle(T.muted).lineLimit(1)
+                            }
+                            Text("\(k.count)").ffFont(.title3, .bold).foregroundStyle(T.glyph)
+                                .contentTransition(.numericText())
+                            Text(pct(k.count, a.total)).ffFont(.caption).foregroundStyle(k.tint)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(tab == k.id ? 0.9 : 0.5)))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tab == k.id ? k.tint : .clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.fangPlain)
+                }
+            }
+            Text(han
+                 ? tr("組合詞：整個詞可以拆成兩個以上你已經熟悉的詞（像「電腦」＝「電」＋「腦」，前提是這兩個你都標成熟悉了）。獨立的詞：拆不成你熟悉的詞，要單獨記。單字詞：只有一個字的詞。")
+                 : tr("組合詞：整個詞可以拆成兩個以上你已經熟悉的詞（像 arbetsdag ＝ arbete ＋ dag 這種接起來的，瑞典語中間可以多一個 s）。獨立的詞：拆不成你熟悉的詞，要單獨記。"))
+                .ffFont(.caption).foregroundStyle(T.muted)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.55)))
+    }
+
+    // MARK: the words that make up the most others
+
+    @ViewBuilder private func partsBox(_ a: VocabAnalysis) -> some View {
+        if !a.parts.isEmpty {
+            let top = a.parts.first?.uses ?? 1
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("最常拿來組詞的詞")).ffFont(.headline).foregroundStyle(T.glyph)
+                Text(tr("你熟悉的詞裡，哪些詞當作組成的部分用得最多；旁邊是它在這個語言裡常不常用（第幾常用的詞）。點一個看用到它的詞。"))
+                    .ffFont(.caption).foregroundStyle(T.muted)
+                ForEach(a.parts.prefix(partsShown), id: \.head) { p in
+                    partRow(p, top: top)
+                }
+                if a.parts.count > partsShown {
+                    Button(tr("再顯示 \(min(15, a.parts.count - partsShown)) 個")) {
+                        withAnimation(.snappy) { partsShown += 15 }
+                    }
+                    .softButton()
+                }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.55)))
+        }
+    }
+
+    private func partRow(_ p: VocabAnalysis.Part, top: Int) -> some View {
+        let on = openPart == p.head
+        return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { openPart = on ? nil : p.head }
+            } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    Text(show(p.head)).scaledFont(20, weight: .semibold).foregroundStyle(T.glyph)
+                        .frame(minWidth: 44, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        GeometryReader { g in
+                            Capsule().fill(composedTint.opacity(0.85))
+                                .frame(width: grown ? max(6, g.size.width * CGFloat(p.uses) / CGFloat(max(1, top))) : 0)
+                        }
+                        .frame(height: 6)
+                        HStack(spacing: 8) {
+                            Text(tr("用在 \(p.uses) 個詞裡")).ffFont(.caption).foregroundStyle(T.muted)
+                            Text(commonLabel(p.rank)).ffFont(.caption, .semibold)
+                                .foregroundStyle(p.rank.map { $0 <= 1000 } == true ? T.greenInk : T.muted)
+                        }
+                    }
+                    Image(systemName: "chevron.down").ffFont(.caption).foregroundStyle(T.muted)
+                        .rotationEffect(.degrees(on ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.fangPlain)
+            if on {
+                FlowLayout(spacing: 6) {
+                    // the part itself first (its own entry), then the words made with it
+                    wordChip(p.key, p.head, tint: composedTint, bold: true)
+                    ForEach(p.words.prefix(60), id: \.key) { w in wordChip(w.key, w.head, tint: T.glyph) }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    // MARK: the words of one kind
+
+    private func wordsBox(_ a: VocabAnalysis) -> some View {
+        let list = tab == 0 ? a.composed : (tab == 1 ? a.alone : a.single)
+        return VStack(alignment: .leading, spacing: 10) {
+            Picker("", selection: Binding(get: { tab }, set: { v in withAnimation(.snappy) { tab = v; shown = 60 } })) {
+                Text(tr("組合詞")).tag(0)
+                Text(tr("獨立的詞")).tag(1)
+                if han { Text(tr("單字詞")).tag(2) }
+            }
+            .pickerStyle(.segmented)
+            Text(tr("常用的在前。點一個詞看它的解釋。")).ffFont(.caption).foregroundStyle(T.muted)
+            if list.isEmpty {
+                Text(tr("沒有。")).ffFont(.subheadline).foregroundStyle(T.muted)
+            } else if tab == 0 {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(list.prefix(shown), id: \.key) { w in composedRow(w) }
+                }
+            } else {
+                FlowLayout(spacing: 6) {
+                    ForEach(list.prefix(shown), id: \.key) { w in
+                        wordChip(w.key, w.head, tint: tab == 1 ? aloneTint : singleTint)
+                    }
+                }
+            }
+            if list.count > shown {
+                Button(tr("再顯示 \(min(60, list.count - shown)) 個（共 \(list.count) 個）")) {
+                    withAnimation(.snappy) { shown += 60 }
+                }
+                .softButton()
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.55)))
+        .id(tab)
+        .transition(.opacity)
+    }
+
+    private func composedRow(_ w: VocabAnalysis.Word) -> some View {
+        Button { open = VocabWordRef(id: w.key) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(show(w.head)).scaledFont(18, weight: .semibold).foregroundStyle(T.glyph)
+                Text("=").ffFont(.subheadline).foregroundStyle(T.muted)
+                ForEach(Array(w.parts.enumerated()), id: \.offset) { i, p in
+                    if i > 0 { Text("+").ffFont(.subheadline).foregroundStyle(T.muted) }
+                    Text(show(p)).scaledFont(16).foregroundStyle(composedTint)
+                }
+                Spacer(minLength: 4)
+                Text(commonLabel(w.rank)).ffFont(.caption2).foregroundStyle(T.muted).lineLimit(1)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.fangPlain)
+    }
+
+    private func wordChip(_ key: String, _ head: String, tint: Color, bold: Bool = false) -> some View {
+        Button { open = VocabWordRef(id: key) } label: {
+            Text(show(head)).ffFont(.subheadline, bold ? .bold : .medium).foregroundStyle(tint)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background(Capsule().fill(T.fn.opacity(0.85)))
+                .overlay(Capsule().stroke(bold ? tint.opacity(0.7) : .clear, lineWidth: 1))
+        }
+        .buttonStyle(.fangPlain)
+    }
+
+    private func show(_ h: String) -> String { store.isZh ? Simp.show(h) : h }
+    private func pct(_ n: Int, _ t: Int) -> String { t > 0 ? "\(Int((Double(n) * 100 / Double(t)).rounded()))%" : "0%" }
+}
+
+struct VocabWordRef: Identifiable { let id: String }
+
+// MARK: a dictionary entry's words with it in them
+
+/// 華語 / 粵語 / 客語, an entry's second page: the dictionary's words with this one in them, the most common first,
+/// in the colour of how well you know them (to learn the words around one you know)
+struct ZhRelatedWords: View {
+    let dict: ZhDict
+    let entry: ZhEntry
+    @EnvironmentObject var store: Store
+    @State private var found: [Int]?
+    /// 0 全部, 1 還不熟悉的, 2 熟悉的
+    @State private var filter = 0
+    @State private var shown = 40
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("有「\(Simp.show(entry.h))」的詞")).ffFont(.headline).foregroundStyle(T.glyph)
+                if let found { Text("\(found.count)").ffFont(.subheadline, .semibold).foregroundStyle(T.muted) }
+                Spacer()
+            }
+            if let found {
+                if found.isEmpty {
+                    Text(tr("詞典裡沒有其他有「\(Simp.show(entry.h))」的詞。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                } else {
+                    let st = found.map { store.wordStatus(dict.entries[$0].k) }
+                    let known = st.filter { $0 == 1 }.count, learning = st.filter { $0 == 2 }.count
+                    let list = zip(found, st).filter { filter == 0 || (filter == 1 ? $0.1 != 1 : $0.1 == 1) }.map(\.0)
+                    HStack(spacing: 12) {
+                        dot(Color(hex: 0x6eaaff), tr("熟悉 \(known)"))
+                        dot(Color(hex: 0xffa94d), tr("不熟 \(learning)"))
+                        dot(T.muted, tr("還沒看 \(found.count - known - learning)"))
+                    }
+                    Picker("", selection: Binding(get: { filter }, set: { v in withAnimation(.snappy) { filter = v; shown = 40 } })) {
+                        Text(tr("全部")).tag(0)
+                        Text(tr("還不熟悉的")).tag(1)
+                        Text(tr("熟悉的")).tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    FlowLayout(spacing: 6) {
+                        ForEach(list.prefix(shown), id: \.self) { i in chip(dict.entries[i]) }
+                    }
+                    .id(filter)
+                    .transition(.opacity)
+                    if list.count > shown {
+                        Button(tr("再顯示 \(min(40, list.count - shown)) 個（共 \(list.count) 個）")) {
+                            withAnimation(.snappy) { shown += 40 }
+                        }
+                        .softButton()
+                    }
+                    Text(tr("常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過。點一個詞看它的解釋。"))
+                        .ffFont(.caption2).foregroundStyle(T.muted)
+                }
+            } else {
+                HStack { Spacer(); ProgressView(); Spacer() }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.45)))
+        .task(id: entry.k) {
+            found = nil; filter = 0; shown = 40
+            let d = dict, h = entry.h
+            let r = await Task.detached(priority: .userInitiated) { () -> [Int] in
+                var seen = Set<String>([h]), out: [Int] = []
+                // (the dictionary's order: the more common first)
+                for (i, e) in d.entries.enumerated() where e.h.count > h.count && e.h.contains(h) {
+                    if seen.insert(e.h).inserted { out.append(i) }
+                }
+                return out
+            }.value
+            withAnimation(.snappy) { found = r }
+        }
+    }
+
+    private func chip(_ e: ZhEntry) -> some View {
+        let s = store.wordStatus(e.k)
+        let ink = s == 1 ? Color(hex: 0x6eaaff) : (s == 2 ? Color(hex: 0xffa94d) : T.glyph)
+        let h = Simp.show(e.h), m = Simp.show(entry.h)
+        return NavigationLink(value: ZhKey(k: e.k)) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                marked(h, m, ink)
+                Text(dict.reading(e.syl(store.zhPlace), store.zhRom)).latFont(12)
+                    .foregroundStyle(T.readingInk.opacity(0.85)).lineLimit(1)
+            }
+            .ffFont(.subheadline)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(T.fn.opacity(0.85)))
+        }
+        .buttonStyle(.fangPlain)
+    }
+
+    /// the word, with the entry's word in it underlined
+    private func marked(_ h: String, _ m: String, _ ink: Color) -> Text {
+        guard let r = h.range(of: m) else { return Text(h).foregroundColor(ink) }
+        return Text(String(h[..<r.lowerBound])).foregroundColor(ink)
+            + Text(String(h[r])).foregroundColor(ink).underline(true, color: ink.opacity(0.7))
+            + Text(String(h[r.upperBound...])).foregroundColor(ink)
+    }
+
+    private func dot(_ c: Color, _ t: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(c).frame(width: 8, height: 8)
+            Text(t).ffFont(.caption).foregroundStyle(T.muted)
+        }
+    }
+}

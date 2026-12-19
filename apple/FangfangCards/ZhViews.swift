@@ -661,10 +661,14 @@ struct ZhEntryBody: View {
             // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
             // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
             if ZhComponentsPage.shows(dict, entry) {
-                SwipePages([trs("解釋"), trs("字的組成")]) {
+                SwipePages([trs("解釋"), trs("相關詞・組成")]) {
                     meaningsPage.frame(maxWidth: .infinity, alignment: .leading)
                 } second: {
-                    ZhComponentsPage(dict: dict, word: entry.h)
+                    // the words with this one in them (to learn more around it), then the parts of each character
+                    VStack(alignment: .leading, spacing: 16) {
+                        ZhRelatedWords(dict: dict, entry: entry)
+                        ZhComponentsPage(dict: dict, word: entry.h)
+                    }
                 }
             } else {
                 meaningsPage
