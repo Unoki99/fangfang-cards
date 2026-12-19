@@ -251,13 +251,13 @@ struct LookUpSnippetView: View {
         HStack(spacing: 8) {
             if let a = row.audio {
                 Button(intent: PlayRecordingIntent(path: a)) {
-                    Image(systemName: "play.fill").foregroundStyle(tint).pill(tint)
+                    Image(systemName: "play.fill").foregroundStyle(tint).glassPill(tint)
                 }
                 .buttonStyle(.plain)
             }
             Button(intent: ToggleSavedIntent(key: row.key)) {
                 Label(row.saved ? trs("已收藏") : trSaveVerb(), systemImage: row.saved ? "bookmark.fill" : "bookmark")
-                    .foregroundStyle(.primary).pill(tint)
+                    .foregroundStyle(.primary).glassPill(tint)
             }
             .buttonStyle(.plain)
             if let st = row.status {
@@ -266,14 +266,14 @@ struct LookUpSnippetView: View {
                 } else {
                     Button(intent: ToggleUnknownIntent(key: row.key)) {
                         Label(st == 2 ? trs("在不熟") : trs("加到不熟"), systemImage: st == 2 ? "star.fill" : "star")
-                            .foregroundStyle(.primary).pill(tint)
+                            .foregroundStyle(.primary).glassPill(tint)
                     }
                     .buttonStyle(.plain)
                 }
             }
             Spacer(minLength: 0)
             Button(intent: OpenLookUpIntent(word: row.han)) {
-                Image(systemName: "arrow.up.forward.app").foregroundStyle(.primary).pill(tint)
+                Image(systemName: "arrow.up.forward.app").foregroundStyle(.primary).glassPill(tint)
             }
             .buttonStyle(.plain)
         }
@@ -301,7 +301,7 @@ extension View {
     }
 
     /// a small glass button
-    fileprivate func pill(_ tint: Color) -> some View {
+    fileprivate func glassPill(_ tint: Color) -> some View {
         padding(.horizontal, 11).padding(.vertical, 7).snippetGlass(Capsule(), tint: tint, glow: false)
     }
 }
