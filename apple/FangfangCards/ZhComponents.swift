@@ -66,9 +66,10 @@ struct ZhComponentsPage: View {
                                 Button {
                                     withAnimation(.snappy) { open[ch] = on ? nil : p }
                                 } label: {
-                                    Text(p).font(.system(size: 18, weight: .medium))
+                                    // (the same squares as the words with it below: one size on the page)
+                                    Text(p).font(.system(size: 22, weight: .medium))
                                         .foregroundStyle(on ? T.btnInk : T.glyph)
-                                        .frame(minWidth: 34, minHeight: 34)
+                                        .frame(minWidth: RelatedTile.cell, minHeight: RelatedTile.cell)
                                         .background(RoundedRectangle(cornerRadius: 9).fill(on ? T.btn : T.key))
                                         .overlay(RoundedRectangle(cornerRadius: 9).stroke(on ? T.btnEdge : T.keyEdge, lineWidth: 1.5))
                                 }

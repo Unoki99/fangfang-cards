@@ -563,8 +563,19 @@ struct ZhRelatedWords: View {
                         Text(tr("熟悉的")).tag(2)
                     }
                     .pickerStyle(.segmented)
-                    FlowLayout(spacing: 6) {
-                        ForEach(list.prefix(shown), id: \.self) { i in chip(dict.entries[i]) }
+                    // the words in tiles: one square per character (its reading over it), the 2-character words
+                    // first, then the 3-character ones…; each length in a grid of its own, the tiles all as wide
+                    let shownList = Array(list.prefix(shown))
+                    let groups = Dictionary(grouping: shownList) { dict.entries[$0].h.count }
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(groups.keys.sorted(), id: \.self) { n in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(lengthName(n)).ffFont(.caption, .bold).foregroundStyle(T.muted)
+                                EvenGrid(tileWidth: CGFloat(n) * RelatedTile.cell + RelatedTile.pad * 2, spacing: 6) {
+                                    ForEach(groups[n] ?? [], id: \.self) { i in tile(dict.entries[i]) }
+                                }
+                            }
+                        }
                     }
                     .id(filter)
                     .transition(.opacity)
@@ -574,7 +585,7 @@ struct ZhRelatedWords: View {
                         }
                         .softButton()
                     }
-                    Text(tr("常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過。點一個詞看它的解釋。"))
+                    Text(tr("短的詞在前，一樣長的常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
                         .ffFont(.caption2).foregroundStyle(T.muted)
                 }
             } else {
@@ -592,41 +603,121 @@ struct ZhRelatedWords: View {
                 for (i, e) in d.entries.enumerated() where e.h.count > h.count && e.h.contains(h) {
                     if seen.insert(e.h).inserted { out.append(i) }
                 }
-                return out
+                // (the shorter words first, the more common first among the same length)
+                let len = out.map { d.entries[$0].h.count }
+                return out.indices.sorted { (len[$0], $0) < (len[$1], $1) }.map { out[$0] }
             }.value
             withAnimation(.snappy) { found = r }
         }
     }
 
-    private func chip(_ e: ZhEntry) -> some View {
-        let s = store.wordStatus(e.k)
-        let ink = s == 1 ? Color(hex: 0x6eaaff) : (s == 2 ? Color(hex: 0xffa94d) : T.glyph)
-        let h = Simp.show(e.h), m = Simp.show(entry.h)
-        return NavigationLink(value: ZhKey(k: e.k)) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                marked(h, m, ink)
-                Text(dict.reading(e.syl(store.zhPlace), store.zhRom)).latFont(12)
-                    .foregroundStyle(T.readingInk.opacity(0.85)).lineLimit(1)
-            }
-            .ffFont(.subheadline)
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(Capsule().fill(T.fn.opacity(0.85)))
+    private func lengthName(_ n: Int) -> String {
+        switch n {
+        case 2: return trs("兩個字")
+        case 3: return trs("三個字")
+        case 4: return trs("四個字")
+        default: return tr("\(n) 個字")
         }
-        .buttonStyle(.fangPlain)
     }
 
-    /// the word, with the entry's word in it underlined
-    private func marked(_ h: String, _ m: String, _ ink: Color) -> Text {
-        guard let r = h.range(of: m) else { return Text(h).foregroundColor(ink) }
-        return Text(String(h[..<r.lowerBound])).foregroundColor(ink)
-            + Text(String(h[r])).foregroundColor(ink).underline(true, color: ink.opacity(0.7))
-            + Text(String(h[r.upperBound...])).foregroundColor(ink)
+    /// a word as a tile: a square per character, its reading over it; the entry's word in it on a soft band;
+    /// tap: the word's entry
+    private func tile(_ e: ZhEntry) -> some View {
+        let s = store.wordStatus(e.k)
+        let ink = s == 1 ? Color(hex: 0x6eaaff) : (s == 2 ? Color(hex: 0xffa94d) : T.glyph)
+        let chars = Array(Simp.show(e.h))
+        let syl = e.syl(store.zhPlace)
+        // each 漢字 takes the next syllable ("-": 兒 sharing the one before: no reading of its own)
+        var readings: [String?] = []
+        var n = 0
+        for c in chars {
+            if c.unicodeScalars.first.map({ Zhuyin.isHan($0) }) == true, n < syl.count {
+                readings.append(syl[n] == "-" ? nil : syl[n]); n += 1
+            } else { readings.append(nil) }
+        }
+        // where the entry's word is in it
+        let hc = Array(Simp.show(entry.h))
+        var marked = Set<Int>()
+        if hc.count <= chars.count {
+            for st in 0...(chars.count - hc.count) where Array(chars[st..<(st + hc.count)]) == hc {
+                for x in st..<(st + hc.count) { marked.insert(x) }
+                break
+            }
+        }
+        return NavigationLink(value: ZhKey(k: e.k)) {
+            FlowLayout(spacing: 0, lineSpacing: 0) {
+                ForEach(chars.indices, id: \.self) { x in
+                    VStack(spacing: 0) {
+                        Group {
+                            if let r = readings[x] {
+                                Text(dict.reading([r], store.zhRom)).latFont(11).lineLimit(1).minimumScaleFactor(0.6)
+                            } else { Text(" ").latFont(11) }
+                        }
+                        .foregroundStyle(T.readingInk.opacity(0.9))
+                        .frame(height: 15)
+                        Text(String(chars[x])).font(.system(size: 22, weight: .medium)).foregroundStyle(ink)
+                            .frame(height: 27)
+                    }
+                    .frame(width: RelatedTile.cell, height: RelatedTile.cell)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(marked.contains(x) ? T.btn.opacity(0.35) : .clear))
+                }
+            }
+            .padding(RelatedTile.pad)
+            .background(RoundedRectangle(cornerRadius: 11).fill(T.fn.opacity(0.85)))
+            .overlay(RoundedRectangle(cornerRadius: 11).stroke(s == 1 ? ink.opacity(0.5) : T.fnEdge.opacity(0.6), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 11))
+        }
+        .buttonStyle(.fangPlain)
+        .accessibilityLabel(e.h)
     }
 
     private func dot(_ c: Color, _ t: String) -> some View {
         HStack(spacing: 5) {
             Circle().fill(c).frame(width: 8, height: 8)
             Text(t).ffFont(.caption).foregroundStyle(T.muted)
+        }
+    }
+}
+
+/// the size of a related word's character square (the parts' squares on the same page are this size too)
+enum RelatedTile {
+    static let cell: CGFloat = 46
+    static let pad: CGFloat = 3
+}
+
+/// tiles all as wide, in even columns: as many as fit the width, spread to fill it (a tile wider than the row: as
+/// wide as the row, wrapping inside)
+struct EvenGrid: Layout {
+    let tileWidth: CGFloat
+    var spacing: CGFloat = 6
+
+    private func columns(_ w: CGFloat) -> Int { max(1, Int((w + spacing) / (tileWidth + spacing))) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = proposal.width ?? tileWidth
+        let cols = columns(w)
+        let tw = min(tileWidth, w)
+        var y: CGFloat = 0, row: CGFloat = 0
+        for (n, s) in subviews.enumerated() {
+            if n > 0 && n % cols == 0 { y += row + spacing; row = 0 }
+            row = max(row, s.sizeThatFits(ProposedViewSize(width: tw, height: nil)).height)
+        }
+        return CGSize(width: w, height: subviews.isEmpty ? 0 : y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let w = bounds.width
+        let cols = columns(w)
+        let tw = min(tileWidth, w)
+        // (the room left over shared out between the columns, so the grid fills the row evenly)
+        let gap = cols > 1 ? min(spacing * 3, (w - CGFloat(cols) * tw) / CGFloat(cols - 1)) : 0
+        var y = bounds.minY, row: CGFloat = 0
+        for (n, s) in subviews.enumerated() {
+            if n > 0 && n % cols == 0 { y += row + spacing; row = 0 }
+            let c = n % cols
+            let sz = s.sizeThatFits(ProposedViewSize(width: tw, height: nil))
+            s.place(at: CGPoint(x: bounds.minX + CGFloat(c) * (tw + gap), y: y), proposal: ProposedViewSize(width: tw, height: sz.height))
+            row = max(row, sz.height)
         }
     }
 }
