@@ -185,9 +185,11 @@ fun ConverterTab() {
         TopBar(tr("轉換"))
         // 轉換, or 讀音 (a word in 台語, 華語 and 粵語 side by side)
         var tab by Prefs.convertTab
-        Segmented(listOf(0 to tr("轉換"), 1 to tr("讀音")), tab, { tab = it }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        Segmented(listOf(0 to tr("轉換"), 1 to tr("讀音"), 2 to tr("語法")), tab, { tab = it }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         Box(Modifier.weight(1f)) {
             if (tab == 1) ReadingsPane()
+            // 語法: the AI's check, and 語法點 (the same as the iPhone's)
+            else if (tab == 2) GrammarPane()
             else if (Store.isZh) ZhGate { z -> ZhConvertPane(z) }
             else DictGate { d -> ConvertPane(d) }
         }

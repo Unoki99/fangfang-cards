@@ -1543,6 +1543,7 @@ object Store {
     @Suppress("UNCHECKED_CAST")
     fun mergeProgress(obj: Map<String, Any?>): Int {
         val n = mergeSlice(obj, 0, Int.MAX_VALUE)
+        com.unoki99.fangfang.ui.GrammarPoints.merge(obj["grammar"])
         changed()
         if (ownChangedInMerge) applyOwn()
         return n
@@ -1660,6 +1661,7 @@ object Store {
             report(0.12f + 0.78f * (if (total == 0) 1f else minOf(1f, from.toFloat() / total)))
             kotlinx.coroutines.yield()
         } while (from < total)
+        com.unoki99.fangfang.ui.GrammarPoints.merge(obj["grammar"])
         changed()
         if (ownChangedInMerge) applyOwn()
         report(0.95f)
@@ -1694,7 +1696,9 @@ object Store {
             "saved" to progress.saved, "own" to progress.own, "ownInfo" to progress.ownInfo, "senses" to progress.senses,
             "week" to progress.week, "weekStart" to progress.weekStart, "srs" to progress.srs, "log" to progress.log,
             "groupTime" to progress.groupTime, "groupInfo" to progress.groupInfo, "groupWords" to progress.groupWords,
-            "seen" to progress.seen, "found" to progress.found, "foundInfo" to progress.foundInfo), pretty = true)
+            "seen" to progress.seen, "found" to progress.found, "foundInfo" to progress.foundInfo,
+            // 語法點 and 筆記 (the same shape as the iPhone's)
+            "grammar" to com.unoki99.fangfang.ui.GrammarPoints.syncObject()), pretty = true)
     }
 
     @Suppress("UNCHECKED_CAST")

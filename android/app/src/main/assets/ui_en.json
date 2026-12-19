@@ -2284,5 +2284,21 @@
  "影片的詞清單：{0} 個詞": "Videos' word lists: {0} words",
  "打開一天，點影片的「詞」看它的詞。": "Open a day and tap a video's \"Words\" to see them.",
  "清掉所有影片的詞清單？": "Clear all videos' word lists?",
- "詞 {0}": "Words {0}"
+ "詞 {0}": "Words {0}",
+ "新的語法點，例如：既…又…": "New grammar point, e.g. 既…又…",
+ "加": "Add",
+ "找語法點": "Search grammar points",
+ "寫下一個語法點（像「既…又…」「固然…可是」），App 會從詞典找有它的例句，AI 可以解釋它。": "Write a grammar point (like 既…又… or 固然…可是). The app finds dictionary sentences with it, and the AI can explain it.",
+ "自己的說明": "Your own explanation",
+ "請 AI 說明": "Ask the AI to explain",
+ "在設定裡打開 Gemini，AI 就能說明語法點。": "Turn on Gemini in Settings and the AI can explain grammar points.",
+ "詞典裡沒有別的句子有這個語法點。": "No other sentences in the dictionary have this grammar point.",
+ "不要": "Skip",
+ "刪掉這個語法點": "Delete this grammar point",
+ "刪掉「{0}」？": "Delete {0}?",
+ "AI 說明用的語言：": "AI explains in: ",
+ "寫一段華語…": "Write some Mandarin…",
+ "檢查中…": "Checking…",
+ "在設定裡打開 Gemini，AI 就能檢查你寫的句子。": "Turn on Gemini in Settings and the AI can check what you write.",
+ "沒有錯，寫得很自然。": "No mistakes; it reads naturally."
 }
