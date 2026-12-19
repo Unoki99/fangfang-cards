@@ -415,10 +415,14 @@ struct ProfileView: View {
 
     // ── 認識的詞, by language ──
     private var wordsTile: some View {
-        var known = Array(repeating: 0, count: Lang.names.count), unknown = known
+        // (words only: the character cards (漢字卡) are counted apart, as 學習進度's 全部熟悉的詞 does; a character
+        // in a 熟悉 word is marked 熟悉 too, so counting them in made the words look thousands more)
+        var known = Array(repeating: 0, count: Lang.names.count), unknown = known, chars = known
         for (k, s) in store.progress.status {
             let l = min(max(Lang.kind(k), 0), Lang.names.count - 1)
-            if s == 1 { known[l] += 1 } else if s == 2 { unknown[l] += 1 }
+            if Lang.charOf(k) != nil {
+                if s == 1 { chars[l] += 1 }
+            } else if s == 1 { known[l] += 1 } else if s == 2 { unknown[l] += 1 }
         }
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -437,7 +441,9 @@ struct ProfileView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             SplitPotionBar(known: Double(known[l]) / Double(all), unknown: Double(unknown[l]) / Double(all),
                                            label: Lang.names[l], tint: levelColor(l + 1))
-                            Text(tr("熟悉 \(known[l])・不熟 \(unknown[l])")).ffFont(.caption2).monospacedDigit().foregroundStyle(T.muted)
+                            Text(chars[l] > 0 ? tr("熟悉 \(known[l]) 詞・不熟 \(unknown[l]) 詞・認識 \(chars[l]) 字")
+                                              : tr("熟悉 \(known[l])・不熟 \(unknown[l])"))
+                                .ffFont(.caption2).monospacedDigit().foregroundStyle(T.muted)
                         }
                         // (熟悉 of the words you've met: 熟悉 + 不熟)
                         Text("\(Int((Double(known[l]) / Double(all) * 100).rounded()))%").ffFont(.subheadline, .semibold).monospacedDigit()

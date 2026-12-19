@@ -10,6 +10,10 @@ extension Store {
         for (k, v) in progress.status where v == 1 && Lang.charOf(k) == nil { out[Lang.kind(k), default: 0] += 1 }
         return out
     }
+    /// the language shown: how many character cards (漢字卡) are 熟悉 (counted apart from the words)
+    func knownCharCount() -> Int {
+        progress.status.reduce(0) { n, e in e.value == 1 && Lang.charOf(e.key) != nil && Lang.kind(e.key) == lang ? n + 1 : n }
+    }
     /// the language shown: its 熟悉 words' keys (not the character cards)
     func knownWordKeys() -> [String] {
         progress.status.compactMap { k, v in v == 1 && Lang.charOf(k) == nil && Lang.kind(k) == lang ? k : nil }
@@ -158,6 +162,7 @@ struct KnownTotalCard: View {
     @EnvironmentObject var store: Store
     @State private var byLang: [Int: Int] = [:]
     @State private var onList = 0
+    @State private var chars = 0
     @State private var grown = false
 
     var body: some View {
@@ -204,6 +209,9 @@ struct KnownTotalCard: View {
                     }
                 }
             }
+            if chars > 0 {
+                Text(tr("另外認識 \(chars) 個漢字（漢字卡，不算在詞裡）")).ffFont(.subheadline).foregroundStyle(T.glyph)
+            }
             Text(tr("算的是整本詞典裡標成熟悉的詞（滑卡、詞典、歌詞、影片和 Safari 查詞標的都算），不只詞表裡的；下面每個等級只算那個詞表的詞。點這裡看這些詞怎麼組成。"))
                 .ffFont(.caption).foregroundStyle(T.muted)
         }
@@ -213,7 +221,8 @@ struct KnownTotalCard: View {
         .task(id: "\(store.knownCount)-\(store.lang)-\(store.zhList)") {
             let b = store.knownWordsByLang()
             let o = store.knownOnList()
-            withAnimation(.snappy) { byLang = b; onList = o }
+            let c = store.knownCharCount()
+            withAnimation(.snappy) { byLang = b; onList = o; chars = c }
             if !grown { withAnimation(.spring(response: 0.7, dampingFraction: 0.8).delay(0.1)) { grown = true } }
         }
     }

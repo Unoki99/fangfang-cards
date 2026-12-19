@@ -2333,5 +2333,7 @@
  "詞典裡沒有其他有「{0}」的詞。": "The dictionary has no other words with 「{0}」.",
  "還沒看 {0}": "Not seen {0}",
  "熟悉的": "Known",
- "常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過。點一個詞看它的解釋。": "Most common first. Blue = known, orange = learning, white = not seen yet. Tap a word to see its entry."
+ "常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過。點一個詞看它的解釋。": "Most common first. Blue = known, orange = learning, white = not seen yet. Tap a word to see its entry.",
+ "熟悉 {0} 詞・不熟 {1} 詞・認識 {2} 字": "Known {0} words · Learning {1} words · {2} characters known",
+ "另外認識 {0} 個漢字（漢字卡，不算在詞裡）": "Plus {0} characters known (character cards, not counted as words)"
 }
