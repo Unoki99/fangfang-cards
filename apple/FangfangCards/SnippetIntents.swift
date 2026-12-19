@@ -161,9 +161,10 @@ struct LookUpSnippetView: View {
     let rows: [SnippetRow]
     let more: Bool
 
-    /// Liquid Glass: the window is the system's glass; the view draws no background of its own (the app's brown
-    /// looked like a box stuck on it), its text in the system's colours so it reads on light and dark glass alike,
-    /// and its buttons are glass too, tinted in each language's colour
+    /// Liquid Glass, drawn by hand: the window is the system's glass, and this view draws no box of its own on it.
+    /// (The system's .glass button styles and lazy grids aren't drawn in a Shortcuts window: with them it came out
+    /// empty.) Its pieces are glass of their own: see-through, a bright edge at the top, a soft glow in the
+    /// language's colour
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             languageButtons
@@ -176,10 +177,12 @@ struct LookUpSnippetView: View {
                     Button(intent: OpenLookUpIntent(word: word)) {
                         Label(tr("在 App 裡看全部"), systemImage: "arrow.up.forward.app")
                             .ffFont(.subheadline, .semibold)
+                            .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .snippetGlass(Capsule(), tint: .white)
                     }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -187,13 +190,15 @@ struct LookUpSnippetView: View {
         .padding(.vertical, 6)
     }
 
-    /// one word: on a faint fill (not glass on glass), its edge in the language's colour
+    /// one word, on a pane of glass edged in its language's colour
     private func entry(_ row: SnippetRow) -> some View {
         let c = T.langColors(lang)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(row.han).ffFont(.title2, .semibold).foregroundStyle(.primary)
                 Text(row.rom).latFont(17).foregroundStyle(c.edge)
+                    // (the glow as a soft shadow: a Shortcuts window draws that for sure)
+                    .shadow(color: c.edge.opacity(0.6), radius: 4)
                 if !row.zy.characters.isEmpty {
                     Text(row.zy).ffFont(.subheadline).foregroundStyle(.secondary)
                 }
@@ -206,73 +211,98 @@ struct LookUpSnippetView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.fill.quaternary))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(c.edge.opacity(0.35), lineWidth: 1))
+        .snippetGlass(RoundedRectangle(cornerRadius: 22, style: .continuous), tint: c.edge, glow: false)
     }
 
-    /// the languages, glass buttons in their colours; the one chosen filled in
+    /// the languages, four to a row, each a glass pill in its colour; the one chosen filled with it, and glowing
     private var languageButtons: some View {
         VStack(alignment: .leading, spacing: 8) {
             if lang < 0 {
                 Text(tr("用哪一種語言查「\(word)」？")).ffFont(.headline).foregroundStyle(.primary)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
-                ForEach(0..<Lang.names.count, id: \.self) { l in
-                    let c = T.langColors(l)
-                    let on = l == lang
-                    Button(intent: ChooseSnippetLanguageIntent(language: l)) {
-                        Text(trs(Lang.names[l]))
-                            .ffFont(.subheadline, .semibold)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .frame(maxWidth: .infinity)
-                            .foregroundStyle(on ? Color.white : c.edge)
-                    }
-                    .tint(c.edge)
-                    .modifier(GlassChoice(on: on))
+            let all = Array(0..<Lang.names.count)
+            ForEach(Array(stride(from: 0, to: all.count, by: 4)), id: \.self) { s in
+                HStack(spacing: 8) {
+                    ForEach(all[s..<min(s + 4, all.count)], id: \.self) { l in languageButton(l) }
+                    // (the last row filled out, so its pills are as wide as the others)
+                    ForEach(0..<(4 - min(4, all.count - s)), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                 }
             }
         }
     }
 
+    private func languageButton(_ l: Int) -> some View {
+        let c = T.langColors(l)
+        let on = l == lang
+        return Button(intent: ChooseSnippetLanguageIntent(language: l)) {
+            Text(trs(Lang.names[l]))
+                .ffFont(.subheadline, .semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(on ? Color.white : c.edge)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .snippetGlass(Capsule(), tint: c.edge, filled: on, glow: on)
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder private func buttons(_ row: SnippetRow, tint: Color) -> some View {
         HStack(spacing: 8) {
             if let a = row.audio {
-                Button(intent: PlayRecordingIntent(path: a)) { Image(systemName: "play.fill") }
-                    .tint(tint)
-                    .buttonStyle(.glass)
+                Button(intent: PlayRecordingIntent(path: a)) {
+                    Image(systemName: "play.fill").foregroundStyle(tint).pill(tint)
+                }
+                .buttonStyle(.plain)
             }
             Button(intent: ToggleSavedIntent(key: row.key)) {
                 Label(row.saved ? trs("已收藏") : trSaveVerb(), systemImage: row.saved ? "bookmark.fill" : "bookmark")
+                    .foregroundStyle(.primary).pill(tint)
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.plain)
             if let st = row.status {
                 if st == 1 {
                     Label(tr("熟悉"), systemImage: "checkmark").foregroundStyle(.secondary)
                 } else {
                     Button(intent: ToggleUnknownIntent(key: row.key)) {
                         Label(st == 2 ? trs("在不熟") : trs("加到不熟"), systemImage: st == 2 ? "star.fill" : "star")
+                            .foregroundStyle(.primary).pill(tint)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.plain)
                 }
             }
             Spacer(minLength: 0)
-            Button(intent: OpenLookUpIntent(word: row.han)) { Image(systemName: "arrow.up.forward.app") }
-                .buttonStyle(.glass)
+            Button(intent: OpenLookUpIntent(word: row.han)) {
+                Image(systemName: "arrow.up.forward.app").foregroundStyle(.primary).pill(tint)
+            }
+            .buttonStyle(.plain)
         }
         .ffFont(.footnote, .semibold)
         .labelStyle(.titleAndIcon)
-        .controlSize(.small)
     }
 }
 
-/// a language button: glass, or filled glass in its colour when it's the one chosen
-@available(iOS 26.0, *)
-private struct GlassChoice: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        if on { content.buttonStyle(.glassProminent).controlSize(.regular) }
-        else { content.buttonStyle(.glass).controlSize(.regular) }
+extension View {
+    /// glass drawn by hand (for the Shortcuts window): a see-through fill (in the colour when filled), a bright edge
+    /// fading from the top, and a soft glow in the colour
+    func snippetGlass<S: InsettableShape>(_ shape: S, tint: Color, filled: Bool = false, glow: Bool = true) -> some View {
+        background(
+            ZStack {
+                shape.fill(filled ? AnyShapeStyle(tint.opacity(0.85)) : AnyShapeStyle(Color.white.opacity(0.1)))
+                shape.fill(LinearGradient(colors: [Color.white.opacity(filled ? 0.28 : 0.16), Color.white.opacity(0)],
+                                          startPoint: .top, endPoint: .center))
+            }
+        )
+        .overlay(
+            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.55), tint.opacity(0.35), Color.white.opacity(0.12)],
+                                              startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        )
+        .shadow(color: glow ? tint.opacity(filled ? 0.55 : 0.3) : .clear, radius: glow ? 8 : 0)
+    }
+
+    /// a small glass button
+    fileprivate func pill(_ tint: Color) -> some View {
+        padding(.horizontal, 11).padding(.vertical, 7).snippetGlass(Capsule(), tint: tint, glow: false)
     }
 }
 
