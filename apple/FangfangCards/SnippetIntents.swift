@@ -213,7 +213,7 @@ struct LookUpSnippetView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .snippetGlass(RoundedRectangle(cornerRadius: 22, style: .continuous), tint: c.edge, glow: false)
+        .snippetPane(RoundedRectangle(cornerRadius: 22, style: .continuous), tint: c.edge)
     }
 
     /// the languages, four to a row, each a glass pill in its colour; the one chosen filled with it, and glowing
@@ -312,6 +312,17 @@ extension View {
                                               startPoint: .top, endPoint: .bottom), lineWidth: 1)
         )
         .shadow(color: glow ? tint.opacity(filled ? 0.55 : 0.3) : .clear, radius: glow ? 8 : 0)
+    }
+
+    /// a pane (a word's): even, clear glass, no light from the top: a faint fill, and a thin rim that catches the
+    /// light at two opposite corners (as Liquid Glass's edges do), tinged with the language's colour
+    func snippetPane<S: InsettableShape>(_ shape: S, tint: Color) -> some View {
+        background(shape.fill(Color.white.opacity(0.07)))
+            .overlay(
+                shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.42), tint.opacity(0.18), Color.white.opacity(0.06),
+                                                           tint.opacity(0.18), Color.white.opacity(0.32)],
+                                                  startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+            )
     }
 
     /// a small glass button
