@@ -9,7 +9,8 @@ struct NoteExportSheet: View {
     var onlyMarks = false
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("notePDFPaper") private var paper = true
+    /// 0 dark grey (the default), 1 the app's own colours
+    @AppStorage("notePDFLook") private var look = 0
     @AppStorage("notePDFReadings") private var readings = true
     @State private var marksOnly = false
     @State private var url: URL?
@@ -20,20 +21,20 @@ struct NoteExportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    if !note.placedMarks.isEmpty {
-                        Picker(tr("內容"), selection: $marksOnly) {
-                            Text(tr("整篇筆記")).tag(false)
-                            Text(tr("只有重點（\(note.placedMarks.count) 行）")).tag(true)
-                        }
+                    // what goes in: the whole note, or only its 重點 (under their headings)
+                    Picker(tr("內容"), selection: $marksOnly) {
+                        Text(tr("整篇筆記")).tag(false)
+                        Text(note.placedMarks.isEmpty ? tr("只有重點") : tr("只有重點（\(note.placedMarks.count) 行）")).tag(true)
                     }
-                    Picker(tr("顏色"), selection: $paper) {
-                        Text(tr("紙張（適合列印）")).tag(true)
-                        Text(tr("跟 App 一樣")).tag(false)
+                    .pickerStyle(.segmented)
+                    .disabled(note.placedMarks.isEmpty)
+                }
+                Section {
+                    Picker(tr("顏色"), selection: $look) {
+                        Text(tr("深灰")).tag(0)
+                        Text(tr("跟 App 一樣")).tag(1)
                     }
                     Toggle(tr("讀音"), isOn: $readings)
-                } footer: {
-                    Text(marksOnly ? tr("標成重點的行，放在它們所在的標題下面。A4。")
-                                   : tr("跟 App 裡看起來一樣：內容圖、有編號和顏色的標題、聲調顏色、重點的螢光筆。A4，頁數不限。"))
                 }
                 Section {
                     if let url {
@@ -57,7 +58,7 @@ struct NoteExportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() } } }
             .onAppear { marksOnly = onlyMarks && !note.placedMarks.isEmpty }
-            .onChange(of: paper) { url = nil }
+            .onChange(of: look) { url = nil }
             .onChange(of: readings) { url = nil }
             .onChange(of: marksOnly) { url = nil }
         }
@@ -68,7 +69,7 @@ struct NoteExportSheet: View {
         busy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 50_000_000)
-            let r = NotePDF.make(note, store: store, paper: paper, readings: readings, marksOnly: marksOnly)
+            let r = NotePDF.make(note, store: store, gray: look == 0, readings: readings, marksOnly: marksOnly)
             url = r?.url
             pages = r?.pages ?? 0
             busy = false
@@ -91,9 +92,14 @@ enum NotePDF {
         var keep = false
     }
 
-    static func make(_ n: Note, store: Store, paper: Bool, readings: Bool, marksOnly: Bool) -> (url: URL, pages: Int)? {
+    /// the pages' colour: dark grey, or the theme's own
+    static var ground: Color = .black
+
+    static func make(_ n: Note, store: Store, gray: Bool, readings: Bool, marksOnly: Bool) -> (url: URL, pages: Int)? {
         let was = (AppTheme.current, AppTheme.paper)
-        if paper { AppTheme.current = .scroll; AppTheme.paper = true }
+        // (dark grey: the night theme's inks, on a soft dark grey that prints and reads well on a screen)
+        if gray { AppTheme.current = .night; AppTheme.paper = false }
+        ground = gray ? Color(hex: 0x2a2b2f) : T.bg
         defer { AppTheme.current = was.0; AppTheme.paper = was.1 }
 
         let ps = marksOnly ? marksPieces(n, store: store, readings: readings) : pieces(n, store: store, readings: readings)
@@ -363,7 +369,7 @@ private struct NotePDFPage<C: View>: View {
         }
         .padding(NotePDF.margin)
         .frame(width: NotePDF.page.width, height: NotePDF.page.height, alignment: .topLeading)
-        .background(T.bg)
+        .background(NotePDF.ground)
         .environment(\.colorScheme, AppTheme.scheme)
     }
 }

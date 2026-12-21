@@ -127,9 +127,11 @@ struct Note: Codable, Equatable, Identifiable {
     var tested: Date? = nil
     /// 重點: the lines marked
     var marks: [NoteMark] = []
+    /// marks taken off (so another device's older copy doesn't bring them back when the two are put together)
+    var unmarked: [NoteMark] = []
 
     init(lang: Int, title: String, theme: String = "") { self.lang = lang; self.title = title; self.theme = theme }
-    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested, marks }
+    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested, marks, unmarked }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = c.nv(.id, UUID()); lang = c.nv(.lang, 0); title = c.nv(.title, ""); theme = c.nv(.theme, "")
@@ -137,6 +139,7 @@ struct Note: Codable, Equatable, Identifiable {
         tree = c.nv(.tree, []); links = c.nv(.links, []); scores = c.nv(.scores, [:])
         tested = c.nv(.tested, nil as Date?)
         marks = c.nv(.marks, [])
+        unmarked = c.nv(.unmarked, [])
     }
     func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
@@ -148,6 +151,7 @@ struct Note: Codable, Equatable, Identifiable {
         if !scores.isEmpty { try c.encode(scores, forKey: .scores) }
         if let tested { try c.encode(tested, forKey: .tested) }
         if !marks.isEmpty { try c.encode(marks, forKey: .marks) }
+        if !unmarked.isEmpty { try c.encode(unmarked, forKey: .unmarked) }
     }
 
     /// a block's lines, as they're shown (one per line of its text)
@@ -218,6 +222,19 @@ final class Notes: ObservableObject {
     private func save() {
         if let d = try? JSONEncoder().encode(all) { try? d.write(to: Self.file, options: .atomic) }
         if let d = try? JSONEncoder().encode(deleted) { try? d.write(to: Self.deletedFile, options: .atomic) }
+        syncLater()
+    }
+
+    /// 備份與同步 a few seconds after the last change (a 重點 marked, a note written), so the other devices get it
+    /// without this one being left first; and while a note is open, now and then, so theirs come here too
+    private var pending: Task<Void, Never>?
+    private func syncLater() {
+        pending?.cancel()
+        pending = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            Store.shared.syncSoon()
+        }
     }
 
     func of(_ lang: Int) -> [Note] { all.filter { $0.lang == lang } }
@@ -240,8 +257,11 @@ final class Notes: ObservableObject {
         guard var n = note(id) else { return }
         if let i = n.placedMarks.first(where: { $0.mark.block == block && $0.line == line }) {
             n.marks.removeAll { $0 == i.mark }
+            if !n.unmarked.contains(i.mark) { n.unmarked.append(i.mark) }
         } else {
-            n.marks.append(NoteMark(block: block, line: line, text: text))
+            let m = NoteMark(block: block, line: line, text: text)
+            n.marks.append(m)
+            n.unmarked.removeAll { $0 == m }
         }
         update(n)
     }
@@ -307,7 +327,16 @@ final class Notes: ObservableObject {
         for q in theirs {
             if let d = deleted[q.id.uuidString], d >= q.edited { continue }
             guard let i = all.firstIndex(where: { $0.id == q.id }) else { all.append(q); changed = true; continue }
-            if q.edited > all[i].edited { all[i] = q; changed = true }
+            if q.edited > all[i].edited {
+                // (the newer copy wins; marks only the older one has, on lines still there, stay too)
+                var n = q
+                let have = Set(n.marks)
+                let off = Set(q.unmarked + all[i].unmarked)
+                let more = all[i].marks.filter { m in !have.contains(m) && !off.contains(m) && n.blocks.contains { $0.id == m.block } }
+                n.marks += more
+                n.unmarked = Array(off.subtracting(n.marks))
+                all[i] = n; changed = true
+            }
         }
         if changed { save() }
     }
@@ -672,6 +701,13 @@ struct NotePage: View {
                 NoteMarksView(noteID: id) { j in jump = j }.environmentObject(store)
             }
             .sheet(isPresented: $exporting) { NoteExportSheet(note: n).environmentObject(store) }
+            // (the other devices' changes to it, now and every little while it stays open)
+            .task {
+                while !Task.isCancelled {
+                    store.syncSoon()
+                    try? await Task.sleep(nanoseconds: 45_000_000_000)
+                }
+            }
             .navigationTitle(edit ? "" : n.title)
             .pageTools()
             .navigationBarTitleDisplayMode(.inline)
