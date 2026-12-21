@@ -72,6 +72,7 @@ extension Store {
         let own = ownFileName
         let prefix = Self.prefix
         CrashLog.shared.note("備份與同步：開始")
+        DictOpenInfo.mark("同步開始")
         // (the app sent to the background meanwhile: iOS gives it a little longer to finish)
         let bg = UIApplication.shared.beginBackgroundTask(withName: "sync") {}
         Task.detached(priority: .utility) {
@@ -86,11 +87,14 @@ extension Store {
                 return obj
             })
             let (obj, plan, changed, came) = await MainActor.run { () -> (SendBox<[String: Any]>, OwnLyrics.Plan, Int, Int) in
+                DictOpenInfo.mark("同步：合併其他裝置的")
                 var changed = 0
                 for o in theirs.v { changed += self.mergeProgress(o) }
                 if changed > 0 { self.save() }
                 let r = OwnLyrics.shared.apply(lyrics)
-                return (SendBox(self.backupObject()), r.plan, changed, r.came)
+                let b = SendBox(self.backupObject())
+                DictOpenInfo.mark("同步：合併好了")
+                return (b, r.plan, changed, r.came)
             }
             let data = Store.serialize(obj.v)
             let ok2 = folder.startAccessingSecurityScopedResource()

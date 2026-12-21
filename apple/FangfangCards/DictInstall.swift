@@ -696,6 +696,21 @@ struct DictDataSettings: View {
                 if k == "zh", let x = openInfo.opened["zhMaps"] {
                     Text(tr("找詞的表：\(String(format: "%.1f", x.secs)) 秒，\(x.sql ? trs("從副本") : trs("重新做"))")).ffFont(.caption).foregroundStyle(T.muted)
                 }
+                if k == "zh" {
+                    // what happened when (the stuck main thread in red: what's beside it is what held it)
+                    DisclosureGroup(tr("每一步的時間")) {
+                        ForEach(DictOpenInfo.steps) { st in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(String(format: "%.2f", st.t)).monospacedDigit().frame(width: 48, alignment: .trailing)
+                                Text(st.stuck > 0 ? tr("主執行緒卡住 \(String(format: "%.2f", st.stuck)) 秒") : st.what)
+                                    .foregroundStyle(st.stuck > 0 ? T.rustInk : T.glyph)
+                                Spacer(minLength: 0)
+                            }
+                            .ffFont(.caption)
+                        }
+                    }
+                    .ffFont(.caption)
+                }
                 if k == "zh", let r = openInfo.opened["zhRest"] {
                     Text(tr("字和其他：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
                 }

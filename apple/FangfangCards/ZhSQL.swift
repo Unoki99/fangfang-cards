@@ -598,6 +598,32 @@ final class DictOpenInfo: ObservableObject {
     static let shared = DictOpenInfo()
     /// when the app started (the times "since the app opened" are counted from it)
     nonisolated(unsafe) static let launched = Date()
+
+    /// 打開的時候: what happened when (seconds since the app started), and the times the main thread was stuck (where
+    /// the screen can't change and the dictionary can't be handed over): to see where the start's time goes
+    struct Step: Identifiable { let id = UUID(); let t: Double; let what: String; let stuck: Double }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var stepsKept: [Step] = []
+    nonisolated static var steps: [Step] { lock.lock(); defer { lock.unlock() }; return stepsKept.sorted { $0.t < $1.t } }
+    nonisolated static func mark(_ what: String, at: Date = Date(), stuck: Double = 0) {
+        let t = at.timeIntervalSince(launched)
+        guard t < 60 else { return }
+        lock.lock(); stepsKept.append(Step(t: t, what: what, stuck: stuck)); lock.unlock()
+    }
+    /// the first 25 seconds: every 50 ms, how long the main thread takes to answer; over a quarter second: kept
+    nonisolated static func watchMain() {
+        Thread.detachNewThread {
+            while Date().timeIntervalSince(launched) < 25 {
+                let sent = Date()
+                let sem = DispatchSemaphore(value: 0)
+                DispatchQueue.main.async { sem.signal() }
+                sem.wait()
+                let lag = Date().timeIntervalSince(sent)
+                if lag > 0.25 { mark("主執行緒卡住", at: sent, stuck: lag) }
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+        }
+    }
     /// "zh", "dict": seconds, and whether from the SQLite copy
     @Published var opened: [String: (secs: Double, sql: Bool)] = [:]
     @Published var making: Set<String> = []
@@ -606,6 +632,9 @@ final class DictOpenInfo: ObservableObject {
 
     nonisolated static func record(_ name: String, secs: Double, sql: Bool) {
         CrashLog.shared.note("詞典 " + name + String(format: "：%.1f 秒", secs))
+        if name.hasPrefix("zh") && name != "zhWait" && name != "zhUsable" {
+            mark("華語 " + name + String(format: " 好了（%.2f 秒）", secs))
+        }
         Task { @MainActor in shared.opened[name] = (secs, sql) }
     }
 }

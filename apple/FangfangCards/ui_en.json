@@ -2594,5 +2594,7 @@
  "開始讀之前：{0} 秒": "Before reading starts: {0} s",
  "四川話和補上的讀音：{0} 秒": "Sichuanese and filled-in readings: {0} s",
  "字和其他：{0} 秒": "Characters and the rest: {0} s",
- "方方詞卡，打開中": "Fangfang Cards, opening"
+ "方方詞卡，打開中": "Fangfang Cards, opening",
+ "每一步的時間": "Each step's time",
+ "主執行緒卡住 {0} 秒": "Main thread stuck {0} s"
 }

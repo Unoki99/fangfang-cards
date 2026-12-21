@@ -15,8 +15,10 @@ struct FangfangCardsApp: App {
     @AppStorage(CustomColors.key) private var customColors = ""
 
     init() {
-        // (打開的速度: counted from here)
+        // (打開的速度: counted from here; what happens when, and the main thread watched)
         _ = DictOpenInfo.launched
+        DictOpenInfo.mark("App 開始")
+        DictOpenInfo.watchMain()
         // (當機紀錄: what happened last time, and this time's steps)
         CrashLog.shared.start()
         // (電台鬧鐘: its notification, tapped while the app was closed, starts the radio)
@@ -47,6 +49,7 @@ struct FangfangCardsApp: App {
                 .modifier(LaunchCover())
                 .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
                 .onAppear {
+                    DictOpenInfo.mark("第一個畫面")
                     MacWindow.setUp()
                     // 歌詞條: the song's line being sung, in its own window over everything (games too)
                     DispatchQueue.main.async { LyricsOverlay.install(store) }

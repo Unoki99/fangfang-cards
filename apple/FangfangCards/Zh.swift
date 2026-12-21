@@ -909,46 +909,67 @@ final class ZhDict: @unchecked Sendable {
         let mandarin = obj["lang"] == nil && url?.deletingPathExtension().lastPathComponent == "zh"
         if mandarin { DictOpenInfo.record("zhRead", secs: Date().timeIntervalSince(tRead), sql: fromSQL) }
         let tExtra = Date()
-        let sichuan = obj["lang"] == nil ? Self.sichuanFile : [:]
         var out = out0, scw: [String: [String]] = [:]
-        if !sichuan.isEmpty {
-            for i in out.indices {
-                guard let v = sichuan[out[i].k] else { continue }
-                let (s, kind) = v
-                let sy = s.components(separatedBy: " ")
-                if sy.count == out[i].tw.count, sy.allSatisfy(Zhuyin.isJyut) {
-                    out[i].sc = sy
-                    out[i].scKind = kind
-                    scw[out[i].h + "\t" + out[i].tw.joined(separator: " ")] = sy
+        // (what goes in the stamps of the maps' copies: how many 四川話 readings, 華語 words for them, own words)
+        var scCount = 0, eqCount = 0, scWordsCount = 0
+        // 華語: the 四川話 readings, the Taiwan readings filled in, 四川話's own words — the same every time from the
+        // same files: kept from the last time (ZhExtraCache), so a start doesn't read zh_sc.json and go through
+        // every word again (that took a second)
+        let cacheURL = mandarin ? url.map { ZhExtraCache.url($0, accent) } : nil
+        let cacheStamp = mandarin ? url.map { ZhExtraCache.stamp($0, accent, count: out0.count) } : nil
+        if let cu = cacheURL, let cs = cacheStamp, let c = ZhExtraCache.read(cu, stamp: cs), c.apply(&out, &scw) {
+            scCount = c.scCount; eqCount = c.eqCount; scWordsCount = c.wordsCount
+        } else {
+            let sichuan = obj["lang"] == nil ? Self.sichuanFile : [:]
+            if !sichuan.isEmpty {
+                for i in out.indices {
+                    guard let v = sichuan[out[i].k] else { continue }
+                    let (s, kind) = v
+                    let sy = s.components(separatedBy: " ")
+                    if sy.count == out[i].tw.count, sy.allSatisfy(Zhuyin.isJyut) {
+                        out[i].sc = sy
+                        out[i].scKind = kind
+                        scw[out[i].h + "\t" + out[i].tw.joined(separator: " ")] = sy
+                    }
+                }
+            }
+            // 華語: an HSK word the 兩岸 dictionary doesn't have: its characters in their Taiwan readings
+            if obj["lang"] == nil { Self.fillTaiwan(&out) }
+            // 客語: a word the accent chosen doesn't have (惜圓): each character read the way this accent reads it
+            if obj["lang"] as? String == "hak" { Self.fillAccent(&out, accent: accent) }
+            // 四川話's own words, after the dictionary's (so they're never study cards); and the 華語 words for the
+            // dictionary's words that 成都 says
+            if obj["lang"] == nil {
+                let sd = Self.sichuanData
+                if !sd.eq.isEmpty {
+                    for i in out.indices { if let m = sd.eq[out[i].h] { out[i].eq = m } }
+                }
+                for w in sd.words {
+                    guard let h = w["h"] as? String, let s = w["s"] as? String, let z = w["z"] as? String else { continue }
+                    let sy = s.components(separatedBy: " "), tw = z.components(separatedBy: " ")
+                    guard sy.count == tw.count, sy.allSatisfy(Zhuyin.isJyut) else { continue }
+                    let ms = w["m"] as? [String] ?? []
+                    let en = w["e"] as? [String] ?? []
+                    let text = ms.isEmpty ? "四川話的詞。" : "四川話，意思同「" + ms.prefix(3).joined(separator: "」、「") + "」。"
+                    var e = ZhEntry(k: h + "\t" + z + "#川", h: h, tw: tw, lu: nil, sc: sy, scKind: w["k"] as? Int ?? 2,
+                                    spec: Self.sichuanSpec, alt: nil, sensesMem: [ZhSense(n: 1, text: text, ex: [])])
+                    e.en = en.isEmpty ? nil : en.map { $0.replacingOccurrences(of: ";", with: ",") }.joined(separator: "; ")
+                    e.eq = ms
+                    out.append(e)
+                }
+                scCount = sichuan.count; eqCount = sd.eq.count; scWordsCount = sd.words.count
+            }
+            // (kept for the next start, in the background)
+            if let cu = cacheURL, let cs = cacheStamp {
+                let base = out0, done = out, sw = scw
+                let counts = (scCount, eqCount, scWordsCount)
+                Task.detached(priority: .background) {
+                    ZhExtraCache.write(cu, stamp: cs, base: base, done: done, scw: sw, counts: counts)
                 }
             }
         }
         scByWord = scw
-        // 華語: an HSK word the 兩岸 dictionary doesn't have: its characters in their Taiwan readings
-        if obj["lang"] == nil { Self.fillTaiwan(&out) }
-        // 客語: a word the accent chosen doesn't have (惜圓): each character read the way this accent reads it
-        if obj["lang"] as? String == "hak" { Self.fillAccent(&out, accent: accent) }
-        // 四川話's own words, after the dictionary's (so they're never study cards); and the 華語 words for the
-        // dictionary's words that 成都 says
-        if obj["lang"] == nil {
-            let sd = Self.sichuanData
-            if !sd.eq.isEmpty {
-                for i in out.indices { if let m = sd.eq[out[i].h] { out[i].eq = m } }
-            }
-            for w in sd.words {
-                guard let h = w["h"] as? String, let s = w["s"] as? String, let z = w["z"] as? String else { continue }
-                let sy = s.components(separatedBy: " "), tw = z.components(separatedBy: " ")
-                guard sy.count == tw.count, sy.allSatisfy(Zhuyin.isJyut) else { continue }
-                let ms = w["m"] as? [String] ?? []
-                let en = w["e"] as? [String] ?? []
-                let text = ms.isEmpty ? "四川話的詞。" : "四川話，意思同「" + ms.prefix(3).joined(separator: "」、「") + "」。"
-                var e = ZhEntry(k: h + "\t" + z + "#川", h: h, tw: tw, lu: nil, sc: sy, scKind: w["k"] as? Int ?? 2,
-                                spec: Self.sichuanSpec, alt: nil, sensesMem: [ZhSense(n: 1, text: text, ex: [])])
-                e.en = en.isEmpty ? nil : en.map { $0.replacingOccurrences(of: ";", with: ",") }.joined(separator: "; ")
-                e.eq = ms
-                out.append(e)
-            }
-        }
+        if mandarin { DictOpenInfo.record("zhExtra", secs: Date().timeIntervalSince(tExtra), sql: false) }
         cardCount = obj["nc"] as? Int ?? out.count
         // your own words (詞典 → 自訂), after the dictionary's (so they're never study cards)
         let ownLang = ["yue": 2, "hak": 3, "ja": 4, "sv": 5, "en": 6][obj["lang"] as? String ?? ""] ?? 1
@@ -973,12 +994,11 @@ final class ZhDict: @unchecked Sendable {
         self.accent = accent
         hakMarks = obj["ht"] as? [[String]] ?? []
         hakZy = obj["hz"] as? [String: String] ?? [:]
-        if mandarin { DictOpenInfo.record("zhExtra", secs: Date().timeIntervalSince(tExtra), sql: false) }
         // 華語 from its SQLite copy: the search maps read a key at a time from their own copy (ZhIx), made once;
         // only the words added after the dictionary's own (四川話's, yours) are put in maps here
         let baseCount = out0.count
         let ixStamp: String? = (fromSQL && obj["lang"] == nil)
-            ? url.map { ZhIx.stamp($0, accent, "\(sichuan.count)|\(Self.sichuanData.eq.count)") } : nil
+            ? url.map { ZhIx.stamp($0, accent, "\(scCount)|\(eqCount)") } : nil
         let ix: ZhIx? = ixStamp.flatMap { st in url.flatMap { ZhIx.open($0, accent: accent, stamp: st) } }
         let tMaps = Date()
         let ja = obj["lang"] as? String == "ja"
@@ -987,7 +1007,7 @@ final class ZhDict: @unchecked Sendable {
         // only the words added after them (四川話's, yours) put in here)
         let keepMaps = ix == nil && !ja && !sv && url != nil
         let mapsURL = keepMaps ? url.map { ZhMapsQuick.url($0, accent) } : nil
-        let mapsStamp = keepMaps ? url.map { ZhMapsQuick.stamp($0, accent, "\(baseCount)|\(sichuan.count)|\(Self.sichuanData.eq.count)|\(Self.sichuanData.words.count)") } : nil
+        let mapsStamp = keepMaps ? url.map { ZhMapsQuick.stamp($0, accent, "\(baseCount)|\(scCount)|\(eqCount)|\(scWordsCount)") } : nil
         let kept: ZhMapsQuick.Maps? = mapsURL.flatMap { u in mapsStamp.flatMap { ZhMapsQuick.read(u, stamp: $0) } }
         let from = ix != nil || kept != nil ? baseCount : 0
         var m = max(1, ix?.maxLen ?? kept?.maxLen ?? 1)
@@ -2439,13 +2459,17 @@ extension ZhDict {
                 tw[n] = t; changed = true
             }
             guard changed else { continue }
-            let e = out[i]
-            out[i] = ZhEntry(k: e.k, h: e.h, tw: tw, lu: e.lu ?? e.tw, sc: e.sc, scKind: e.scKind,
-                             spec: e.spec, alt: e.alt, sensesMem: e.senses, en: e.en, hsk: e.hsk,
-                             tocfl: e.tocfl, extra: e.extra, pos: e.pos, syn: e.syn, ant: e.ant,
-                             eq: e.eq, audio: e.audio, acc: e.acc, otherWords: e.otherWords, hakGuess: e.hakGuess,
-                             jp: e.jp)
+            out[i] = retw(out[i], tw)
         }
+    }
+
+    /// a word with its Taiwan reading put in (the one it had kept as its 大陸 reading)
+    static func retw(_ e: ZhEntry, _ tw: [String]) -> ZhEntry {
+        ZhEntry(k: e.k, h: e.h, tw: tw, lu: e.lu ?? e.tw, sc: e.sc, scKind: e.scKind,
+                spec: e.spec, alt: e.alt, sensesMem: e.senses, en: e.en, hsk: e.hsk,
+                tocfl: e.tocfl, extra: e.extra, pos: e.pos, syn: e.syn, ant: e.ant,
+                eq: e.eq, audio: e.audio, acc: e.acc, otherWords: e.otherWords, hakGuess: e.hakGuess,
+                jp: e.jp)
     }
 }
 
@@ -2582,5 +2606,111 @@ extension ZhDict {
             j = i
         }
         return out.reversed()
+    }
+}
+
+
+// MARK: - 華語: what's added to the words after they're read, kept
+
+/// the 四川話 readings, the Taiwan readings filled in, the 華語 words for 四川話's and 四川話's own words: worked out
+/// from zh_sc.json and every word once, then kept here (only what's different from the words as read) and put back on
+/// the next start in a moment. Made again when the dictionary, zh_sc.json or the app changes.
+struct ZhExtraCache {
+    private static let version = "1"
+    private static let magic: UInt32 = 0x3158_4546   // "FEX1"
+
+    struct Patch { var i: Int; var sc: [String]?; var scKind: Int; var eq: [String]; var tw: [String]? }
+    struct Word { var k, h: String; var tw, sc: [String]; var scKind: Int; var text: String; var en: String?; var eq: [String] }
+    var baseCount = 0
+    var patches: [Patch] = []
+    var words: [Word] = []
+    var scw: [(String, [String])] = []
+    var scCount = 0, eqCount = 0, wordsCount = 0
+
+    static func url(_ src: URL, _ accent: Int) -> URL {
+        SQLiteFile.folder.appendingPathComponent(src.deletingPathExtension().lastPathComponent + "-\(accent)-extra.bin")
+    }
+    static func stamp(_ src: URL, _ accent: Int, count: Int) -> String {
+        var sc = "none"
+        if let u = DataFiles.url("zh_sc"), let a = try? FileManager.default.attributesOfItem(atPath: u.path) {
+            sc = "\((a[.size] as? Int) ?? 0)|\(((a[.modificationDate] as? Date) ?? .distantPast).timeIntervalSince1970)"
+        }
+        return version + "|" + ZhSQL.stamp(src, accent) + "|" + sc + "|\(count)"
+    }
+
+    /// what's different between the words as read and as finished, written down
+    static func write(_ u: URL, stamp: String, base: [ZhEntry], done: [ZhEntry], scw: [String: [String]],
+                      counts: (Int, Int, Int)) {
+        var w = BinOut()
+        w.u32(magic); w.str(stamp)
+        w.int(base.count); w.int(counts.0); w.int(counts.1); w.int(counts.2)
+        var ps: [Int] = []
+        for i in 0..<min(base.count, done.count) {
+            let a = base[i], b = done[i]
+            if a.sc != b.sc || a.scKind != b.scKind || a.eq != b.eq || a.tw != b.tw { ps.append(i) }
+        }
+        w.int(ps.count)
+        for i in ps {
+            let a = base[i], b = done[i]
+            w.int(i); w.optStrs(b.sc); w.int(b.scKind); w.strs(b.eq); w.optStrs(a.tw != b.tw ? b.tw : nil)
+        }
+        let more = done.count > base.count ? Array(done[base.count...]) : []
+        w.int(more.count)
+        for e in more {
+            w.str(e.k); w.str(e.h); w.strs(e.tw); w.strs(e.sc ?? []); w.int(e.scKind)
+            w.str(e.sensesMem.first?.text ?? ""); w.optStr(e.en); w.strs(e.eq)
+        }
+        w.int(scw.count)
+        for (k, v) in scw { w.str(k); w.strs(v) }
+        try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? w.d.write(to: u, options: .atomic)
+    }
+
+    static func read(_ u: URL, stamp: String) -> ZhExtraCache? {
+        guard let d = try? Data(contentsOf: u, options: .alwaysMapped) else { return nil }
+        return d.withUnsafeBytes { read(BinIn($0), stamp: stamp) }
+    }
+    private static func read(_ r0: BinIn, stamp: String) -> ZhExtraCache? {
+        var r = r0
+        do {
+            guard try r.u32() == magic, try r.str() == stamp else { return nil }
+            var c = ZhExtraCache()
+            c.baseCount = try r.int(); c.scCount = try r.int(); c.eqCount = try r.int(); c.wordsCount = try r.int()
+            let np = try r.count()
+            c.patches.reserveCapacity(np)
+            for _ in 0..<np {
+                c.patches.append(Patch(i: try r.int(), sc: try r.optStrs(), scKind: try r.int(), eq: try r.strs(), tw: try r.optStrs()))
+            }
+            let nw = try r.count()
+            for _ in 0..<nw {
+                c.words.append(Word(k: try r.str(), h: try r.str(), tw: try r.strs(), sc: try r.strs(), scKind: try r.int(),
+                                    text: try r.str(), en: try r.optStr(), eq: try r.strs()))
+            }
+            let ns = try r.count()
+            c.scw.reserveCapacity(ns)
+            for _ in 0..<ns { c.scw.append((try r.str(), try r.strs())) }
+            return c
+        } catch { return nil }
+    }
+
+    /// put on the words just read (false: they're not the words it was made from)
+    func apply(_ out: inout [ZhEntry], _ scwOut: inout [String: [String]]) -> Bool {
+        guard out.count == baseCount else { return false }
+        for p in patches where p.i < out.count {
+            if let tw = p.tw { out[p.i] = ZhDict.retw(out[p.i], tw) }
+            out[p.i].sc = p.sc
+            out[p.i].scKind = p.scKind
+            out[p.i].eq = p.eq
+        }
+        for w in words {
+            var e = ZhEntry(k: w.k, h: w.h, tw: w.tw, lu: nil, sc: w.sc, scKind: w.scKind,
+                            spec: ZhDict.sichuanSpec, alt: nil, sensesMem: [ZhSense(n: 1, text: w.text, ex: [])])
+            e.en = w.en
+            e.eq = w.eq
+            out.append(e)
+        }
+        scwOut.reserveCapacity(scw.count)
+        for (k, v) in scw { scwOut[k] = v }
+        return true
     }
 }

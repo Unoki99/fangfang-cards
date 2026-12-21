@@ -150,7 +150,9 @@ final class Store: ObservableObject {
                 guard let d = try? Data(contentsOf: pURL) else { return nil }
                 return try? JSONDecoder().decode(Progress.self, from: d)
             }.value
+            DictOpenInfo.mark("讀好進度")
             if let p { progress = p }
+            DictOpenInfo.mark("進度放好")
             if twFirst {
                 guard applyTaigi(await tw) else { return }
                 startUp()
@@ -188,6 +190,7 @@ final class Store: ObservableObject {
     }
 
     private func startUp() {
+        DictOpenInfo.mark("開始讀詞典")
         loaded = true
         // (the language used last is the one the app opens in, right away: its dictionary is read meanwhile and the
         // app can be used already; no 台語 first and a switch after)
@@ -344,6 +347,7 @@ final class Store: ObservableObject {
                     if kind == 1 { DictOpenInfo.record("zh", secs: Date().timeIntervalSince(t0), sql: d.fromSQL) }
                     // (詞典 can be used now; the cards are made after)
                     let early = d
+                    DictOpenInfo.mark("詞典讀好，交給畫面")
                     await MainActor.run { self.zhEarlyReady(early) }
                     // 粵語, 客語: the radicals (部首查字) from the 華語 data, if it's there
                     if d.lang != 1, d.lang != 4, d.lang != 5, d.lang != 6, let zu = DataFiles.url("zh"),
@@ -390,7 +394,10 @@ final class Store: ObservableObject {
     /// the dictionary read, before its cards are made (about a second more): 詞典 can be used already
     @Published private(set) var zhEarly: ZhDict?
     fileprivate func zhEarlyReady(_ d: ZhDict) {
-        if d.lang == 1 { DictOpenInfo.record("zhUsable", secs: Date().timeIntervalSince(DictOpenInfo.launched), sql: false) }
+        if d.lang == 1 {
+            DictOpenInfo.record("zhUsable", secs: Date().timeIntervalSince(DictOpenInfo.launched), sql: false)
+            DictOpenInfo.mark("詞典能用")
+        }
         if zh == nil, d.lang == Lang.current { zhEarly = d }
     }
 
