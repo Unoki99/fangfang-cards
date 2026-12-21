@@ -98,8 +98,6 @@ struct GrammarPane: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 10) {
-                    Text(tr("華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。"))
-                        .ffFont(.footnote).foregroundStyle(T.muted)
                     Spacer(minLength: 0)
                     // (錯誤紀錄: the mistakes found before)
                     Button { historyOpen = true } label: {

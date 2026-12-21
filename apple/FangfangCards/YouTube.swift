@@ -563,8 +563,8 @@ struct YtHost: View {
     @State private var drag: CGSize = .zero
     /// 選歌詞 (找歌詞: LRCLIB, your own lyrics, the 歌詞 folder)
     @State private var picking = false
-    /// the lyrics in a window over the video
-    @AppStorage(YtLyricsOverlay.onKey) private var lyricsOver = false
+    /// the lyrics bar over the video
+    @AppStorage("ytLyricsOver") private var lyricsOver = false
     @ObservedObject private var lyrics = LyricsBridge.shared
 
     private let barH = 52.0
@@ -615,14 +615,10 @@ struct YtHost: View {
                 .offset(x: yt.expanded ? 0 : x, y: yt.expanded ? barH : y)
                 .opacity(yt.open ? 1 : 0)
                 .allowsHitTesting(yt.open)
-                // the lyrics over the video (turned on from the bar's 歌詞 button)
-                if yt.open && yt.expanded && lyricsOver && yt.following {
-                    YtLyricsOverlay(area: CGRect(x: 0, y: barH, width: W, height: webH))
-                        .environmentObject(Store.shared)
-                        .transition(.opacity)
-                }
             }
-            .animation(.snappy, value: lyricsOver)
+            // (the app's lyrics bar over the video while YouTube is big, when that's turned on: its window above
+            // YouTube's; under it otherwise)
+            .onChange(of: yt.open && yt.expanded && lyricsOver, initial: true) { _, over in LyricsOverlay.raise(over) }
         }
         .sheet(isPresented: $picking) {
             NavigationStack { LyricsPage(inSheet: true) }
@@ -748,137 +744,3 @@ struct YtMusicSection: View {
     }
 }
 
-// MARK: - the lyrics over the video
-
-/// YouTube big: the lyrics in a window of their own over the video, moved by dragging it, made bigger or smaller by
-/// its corner (the words grow with it), as see-through as you like; where and how big it was, remembered
-struct YtLyricsOverlay: View {
-    /// the room it can be in (the web page's)
-    let area: CGRect
-    @ObservedObject private var lyrics = LyricsBridge.shared
-    @AppStorage(YtLyricsOverlay.onKey) private var on = false
-    @AppStorage("ytLyricsX") private var x = -1.0
-    @AppStorage("ytLyricsY") private var y = -1.0
-    @AppStorage("ytLyricsW") private var w = 0.0
-    @AppStorage("ytLyricsH") private var h = 0.0
-    /// how much of the window's background there is (0: only the words, 1: not see-through at all)
-    @AppStorage("ytLyricsBack") private var back = 0.45
-    @AppStorage(LyricsBridge.glowKey) private var lyricsGlow = true
-    @State private var move: CGSize = .zero
-    @State private var grow: CGSize = .zero
-    @State private var tuning = false
-
-    static let onKey = "ytLyricsOver"
-    private let minW = 200.0, minH = 70.0
-    /// the words' size at this height: as big as at the bar
-    private let baseH = 110.0
-
-    var body: some View {
-        if let song = lyrics.song, lyrics.timed {
-            // (first time: across the bottom of the video)
-            let videoH = area.width * 9 / 16
-            let w0 = w > 0 ? w : min(area.width - 24, 560)
-            let h0 = h > 0 ? h : 110
-            let ww = min(area.width - 8, max(minW, w0 + grow.width))
-            let hh = min(area.height - 8, max(minH, h0 + grow.height))
-            let x0 = x >= 0 ? x : (area.width - ww) / 2
-            let y0 = y >= 0 ? y : max(8, videoH - hh - 12)
-            let px = min(area.width - ww - 4, max(4, x0 + move.width))
-            let py = min(area.height - hh - 4, max(4, y0 + move.height))
-            let k = min(2.4, max(0.7, hh / baseH))
-            VStack(alignment: .leading, spacing: 0) {
-                // the lyrics, their size following the window's
-                VStack(alignment: .leading, spacing: 4) {
-                    BarLines()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .environment(\.noToneGlow, !lyricsGlow)
-                    if !lyrics.nextLine.isEmpty {
-                        Text(lyrics.nextLine).ffFont(.footnote).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                            .id(lyrics.nextLine)
-                            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
-                    }
-                }
-                .animation(.easeInOut(duration: 0.4), value: lyrics.nextLine)
-                .shadow(color: .black.opacity(0.85), radius: 3)
-                .padding(12)
-                .frame(width: ww / k, alignment: .topLeading)
-                .scaleEffect(k, anchor: .topLeading)
-                .frame(width: ww, height: hh, alignment: .topLeading)
-                .clipped()
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(.ultraThinMaterial).opacity(back)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(back * 0.55)))
-            )
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.12 + back * 0.2), lineWidth: 1))
-            .overlay(alignment: .topTrailing) { tools }
-            .overlay(alignment: .bottomTrailing) { corner(ww: ww, hh: hh) }
-            .overlay(alignment: .top) { if tuning { slider.offset(y: -54).transition(.opacity.combined(with: .scale(scale: 0.9))) } }
-            .contentShape(RoundedRectangle(cornerRadius: 16))
-            // (dragged from anywhere on it; a tap on a word still opens it)
-            .gesture(DragGesture(minimumDistance: 8)
-                .onChanged { move = $0.translation }
-                .onEnded { t in
-                    x = min(area.width - ww - 4, max(4, x0 + t.translation.width))
-                    y = min(area.height - hh - 4, max(4, y0 + t.translation.height))
-                    move = .zero
-                })
-            .offset(x: area.minX + px, y: area.minY + py)
-            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: tuning)
-            .accessibilityLabel(tr("歌詞：\(song.trackName)"))
-        }
-    }
-
-    /// see-through, and closing it
-    private var tools: some View {
-        HStack(spacing: 2) {
-            Button { tuning.toggle() } label: {
-                Image(systemName: "circle.lefthalf.filled").font(.system(size: 13, weight: .semibold)).frame(width: 28, height: 28)
-            }
-            .accessibilityLabel(tr("透明度"))
-            Button { withAnimation(.snappy) { on = false } } label: {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 28)
-            }
-            .accessibilityLabel(tr("關掉影片上的歌詞"))
-        }
-        .buttonStyle(.fangPlain)
-        .foregroundStyle(.white.opacity(0.85))
-        .background(Capsule().fill(Color.black.opacity(0.35)))
-        .padding(5)
-    }
-
-    private var slider: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "circle.dashed").foregroundStyle(.white.opacity(0.7))
-            Slider(value: $back, in: 0...1)
-                .frame(width: 170)
-            Image(systemName: "circle.fill").foregroundStyle(.white.opacity(0.7))
-            Text("\(Int((1 - back) * 100))%").font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white).frame(width: 40)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 9)
-        .background(Capsule().fill(.ultraThinMaterial))
-        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(tr("透明度"))
-    }
-
-    /// the corner it's made bigger or smaller by
-    private func corner(ww: Double, hh: Double) -> some View {
-        Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(.white.opacity(0.85))
-            .frame(width: 26, height: 26)
-            .background(Circle().fill(Color.black.opacity(0.4)))
-            .padding(4)
-            .contentShape(Rectangle().inset(by: -8))
-            .gesture(DragGesture(minimumDistance: 1)
-                .onChanged { grow = $0.translation }
-                .onEnded { _ in
-                    w = ww; h = hh
-                    grow = .zero
-                })
-            .accessibilityLabel(tr("改大小"))
-    }
-}

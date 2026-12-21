@@ -151,9 +151,6 @@ struct LookupWaiting: View {
                             .textCase(nil)
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     }
-                    if query.isEmpty {
-                        Text(look.help).ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
-                    }
                 } else {
                     // (the very first time, nothing kept yet: a line saying it's coming)
                     HStack(spacing: 10) {
@@ -2488,9 +2485,6 @@ struct LookupPane: View {
             if result.isPattern {
                 group(tr("台語詞「\(query)」（\(result.pattern.count == 300 ? "300+" : String(result.pattern.count))）"), result.pattern)
                 group(tr("華語「\(query)」的台語講法"), result.patternZh)
-            } else if query.isEmpty {
-                Text(help)
-                    .ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
             }
             if !result.tones.isEmpty {
                 group(tr("聲調「\(query.filter { $0.isNumber }.map(String.init).joined(separator: "-"))」（\(result.tones.count >= 1000 ? "1000+" : String(result.tones.count))）"), result.tones)

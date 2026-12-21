@@ -524,10 +524,6 @@ struct NotesView: View {
                 Button { picking = true } label: {
                     Label(tr("從 PDF 或簡報做筆記"), systemImage: "doc.text.magnifyingglass").ffFont(.body, .semibold)
                 }
-            } footer: {
-                if notes.of(lang).isEmpty {
-                    Text(tr("寫下你學到的東西。用要學的語言寫的字會自動連到詞典：有聲調顏色，點一下就看詞典。選一個詞按「加意思」可以從詞典挑意思和例句。幾篇筆記可以放在同一個主題下。"))
-                }
             }
             if !themes.isEmpty {
                 Section {
@@ -1119,10 +1115,7 @@ struct NoteEditor: View {
                     .onDelete { draft.blocks.remove(atOffsets: $0) }
                     .onMove { draft.blocks.move(fromOffsets: $0, toOffset: $1) }
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let error { Text(error).foregroundStyle(T.unknownInk) }
-                    Text(tr("選一個詞（不選也可以）按「加意思」，從詞典挑一個意思和例句。按住一段可以拖動，往左滑刪掉。"))
-                }
+                if let error { Text(error).foregroundStyle(T.unknownInk) }
             }
         }
         .scrollContentBackground(.hidden)

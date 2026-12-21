@@ -1441,6 +1441,11 @@ enum LyricsOverlay {
     /// something open over the app's pages (a game, a sheet)
     static var appCovered: Bool { appWindow?.rootViewController?.presentedViewController != nil }
 
+    /// over YouTube's window too (its lyrics on the video), or back under it
+    static func raise(_ over: Bool) {
+        window?.windowLevel = over ? .normal + 3 : .normal + 1
+    }
+
     static func install(_ store: Store) {
         guard window == nil else { return }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

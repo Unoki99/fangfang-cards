@@ -212,8 +212,6 @@ private struct LookSettings: View {
                     .id("\(dictFont)\(fontReady)")
             } header: {
                 Text(tr("字體"))
-            } footer: {
-                Text(tr("整個 App 的漢字和假名用系統字體或手寫練習的字體；英文和拼音不變。楷體第一次要從 Apple 下載（要網路）。"))
             }
             .onChange(of: dictFont) {
                 // (Apple's 楷體 is downloaded the first time; the others are in the app)
@@ -256,8 +254,6 @@ private struct LookSettings: View {
                         }
                     }
                 }
-            } footer: {
-                Text(tr("關掉的話，主題的背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。省電動畫：雪和花瓣少一半，一秒只畫 12 次（開低耗電模式的時候也會自動這樣）。被別的頁面蓋住的背景不會動。按得到的地方會發亮：用觸控板或滑鼠的時候，游標下按得到的東西會變大一點、亮起來。"))
             }
             // App 圖示: the icons themselves to pick from
             Section {
@@ -287,8 +283,6 @@ private struct LookSettings: View {
                 }
             } header: {
                 Text(tr("App 圖示"))
-            } footer: {
-                Text(tr("主畫面上的圖示。換的時候 iOS 會自己說一聲。"))
             }
             // 背景照片
             Section {
@@ -304,8 +298,6 @@ private struct LookSettings: View {
                 }
             } header: {
                 Text(tr("背景照片"))
-            } footer: {
-                Text(tr("相簿裡的一張照片當整個 App 的背景，蓋在主題上面。顯示得少一點，字比較好讀。"))
             }
             .onChange(of: photoItem) {
                 guard let item = photoItem else { return }
@@ -332,8 +324,6 @@ private struct LookSettings: View {
                     }
                 } header: {
                     Text(tr("詞素顏色"))
-                } footer: {
-                    Text(tr("瑞典語：詞根黃（複合詞的第二個詞根橘）、前綴青、後綴粉紅、連接音灰、詞尾紫。"))
                 }
             } else if store.isJa {
                 Section {
@@ -350,8 +340,6 @@ private struct LookSettings: View {
                     }
                 } header: {
                     Text(tr("文字顏色"))
-                } footer: {
-                    Text(tr("日語：漢字黃、平假名綠、片假名藍、助詞紅、語尾（助動詞）紫。"))
                 }
             } else {
             Section {
@@ -384,8 +372,6 @@ private struct LookSettings: View {
                 }
             } header: {
                 Text(tr("聲調顏色"))
-            } footer: {
-                Text(tr("原本的顏色：華語一聲紅、二聲綠、三聲藍、四聲紫、輕聲灰。在「選聲調顏色」可以換台語和華語每個聲調的顏色。"))
             }
             }
             if TextSize.onThisDevice {
@@ -420,8 +406,6 @@ private struct LookSettings: View {
                     }
                 } header: {
                     Text(tr("文字大小"))
-                } footer: {
-                    Text(tr("鍵盤：⌘+、⌘−、⌘0"))
                 }
                 .id("textSize")
             }
@@ -429,8 +413,6 @@ private struct LookSettings: View {
                 Toggle(tr("指到的字放大"), isOn: $swellOn)
             } header: {
                 Text(tr("詞放大"))
-            } footer: {
-                Text(tr("按住或游標移到可以點的詞上面，詞會放大一點。關掉就不放大。"))
             }
         }
     }
@@ -487,8 +469,6 @@ private struct LanguageSettings: View {
                 .pickerStyle(.segmented)
             } header: {
                 Text(tr("介面語言"))
-            } footer: {
-                Text(tr("按鈕、選單和說明的語言。詞典的內容（意思、例句）不會變。"))
             }
             Section(tr("台語")) {
                 Picker(tr("拼寫"), selection: $rom) {
@@ -500,20 +480,16 @@ private struct LanguageSettings: View {
                     ForEach(Array(PLACE_NAMES.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
                 }
                 .onChange(of: place) { if place >= 0 { store.loadDict() } }
-                Toggle(tr("方音標第一聲（ˉ）"), isOn: $hongimTone1)
-                    .onChange(of: hongimTone1) { store.objectWillChange.send() }
-                // (only when the mark is left out: a space in its place)
-                Toggle(tr("第一聲的地方空一格"), isOn: $hongimTone1Space)
-                    .disabled(hongimTone1)
-                    .onChange(of: hongimTone1Space) { store.objectWillChange.send() }
-                // (the 方音 line under the romanization everywhere: off for those who don't read it)
-                Toggle(tr("顯示方音"), isOn: $showHongim)
-                // (ㄉㄧㄠˋ ㄧˉ: never two spaces with the one above)
-                Toggle(tr("方音每個音節中間空一格"), isOn: $hongimAll)
-                    .onChange(of: hongimAll) { store.objectWillChange.send() }
-                // (˙ㄐㄧㆵ̇˙ㄍㄨㄚˋ or ˙ㄐㄧㆵ˙ㄍㄨㄚ)
-                Toggle(tr("方音輕聲保留原本的調號"), isOn: $hongimLightKeep)
-                    .onChange(of: hongimLightKeep) { store.objectWillChange.send() }
+                // (the words' meanings shown first: 華語 or English)
+                MainMeaningPicker(key: ZhMeaning.twKey)
+                // 方音: its settings on a page of their own
+                NavigationLink { HongimSettings().environmentObject(store) } label: {
+                    HStack {
+                        Text(tr("方音"))
+                        Spacer()
+                        Text(showHongim ? tr("顯示") : tr("不顯示")).foregroundStyle(T.muted)
+                    }
+                }
             }
             Section {
                 Picker(tr("字形"), selection: $simplified) {
@@ -524,8 +500,6 @@ private struct LanguageSettings: View {
                 .onChange(of: simplified) { store.simplifiedChanged() }
             } header: {
                 Text(tr("字形"))
-            } footer: {
-                Text(tr("華語和粵語的卡片、詞典和例句用哪一種字寫。台語一直用正體字；手寫練習也是正體字。"))
             }
             Section(tr("華語")) {
                 Picker(tr("拼寫"), selection: $zhRomSaved) {
@@ -548,6 +522,7 @@ private struct LanguageSettings: View {
                     ForEach(0..<Lang.listNames.count, id: \.self) { Text(Lang.listNames[$0]).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                MainMeaningPicker(key: ZhMeaning.key)
             }
             Section {
                 Picker(tr("拼寫"), selection: $yueRomSaved) {
@@ -558,8 +533,6 @@ private struct LanguageSettings: View {
                 .onChange(of: yueRomSaved) { if store.lang == 2 { store.zhRom = yueRomSaved } }
             } header: {
                 Text(tr("粵語"))
-            } footer: {
-                Text(tr("粵拼（香港語言學學會）或耶魯拼音。詞是照常用的程度分組，每組 500 個。"))
             }
             Section {
                 Picker(tr("拼寫"), selection: $hakRomSaved) {
@@ -571,10 +544,9 @@ private struct LanguageSettings: View {
                 Picker(tr("腔"), selection: $store.hakAccent) {
                     ForEach(0..<Lang.hakAccents.count, id: \.self) { Text(trs(Lang.hakAccents[$0])).tag($0) }
                 }
+                MainMeaningPicker(key: ZhMeaning.hakKey)
             } header: {
                 Text(tr("客語"))
-            } footer: {
-                Text(tr("臺灣客家語拼音（聲調記號照各腔），或客語注音。換腔的時候詞典會重新讀一次。詞是照在辭典例句裡出現的次數分組，每組 500 個。"))
             }
             Section {
                 Picker(tr("拼寫"), selection: $jaRomSaved) {
@@ -585,8 +557,6 @@ private struct LanguageSettings: View {
                 .onChange(of: jaRomSaved) { if store.lang == 4 { store.zhRom = jaRomSaved } }
             } header: {
                 Text(tr("日語"))
-            } footer: {
-                Text(tr("讀音用假名或羅馬字（平文式）。詞是 JMdict 標成常用的詞，照常用的程度分組，每組 500 個；漢字卡照報紙裡出現的次數排。"))
             }
             Section {
                 Picker(tr("詞下面"), selection: $svRomSaved) {
@@ -605,8 +575,6 @@ private struct LanguageSettings: View {
                 Toggle(tr("沒有中文解釋的詞：由英文推測中文"), isOn: $svGuess)
             } header: {
                 Text(tr("瑞典語"))
-            } footer: {
-                Text(tr("詞下面用連字號分開詞素（be-tal-a），每個部分一種顏色。詞是照字幕裡出現的次數分組，每組 500 個（FrequencyWords）。由英文推測的中文是照 CC-CEDICT 裡英文解釋相同的華語詞，標「由英文推測」，不一定準（要重新安裝一次瑞典語詞典才有）。"))
             }
             Section {
                 Picker(tr("讀音"), selection: $enRomSaved) {
@@ -629,8 +597,6 @@ private struct LanguageSettings: View {
                 }
             } header: {
                 Text(tr("英語"))
-            } footer: {
-                Text(tr("讀音用 IPA：英式的來自 ECDICT，美式的來自 CMUdict。解釋可以顯示英文、中文（ECDICT，轉成正體字）和瑞典文（Folkets lexikon 反查），至少選一種；卡片和詞典都照這裡。詞表：常用度（照美國當代英語語料庫的詞頻，每組 500 個）、Collins 星級（五星最常用）或考試詞表（中考、高考、CET-4、CET-6、考研、TOEFL／IELTS、GRE，照最早出現的那一個）。"))
             }
             .onChange(of: enShowEn) { if store.isEn { store.simplifiedChanged() } }
             .onChange(of: enShowZh) { if store.isEn { store.simplifiedChanged() } }
@@ -662,10 +628,7 @@ private struct PracticeSettings: View {
                 Stepper(tr("連續答對 \(goal) 次算學會"), value: $goal, in: 1...6)
                 Stepper(tr("每次練習 \(sessionSize) 個詞"), value: $sessionSize, in: 5...40, step: 5)
                 Toggle(tr("寫字題"), isOn: $practiceWrite)
-            } footer: {
-                Text(tr("開始練習和本週學習裡，看意思和讀音把整個詞寫出來，寫完自己對答案。"))
             }
-            MainMeaningSection()
             Section {
                 PenSettings()
                 NavigationLink { InkColorPicker() } label: {
@@ -681,13 +644,9 @@ private struct PracticeSettings: View {
                 }
             } header: {
                 Text(tr("手寫練習"))
-            } footer: {
-                Text(tr("筆：簽字筆怎麼按都一樣粗；原子筆、鋼筆用 Apple Pencil 按得越用力越粗（鋼筆變最多）；鉛筆、麥克筆、蠟筆、水彩像真的筆。粗細：筆的粗細。筆跡延遲：筆寫過去以後，等一下字才出現（0 = 馬上出現）。這些在手寫練習右上角的筆也可以改。筆的顏色：墨色（深色的墨水）、彩虹（每一筆換一個顏色，比較容易看出筆順）或自己選一個顏色（手寫練習右上角的顏色也可以改）。字體：上面的字和描字用的字，楷體（Apple 的，第一次要下載）、文楷（霞鶩文楷）或芫荽（照臺灣教育部的寫法）"))
             }
             Section {
                 Button(tr("全部重來"), role: .destructive) { confirmReset = true }
-            } footer: {
-                Text(tr("所有的「熟悉」和「不熟」都清掉，從頭開始。"))
             }
             CoopSettingsSection()
         }
@@ -720,10 +679,7 @@ private struct DictionarySettings: View {
                 NavigationLink { SenseCopySettings(zh: true) } label: {
                     LabeledContent(trs("複製意思的格式（華語）"), value: SenseCopy.styleName(zh: true))
                 }
-            } footer: {
-                Text(tr("台語和華語各有自己的複製格式。華語可以加英文解釋：{英文} 或 {英文列表}。"))
             }
-            MainMeaningSection()
             SearchOrderSection()
             GeminiSettingsSection()
             InputCodesSettings()
@@ -773,8 +729,6 @@ private struct SearchOrderSection: View {
             }
         } header: {
             Text(tr("搜尋結果的順序"))
-        } footer: {
-            Text(tr("標準：照方方原本的順序。自己排：最多選三個，第一個最重要，一樣的時候再看第二個、第三個。例如查「非常」的時候，「常用的詞先」會把比較常用的詞排在前面，「方言的講法先」會先列你選的腔口（在上面的腔口選單選）的方言詞和讀音。「HSK／TOCFL 等級低的先」只用在華語。"))
         }
     }
 }
@@ -858,8 +812,6 @@ private struct BackupSettings: View {
                 } else {
                     Button(tr("選擇備份資料夾…")) { picking = true }
                 }
-            } footer: {
-                Text(tr("建議用 iCloud Drive。每台裝置選同一個資料夾，進度就會同步。"))
             }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.folder]) { result in
@@ -886,8 +838,6 @@ private struct ExportSettings: View {
             Section {
                 Button(tr("匯出「不熟」CSV")) { share(Data(store.csv(store.unknownCards).utf8), "方方-不熟.csv") }
                 Button(tr("匯出「熟悉」CSV")) { share(Data(store.csv(store.knownCards).utf8), "方方-熟悉.csv") }
-            } footer: {
-                Text(tr("跟方方網站的收藏格式一樣（分號分隔）。"))
             }
             // Safari 查詞: the words you know, to it (and how to turn it on)
             SafariLookupSection()
@@ -898,14 +848,10 @@ private struct ExportSettings: View {
                 }
             } header: {
                 Text(tr("Anki"))
-            } footer: {
-                Text(tr("在 Anki 選「檔案 → 匯入」，選這個檔案：正面是詞，背面是讀音、意思和一個例句（你自己存的句子優先）。會放進「方方詞卡::語言」牌組，標籤是「不熟」或「熟悉」。現在的語言的詞，拼寫和腔口照目前的設定。"))
             }
             Section {
                 Button(tr("備份檔分享／另存")) { share(store.backupData(), "方方詞卡備份.json") }
                 Button(tr("匯入備份／方方收藏")) { importing = true }
-            } footer: {
-                Text(tr("方方網站或擴充功能的收藏會加到「不熟」。"))
             }
         }
         .sheet(item: $shareItem) { ShareSheet(url: $0.url) }
@@ -1097,27 +1043,53 @@ Text(tr("開啟：設定 → App → Safari → 延伸功能 → 方方詞卡 �
 }
 
 
-/// 設定 → 主要解釋: for each language that has both, the 華語 meaning or the English one on the cards, in practice and
-/// in the lists (粵語's meanings are English already). Opening a word shows both.
-struct MainMeaningSection: View {
-    @AppStorage(ZhMeaning.twKey) private var tw = false
-    @AppStorage(ZhMeaning.key) private var zh = false
-    @AppStorage(ZhMeaning.hakKey) private var hak = false
-    var body: some View {
-        Section {
-            row(trs("台語"), $tw)
-            row(trs("華語"), $zh)
-            row(trs("客語"), $hak)
-        } header: {
-            Text(tr("主要解釋"))
-        } footer: {
-            Text(tr("卡片、練習和查詞列表上先顯示哪一種解釋。點進一個詞以後兩種都看得到。台語的英文解釋來自維基詞典，不是每個詞都有；沒有的話顯示華語的。"))
-        }
+/// 設定 → 語言與讀音, in a language's own part: its words' meanings shown first on the cards, in practice and in the
+/// lists, in 華語 or English (opening a word shows both)
+struct MainMeaningPicker: View {
+    let key: String
+    @AppStorage private var english: Bool
+    init(key: String) {
+        self.key = key
+        _english = AppStorage(wrappedValue: false, key)
     }
-    private func row(_ name: String, _ v: Binding<Bool>) -> some View {
-        Picker(name, selection: v) {
+    var body: some View {
+        Picker(tr("解釋"), selection: $english) {
             Text(tr("華語")).tag(false)
             Text(tr("英文")).tag(true)
+        }
+    }
+}
+
+/// 設定 → 語言與讀音 → 台語 → 方音: how 方音 is written, on a page of its own
+private struct HongimSettings: View {
+    @EnvironmentObject var store: Store
+    @AppStorage(HongimTone1.key) private var hongimTone1 = true
+    @AppStorage(HongimTone1.spaceKey) private var hongimTone1Space = false
+    @AppStorage(HongimTone1.allKey) private var hongimAll = false
+    @AppStorage(HongimTone1.lightKeepKey) private var hongimLightKeep = true
+    @AppStorage(HongimLine.showKey) private var showHongim = true
+
+    var body: some View {
+        SettingsPage(title: tr("方音")) {
+            Section {
+                // (the 方音 line under the romanization everywhere: off for those who don't read it)
+                Toggle(tr("顯示方音"), isOn: $showHongim)
+            }
+            Section {
+                Toggle(tr("方音標第一聲（ˉ）"), isOn: $hongimTone1)
+                    .onChange(of: hongimTone1) { store.objectWillChange.send() }
+                // (only when the mark is left out: a space in its place)
+                Toggle(tr("第一聲的地方空一格"), isOn: $hongimTone1Space)
+                    .disabled(hongimTone1)
+                    .onChange(of: hongimTone1Space) { store.objectWillChange.send() }
+                // (ㄉㄧㄠˋ ㄧˉ: never two spaces with the one above)
+                Toggle(tr("方音每個音節中間空一格"), isOn: $hongimAll)
+                    .onChange(of: hongimAll) { store.objectWillChange.send() }
+                // (˙ㄐㄧㆵ̇˙ㄍㄨㄚˋ or ˙ㄐㄧㆵ˙ㄍㄨㄚ)
+                Toggle(tr("方音輕聲保留原本的調號"), isOn: $hongimLightKeep)
+                    .onChange(of: hongimLightKeep) { store.objectWillChange.send() }
+            }
+            .disabled(!showHongim)
         }
     }
 }

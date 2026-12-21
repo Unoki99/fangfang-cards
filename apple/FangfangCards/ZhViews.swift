@@ -194,10 +194,7 @@ struct ZhLookupPane: View {
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
-            if query.isEmpty {
-                Text(help)
-                    .ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
-            } else if found.empty && searched == query {
+            if !query.isEmpty && found.empty && searched == query {
                 Text(tr("找不到「\(query)」。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
             }
             group(tr("聲調「\(found.toneLabel)」（\(found.tones.count >= 500 ? "500+" : String(found.tones.count))）"), found.tones)

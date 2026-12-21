@@ -469,8 +469,6 @@ struct GrammarPointsView: View {
                         .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityLabel(tr("新增"))
                 }
-            } footer: {
-                Text(tr("用「…」隔開一個語法點的各部分（固然…可是），「／」隔開可以換的字（可是／也）。例句要有全部的部分，照順序。"))
             }
             if !points.isEmpty {
                 Section {
