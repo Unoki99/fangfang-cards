@@ -122,8 +122,11 @@ struct HomeCardFace: View {
     }
 
     var body: some View {
-        let en = english
-        let defs = Array(card.d.prefix(short ? 2 : 4))
+        // (a word only the English dictionary has: its "Chinese" meanings are that English again, shown once, on
+        // the right)
+        let hasHan = card.d.contains { $0.t.unicodeScalars.contains { Zhuyin.isHan($0) } }
+        let en = hasHan ? english : (english.isEmpty ? card.d.map(\.t) : english)
+        let defs = hasHan ? Array(card.d.prefix(short ? 2 : 4)) : []
         VStack(alignment: .leading, spacing: short ? 8 : 12) {
             // the word and its reading
             HStack(alignment: .top) {
