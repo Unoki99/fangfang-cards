@@ -12,8 +12,6 @@ struct HomeWordCard: View {
     static let least: CGFloat = 240
     /// a new word this often (seconds)
     static let every: TimeInterval = 600
-    /// (the cards below the top one stick out under it this much)
-    private static let under: CGFloat = 28
     /// each language's words on the card, and when they were picked (kept while you're on other pages)
     private static var kept: [Int: (keys: [String], at: Date)] = [:]
     /// the languages searched in since their card was picked: a new word the next time it's shown
@@ -26,11 +24,11 @@ struct HomeWordCard: View {
         let cards = keys.compactMap { store.card(for: $0) }
         ZStack {
             if !cards.isEmpty {
-                SwipeStack(cards: cards, onSwipe: swiped, face: { AnyView(HomeCardFace(card: $0, height: height - Self.under)) })
+                // (one card: none showing behind it)
+                SwipeStack(cards: Array(cards.prefix(1)), onSwipe: swiped, face: { AnyView(HomeCardFace(card: $0, height: height)) })
             }
         }
-        .frame(height: max(0, height - Self.under))
-        .padding(.bottom, Self.under)
+        .frame(height: max(0, height))
         .onAppear { refresh() }
         .onChange(of: store.lang) { refresh() }
         // (every ten minutes while it's showing)
@@ -89,8 +87,8 @@ struct HomeCardArea: View {
         GeometryReader { g in
             let f = g.frame(in: .global)
             let top = tiles.maxY - f.minY + 14
-            // (the tab bar: when the list goes on under it, the room stops above it)
-            let h = f.height - g.safeAreaInsets.bottom - top - 12
+            // (the reader stops above the tab bar already)
+            let h = f.height - top - 12
             if tiles.height > 0 && h >= HomeWordCard.least {
                 HomeWordCard(height: h)
                     .frame(width: tiles.width)
