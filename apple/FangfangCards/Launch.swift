@@ -12,6 +12,8 @@ struct LaunchView: View {
     let ready: Bool
     /// (how far it is, 0…1: what you know read, then the dictionary)
     let progress: Double
+    /// it starts going: the app comes in under it at the same time (no dark moment between)
+    let onLeave: () -> Void
     let onDone: () -> Void
 
     /// (what `ready` and `progress` are now: the waiting below reads these, as the values the view was first made
@@ -68,7 +70,6 @@ struct LaunchView: View {
             .frame(width: g.size.width, height: g.size.height)
         }
         .ignoresSafeArea()
-        .opacity(leaving ? 0 : 1)
         .contentShape(Rectangle())
         .accessibilityElement()
         .accessibilityLabel(tr("方方詞卡，打開中"))
@@ -113,8 +114,9 @@ struct LaunchView: View {
         }
         withAnimation(.easeInOut(duration: 0.35)) { glow = true }
         try? await Task.sleep(nanoseconds: 380_000_000)
-        withAnimation(.easeIn(duration: 0.4)) { leaving = true }
-        try? await Task.sleep(nanoseconds: 420_000_000)
+        onLeave()
+        withAnimation(.easeInOut(duration: 0.55)) { leaving = true }
+        try? await Task.sleep(nanoseconds: 600_000_000)
         onDone()
     }
 }
@@ -124,20 +126,24 @@ struct LaunchCover: ViewModifier {
     @EnvironmentObject var store: Store
     @AppStorage("pickedLanguage") private var pickedLanguage = false
     @State private var showing = true
+    /// the app coming in (under the loading screen fading out)
+    @State private var revealed = false
     @State private var timedOut = false
 
-    /// the app can be used: what you know read, and the language's dictionary open (or not there / failed); the
-    /// first time, before a language is picked: as soon as what's kept is read
+    /// the app can be used: what you know read, and the language's dictionary open with its cards (or not there /
+    /// failed) — the cards too, so putting them in place (which holds the app still a moment) happens behind this,
+    /// not while it fades into the app; the first time, before a language is picked: as soon as what's kept is read
     private var ready: Bool {
         guard store.loaded else { return timedOut }
         if !pickedLanguage && store.seenCount == 0 { return true }
-        let dictReady = store.isZh ? (store.zh != nil || store.zhEarly != nil || store.zhError != nil)
+        let dictReady = store.isZh ? (store.zh != nil || store.zhError != nil)
                                    : (store.dict != nil || store.dictError != nil)
         return dictReady || timedOut
     }
     private var progress: Double {
         var p = 0.0
         if store.loaded { p += 0.4 }
+        if store.zhEarly != nil || store.zh != nil { p += 0.35 }
         if ready { p = 1 }
         return p
     }
@@ -145,14 +151,21 @@ struct LaunchCover: ViewModifier {
     func body(content: Content) -> some View {
         ZStack {
             content
-                // (nothing of the app shows, or takes a tap, until it's ready)
-                .opacity(showing ? 0 : 1)
+                // (nothing of the app shows, or takes a tap, until it's ready; then it fades in as the cover fades out)
+                .opacity(revealed ? 1 : 0)
                 .allowsHitTesting(!showing)
             if showing {
                 LaunchView(ready: ready, progress: progress) {
-                    withAnimation(.easeOut(duration: 0.3)) { showing = false }
+                    withAnimation(.easeInOut(duration: 0.55)) { revealed = true }
+                } onDone: {
+                    showing = false
+                    // (the sync held back at the start: now, the app shown and still)
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 1_200_000_000)
+                        store.releaseStartSync()
+                    }
                 }
-                .transition(.opacity)
+                .opacity(revealed ? 0 : 1)
                 .zIndex(10)
             }
         }
@@ -162,7 +175,7 @@ struct LaunchCover: ViewModifier {
             timedOut = true
             // (and whatever happens, never kept behind it: gone 5 seconds after that)
             try? await Task.sleep(nanoseconds: 5_000_000_000)
-            if showing { withAnimation(.easeOut(duration: 0.3)) { showing = false } }
+            if showing { withAnimation(.easeOut(duration: 0.3)) { revealed = true; showing = false } }
         }
     }
 }

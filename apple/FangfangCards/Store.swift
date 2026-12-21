@@ -210,8 +210,8 @@ final class Store: ObservableObject {
                 if zhFirst ? (zh != nil || zhError != nil) : (dict != nil || dictError != nil) { break }
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
-            // (the sync held back: now, a moment after the dictionary — 台語's, or one that failed, too)
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            // (the sync held back: let go when the loading screen has gone; this only if that never says so)
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
             releaseStartSync()
             if zhFirst {
                 // both dictionaries are read when the app starts (in the background), so neither has to be waited for later
@@ -402,11 +402,7 @@ final class Store: ObservableObject {
             DictOpenInfo.record("zhUsable", secs: Date().timeIntervalSince(DictOpenInfo.launched), sql: false)
             DictOpenInfo.mark("詞典能用")
         }
-        // (the sync held back at the start: a moment after, the loading screen gone)
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            self.releaseStartSync()
-        }
+
         if zh == nil, d.lang == Lang.current { zhEarly = d }
     }
 
