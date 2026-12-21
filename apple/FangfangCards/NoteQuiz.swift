@@ -34,7 +34,7 @@ enum NoteQuiz {
         func flush() { if !cur.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !cur.key.isEmpty { out.append(cur) } }
         for b in n.blocks {
             switch b.kind {
-            case .heading:
+            case .heading where !(b.key.isEmpty && !n.tree.isEmpty):
                 flush()
                 cur = Part(key: b.key.isEmpty ? b.text : b.key, title: b.text, text: "")
             case .meaning:
@@ -58,10 +58,12 @@ enum NoteQuiz {
         Write a test of \(count) multiple-choice questions on these study notes, to check whether someone has learnt them.
         Cover every part (the [part …] markers) — more questions for the parts with more in them. Ask about understanding:
         what things mean, why, how they connect, what follows; not trivia about wording. Each question has 4 choices
-        (or 2: "True" / "False" in the notes' language), exactly one right, the wrong ones believable.
+        (or 2: "True" / "False" in the notes' language), exactly one right, the wrong ones believable but clearly wrong
+        by the notes. Put the RIGHT choice FIRST in "options" (it gets shuffled later), and copy it into "answer" too.
         Write the questions in the same language as the notes.
         Answer with JSON: {"questions": [{"part": "<the part's key, exactly as in its marker>", "q": "...",
-          "options": ["...", "..."], "answer": <index of the right option>, "why": "one or two sentences on why"}]}
+          "options": ["<the right choice>", "<wrong>", "<wrong>", "<wrong>"], "answer": "<the right choice, word for word>",
+          "why": "one or two sentences on why it's right"}]}
         Notes titled "\(n.title)":
         \(body)
         """
@@ -69,8 +71,11 @@ enum NoteQuiz {
         let keys = Set(ps.map(\.key))
         var out: [NoteQuestion] = []
         for o in j["questions"] as? [[String: Any]] ?? [] {
-            guard let q = o["q"] as? String, let opts = o["options"] as? [String], opts.count >= 2,
-                  let a = (o["answer"] as? Int) ?? (o["answer"] as? String).flatMap(Int.init), opts.indices.contains(a) else { continue }
+            guard let q = o["q"] as? String, let opts = o["options"] as? [String], opts.count >= 2 else { continue }
+            // which is right: the answer's text when it's one of the choices (an index the AI gives is often
+            // counted wrong), else the first choice, where it was asked to put the right one
+            let said = (o["answer"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a = said.flatMap { s in opts.firstIndex { $0.trimmingCharacters(in: .whitespacesAndNewlines) == s } } ?? 0
             var part = (o["part"] as? String) ?? (o["part"].map { "\($0)" } ?? "")
             if !keys.contains(part) { part = ps.first?.key ?? "" }
             // (the choices shuffled here: an AI likes to put the right one first)
@@ -79,7 +84,7 @@ enum NoteQuiz {
                                     why: o["why"] as? String ?? ""))
         }
         guard !out.isEmpty else { throw Gemini.Failure.empty }
-        return out
+        return Array(out.prefix(count))
     }
 
     /// how well each part was known (right / asked); a part with parts under it: theirs counted in

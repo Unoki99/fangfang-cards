@@ -712,6 +712,13 @@ struct NoteEntryView: View {
 
     @ViewBuilder private func block(_ b: NoteBlock, number: String? = nil) -> some View {
         switch b.kind {
+        case .heading where b.key.isEmpty && !note.tree.isEmpty && b.sense == 2:
+            // (in a note made from files: a grammar pattern's form, as a tag of its own over how it's used)
+            lines(b, size: 20, weight: .semibold)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 10).fill(T.btn.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(T.btnEdge.opacity(0.5), lineWidth: 1))
+                .padding(.top, 6)
         case .heading:
             // (a part of the diagram: as deep as it is in it, its number beside it in its branch's colour)
             let level = min(max(b.sense, 0), 2)

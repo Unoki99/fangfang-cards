@@ -130,7 +130,10 @@ enum NoteMaker {
         {"title": "a short title for the whole material",
          "tree": [{"id": "1", "title": "...", "children": [{"id": "1.1", "title": "...", "children": []}]}],
          "links": [{"from": "1.2", "to": "3", "label": "..."}],
-         "sections": [{"id": "1", "paragraphs": ["..."], "points": ["..."], "key": "..."}]}
+         "sections": [{"id": "1", "paragraphs": ["..."], "points": ["..."],
+                       "grammar": [{"form": "...", "use": "...", "examples": [{"text": "...", "trans": "..."}],
+                                    "contrast": "...", "mistake": "..."}],
+                       "key": "..."}]}
         tree: the material's topics and how they are grouped: 3–8 main parts, at most 3 levels deep, each important topic once.
           Titles short (2–6 words), clear, and alike in style; ids are their numbers ("1", "1.2", "1.2.3").
         links: 0–8 important connections between parts in different branches that the tree doesn't show
@@ -138,6 +141,18 @@ enum NoteMaker {
         sections: one for every part of the tree, in the tree's order (a part, then the parts under it).
           paragraphs: what the part says, explained clearly in 1–3 sentences each (empty for a part that only groups others);
           points: the facts, definitions, steps, formulas (written plainly) and examples worth remembering, each short;
+          grammar: when the part is about language (grammar patterns, conjunctions, particles, word order, sentence
+            types, collocations, registers), one entry for each pattern or word it covers, and go deep even when the
+            material only lists them — the notes must teach the grammar, not just name it:
+            form: the pattern written as a structure (e.g. "虽然 A，但是 B", "只有 A 才 B");
+            use: what it expresses, when and where it's used (spoken / written / formal), what it combines with,
+              its word order and any rules (2–4 sentences);
+            examples: 2–3 natural example sentences in the language studied, each with a translation into the notes'
+              language (text: the sentence, trans: its translation);
+            contrast: how it differs from the similar patterns next to it and when to choose which, with a short
+              example of the difference ("" if nothing is like it);
+            mistake: a common mistake with it and the right way ("" if none).
+            Leave grammar empty for parts that aren't about language.
           key: the one thing to remember from it, in one sentence ("" if none).
         The notes must be complete enough to learn the material from without it, with nothing padded or repeated.
         Don't mention slides, pages or the files themselves.
@@ -179,6 +194,31 @@ enum NoteMaker {
             if !paras.isEmpty { blocks.append(NoteBlock(kind: .text, text: paras.joined(separator: "\n\n"))) }
             let pts = (s["points"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             if !pts.isEmpty { blocks.append(NoteBlock(kind: .text, text: pts.map { "• " + $0 }.joined(separator: "\n"))) }
+            // each grammar pattern: its form as a small heading (no part of its own), how it's used, its sentences,
+            // how it differs from the ones like it, a common mistake
+            for g in s["grammar"] as? [[String: Any]] ?? [] {
+                let form = (g["form"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !form.isEmpty else { continue }
+                var gh = NoteBlock(kind: .heading, text: form)
+                gh.sense = 2
+                blocks.append(gh)
+                if let u = (g["use"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !u.isEmpty {
+                    blocks.append(NoteBlock(kind: .text, text: u))
+                }
+                for e in g["examples"] as? [[String: Any]] ?? [] {
+                    let t = (e["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !t.isEmpty else { continue }
+                    var b = NoteBlock(kind: .example, text: t)
+                    b.trans = (e["trans"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    blocks.append(b)
+                }
+                let c = (g["contrast"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let m = (g["mistake"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                var lines: [String] = []
+                if !c.isEmpty { lines.append("↔ " + c) }
+                if !m.isEmpty { lines.append("✗ " + m) }
+                if !lines.isEmpty { blocks.append(NoteBlock(kind: .text, text: lines.joined(separator: "\n\n"))) }
+            }
             if let k = (s["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !k.isEmpty {
                 blocks.append(NoteBlock(kind: .callout, text: k))
             }

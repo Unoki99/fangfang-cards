@@ -69,10 +69,10 @@ enum Gemini {
     /// Gemini only (Apple 智慧 can't read files this long). Thought through, with a long wait
     static func askAboutFiles(_ prompt: String, files: [(mime: String, data: Data)], think: Bool = true) async throws -> [String: Any] {
         guard !key.isEmpty else { throw Failure.noKey }
-        return try await patiently(prompt, think: think, files: files)
+        return try await patiently(prompt, think: think, files: files, long: true)
     }
 
-    private static func patiently(_ prompt: String, think: Bool, files: [(mime: String, data: Data)] = []) async throws -> [String: Any] {
+    private static func patiently(_ prompt: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false) async throws -> [String: Any] {
         let other = models.map(\.0).first { $0 != model } ?? model
         var plan: [(m: String, think: Bool, wait: Double)] = [(model, think, 0), (model, think, 2), (other, think, 3)]
         if think { plan.append((other, false, 1)) }
@@ -82,7 +82,7 @@ enum Gemini {
             let p = plan[i]
             if p.wait > 0 { try await Task.sleep(nanoseconds: UInt64(p.wait * 1_000_000_000)) }
             do {
-                return try await post(prompt, model: p.m, think: p.think, files: files)
+                return try await post(prompt, model: p.m, think: p.think, files: files, long: long)
             } catch {
                 last = error
                 // (written down: 設定 → 用法及資料來源 → 當機紀錄 shows what went wrong)
@@ -124,19 +124,19 @@ enum Gemini {
         return c == 429 && (l.contains("overload") || l.contains("demand") || l.contains("per minute") || l.contains("unavailable"))
     }
 
-    private static func post(_ prompt: String, model m: String, think: Bool, files: [(mime: String, data: Data)] = []) async throws -> [String: Any] {
+    private static func post(_ prompt: String, model m: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false) async throws -> [String: Any] {
         let name = m.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? defaultModel
         guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/" + name + ":generateContent") else { throw Failure.empty }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
         // (an answer thought through, as a grammar point's explanation in parts, can take over a minute)
         // (files to read: longer still)
-        r.timeoutInterval = !files.isEmpty ? 300 : (think ? 150 : 45)
+        r.timeoutInterval = long ? 300 : (think ? 150 : 45)
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         // (room for a long answer: the thinking counts too, and an answer cut off is JSON that can't be read)
         var config: [String: Any] = ["responseMimeType": "application/json", "thinkingConfig": thinkingConfig(think, model: m),
-                                     "maxOutputTokens": think ? 32768 : 8192]
+                                     "maxOutputTokens": long ? 65536 : (think ? 32768 : 8192)]
         // (the newer models don't take a temperature any more)
         if m == "gemini-2.5-flash" || m == "gemini-3.5-flash" { config["temperature"] = 0.2 }
         let body: [String: Any] = [
