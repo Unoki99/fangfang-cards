@@ -57,6 +57,7 @@ Terminal is in Applications → Utilities → Terminal. If the folder isn't in D
 - `install.sh apple` installs both iPhone / iPad and Mac; plain `install.sh` asks which one.
 - Connect the iPhone / iPad to the Mac by USB (the first time, tap Trust on the device).
 - More: `apple/README.md`.
+- Building on a Mac doesn't keep taking more space: when `install.sh` or `install-mac.command` ends, `apple/tidy-space.sh` clears what the build left behind (Xcode's index and build logs, finished app copies, old Gradle versions and caches, old iOS DeviceSupport) and lists how much space building takes. Run it yourself any time: `bash apple/tidy-space.sh`.
 
 ### Playing together over the internet (一起玩, 詞龍)
 
@@ -138,6 +139,7 @@ The licences of the Ministry of Education's and the Chinese Language Society's d
 - `install.sh apple` 一次裝 iPhone／iPad 和 Mac；只寫 `install.sh` 的話會問你要哪一個。
 - iPhone／iPad 用 USB 接上 Mac（第一次在手機上按「信任」）。
 - 詳細：`apple/README.md`。
+- 在 Mac 上建置不會越佔越多空間：`install.sh` 或 `install-mac.command` 結束時，`apple/tidy-space.sh` 會清掉建置留下的東西（Xcode 的索引和建置紀錄、做好的 App 複本、舊的 Gradle 版本和快取、舊的 iOS DeviceSupport），再列出建置佔了多少空間。隨時也可以自己執行：`bash apple/tidy-space.sh`。
 
 ### 透過網路一起玩（一起玩、詞龍）
 

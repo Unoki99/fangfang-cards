@@ -12,8 +12,10 @@ BASE="$HOME/Library/Application Support/FangfangCards"
 LOG="$BASE/mac-build.log"
 mkdir -p "$BASE"
 ARCH=$(uname -m)                      # arm64 (Apple chip) or x86_64 (Intel)
-fail() { echo "✗ $1"; echo; read -r -p "按 Enter 關閉…" _; exit 1; }
-say_done() { echo; read -r -p "按 Enter 關閉…" _; }
+# (at the end, done or not: what building left behind tidied up, so the space it takes doesn't keep growing)
+tidy() { [ -f "$HERE/apple/tidy-space.sh" ] && { echo; bash "$HERE/apple/tidy-space.sh"; }; }
+fail() { echo "✗ $1"; tidy; echo; read -r -p "按 Enter 關閉…" _; exit 1; }
+say_done() { tidy; echo; read -r -p "按 Enter 關閉…" _; }
 
 [ -f "$HERE/windows/build.gradle.kts" ] || fail "找不到 windows 資料夾。請用完整的 fangfang-cards-main 資料夾。"
 # (copies left by putting a new download over an older one: "Store 2.kt", the same code twice)

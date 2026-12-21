@@ -21,6 +21,14 @@ DEST="$HOME/FangfangCards"
 DD="$HOME/Library/Developer/fangfangcards-build"
 LOG="$HOME/Library/Logs/fangfangcards-build.log"
 mkdir -p "$HOME/Library/Logs"
+# when this script ends (done or not): the offline sources taken out of the app again, and what building left
+# behind tidied up (tidy-space.sh), so the space it takes doesn't keep growing
+OFF=""
+finish() {
+  [ -n "$OFF" ] && [ -n "$OFF_IN" ] && rm -rf "$OFF"
+  if [ -f "$HERE/tidy-space.sh" ]; then echo; bash "$HERE/tidy-space.sh"; fi
+}
+trap finish EXIT
 
 # copies of source files left by putting a new download over the old folder ("Store 2.swift"): the same code
 # twice, which the build can't tell apart
@@ -154,7 +162,7 @@ OFF="$DEST/FangfangCards/OfflineSources.bundle"
 rm -rf "$OFF"
 if [ -n "$FANGFANG_OFFLINE_SOURCES" ] && [ -d "$FANGFANG_OFFLINE_SOURCES" ]; then
   mkdir -p "$OFF" && cp "$FANGFANG_OFFLINE_SOURCES"/* "$OFF"/
-  trap 'rm -rf "$OFF"' EXIT
+  OFF_IN=1
   echo "（詞典的原始檔案放進 App：$(du -sh "$OFF" | cut -f1)）"
 fi
 
@@ -182,7 +190,7 @@ if [ "$WHAT" = "ipa" ]; then
   # (no app from an earlier build left over: if this build fails, there's no old app to pack by mistake)
   rm -rf "$IDD/Build/Products"
   xcodebuild -project "$DEST/FangfangCards.xcodeproj" -scheme FangfangCards -configuration Release \
-     -destination "generic/platform=iOS" -derivedDataPath "$IDD" \
+     -destination "generic/platform=iOS" -derivedDataPath "$IDD" COMPILER_INDEX_STORE_ENABLE=NO \
      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
      build > "$LOG" 2>&1 < /dev/null || fail
   APP=$(ls -d "$IDD"/Build/Products/Release-iphoneos/*.app | head -1)
@@ -231,7 +239,7 @@ if [ "$WHAT" = "all" ] || [ "$WHAT" = "ios" ]; then
   ensure_ios_platform
   echo "建置 iPhone／iPad 版…（第一次大概 1–2 分鐘）"
   build_signed -project "$DEST/FangfangCards.xcodeproj" -scheme FangfangCards -configuration Debug \
-     -destination "generic/platform=iOS" -derivedDataPath "$DD" -allowProvisioningUpdates "${TEAMARG[@]}" || fail
+     -destination "generic/platform=iOS" -derivedDataPath "$DD" COMPILER_INDEX_STORE_ENABLE=NO -allowProvisioningUpdates "${TEAMARG[@]}" || fail
   APP=$(ls -d "$DD"/Build/Products/Debug-iphoneos/*.app | head -1)
   echo "✓ 建置完成"
   JSON=$(mktemp)
@@ -292,7 +300,7 @@ if [ "$MACKIND" = "ipad" ] && { [ "$WHAT" = "all" ] || [ "$WHAT" = "mac" ] || [ 
     else DESTSPEC="platform=macOS,arch=arm64,variant=Designed for iPad"; fi
     SHOWD=$(grep -E "platform:macOS" "$LOG" | head -5)
     build_signed -project "$DEST/FangfangCards.xcodeproj" -scheme FangfangCards -configuration Debug \
-         -destination "$DESTSPEC" -derivedDataPath "$MDD" \
+         -destination "$DESTSPEC" -derivedDataPath "$MDD" COMPILER_INDEX_STORE_ENABLE=NO \
          -allowProvisioningUpdates -allowProvisioningDeviceRegistration "${TEAMARG[@]}" \
          || { restore; echo "（可以用的目的地：）"; echo "$SHOWD"; fail; }
     restore
