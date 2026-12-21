@@ -43,6 +43,8 @@ struct FangfangCardsApp: App {
                 // (above the .id: 設定 stays open when the theme, the language or 介面語言 changes)
                 .modifier(SettingsSheet())
                 .modifier(RadioSheetModifier())
+                // (打開的時候: only the icon with its tone marks lighting up, until the app is ready)
+                .modifier(LaunchCover())
                 .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
                 .onAppear {
                     MacWindow.setUp()
