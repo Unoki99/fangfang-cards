@@ -14,6 +14,10 @@ struct LaunchView: View {
     let progress: Double
     let onDone: () -> Void
 
+    /// (what `ready` and `progress` are now: the waiting below reads these, as the values the view was first made
+    /// with stay the same in it — it waited for ever)
+    @State private var isReady = false
+    @State private var got = 0.0
     @State private var lit = 0
     @State private var glow = false
     @State private var leaving = false
@@ -68,6 +72,9 @@ struct LaunchView: View {
         .contentShape(Rectangle())
         .accessibilityElement()
         .accessibilityLabel(tr("方方詞卡，打開中"))
+        .onAppear { isReady = ready; got = progress }
+        .onChange(of: ready) { _, v in isReady = v }
+        .onChange(of: progress) { _, v in got = v }
         .task { await run() }
     }
 
@@ -93,15 +100,15 @@ struct LaunchView: View {
         while !Task.isCancelled {
             let elapsed = Date().timeIntervalSince(started)
             // (what it's got to, and the time: one more every half second, never the last one before it's ready)
-            let byProgress = Int((progress * 7).rounded(.down)) + 1
+            let byProgress = Int((got * 7).rounded(.down)) + 1
             let byTime = min(6, Int(elapsed / 0.5) + 1)
-            let want = ready ? marks.count : min(7, max(byProgress, byTime))
+            let want = isReady ? marks.count : min(7, max(byProgress, byTime))
             if lit < want {
                 withAnimation { lit += 1 }
-                try? await Task.sleep(nanoseconds: ready ? 70_000_000 : 140_000_000)
+                try? await Task.sleep(nanoseconds: isReady ? 70_000_000 : 140_000_000)
                 continue
             }
-            if ready && lit >= marks.count && elapsed > 0.6 { break }
+            if isReady && lit >= marks.count && elapsed > 0.6 { break }
             try? await Task.sleep(nanoseconds: 60_000_000)
         }
         withAnimation(.easeInOut(duration: 0.35)) { glow = true }
@@ -153,6 +160,9 @@ struct LaunchCover: ViewModifier {
             // (a dictionary that takes far too long: the app shown anyway, with its own waiting look)
             try? await Task.sleep(nanoseconds: 15_000_000_000)
             timedOut = true
+            // (and whatever happens, never kept behind it: gone 5 seconds after that)
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if showing { withAnimation(.easeOut(duration: 0.3)) { showing = false } }
         }
     }
 }
