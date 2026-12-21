@@ -81,6 +81,26 @@ struct HomeWordCard: View {
     }
 }
 
+/// where the card goes: under the tiles (their place on the screen), as wide as they are, down to the tab bar —
+/// what's left of the screen, never more (the keyboard coming up doesn't change it: it goes over the card)
+struct HomeCardArea: View {
+    let tiles: CGRect
+    var body: some View {
+        GeometryReader { g in
+            let f = g.frame(in: .global)
+            let top = tiles.maxY - f.minY + 14
+            // (the tab bar: when the list goes on under it, the room stops above it)
+            let h = f.height - g.safeAreaInsets.bottom - top - 12
+            if tiles.height > 0 && h >= HomeWordCard.least {
+                HomeWordCard(height: h)
+                    .frame(width: tiles.width)
+                    .offset(x: tiles.minX - f.minX, y: top)
+            }
+        }
+        .ignoresSafeArea(.keyboard)
+    }
+}
+
 /// the card's face: the word and how it's read, then its meanings, in Chinese and in English (when there are)
 struct HomeCardFace: View {
     let card: Card
