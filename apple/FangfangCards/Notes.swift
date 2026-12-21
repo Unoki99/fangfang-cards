@@ -94,6 +94,14 @@ struct NoteTopic: Codable, Equatable, Identifiable {
     var all: [NoteTopic] { [self] + children.flatMap(\.all) }
 }
 
+/// a line marked to come back to (重點): the block it's in, which line of it, and its words (so it's found again
+/// when lines before it change)
+struct NoteMark: Codable, Equatable, Hashable {
+    var block: UUID
+    var line: Int
+    var text: String
+}
+
 /// two parts of the diagram that have to do with each other (beside the tree's own lines), and how
 struct NoteLink: Codable, Equatable, Hashable {
     var from: String
@@ -117,15 +125,18 @@ struct Note: Codable, Equatable, Identifiable {
     /// 考考你: how well each part was known the last time (a part's id, or a heading's text → 0…1), and when
     var scores: [String: Double] = [:]
     var tested: Date? = nil
+    /// 重點: the lines marked
+    var marks: [NoteMark] = []
 
     init(lang: Int, title: String, theme: String = "") { self.lang = lang; self.title = title; self.theme = theme }
-    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested }
+    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested, marks }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = c.nv(.id, UUID()); lang = c.nv(.lang, 0); title = c.nv(.title, ""); theme = c.nv(.theme, "")
         blocks = c.nv(.blocks, []); made = c.nv(.made, Date()); edited = c.nv(.edited, made)
         tree = c.nv(.tree, []); links = c.nv(.links, []); scores = c.nv(.scores, [:])
         tested = c.nv(.tested, nil as Date?)
+        marks = c.nv(.marks, [])
     }
     func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
@@ -136,6 +147,37 @@ struct Note: Codable, Equatable, Identifiable {
         if !links.isEmpty { try c.encode(links, forKey: .links) }
         if !scores.isEmpty { try c.encode(scores, forKey: .scores) }
         if let tested { try c.encode(tested, forKey: .tested) }
+        if !marks.isEmpty { try c.encode(marks, forKey: .marks) }
+    }
+
+    /// a block's lines, as they're shown (one per line of its text)
+    static func lines(_ b: NoteBlock) -> [String] { b.text.components(separatedBy: "\n") }
+
+    /// the marks that are still there: where each is now (the block's place, the line's), in the note's order
+    var placedMarks: [(mark: NoteMark, block: Int, line: Int)] {
+        var out: [(mark: NoteMark, block: Int, line: Int)] = []
+        let at = Dictionary(blocks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for m in marks {
+            guard let bi = at[m.block] else { continue }
+            let ls = Note.lines(blocks[bi])
+            if ls.indices.contains(m.line), ls[m.line] == m.text { out.append((m, bi, m.line)) }
+            else if let li = ls.firstIndex(of: m.text) { out.append((m, bi, li)) }
+        }
+        return out.sorted { ($0.block, $0.line) < ($1.block, $1.line) }
+    }
+    /// where the marks are now, as "block|line"
+    var markedSpots: Set<String> { Set(placedMarks.map { "\($0.mark.block.uuidString)|\($0.line)" }) }
+
+    /// the headings a block is under, outermost first (a diagram part's number with it)
+    func path(before index: Int) -> [(title: String, number: String?, level: Int)] {
+        let nums = NoteTreeView.numbers(tree)
+        var out: [(title: String, number: String?, level: Int)] = []
+        for b in blocks.prefix(index) where b.kind == .heading {
+            let level = tree.isEmpty ? 0 : min(max(b.sense, 0), 2) + (b.key.isEmpty ? 1 : 0)
+            out.removeAll { $0.level >= level }
+            out.append((b.text, b.key.isEmpty ? nil : nums[b.key], level))
+        }
+        return out
     }
 
     /// the first lines written (for the list)
@@ -191,6 +233,17 @@ final class Notes: ObservableObject {
         all.append(n)
         save()
         return n
+    }
+
+    /// a line marked as 重點, or not any more
+    func toggleMark(_ id: UUID, block: UUID, line: Int, text: String) {
+        guard var n = note(id) else { return }
+        if let i = n.placedMarks.first(where: { $0.mark.block == block && $0.line == line }) {
+            n.marks.removeAll { $0 == i.mark }
+        } else {
+            n.marks.append(NoteMark(block: block, line: line, text: text))
+        }
+        update(n)
     }
 
     /// a whole note made elsewhere (from files): kept as it is
@@ -607,18 +660,48 @@ struct NotePage: View {
     @State private var draft: Note?
     @State private var saving: Task<Void, Never>?
     @AppStorage("noteReadings") private var readings = true
+    @State private var marking = false
+    @State private var showMarks = false
+    @State private var exporting = false
+    @State private var jump: String?
 
     var body: some View {
         if let n = notes.note(id) {
             let edit = editing ?? !n.blocks.contains { !($0.isWriting && $0.text.isEmpty) }
             Group {
-                if edit, let b = Binding($draft) { NoteEditor(draft: b) } else { NoteEntryView(note: n) }
+                if edit, let b = Binding($draft) { NoteEditor(draft: b) }
+                else { NoteEntryView(note: n, marking: marking, jump: $jump) }
             }
+            .sheet(isPresented: $showMarks) {
+                NoteMarksView(noteID: id) { j in jump = j }.environmentObject(store)
+            }
+            .sheet(isPresented: $exporting) { NoteExportSheet(note: n).environmentObject(store) }
             .navigationTitle(edit ? "" : n.title)
             .pageTools()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !edit {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { withAnimation(.snappy) { marking.toggle() } } label: {
+                            Image(systemName: marking ? "highlighter" : "highlighter")
+                                .symbolVariant(marking ? .fill : .none)
+                                .foregroundStyle(marking ? NoteMarkStyle.ink : T.glyph)
+                        }
+                        .accessibilityLabel(tr("螢光筆"))
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { showMarks = true } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "bookmark")
+                                if !n.marks.isEmpty { Text("\(n.placedMarks.count)").ffFont(.caption, .bold).monospacedDigit() }
+                            }
+                        }
+                        .accessibilityLabel(tr("重點"))
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { exporting = true } label: { Image(systemName: "square.and.arrow.up") }
+                            .accessibilityLabel(tr("匯出 PDF"))
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         Button { readings.toggle() } label: {
                             Image(systemName: readings ? "textformat.abc.dottedunderline" : "textformat.abc")
@@ -628,7 +711,7 @@ struct NotePage: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(edit ? tr("完成") : tr("編輯")) {
-                        if edit { commit(); editing = false } else { draft = n; editing = true }
+                        if edit { commit(); editing = false } else { draft = n; marking = false; editing = true }
                     }
                     .disabled(edit && (draft?.title.trimmingCharacters(in: .whitespaces).isEmpty ?? false))
                     .keyboardShortcut("e", modifiers: .command)
@@ -667,6 +750,10 @@ struct NotePage: View {
 /// dictionary shows them
 struct NoteEntryView: View {
     let note: Note
+    /// 螢光筆 on: a tap on a line marks it as 重點 (or takes the mark off)
+    var marking = false
+    /// a place to go to (a 重點 line's id), then back to nil
+    @Binding var jump: String?
     @EnvironmentObject var store: Store
     @AppStorage("noteReadings") private var readings = true
     @State private var tap: NoteTap?
@@ -674,6 +761,11 @@ struct NoteEntryView: View {
     @State private var picks = 0
 
     @State private var quizzing = false
+
+    /// "block|line" of the lines marked (worked out once per drawing)
+    @State private var spots: Set<String> = []
+    /// a line just gone to: it glows a moment
+    @State private var flash: String?
 
     var body: some View {
         let _ = picks
@@ -689,7 +781,14 @@ struct NoteEntryView: View {
                             withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { proxy.scrollTo("topic-" + id, anchor: .top) }
                         }
                     }
-                    if NoteQuiz.canTest(note) { NoteQuizCard(note: note) { quizzing = true } }
+                    if NoteQuiz.canTest(note) && !marking { NoteQuizCard(note: note) { quizzing = true } }
+                    if marking {
+                        Label(tr("螢光筆：點一行把它標成重點，再點一次取消。"), systemImage: "highlighter")
+                            .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Capsule().fill(NoteMarkStyle.fill.opacity(0.9)))
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
                     ForEach(note.blocks) { b in
                         block(b, number: numbers[b.key])
                             .id(b.kind == .heading && !b.key.isEmpty ? "topic-" + b.key : b.id.uuidString)
@@ -700,7 +799,20 @@ struct NoteEntryView: View {
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
+            .onChange(of: jump) {
+                guard let j = jump else { return }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { proxy.scrollTo(j, anchor: .center) }
+                flash = j
+                jump = nil
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 1_600_000_000)
+                    withAnimation(.easeOut(duration: 0.6)) { if flash == j { flash = nil } }
+                }
+            }
         }
+        .animation(.snappy, value: marking)
+        .onAppear { spots = note.markedSpots }
+        .onChange(of: note) { withAnimation(.snappy) { spots = note.markedSpots } }
         .appBackground()
         .sheet(isPresented: $quizzing) { NoteQuizView(noteID: note.id).environmentObject(store) }
         .sheet(item: $tap) { t in
@@ -766,8 +878,13 @@ struct NoteEntryView: View {
         case .meaning:
             meaning(b)
         case .example:
+            let spot = "\(b.id.uuidString)|0"
             VStack(alignment: .leading, spacing: 4) {
                 example(NoteExample(text: b.text, codes: b.codes, trans: b.trans, audio: b.audio), key: b.key)
+                    .noteMark(on: spots.contains(spot), marking: marking, flash: flash == "mark-" + spot) {
+                        Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.text)
+                    }
+                    .id("mark-" + spot)
                 if !b.word.isEmpty {
                     Button { tap = NoteTap(key: b.key) } label: {
                         Text(tr("例句，來自「\(b.word)」")).ffFont(.caption).foregroundStyle(T.muted)
@@ -792,12 +909,18 @@ struct NoteEntryView: View {
                     Color.clear.frame(height: size * 0.5)
                 } else {
                     let l = NoteInk.line(s, store: store, scope: "\(b.id.uuidString)|\(li)")
+                    let spot = "\(b.id.uuidString)|\(li)"
+                    let on = spots.contains(spot)
                     VStack(alignment: .leading, spacing: 1) {
                         words(l, size: size, weight: weight)
                         if readings, let r = l.reading {
                             Text(r).latFont(size * 0.72).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
                         }
                     }
+                    .noteMark(on: on, marking: marking, flash: flash == "mark-" + spot) {
+                        Notes.shared.toggleMark(note.id, block: b.id, line: li, text: s)
+                    }
+                    .id("mark-" + spot)
                 }
             }
         }

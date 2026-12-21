@@ -2574,5 +2574,14 @@
  "考選的部分": "Test the chosen parts",
  "選部分再考": "Pick parts and retest",
  "開頭": "Beginning",
- "點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。": "Tap a character to see its dictionary entry; press and hold one to mark it known or unknown from the menu. Blue = known (in a known word, or its character card swiped right; characters of known words are marked known automatically); orange = unknown (only in unknown words or character cards); no colour = not seen. These are the characters of all swipeable cards (word and character cards, each counted once), in card order."
+ "點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。": "Tap a character to see its dictionary entry; press and hold one to mark it known or unknown from the menu. Blue = known (in a known word, or its character card swiped right; characters of known words are marked known automatically); orange = unknown (only in unknown words or character cards); no colour = not seen. These are the characters of all swipeable cards (word and character cards, each counted once), in card order.",
+ "整篇筆記": "Whole note",
+ "只有重點（{0} 行）": "Highlights only ({0} lines)",
+ "標成重點的行，放在它們所在的標題下面。A4。": "The highlighted lines, under the headings they belong to. A4.",
+ "跟 App 裡看起來一樣：內容圖、有編號和顏色的標題、聲調顏色、重點的螢光筆。A4，頁數不限。": "Looks as it does in the app: the content map, numbered and coloured headings, tone colours, highlights. A4, any number of pages.",
+ "做 PDF": "Make PDF",
+ "還沒有重點": "No highlights yet",
+ "按筆記上面的螢光筆，再點你想多看幾次的那幾行。標過的行會出現在這裡，跟它們所在的標題放在一起。": "Tap the highlighter at the top of the note, then tap the lines you want to come back to. They show up here, together with the headings they're under.",
+ "螢光筆": "Highlighter",
+ "螢光筆：點一行把它標成重點，再點一次取消。": "Highlighter: tap a line to highlight it, tap again to remove it."
 }

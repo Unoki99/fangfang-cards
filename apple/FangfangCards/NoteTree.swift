@@ -6,6 +6,8 @@ struct NoteTreeView: View {
     let note: Note
     /// a part tapped: its part of the note
     let onOpen: (String) -> Void
+    /// drawn once, as it is (匯出 PDF): no buttons to fold it, no coming in
+    var still = false
     @State private var collapsed: Set<String> = []
     @State private var appeared = false
 
@@ -42,7 +44,7 @@ struct NoteTreeView: View {
                 Text(tr("內容圖")).ffFont(.headline).foregroundStyle(T.glyph)
                 Spacer()
                 let groups = note.tree.flatMap(\.all).filter { !$0.children.isEmpty }.map(\.id)
-                if !groups.isEmpty {
+                if !groups.isEmpty && !still {
                     Button {
                         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
                             collapsed = collapsed.isEmpty ? Set(groups) : []
@@ -57,11 +59,11 @@ struct NoteTreeView: View {
             Text(note.title).ffFont(.subheadline, .bold).foregroundStyle(T.btnInk)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 10).fill(T.btn))
-                .opacity(appeared ? 1 : 0)
+                .opacity(appeared || still ? 1 : 0)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(note.tree.enumerated()), id: \.element.id) { i, t in
                     NoteTreeNode(topic: t, number: numbers[t.id] ?? "\(i + 1)", depth: 0, last: i == note.tree.count - 1,
-                                 numbers: numbers, order: order, scores: note.scores, appeared: appeared,
+                                 numbers: numbers, order: order, scores: note.scores, appeared: appeared || still,
                                  collapsed: $collapsed, onOpen: onOpen)
                 }
             }
