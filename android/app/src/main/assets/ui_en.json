@@ -2385,5 +2385,6 @@
  "考全部": "Test everything",
  "考選的部分": "Test the chosen parts",
  "選部分再考": "Pick parts and retest",
- "開頭": "Beginning"
+ "開頭": "Beginning",
+ "點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。": "Tap a character to see its dictionary entry; press and hold one to mark it known or unknown from the menu. Blue = known (in a known word, or its character card swiped right; characters of known words are marked known automatically); orange = unknown (only in unknown words or character cards); no colour = not seen. These are the characters of all swipeable cards (word and character cards, each counted once), in card order."
 }

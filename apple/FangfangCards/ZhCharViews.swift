@@ -230,12 +230,22 @@ struct ZhCharListView: View {
                                                                                : (u ? Color(hex: 0xffa94d).opacity(0.3) : T.fn.opacity(0.7))))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(k ? Color(hex: 0x6eaaff) : (u ? Color(hex: 0xffa94d) : T.fnEdge), lineWidth: 1))
                             .contentShape(RoundedRectangle(cornerRadius: 10))
-                            // hold: 熟悉 ⇄ 不熟 (its character card); tap: open it
-                            .onLongPressGesture(minimumDuration: 0.4) {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                withAnimation(.snappy) { _ = store.setCharKnown(ch, !k) }
-                            }
+                            // tap: its dictionary entry (only that: a tap held a moment too long used to mark it
+                            // 熟悉); 熟悉 / 不熟 from the menu that holding it opens
                             .onTapGesture { open = CharRef(ch: ch) }
+                            .contextMenu {
+                                Button { open = CharRef(ch: ch) } label: { Label(tr("看詞典"), systemImage: "character.book.closed") }
+                                if !k {
+                                    Button { withAnimation(.snappy) { _ = store.setCharKnown(ch, true) } } label: {
+                                        Label(tr("標成熟悉"), systemImage: "checkmark")
+                                    }
+                                }
+                                if k || !u {
+                                    Button { withAnimation(.snappy) { _ = store.setCharKnown(ch, false) } } label: {
+                                        Label(tr("標成不熟"), systemImage: "questionmark")
+                                    }
+                                }
+                            }
                             .accessibilityElement()
                             .accessibilityLabel(ch + (k ? trs("，熟悉") : (u ? trs("，不熟") : "")))
                             .accessibilityAddTraits(.isButton)
@@ -243,7 +253,7 @@ struct ZhCharListView: View {
                             .accessibilityAction(named: k ? trs("標成不熟") : trs("標成熟悉")) { _ = store.setCharKnown(ch, !k) }
                     }
                 }
-                Text(tr("按住一個字可以在熟悉和不熟之間換。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。點一個字看它的意思和有這個字的詞。"))
+                Text(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
             .padding()
