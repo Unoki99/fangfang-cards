@@ -681,11 +681,23 @@ struct DictDataSettings: View {
                 if k == "dict", let x = openInfo.opened["dictMaps"] {
                     Text(tr("轉換和找詞的表：\(String(format: "%.1f", x.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
                 }
+                if k == "zh", let u = openInfo.opened["zhUsable"] {
+                    Text(tr("從 App 打開到詞典能用：\(String(format: "%.1f", u.secs)) 秒")).ffFont(.caption, .semibold).foregroundStyle(T.glyph)
+                }
+                if k == "zh", let w = openInfo.opened["zhWait"] {
+                    Text(tr("開始讀之前：\(String(format: "%.1f", w.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
+                }
                 if k == "zh", let r = openInfo.opened["zhRead"] {
                     Text(tr("讀詞：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
                 }
+                if k == "zh", let e = openInfo.opened["zhExtra"] {
+                    Text(tr("四川話和補上的讀音：\(String(format: "%.1f", e.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
+                }
                 if k == "zh", let x = openInfo.opened["zhMaps"] {
                     Text(tr("找詞的表：\(String(format: "%.1f", x.secs)) 秒，\(x.sql ? trs("從副本") : trs("重新做"))")).ffFont(.caption).foregroundStyle(T.muted)
+                }
+                if k == "zh", let r = openInfo.opened["zhRest"] {
+                    Text(tr("字和其他：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
                 }
                 if k == "zh", let d = openInfo.opened["zhDeck"] {
                     Text(tr("卡片：\(String(format: "%.1f", d.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)

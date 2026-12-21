@@ -15,6 +15,8 @@ struct FangfangCardsApp: App {
     @AppStorage(CustomColors.key) private var customColors = ""
 
     init() {
+        // (打開的速度: counted from here)
+        _ = DictOpenInfo.launched
         // (當機紀錄: what happened last time, and this time's steps)
         CrashLog.shared.start()
         // (電台鬧鐘: its notification, tapped while the app was closed, starts the radio)

@@ -908,6 +908,7 @@ final class ZhDict: @unchecked Sendable {
         fromSQL = out0.first?.sql != nil
         let mandarin = obj["lang"] == nil && url?.deletingPathExtension().lastPathComponent == "zh"
         if mandarin { DictOpenInfo.record("zhRead", secs: Date().timeIntervalSince(tRead), sql: fromSQL) }
+        let tExtra = Date()
         let sichuan = obj["lang"] == nil ? Self.sichuanFile : [:]
         var out = out0, scw: [String: [String]] = [:]
         if !sichuan.isEmpty {
@@ -972,6 +973,7 @@ final class ZhDict: @unchecked Sendable {
         self.accent = accent
         hakMarks = obj["ht"] as? [[String]] ?? []
         hakZy = obj["hz"] as? [String: String] ?? [:]
+        if mandarin { DictOpenInfo.record("zhExtra", secs: Date().timeIntervalSince(tExtra), sql: false) }
         // 華語 from its SQLite copy: the search maps read a key at a time from their own copy (ZhIx), made once;
         // only the words added after the dictionary's own (四川話's, yours) are put in maps here
         let baseCount = out0.count
@@ -1068,6 +1070,8 @@ final class ZhDict: @unchecked Sendable {
         }
         maxLen = min(m, 12)
         if mandarin { DictOpenInfo.record("zhMaps", secs: Date().timeIntervalSince(tMaps), sql: ix != nil || kept != nil) }
+        let tRest = Date()
+        defer { if mandarin { DictOpenInfo.record("zhRest", secs: Date().timeIntervalSince(tRest), sql: false) } }
         var cs: [ZhChar] = []
         for c in obj["c"] as? [[String: Any]] ?? [] {
             guard let h = c["h"] as? String else { continue }

@@ -596,6 +596,8 @@ enum DictSQLJob {
 @MainActor
 final class DictOpenInfo: ObservableObject {
     static let shared = DictOpenInfo()
+    /// when the app started (the times "since the app opened" are counted from it)
+    nonisolated(unsafe) static let launched = Date()
     /// "zh", "dict": seconds, and whether from the SQLite copy
     @Published var opened: [String: (secs: Double, sql: Bool)] = [:]
     @Published var making: Set<String> = []

@@ -337,6 +337,7 @@ final class Store: ObservableObject {
                 if let have = loadedDict { d = have } else {
                     guard let url = DataFiles.url(["zh", "zh", "yue", "hak", "ja", "sv", "en"][kind]) else { throw CocoaError(.fileNoSuchFile) }
                     let t0 = Date()
+                    if kind == 1 { DictOpenInfo.record("zhWait", secs: t0.timeIntervalSince(DictOpenInfo.launched), sql: false) }
                     CrashLog.shared.note("詞典：開始讀 " + url.lastPathComponent)
                     d = try ZhDict(data: try Data(contentsOf: url, options: .mappedIfSafe), accent: accent, from: url)
                     CrashLog.shared.note("詞典：讀好了 " + url.lastPathComponent)
@@ -389,6 +390,7 @@ final class Store: ObservableObject {
     /// the dictionary read, before its cards are made (about a second more): 詞典 can be used already
     @Published private(set) var zhEarly: ZhDict?
     fileprivate func zhEarlyReady(_ d: ZhDict) {
+        if d.lang == 1 { DictOpenInfo.record("zhUsable", secs: Date().timeIntervalSince(DictOpenInfo.launched), sql: false) }
         if zh == nil, d.lang == Lang.current { zhEarly = d }
     }
 
