@@ -319,7 +319,23 @@ enum NoteInk {
 
     /// one line: its words in their tone colours (each with its dictionary word and, 台語, its reading choices) and how
     /// it's read. scope: where it is (a 台語 reading picked is kept for that place); nil: no picking
+    /// lines already read (a long note re-read every time it's drawn was slow): by the line, where it is and how
+    /// it's being read; a reading picked or a setting changed reads it again
+    nonisolated(unsafe) private static var made: [String: NoteLine] = [:]
+    /// a reading picked somewhere: everything read again
+    nonisolated(unsafe) static var generation = 0
+
     static func line(_ s: String, store: Store, scope: String?, base: Color = T.glyph) -> NoteLine {
+        let d = UserDefaults.standard
+        let key = "\(generation)|\(store.lang)|\(store.zhRom)|\(store.zhPlace)|\(d.integer(forKey: "rom"))|\(d.object(forKey: "place") as? Int ?? -1)|\(ToneColors.system)|\(Simp.on)|\(AppTheme.paper)|\(base)|\(scope ?? "")|" + s
+        if let l = made[key] { return l }
+        let l = read(s, store: store, scope: scope, base: base)
+        if made.count > 6000 { made.removeAll(keepingCapacity: true) }
+        made[key] = l
+        return l
+    }
+
+    private static func read(_ s: String, store: Store, scope: String?, base: Color) -> NoteLine {
         var out = NoteLine()
         var rd = AttributedString()
         func addReading(_ r: AttributedString) {
@@ -380,6 +396,7 @@ enum NoteInk {
     /// a reading picked for a word (kept for that place in the note, as 歌詞 keeps it for that place in the song)
     static func choose(_ c: NoteChoice, _ i: Int, store: Store) {
         guard let d = store.dict else { return }
+        generation += 1
         let e = GrammarInk.engine(d)
         e.songKey = c.scope
         defer { e.songKey = nil }
@@ -663,7 +680,8 @@ struct NoteEntryView: View {
         let numbers = NoteTreeView.numbers(note.tree)
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                // (lazy: only the parts on screen, and a little around them, are made; a long note stays quick)
+                LazyVStack(alignment: .leading, spacing: 18) {
                     head
                     // (made from files: the diagram of what's in it; tap a part: its part of the note)
                     if !note.tree.isEmpty {
