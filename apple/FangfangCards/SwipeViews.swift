@@ -9,6 +9,8 @@ struct SwipeStack: View {
     /// the ✕ / ✓ buttons (and ← →): swipe the top card that way
     var fling: Fling? = nil
     struct Fling: Equatable { let right: Bool; let id = UUID() }
+    /// the cards' look (詞典's card: its own; nil = 新詞's)
+    var face: ((Card) -> AnyView)? = nil
     @EnvironmentObject var store: Store
     @State private var offset: CGSize = .zero
     @State private var touch: CGPoint?
@@ -20,7 +22,9 @@ struct SwipeStack: View {
         GeometryReader { g in
             ZStack {
                 ForEach(Array(cards.prefix(3).enumerated()).reversed(), id: \.element.id) { i, card in
-                    WordCard(card: card, isTop: i == 0)
+                    Group {
+                        if let face { face(card) } else { WordCard(card: card, isTop: i == 0) }
+                    }
                         .overlay {
                             if i == 0 { CardLight(swipe: max(-1, min(1, offset.width / 140)), touch: touch) }
                         }
@@ -58,7 +62,8 @@ struct SwipeStack: View {
                     if Task.isCancelled { return }
                 }
                 guard !Task.isCancelled else { return }
-                picture = (key, CardPicture.make(top, g.size, store))
+                picture = (key, face.map { CardPicture.make(top, g.size, store, $0(top).environmentObject(store)) }
+                               ?? CardPicture.make(top, g.size, store))
             }
         }
     }

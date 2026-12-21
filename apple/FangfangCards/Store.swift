@@ -923,6 +923,8 @@ final class Store: ObservableObject {
         let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
         return !ps.contains(place)
     }
+    /// a word not seen yet (and said where the 腔口 chosen is)
+    func isNewWord(_ k: String) -> Bool { (progress.status[k] ?? 0) == 0 && !localOnlyElsewhere(k) }
     /// next unseen words, most common first; topic = a 分類 index or -1 for everything
     func newQueue(_ n: Int, topic: Int = -1) -> [Card] {
         if topic != queueTopic { queueTopic = topic; newStart = 0 }

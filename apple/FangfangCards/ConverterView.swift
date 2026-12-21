@@ -2397,6 +2397,12 @@ enum Lookup {
 
 struct LookupPane: View {
     @FocusState private var typing: Bool
+    /// the card under the tiles: the list's height (less what's under the tab bar), where the tiles end
+    @State private var listH: CGFloat = 0
+    @State private var tilesY: CGFloat = 0
+    @State private var tilesEnd: CGFloat = 0
+    @State private var tilesEndFor: CGFloat = -1
+    private var homeRoom: CGFloat { listH - tilesEnd - 36 }
     let dict: Dict
     @EnvironmentObject var store: Store
     @AppStorage("lookupQuery") private var query = ""
@@ -2476,8 +2482,21 @@ struct LookupPane: View {
             } header: {
                 TileGrid(tiles: tiles)
                 .padding(.vertical, 4)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("homeList")).maxY } action: { y in
+                    tilesY = y
+                    if tilesEndFor != listH { tilesEnd = y; tilesEndFor = listH }
+                }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            }
+            // nothing searched: a new word to swipe, in the room left under the tiles (none when there isn't enough)
+            if query.isEmpty && listH > 0 && homeRoom >= HomeWordCard.least {
+                Section {
+                } header: {
+                    HomeWordCard(height: homeRoom)
+                        .textCase(nil)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                }
             }
             if !query.isEmpty && result.empty && searched == query {
                 Text(tr("找不到「\(query)」。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
@@ -2540,6 +2559,12 @@ struct LookupPane: View {
                                          geminiKeys.m.merge(m) { _, new in new }
                                      })
             }
+        }
+        .coordinateSpace(.named("homeList"))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.bottom } action: { h in
+            // (not while typing: the keyboard takes the room, and the card comes back as it was)
+            guard !typing else { return }
+            listH = h; tilesEnd = tilesY; tilesEndFor = h
         }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
@@ -2621,6 +2646,7 @@ struct LookupPane: View {
             guard !Task.isCancelled else { return }
             result = r
             searched = q
+            if !q.isEmpty { HomeWordCard.searched(store.lang) }
         }
     }
 
