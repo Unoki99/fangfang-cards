@@ -1183,10 +1183,14 @@ struct CharWordsList: View {
                 if let zhList {
                     Section(zhList.isEmpty ? trs("沒有找到有這個字的詞") : tr("有「\(ch)」的詞（\(zhList.count)）")) {
                         ForEach(zhList, id: \.self) { i in
-                            Button { openZh = ZhKey(k: dict.entries[i].k) } label: {
+                            let k = dict.entries[i].k
+                            Button { openZh = ZhKey(k: k) } label: {
                                 ZhWordRow(dict: dict, entry: dict.entries[i], meanings: 2).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
                             .buttonStyle(.fangPlain)
+                            .overlay(alignment: .leading) { statusBar(k) }
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) { knowButton(k) }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) { unknownButton(k) }
                         }
                     }
                     .listRowBackground(T.fn.opacity(0.7))
@@ -1199,12 +1203,20 @@ struct CharWordsList: View {
                     ForEach(ws, id: \.k) { c in
                         Button { openCard = c } label: { CharWordCardRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                             .buttonStyle(.fangPlain)
+                            .overlay(alignment: .leading) { statusBar(c.k) }
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) { knowButton(c.k) }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) { unknownButton(c.k) }
                     }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
             }
         }
         .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Text(tr("往右滑：熟悉　往左滑：不熟"))
+                .ffFont(.caption).foregroundStyle(T.muted)
+                .frame(maxWidth: .infinity).padding(.vertical, 4)
+        }
         .sheet(item: $openCard) { CardSheet(card: $0).environmentObject(store) }
         .sheet(item: $openZh) { k in if let dict { ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) } }
         .sheet(item: $openChar) { c in if let dict { ZhCharSheet(dict: dict, ch: c.id).environmentObject(store) } }
@@ -1223,6 +1235,38 @@ struct CharWordsList: View {
                 return listed.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }.map(\.1) + other
             }.value
         }
+    }
+}
+
+extension CharWordsList {
+    /// the word's status as a thin bar at the row's edge: blue 熟悉, orange 不熟, none not yet seen
+    @ViewBuilder func statusBar(_ k: String) -> some View {
+        let s = store.wordStatus(k)
+        if s == 1 || s == 2 {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(s == 1 ? Color(hex: 0x6eaaff) : Color(hex: 0xffa94d))
+                .frame(width: 4)
+                .padding(.vertical, 2)
+                .offset(x: -14)
+                .transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .leading)))
+        }
+    }
+    /// swipe right: 熟悉
+    func knowButton(_ k: String) -> some View {
+        Button { set(k, known: true) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
+            .tint(Color(hex: 0x4f8fe8))
+    }
+    /// swipe left: 不熟
+    func unknownButton(_ k: String) -> some View {
+        Button { set(k, known: false) } label: { Label(tr("不熟"), systemImage: "questionmark") }
+            .tint(Color(hex: 0xe8913a))
+    }
+    private func set(_ k: String, known: Bool) {
+        guard let c = store.card(for: k) else { return }
+        withAnimation(.snappy) { store.mark(c, known: known) }
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
     }
 }
 

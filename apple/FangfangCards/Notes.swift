@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // 轉換 → 筆記: notes of your own about the language. What's written in the language learnt is read with the
 // dictionary (its tone colours, words that swell and open their entry; in 台語 each word's reading can be picked, as in
@@ -77,6 +78,29 @@ struct NoteBlock: Codable, Equatable, Identifiable {
     }
 }
 
+/// a part of a note's diagram (a note made from a PDF / slides): its title, the parts under it; a heading of the
+/// note is the part's (its block's key = the part's id, its sense = how deep: 0, 1, 2)
+struct NoteTopic: Codable, Equatable, Identifiable {
+    var id: String
+    var title: String
+    var children: [NoteTopic] = []
+    enum CodingKeys: String, CodingKey { case id, title, children }
+    init(id: String, title: String, children: [NoteTopic] = []) { self.id = id; self.title = title; self.children = children }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = c.nv(.id, UUID().uuidString); title = c.nv(.title, ""); children = c.nv(.children, [])
+    }
+    /// it and every part under it, in order
+    var all: [NoteTopic] { [self] + children.flatMap(\.all) }
+}
+
+/// two parts of the diagram that have to do with each other (beside the tree's own lines), and how
+struct NoteLink: Codable, Equatable, Hashable {
+    var from: String
+    var to: String
+    var label = ""
+}
+
 struct Note: Codable, Equatable, Identifiable {
     var id = UUID()
     var lang: Int
@@ -87,13 +111,31 @@ struct Note: Codable, Equatable, Identifiable {
     var made = Date()
     /// last changed (備份與同步: of two devices' copies, the newer is kept)
     var edited = Date()
+    /// made from files (PDF / slides): the diagram of what's in it, and how its parts link up
+    var tree: [NoteTopic] = []
+    var links: [NoteLink] = []
+    /// 考考你: how well each part was known the last time (a part's id, or a heading's text → 0…1), and when
+    var scores: [String: Double] = [:]
+    var tested: Date? = nil
 
     init(lang: Int, title: String, theme: String = "") { self.lang = lang; self.title = title; self.theme = theme }
-    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited }
+    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = c.nv(.id, UUID()); lang = c.nv(.lang, 0); title = c.nv(.title, ""); theme = c.nv(.theme, "")
         blocks = c.nv(.blocks, []); made = c.nv(.made, Date()); edited = c.nv(.edited, made)
+        tree = c.nv(.tree, []); links = c.nv(.links, []); scores = c.nv(.scores, [:])
+        tested = c.nv(.tested, nil as Date?)
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(lang, forKey: .lang); try c.encode(title, forKey: .title)
+        try c.encode(theme, forKey: .theme); try c.encode(blocks, forKey: .blocks)
+        try c.encode(made, forKey: .made); try c.encode(edited, forKey: .edited)
+        if !tree.isEmpty { try c.encode(tree, forKey: .tree) }
+        if !links.isEmpty { try c.encode(links, forKey: .links) }
+        if !scores.isEmpty { try c.encode(scores, forKey: .scores) }
+        if let tested { try c.encode(tested, forKey: .tested) }
     }
 
     /// the first lines written (for the list)
@@ -149,6 +191,13 @@ final class Notes: ObservableObject {
         all.append(n)
         save()
         return n
+    }
+
+    /// a whole note made elsewhere (from files): kept as it is
+    func insert(_ n: Note) {
+        all.removeAll { $0.id == n.id }
+        all.append(n)
+        save()
     }
 
     /// a note as changed (only when it really changed: its date says when it was last changed)
@@ -368,6 +417,12 @@ enum NoteInk {
 
 // MARK: - the list
 
+/// the files picked for 從檔案做筆記
+struct NoteImportFiles: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+}
+
 struct NotesView: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var notes = Notes.shared
@@ -379,6 +434,9 @@ struct NotesView: View {
     @State private var open: UUID?
     @State private var renaming: String?
     @State private var renameText = ""
+    /// 從檔案做筆記: choosing the files, then the files chosen
+    @State private var picking = false
+    @State private var importing: NoteImportFiles?
 
     private var lang: Int { Lang.current }
     private var shown: [Note] {
@@ -393,6 +451,9 @@ struct NotesView: View {
                     Label(tr("新筆記"), systemImage: "square.and.pencil").ffFont(.body, .semibold)
                 }
                 .keyboardShortcut("n", modifiers: .command)
+                Button { picking = true } label: {
+                    Label(tr("從 PDF 或簡報做筆記"), systemImage: "doc.text.magnifyingglass").ffFont(.body, .semibold)
+                }
             } footer: {
                 if notes.of(lang).isEmpty {
                     Text(tr("寫下你學到的東西。用要學的語言寫的字會自動連到詞典：有聲調顏色，點一下就看詞典。選一個詞按「加意思」可以從詞典挑意思和例句。幾篇筆記可以放在同一個主題下。"))
@@ -429,6 +490,16 @@ struct NotesView: View {
         .appBackground()
         .searchable(text: $query, prompt: Text(tr("找筆記")))
         .navigationDestination(item: $open) { id in NotePage(id: id).environmentObject(store) }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, NoteMaker.pptx], allowsMultipleSelection: true) { r in
+            if case .success(let urls) = r, !urls.isEmpty { importing = NoteImportFiles(urls: urls) }
+        }
+        .sheet(item: $importing) { f in
+            NoteImportSheet(urls: f.urls, lang: lang, theme: theme ?? "") { id in
+                // (the new note opened once the sheet has gone)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = id }
+            }
+            .environmentObject(store)
+        }
         .alert(tr("新筆記"), isPresented: $askNew) {
             TextField(tr("標題"), text: $newTitle)
             Button(tr("建立")) {
@@ -585,19 +656,35 @@ struct NoteEntryView: View {
     /// (a reading picked: drawn again)
     @State private var picks = 0
 
+    @State private var quizzing = false
+
     var body: some View {
         let _ = picks
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                head
-                ForEach(note.blocks) { b in block(b) }
+        let numbers = NoteTreeView.numbers(note.tree)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    head
+                    // (made from files: the diagram of what's in it; tap a part: its part of the note)
+                    if !note.tree.isEmpty {
+                        NoteTreeView(note: note) { id in
+                            withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { proxy.scrollTo("topic-" + id, anchor: .top) }
+                        }
+                    }
+                    if NoteQuiz.canTest(note) { NoteQuizCard(note: note) { quizzing = true } }
+                    ForEach(note.blocks) { b in
+                        block(b, number: numbers[b.key])
+                            .id(b.kind == .heading && !b.key.isEmpty ? "topic-" + b.key : b.id.uuidString)
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 18)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 18)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
         }
         .appBackground()
+        .sheet(isPresented: $quizzing) { NoteQuizView(noteID: note.id).environmentObject(store) }
         .sheet(item: $tap) { t in
             if let c = t.choice, let d = store.dict {
                 NoteChoiceSheet(dict: d, choice: c) { picks += 1 }.environmentObject(store)
@@ -623,14 +710,23 @@ struct NoteEntryView: View {
         .padding(.bottom, 4)
     }
 
-    @ViewBuilder private func block(_ b: NoteBlock) -> some View {
+    @ViewBuilder private func block(_ b: NoteBlock, number: String? = nil) -> some View {
         switch b.kind {
         case .heading:
+            // (a part of the diagram: as deep as it is in it, its number beside it in its branch's colour)
+            let level = min(max(b.sense, 0), 2)
             VStack(alignment: .leading, spacing: 6) {
-                lines(b, size: 26, weight: .semibold)
-                Rectangle().fill(T.fnEdge).frame(height: 1)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if let number {
+                        Text(number).font(.system(size: [20, 17, 15][level], weight: .bold, design: .rounded))
+                            .foregroundStyle(NoteTreeView.tint(number))
+                            .monospacedDigit()
+                    }
+                    lines(b, size: [26, 22, 19][level], weight: .semibold)
+                }
+                if level < 2 { Rectangle().fill(level == 0 ? T.fnEdge : T.fnEdge.opacity(0.5)).frame(height: 1) }
             }
-            .padding(.top, 8)
+            .padding(.top, [12, 6, 2][level])
         case .callout:
             VStack(alignment: .leading, spacing: 6) {
                 lines(b, size: 19)
