@@ -123,7 +123,7 @@ struct HomeCardFace: View {
 
     var body: some View {
         let en = english
-        let defs = Array(card.d.prefix(short ? 1 : 2))
+        let defs = Array(card.d.prefix(short ? 2 : 4))
         VStack(alignment: .leading, spacing: short ? 8 : 12) {
             // the word and its reading
             HStack(alignment: .top) {
@@ -142,19 +142,9 @@ struct HomeCardFace: View {
                 if let a = card.audio { PlayButton(path: a, size: 44, onCard: true) }
             }
             Rectangle().fill(T.fnEdge).frame(height: 2)
-            // the meanings: Chinese, then English
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(Array(defs.enumerated()), id: \.offset) { i, d in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        NumBadge(n: i + 1)
-                        if !d.p.isEmpty { Chip(text: d.p) }
-                        Text(shownDef(card.k, i, d.t)).foregroundStyle(T.glyph).lineLimit(2)
-                    }
-                }
-                if !en.isEmpty {
-                    ZhEnglishList(items: en, max: short ? 1 : 2, lineLimit: short ? 1 : 2, font: .subheadline)
-                }
-            }
+            // the meanings: Chinese on the left, English on the right (as in the dictionary's entries)
+            MeaningsOverview(zh: defs.enumerated().map { (n: $0.offset + 1, t: shownDef(card.k, $0.offset, $0.element.t)) },
+                             en: Array(en.prefix(short ? 2 : 4)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
             HStack {
