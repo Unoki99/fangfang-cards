@@ -2565,5 +2565,13 @@
  "全部重考": "Retake all",
  "從 PDF 或簡報做筆記": "Notes from a PDF or slides",
  "往右滑：熟悉　往左滑：不熟": "Swipe right: known   Swipe left: learning",
- "跟檔案一樣": "Same as the files"
+ "跟檔案一樣": "Same as the files",
+ "要考哪些部分？": "Which parts should the test cover?",
+ "點一個部分選它（和它下面的部分）。": "Tap a part to pick it (and the parts under it).",
+ "不熟的": "Weak ones",
+ "先選一個部分": "Pick a part first",
+ "考全部": "Test everything",
+ "考選的部分": "Test the chosen parts",
+ "選部分再考": "Pick parts and retest",
+ "開頭": "Beginning"
 }

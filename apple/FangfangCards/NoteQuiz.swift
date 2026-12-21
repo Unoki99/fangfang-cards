@@ -53,7 +53,7 @@ enum NoteQuiz {
     static func make(_ n: Note, only: Set<String> = []) async throws -> [NoteQuestion] {
         let ps = parts(n).filter { only.isEmpty || only.contains($0.key) }
         let body = ps.map { "[part \($0.key)] \($0.title)\n\($0.text)" }.joined(separator: "\n")
-        let count = min(14, max(6, ps.count * 2))
+        let count = min(14, max(4, ps.count * 2))
         let prompt = """
         Write a test of \(count) multiple-choice questions on these study notes, to check whether someone has learnt them.
         Cover every part (the [part …] markers) — more questions for the parts with more in them. Ask about understanding:
@@ -171,13 +171,17 @@ struct NoteQuizView: View {
     @State private var result: [String: Double] = [:]
     /// testing again: only these parts
     @State private var only: Set<String> = []
+    /// first: which parts to be tested on (all, to start with)
+    @State private var choosing = true
+    @State private var chosen: Set<String> = []
 
     private var note: Note? { notes.note(noteID) }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                if loading { loadingView }
+                if choosing { chooseView }
+                else if loading { loadingView }
                 else if let failed { failView(failed) }
                 else if done { resultView }
                 else if i < questions.count { questionView(questions[i]).id(questions[i].id) }
@@ -185,6 +189,7 @@ struct NoteQuizView: View {
             .animation(.spring(response: 0.5, dampingFraction: 0.86), value: i)
             .animation(.spring(response: 0.5, dampingFraction: 0.86), value: done)
             .animation(.snappy, value: loading)
+            .animation(.spring(response: 0.5, dampingFraction: 0.86), value: choosing)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
@@ -193,7 +198,7 @@ struct NoteQuizView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(done ? tr("完成") : tr("結束")) { dismiss() } } }
         }
-        .task { if questions.isEmpty { await load() } }
+        .onAppear { if chosen.isEmpty, let n = note { chosen = Set(NoteQuiz.parts(n).map(\.key)) } }
     }
 
     private func load() async {
@@ -209,6 +214,104 @@ struct NoteQuizView: View {
         } catch {
             withAnimation { loading = false; failed = Gemini.message(error) }
         }
+    }
+
+    // MARK: which parts
+
+    /// the parts to choose from: (key, title, number, how deep, the keys under it); the diagram's parts as a tree,
+    /// or the headings in a row
+    struct Choice { let key: String; let title: String; let number: String; let depth: Int; let under: [String] }
+
+    private var choices: [Choice] {
+        guard let n = note else { return [] }
+        let have = Set(NoteQuiz.parts(n).map(\.key))
+        if !n.tree.isEmpty {
+            let nums = NoteTreeView.numbers(n.tree)
+            var out: [Choice] = []
+            func walk(_ ts: [NoteTopic], _ d: Int) {
+                for t in ts {
+                    let under = t.all.map(\.id).filter { have.contains($0) }
+                    if !under.isEmpty { out.append(Choice(key: t.id, title: t.title, number: nums[t.id] ?? "", depth: d, under: under)) }
+                    walk(t.children, d + 1)
+                }
+            }
+            walk(n.tree, 0)
+            return out
+        }
+        return NoteQuiz.parts(n).map { Choice(key: $0.key, title: $0.key.isEmpty ? tr("開頭") : $0.title, number: "", depth: 0, under: [$0.key]) }
+    }
+
+    private var chooseView: some View {
+        let cs = choices
+        let all = Set(cs.flatMap(\.under))
+        let weak = Set((note?.scores ?? [:]).filter { $0.value < 0.8 }.map { $0.key }).intersection(all)
+        return VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(tr("要考哪些部分？")).ffFont(.title3, .bold).foregroundStyle(T.glyph)
+                Text(tr("點一個部分選它（和它下面的部分）。")).ffFont(.subheadline).foregroundStyle(T.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                quick(tr("全選")) { chosen = all }
+                quick(tr("全不選")) { chosen = [] }
+                if !weak.isEmpty { quick(tr("不熟的")) { chosen = weak } }
+                Spacer()
+            }
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(cs, id: \.key) { c in choiceRow(c) }
+                }
+                .padding(.vertical, 2)
+            }
+            Button {
+                only = chosen == all ? [] : chosen
+                withAnimation { choosing = false }
+                Task { await load() }
+            } label: {
+                Text(chosen.isEmpty ? tr("先選一個部分") : (chosen == all ? tr("考全部") : tr("考選的部分")))
+                    .ffFont(.body, .semibold).frame(maxWidth: .infinity)
+            }
+            .prominentButton()
+            .disabled(chosen.isEmpty)
+        }
+        .transition(.opacity)
+    }
+
+    private func choiceRow(_ c: Choice) -> some View {
+        let on = Set(c.under).isSubset(of: chosen)
+        let some = !on && !Set(c.under).isDisjoint(with: chosen)
+        let tint = c.number.isEmpty ? T.blueInk : NoteTreeView.tint(c.number)
+        return Button {
+            withAnimation(.snappy) {
+                if on { chosen.subtract(c.under) } else { chosen.formUnion(c.under) }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: on ? "checkmark.circle.fill" : (some ? "minus.circle.fill" : "circle"))
+                    .font(.system(size: 20)).foregroundStyle(on || some ? tint : T.muted.opacity(0.6))
+                if !c.number.isEmpty {
+                    Text(c.number).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(tint).monospacedDigit()
+                }
+                Text(c.title).ffFont(c.depth == 0 ? .body : .subheadline, c.depth == 0 ? .semibold : nil)
+                    .foregroundStyle(T.glyph).multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if let s = note?.scores[c.key] {
+                    Text("\(Int((s * 100).rounded()))%").ffFont(.caption, .bold).monospacedDigit()
+                        .foregroundStyle(NoteTreeView.scoreTint(s))
+                }
+            }
+            .padding(.vertical, 9).padding(.horizontal, 12)
+            .padding(.leading, CGFloat(c.depth) * 22)
+            .background(RoundedRectangle(cornerRadius: 12).fill(on ? tint.opacity(0.12) : T.fn.opacity(0.55)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(on ? tint.opacity(0.5) : T.fnEdge.opacity(0.5), lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.fangPlain)
+    }
+
+    private func quick(_ t: String, _ act: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { act() } } label: { Text(t).ffFont(.caption, .semibold) }
+            .softButton()
     }
 
     private var loadingView: some View {
@@ -395,9 +498,8 @@ struct NoteQuizView: View {
                         .prominentButton()
                     }
                     Button {
-                        only = []
-                        Task { await load() }
-                    } label: { Label(tr("全部重考"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }
+                        withAnimation { done = false; choosing = true }
+                    } label: { Label(tr("選部分再考"), systemImage: "checklist").frame(maxWidth: .infinity) }
                     .softButton()
                 }
             }
