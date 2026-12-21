@@ -917,10 +917,14 @@ final class ZhDict: @unchecked Sendable {
         // every word again (that took a second)
         let cacheURL = mandarin ? url.map { ZhExtraCache.url($0, accent) } : nil
         let cacheStamp = mandarin ? url.map { ZhExtraCache.stamp($0, accent, count: out0.count) } : nil
-        if let cu = cacheURL, let cs = cacheStamp, let c = ZhExtraCache.read(cu, stamp: cs), c.apply(&out, &scw) {
+        let cached = cacheURL.flatMap { cu in cacheStamp.flatMap { ZhExtraCache.read(cu, stamp: $0) } }
+        if mandarin { DictOpenInfo.mark(cached == nil ? "四川話：沒有存的，重新做" : "四川話：讀好存的（\(cached!.patches.count) 個詞）") }
+        if let c = cached, c.apply(&out, &scw) {
             scCount = c.scCount; eqCount = c.eqCount; scWordsCount = c.wordsCount
+            if mandarin { DictOpenInfo.mark("四川話：放好存的") }
         } else {
             let sichuan = obj["lang"] == nil ? Self.sichuanFile : [:]
+            if mandarin { DictOpenInfo.mark("四川話：讀好 zh_sc.json") }
             if !sichuan.isEmpty {
                 for i in out.indices {
                     guard let v = sichuan[out[i].k] else { continue }
@@ -933,8 +937,10 @@ final class ZhDict: @unchecked Sendable {
                     }
                 }
             }
+            if mandarin { DictOpenInfo.mark("四川話：讀音放好") }
             // 華語: an HSK word the 兩岸 dictionary doesn't have: its characters in their Taiwan readings
             if obj["lang"] == nil { Self.fillTaiwan(&out) }
+            if mandarin { DictOpenInfo.mark("補上台灣讀音好了") }
             // 客語: a word the accent chosen doesn't have (惜圓): each character read the way this accent reads it
             if obj["lang"] as? String == "hak" { Self.fillAccent(&out, accent: accent) }
             // 四川話's own words, after the dictionary's (so they're never study cards); and the 華語 words for the
@@ -958,13 +964,15 @@ final class ZhDict: @unchecked Sendable {
                     out.append(e)
                 }
                 scCount = sichuan.count; eqCount = sd.eq.count; scWordsCount = sd.words.count
+                if mandarin { DictOpenInfo.mark("四川話的詞放好") }
             }
             // (kept for the next start, in the background)
             if let cu = cacheURL, let cs = cacheStamp {
                 let base = out0, done = out, sw = scw
                 let counts = (scCount, eqCount, scWordsCount)
                 Task.detached(priority: .background) {
-                    ZhExtraCache.write(cu, stamp: cs, base: base, done: done, scw: sw, counts: counts)
+                    let ok = ZhExtraCache.write(cu, stamp: cs, base: base, done: done, scw: sw, counts: counts)
+                    DictOpenInfo.mark(ok ? "四川話：存好了" : "四川話：存不起來")
                 }
             }
         }
@@ -2639,8 +2647,9 @@ struct ZhExtraCache {
     }
 
     /// what's different between the words as read and as finished, written down
+    @discardableResult
     static func write(_ u: URL, stamp: String, base: [ZhEntry], done: [ZhEntry], scw: [String: [String]],
-                      counts: (Int, Int, Int)) {
+                      counts: (Int, Int, Int)) -> Bool {
         var w = BinOut()
         w.u32(magic); w.str(stamp)
         w.int(base.count); w.int(counts.0); w.int(counts.1); w.int(counts.2)
@@ -2663,7 +2672,7 @@ struct ZhExtraCache {
         w.int(scw.count)
         for (k, v) in scw { w.str(k); w.strs(v) }
         try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? w.d.write(to: u, options: .atomic)
+        do { try w.d.write(to: u, options: .atomic); return true } catch { return false }
     }
 
     static func read(_ u: URL, stamp: String) -> ZhExtraCache? {

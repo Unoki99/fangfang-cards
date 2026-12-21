@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import CryptoKit
 
 /// Automatic backup to a folder the user picks once (e.g. iCloud Drive).
 /// Each device writes its own file there; other devices' files are merged in,
@@ -64,6 +65,8 @@ extension Store {
     func syncSoon(_ done: ((String) -> Void)? = nil) {
         guard loaded else { return }
         guard let folder = backupFolderURL else { done?("還沒選擇備份資料夾。"); return }
+        // (asked by the app starting or coming to the front before the dictionary is usable: after, once)
+        if SyncState.held && done == nil { SyncState.askedWhileHeld = true; return }
         if let done { SyncState.waiters.append(done) }
         if SyncState.running { SyncState.again = true; return }
         SyncState.running = true
@@ -80,20 +83,27 @@ extension Store {
             let others = devices ? Store.readOthers(folder, prefix: prefix, own: own) : []
             let lyrics = OwnLyrics.scan(folder)
             if ok { folder.stopAccessingSecurityScopedResource() }
-            // (the other devices' files read here, off the main thread: at start-up the app stood still meanwhile)
-            let theirs = SendBox(others.compactMap { d -> [String: Any]? in
+            // (the other devices' files read here, off the main thread: at start-up the app stood still meanwhile;
+            // one that's the same as when it was last merged is left: nothing new in it)
+            let prints = others.map { d in SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
+            let before = await MainActor.run { SyncState.merged }
+            let fresh = zip(others, prints).filter { !before.contains($0.1) }.map(\.0)
+            let theirs = SendBox(fresh.compactMap { d -> [String: Any]? in
                 guard let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                       obj["app"] as? String == "fangfang-cards" else { return nil }
                 return obj
             })
             let (obj, plan, changed, came) = await MainActor.run { () -> (SendBox<[String: Any]>, OwnLyrics.Plan, Int, Int) in
-                DictOpenInfo.mark("同步：合併其他裝置的")
+                DictOpenInfo.mark("同步：合併其他裝置的（\(theirs.v.count) 個有改過）")
                 var changed = 0
                 for o in theirs.v { changed += self.mergeProgress(o) }
                 if changed > 0 { self.save() }
+                SyncState.merged = Set(prints)
+                UserDefaults.standard.set(prints, forKey: "syncMergedFiles")
                 let r = OwnLyrics.shared.apply(lyrics)
-                let b = SendBox(self.backupObject())
                 DictOpenInfo.mark("同步：合併好了")
+                let b = SendBox(self.backupObject())
+                DictOpenInfo.mark("同步：備份資料做好了")
                 return (b, r.plan, changed, r.came)
             }
             let data = Store.serialize(obj.v)
@@ -275,6 +285,22 @@ private enum SyncState {
     static var running = false
     static var again = false
     static var waiters: [(String) -> Void] = []
+    /// (the app starting: no sync until its dictionary can be used — merging held the main thread for seconds and
+    /// the dictionary waited for it; asked for meanwhile: done once, then)
+    static var held = true
+    static var askedWhileHeld = false
+    /// the other devices' files as they were when last put together with these (their fingerprints): one that
+    /// hasn't changed isn't merged again
+    static var merged: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "syncMergedFiles") ?? [])
+}
+
+extension Store {
+    /// the app's dictionary can be used: the sync held back at the start goes now
+    func releaseStartSync() {
+        guard SyncState.held else { return }
+        SyncState.held = false
+        if SyncState.askedWhileHeld { SyncState.askedWhileHeld = false; syncSoon() }
+    }
 }
 
 

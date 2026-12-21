@@ -200,7 +200,8 @@ final class Store: ObservableObject {
         if zhFirst { startIn(Lang.current) } else { loadDict() }
         migrateSenses()
         restoreBackupState()
-        // (off the main thread: the app opens without waiting for iCloud's files)
+        // (off the main thread: the app opens without waiting for iCloud's files; held until the dictionary is
+        // usable)
         syncSoon()
         Task {
             // (the first one read, or given up on after 30 seconds)
@@ -209,6 +210,9 @@ final class Store: ObservableObject {
                 if zhFirst ? (zh != nil || zhError != nil) : (dict != nil || dictError != nil) { break }
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
+            // (the sync held back: now, a moment after the dictionary — 台語's, or one that failed, too)
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            releaseStartSync()
             if zhFirst {
                 // both dictionaries are read when the app starts (in the background), so neither has to be waited for later
                 loadDict()
@@ -397,6 +401,11 @@ final class Store: ObservableObject {
         if d.lang == 1 {
             DictOpenInfo.record("zhUsable", secs: Date().timeIntervalSince(DictOpenInfo.launched), sql: false)
             DictOpenInfo.mark("詞典能用")
+        }
+        // (the sync held back at the start: a moment after, the loading screen gone)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            self.releaseStartSync()
         }
         if zh == nil, d.lang == Lang.current { zhEarly = d }
     }
