@@ -2454,6 +2454,27 @@ extension ZhDict {
                 if let m = e.lu?.first, m != t { map[c + "\u{1}" + m, default: []].insert(t) }
             }
         }
+        // (the words both dictionaries have, said differently: 星期 ㄒㄧㄥ ㄑㄧˊ, in 大陸 ㄒㄧㄥ ㄑㄧ, so 期 read ㄑㄧ
+        // there is ㄑㄧˊ here. Counted: a character's single entry doesn't always say it, 期's doesn't)
+        var words: [String: [String: Int]] = [:]
+        for e in out where !e.extra && e.h.count > 1 {
+            guard let lu = e.lu, lu.count == e.tw.count, lu.count == e.h.count else { continue }
+            for (n, c) in e.h.map(String.init).enumerated() where lu[n] != e.tw[n] && Zhuyin.tone(e.tw[n]) != 0 {
+                words[c + "\u{1}" + lu[n], default: [:]][e.tw[n], default: 0] += 1
+            }
+        }
+        /// this character's Taiwan reading for the 大陸 syllable an 普通話-only word has
+        func taiwan(_ c: String, _ syl: String) -> String? {
+            if let ts = map[c + "\u{1}" + syl], ts.count == 1, let t = ts.first { return t }
+            // (most of the words that say it so, at least two of them)
+            if let counts = words[c + "\u{1}" + syl], let best = counts.max(by: { $0.value < $1.value }),
+               best.value >= 2, Double(best.value) >= Double(counts.values.reduce(0, +)) * 0.8 { return best.key }
+            // (the character has one reading here, only its tone different: that one; not a light tone, which a
+            // word can have where the character alone doesn't)
+            if Zhuyin.tone(syl) != 0, let mine = own[c], mine.count == 1, let t = mine.first,
+               Zhuyin.plainSyllable(t) == Zhuyin.plainSyllable(syl) { return t }
+            return nil
+        }
         for i in out.indices where out[i].extra {
             let cs = out[i].h.map(String.init)
             var tw = out[i].tw
@@ -2462,8 +2483,7 @@ extension ZhDict {
             for n in cs.indices {
                 let syl = tw[n]
                 if own[cs[n]]?.contains(syl) == true { continue }
-                guard let ts = map[cs[n] + "\u{1}" + syl], ts.count == 1, let t = ts.first, t != syl,
-                      Self.alike(t, syl) else { continue }
+                guard let t = taiwan(cs[n], syl), t != syl, Self.alike(t, syl) else { continue }
                 tw[n] = t; changed = true
             }
             guard changed else { continue }
@@ -2624,7 +2644,7 @@ extension ZhDict {
 /// from zh_sc.json and every word once, then kept here (only what's different from the words as read) and put back on
 /// the next start in a moment. Made again when the dictionary, zh_sc.json or the app changes.
 struct ZhExtraCache {
-    private static let version = "1"
+    private static let version = "2"
     private static let magic: UInt32 = 0x3158_4546   // "FEX1"
 
     struct Patch { var i: Int; var sc: [String]?; var scKind: Int; var eq: [String]; var tw: [String]? }
