@@ -168,7 +168,7 @@ enum NotePDF {
 
     /// a line of writing in tone colours, its reading under it (marked: on the highlighter's yellow)
     private static func line(_ s: String, scope: String, store: Store, size: CGFloat, weight: Font.Weight = .regular,
-                             base: Color = T.glyph, readings: Bool, marked: Bool) -> AnyView {
+                             base: Color = T.glyph, readings: Bool, marked: Bool, color: Int = 0) -> AnyView {
         let l = NoteInk.line(s, store: store, scope: scope, base: base)
         return AnyView(
             VStack(alignment: .leading, spacing: 1) {
@@ -176,7 +176,7 @@ enum NotePDF {
                 if readings, let r = l.reading { Text(r).font(T.lat(size * 0.62)).foregroundStyle(T.readingInk).fixedSize(horizontal: false, vertical: true) }
             }
             .background {
-                if marked { RoundedRectangle(cornerRadius: 4).fill(NoteMarkStyle.fill).padding(.horizontal, -4).padding(.vertical, -1.5) }
+                if marked { RoundedRectangle(cornerRadius: 4).fill(NoteMarkStyle.fill(color)).padding(.horizontal, -4).padding(.vertical, -1.5) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         )
@@ -206,6 +206,7 @@ enum NotePDF {
         }
         let nums = NoteTreeView.numbers(n.tree)
         let spots = n.markedSpots
+        let colours = n.markColours
         for b in n.blocks {
             switch b.kind {
             case .heading where b.key.isEmpty && !n.tree.isEmpty && b.sense == 2:
@@ -224,7 +225,7 @@ enum NotePDF {
                 for (li, s) in Note.lines(b).enumerated() {
                     if s.trimmingCharacters(in: .whitespaces).isEmpty { out.append(Piece(view: AnyView(Color.clear.frame(height: 4)), before: 0)); continue }
                     out.append(Piece(view: line(s, scope: "\(b.id.uuidString)|\(li)", store: store, size: 12, readings: readings,
-                                                marked: spots.contains("\(b.id.uuidString)|\(li)")), before: li == 0 ? 8 : 3))
+                                                marked: spots.contains("\(b.id.uuidString)|\(li)"), color: colours["\(b.id.uuidString)|\(li)"] ?? 0), before: li == 0 ? 8 : 3))
                 }
                 if !b.trans.isEmpty { out.append(Piece(view: AnyView(Text(b.trans).font(font(10)).foregroundStyle(T.muted)), before: 3)) }
             case .callout:
@@ -232,7 +233,7 @@ enum NotePDF {
                 let v = VStack(alignment: .leading, spacing: 3) {
                     ForEach(Array(ls.enumerated()), id: \.offset) { li, s in
                         line(s, scope: "\(b.id.uuidString)|\(li)", store: store, size: 12.5, readings: readings,
-                             marked: spots.contains("\(b.id.uuidString)|\(li)"))
+                             marked: spots.contains("\(b.id.uuidString)|\(li)"), color: colours["\(b.id.uuidString)|\(li)"] ?? 0)
                     }
                     if !b.trans.isEmpty { Text(b.trans).font(font(10)).foregroundStyle(T.muted) }
                 }
@@ -243,7 +244,13 @@ enum NotePDF {
                 out.append(Piece(view: AnyView(v), before: 10))
             case .example:
                 out.append(Piece(view: example(b.text, trans: b.trans, scope: "\(b.id.uuidString)|0", store: store, readings: readings,
-                                               marked: spots.contains("\(b.id.uuidString)|0")), before: 7))
+                                               marked: spots.contains("\(b.id.uuidString)|0"), color: colours["\(b.id.uuidString)|0"] ?? 0), before: 7))
+            case .table:
+                out.append(Piece(view: AnyView(NoteTableView(rows: b.rows, still: true, size: 10.5).frame(maxWidth: width, alignment: .leading)), before: 10))
+            case .diagram:
+                if let d = b.diagram { out.append(Piece(view: AnyView(NoteDiagramView(diagram: d, still: true, size: 10.5).frame(maxWidth: width)), before: 10)) }
+            case .sample:
+                out.append(Piece(view: AnyView(NoteSampleView(block: b, size: 12.5).frame(maxWidth: .infinity, alignment: .leading)), before: 7))
             case .meaning:
                 out.append(Piece(view: meaning(b, store: store, readings: readings), before: 10))
             }
@@ -261,8 +268,11 @@ enum NotePDF {
             }
             for (j, it) in g.items.enumerated() {
                 let v = it.block.kind == .example
-                    ? example(it.text, trans: it.block.trans, scope: "\(it.block.id.uuidString)|0", store: store, readings: readings, marked: true)
-                    : line(it.text, scope: "\(it.block.id.uuidString)|\(it.line)", store: store, size: 12.5, readings: readings, marked: true)
+                    ? example(it.text, trans: it.block.trans, scope: "\(it.block.id.uuidString)|0", store: store, readings: readings, marked: true, color: it.color)
+                    : it.block.kind == .table ? AnyView(NoteTableView(rows: it.block.rows, still: true, size: 10.5))
+                    : it.block.kind == .diagram ? AnyView(it.block.diagram.map { NoteDiagramView(diagram: $0, still: true, size: 10.5) })
+                    : it.block.kind == .sample ? AnyView(NoteSampleView(block: it.block, size: 12.5))
+                    : line(it.text, scope: "\(it.block.id.uuidString)|\(it.line)", store: store, size: 12.5, readings: readings, marked: true, color: it.color)
                 out.append(Piece(view: v, before: j == 0 ? 8 : 6))
             }
         }
@@ -290,12 +300,12 @@ enum NotePDF {
         )
     }
 
-    private static func example(_ text: String, trans: String, scope: String, store: Store, readings: Bool, marked: Bool) -> AnyView {
+    private static func example(_ text: String, trans: String, scope: String, store: Store, readings: Bool, marked: Bool, color: Int = 0) -> AnyView {
         AnyView(
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 1).fill(T.linkInk.opacity(0.5)).frame(width: 2)
                 VStack(alignment: .leading, spacing: 2) {
-                    line(text, scope: scope, store: store, size: 13, base: T.linkInk, readings: readings, marked: marked)
+                    line(text, scope: scope, store: store, size: 13, base: T.linkInk, readings: readings, marked: marked, color: color)
                     if !trans.isEmpty { Text(trans).font(font(10)).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
                 }
             }

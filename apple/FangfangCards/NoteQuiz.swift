@@ -21,7 +21,7 @@ struct NoteQuestion: Identifiable {
 enum NoteQuiz {
     /// a note has enough written in it to be tested on
     static func canTest(_ n: Note) -> Bool {
-        n.blocks.reduce(0) { $0 + $1.text.count + $1.trans.count } >= 120
+        n.blocks.reduce(0) { $0 + $1.plain.count + $1.trans.count } >= 120
     }
 
     /// a part of a note: its key (a diagram part's id, or a heading's text), its title, what it says
@@ -40,7 +40,7 @@ enum NoteQuiz {
             case .meaning:
                 cur.text += "\(b.word): \(b.text)\n"
             default:
-                if !b.text.isEmpty { cur.text += b.text + "\n" }
+                if !b.plain.isEmpty { cur.text += b.plain + "\n" }
                 if !b.trans.isEmpty { cur.text += "(" + b.trans + ")\n" }
                 for e in b.examples { cur.text += e.text + (e.trans.isEmpty ? "" : " — " + e.trans) + "\n" }
             }

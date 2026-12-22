@@ -100,7 +100,7 @@ enum NoteMaker {
         ("Swedish", "Svenska"),
     ]
 
-    struct Made { var title: String; var tree: [NoteTopic]; var links: [NoteLink]; var blocks: [NoteBlock] }
+    struct Made { var title: String; var tree: [NoteTopic]; var links: [NoteLink]; var blocks: [NoteBlock]; var marks: [NoteMark] = [] }
 
     /// request: what you ask for besides (more examples, a comparison, a part the material leaves out…): worked into
     /// the notes as if the material had it, not put after them
@@ -142,7 +142,10 @@ enum NoteMaker {
         {"title": "a short title for the whole material",
          "tree": [{"id": "1", "title": "...", "children": [{"id": "1.1", "title": "...", "children": []}]}],
          "links": [{"from": "1.2", "to": "3", "label": "..."}],
-         "sections": [{"id": "1", "paragraphs": ["..."], "points": ["..."],
+         "sections": [{"id": "1", "paragraphs": ["..."], "points": ["...", {"text": "...", "highlight": "yellow"}],
+                       "table": {"rows": [["heading", "heading"], ["...", "..."]]},
+                       "diagram": {"nodes": [{"id": "a", "label": "...", "detail": "..."}], "edges": [{"from": "a", "to": "b", "label": "..."}]},
+                       "samples": [{"text": "...**...**...", "trans": "...", "why": "..."}],
                        "grammar": [{"form": "...", "use": "...", "examples": [{"text": "...", "trans": "..."}],
                                     "contrast": "...", "mistake": "..."}],
                        "key": "..."}]}
@@ -166,6 +169,17 @@ enum NoteMaker {
             mistake: a common mistake with it and the right way ("" if none).
             Leave grammar empty for parts that aren't about language.
           key: the one thing to remember from it, in one sentence ("" if none).
+          Tools, each only where it really helps understanding (most parts need none; leave them out otherwise):
+            table: when the part compares things, lists forms or cases side by side, or is best summed up in a grid
+              (first row the column headings, 2–6 columns, short cells);
+            diagram: when the part is a process, a cycle, causes and effects, or parts of a whole (3–9 boxes, labels
+              1–5 words, arrows with a few words saying how);
+            samples: 2–4 example sentences in the language studied that show the point, with the exact part that shows
+              it wrapped in **double asterisks** (in addition to grammar examples; not for parts that aren't about language);
+            a point may be an object {"text": ..., "highlight": color} to mark it with a highlighter: only the few
+              must-know facts of the whole material, at most 1–2 per part; colours by kind: yellow the key facts and
+              definitions, green rules and patterns, blue examples and uses, pink exceptions and common mistakes,
+              orange dates, numbers and names.
         \(wish)The notes must be complete enough to learn the material from without it, with nothing padded or repeated.
         Don't mention slides, pages or the files themselves.
         Write everything, titles too, in \(lang).
@@ -197,6 +211,7 @@ enum NoteMaker {
         var sections: [String: [String: Any]] = [:]
         for s in j["sections"] as? [[String: Any]] ?? [] { if let id = s["id"].map({ "\($0)" }) { sections[id] = s } }
         var blocks: [NoteBlock] = []
+        var marks: [NoteMark] = []
         func add(_ t: NoteTopic, depth: Int) {
             var h = NoteBlock(kind: .heading, text: t.title)
             h.key = t.id; h.sense = min(depth, 2)
@@ -204,8 +219,35 @@ enum NoteMaker {
             let s = sections[t.id] ?? [:]
             let paras = (s["paragraphs"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             if !paras.isEmpty { blocks.append(NoteBlock(kind: .text, text: paras.joined(separator: "\n\n"))) }
-            let pts = (s["points"] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-            if !pts.isEmpty { blocks.append(NoteBlock(kind: .text, text: pts.map { "• " + $0 }.joined(separator: "\n"))) }
+            // (a point is words, or words the AI marked with a highlighter colour)
+            var pts: [(text: String, color: Int?)] = []
+            for p in s["points"] as? [Any] ?? [] {
+                if let t = p as? String { pts.append((t, nil)) }
+                else if let o = p as? [String: Any], let t = o["text"] as? String {
+                    let c = (o["highlight"] as? String).flatMap { NoteMarkStyle.english.firstIndex(of: $0.lowercased()) }
+                    pts.append((t, c))
+                }
+            }
+            pts = pts.map { ($0.text.trimmingCharacters(in: .whitespacesAndNewlines), $0.color) }.filter { !$0.text.isEmpty }
+            if !pts.isEmpty {
+                let b = NoteBlock(kind: .text, text: pts.map { "• " + $0.text }.joined(separator: "\n"))
+                for (li, p) in pts.enumerated() {
+                    if let c = p.color { marks.append(NoteMark(block: b.id, line: li, text: "• " + p.text, color: c == 0 ? nil : c)) }
+                }
+                blocks.append(b)
+            }
+            // a table, a 圖解, example sentences with what they show highlighted
+            let rows = NoteTable.from(s["table"])
+            if !rows.isEmpty { var b = NoteBlock(kind: .table); b.rows = rows; blocks.append(b) }
+            if let d = NoteDiagram.from(s["diagram"]) { var b = NoteBlock(kind: .diagram); b.diagram = d; blocks.append(b) }
+            for x in s["samples"] as? [[String: Any]] ?? [] {
+                let t = (x["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { continue }
+                var b = NoteBlock(kind: .sample, text: t)
+                b.trans = (x["trans"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                b.word = (x["why"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                blocks.append(b)
+            }
             // each grammar pattern: its form as a small heading (no part of its own), how it's used, its sentences,
             // how it differs from the ones like it, a common mistake
             for g in s["grammar"] as? [[String: Any]] ?? [] {
@@ -238,13 +280,20 @@ enum NoteMaker {
         }
         for t in tree { add(t, depth: 0) }
         if blocks.isEmpty { blocks = [NoteBlock(kind: .text)] }
-        return Made(title: (j["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), tree: tree, links: links, blocks: blocks)
+        return Made(title: (j["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), tree: tree, links: links, blocks: blocks, marks: marks)
     }
 }
 
 enum NoteMakerError: LocalizedError {
     case nothingToRead
-    var errorDescription: String? { tr("檔案裡讀不到文字。掃描的 PDF 請先用「文字辨識」，Keynote 請先輸出成 PDF。") }
+    /// (the AI answered with nothing to put in)
+    case empty
+    var errorDescription: String? {
+        switch self {
+        case .nothingToRead: tr("檔案裡讀不到文字。掃描的 PDF 請先用「文字辨識」，Keynote 請先輸出成 PDF。")
+        case .empty: tr("AI 沒有做出東西，再試一次。")
+        }
+    }
 }
 
 /// 從檔案做筆記: the files chosen, a title (or the AI's), the language to write in, the theme; then the note made
@@ -362,7 +411,7 @@ struct NoteImportSheet: View {
             let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
             var n = Note(lang: lang, title: t.isEmpty ? (m.title.isEmpty ? urls.first?.deletingPathExtension().lastPathComponent ?? tr("筆記") : m.title) : t,
                          theme: chosenTheme)
-            n.blocks = m.blocks; n.tree = m.tree; n.links = m.links
+            n.blocks = m.blocks; n.tree = m.tree; n.links = m.links; n.marks = m.marks
             notes.insert(n)
             withAnimation(.snappy) { step = 3 }
             dismiss()

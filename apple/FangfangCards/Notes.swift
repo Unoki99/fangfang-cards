@@ -33,7 +33,9 @@ struct NoteExample: Codable, Equatable, Identifiable {
 }
 
 struct NoteBlock: Codable, Equatable, Identifiable {
-    enum Kind: Int { case text = 0, heading = 1, meaning = 2, example = 3, callout = 4 }
+    /// table: a spreadsheet (rows, the first its headings); diagram: a 圖解 (boxes and arrows); sample: an example
+    /// sentence with what it shows highlighted (**…** in its text), its translation and why (word)
+    enum Kind: Int { case text = 0, heading = 1, meaning = 2, example = 3, callout = 4, table = 5, diagram = 6, sample = 7 }
     var id = UUID()
     var kind: Kind = .text
     /// text, heading, callout: what's written; meaning: the meaning; example: the sentence
@@ -51,11 +53,15 @@ struct NoteBlock: Codable, Equatable, Identifiable {
     var audio = ""
     /// meaning: the dictionary's sentences picked for it
     var examples: [NoteExample] = []
+    /// table: its cells, row by row (the first row its headings)
+    var rows: [[String]] = []
+    /// diagram: its boxes and arrows
+    var diagram: NoteDiagram? = nil
 
     init(kind: Kind, text: String = "") { self.kind = kind; self.text = text }
     var isWriting: Bool { kind == .text || kind == .heading || kind == .callout }
 
-    enum CodingKeys: String, CodingKey { case id, kind, text, trans, key, word, sense, pos, codes, audio, examples }
+    enum CodingKeys: String, CodingKey { case id, kind, text, trans, key, word, sense, pos, codes, audio, examples, rows, diagram }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = c.nv(.id, UUID())
@@ -63,6 +69,7 @@ struct NoteBlock: Codable, Equatable, Identifiable {
         text = c.nv(.text, ""); trans = c.nv(.trans, ""); key = c.nv(.key, ""); word = c.nv(.word, "")
         sense = c.nv(.sense, 0); pos = c.nv(.pos, ""); codes = c.nv(.codes, ""); audio = c.nv(.audio, "")
         examples = c.nv(.examples, [])
+        rows = c.nv(.rows, []); diagram = c.nv(.diagram, nil as NoteDiagram?)
     }
     func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
@@ -75,6 +82,18 @@ struct NoteBlock: Codable, Equatable, Identifiable {
         if !codes.isEmpty { try c.encode(codes, forKey: .codes) }
         if !audio.isEmpty { try c.encode(audio, forKey: .audio) }
         if !examples.isEmpty { try c.encode(examples, forKey: .examples) }
+        if !rows.isEmpty { try c.encode(rows, forKey: .rows) }
+        if let diagram { try c.encode(diagram, forKey: .diagram) }
+    }
+    /// what it says, as plain text (考考你, search): a table's cells, a diagram's boxes and arrows, a sample without
+    /// its ** marks
+    var plain: String {
+        switch kind {
+        case .table: return rows.map { $0.joined(separator: " | ") }.joined(separator: "\n")
+        case .diagram: return diagram?.plain ?? ""
+        case .sample: return text.replacingOccurrences(of: "**", with: "") + (word.isEmpty ? "" : "\n" + word)
+        default: return text
+        }
     }
 }
 
@@ -100,6 +119,8 @@ struct NoteMark: Codable, Equatable, Hashable {
     var block: UUID
     var line: Int
     var text: String
+    /// the highlighter's colour (NoteMarkStyle.colours; nil = the first, yellow)
+    var color: Int? = nil
 }
 
 /// two parts of the diagram that have to do with each other (beside the tree's own lines), and how
@@ -171,6 +192,10 @@ struct Note: Codable, Equatable, Identifiable {
     }
     /// where the marks are now, as "block|line"
     var markedSpots: Set<String> { Set(placedMarks.map { "\($0.mark.block.uuidString)|\($0.line)" }) }
+    /// each marked line's colour, by "block|line"
+    var markColours: [String: Int] {
+        Dictionary(placedMarks.map { ("\($0.mark.block.uuidString)|\($0.line)", $0.mark.color ?? 0) }, uniquingKeysWith: { a, _ in a })
+    }
 
     /// the headings a block is under, outermost first (a diagram part's number with it)
     func path(before index: Int) -> [(title: String, number: String?, level: Int)] {
@@ -184,6 +209,17 @@ struct Note: Codable, Equatable, Identifiable {
         return out
     }
 
+    /// a line marked in a colour, or not any more (the same colour again: taken off; another: changed)
+    mutating func toggleMark(block: UUID, line: Int, text: String, color: Int) {
+        if let i = placedMarks.first(where: { $0.mark.block == block && $0.line == line }) {
+            marks.removeAll { $0 == i.mark }
+            if !unmarked.contains(i.mark) { unmarked.append(i.mark) }
+            if (i.mark.color ?? 0) == color { return }
+        }
+        let m = NoteMark(block: block, line: line, text: text, color: color == 0 ? nil : color)
+        marks.append(m)
+        unmarked.removeAll { $0 == m }
+    }
     /// the first lines written (for the list)
     var snippet: String {
         blocks.first { $0.isWriting && !$0.text.isEmpty }?.text.replacingOccurrences(of: "\n", with: " ") ?? ""
@@ -193,7 +229,7 @@ struct Note: Codable, Equatable, Identifiable {
         guard !q.isEmpty else { return true }
         if title.localizedCaseInsensitiveContains(q) || theme.localizedCaseInsensitiveContains(q) { return true }
         return blocks.contains { b in
-            b.text.localizedCaseInsensitiveContains(q) || b.word.localizedCaseInsensitiveContains(q)
+            b.text.localizedCaseInsensitiveContains(q) || b.word.localizedCaseInsensitiveContains(q) || b.plain.localizedCaseInsensitiveContains(q)
                 || b.trans.localizedCaseInsensitiveContains(q) || b.examples.contains { $0.text.localizedCaseInsensitiveContains(q) }
         }
     }
@@ -253,13 +289,19 @@ final class Notes: ObservableObject {
     }
 
     /// a line marked as 重點, or not any more
-    func toggleMark(_ id: UUID, block: UUID, line: Int, text: String) {
+    /// (color: the highlighter's; a line marked in another colour takes this one instead)
+    func toggleMark(_ id: UUID, block: UUID, line: Int, text: String, color: Int = 0) {
         guard var n = note(id) else { return }
         if let i = n.placedMarks.first(where: { $0.mark.block == block && $0.line == line }) {
             n.marks.removeAll { $0 == i.mark }
             if !n.unmarked.contains(i.mark) { n.unmarked.append(i.mark) }
+            if (i.mark.color ?? 0) != color {
+                let m = NoteMark(block: block, line: line, text: text, color: color == 0 ? nil : color)
+                n.marks.append(m)
+                n.unmarked.removeAll { $0 == m }
+            }
         } else {
-            let m = NoteMark(block: block, line: line, text: text)
+            let m = NoteMark(block: block, line: line, text: text, color: color == 0 ? nil : color)
             n.marks.append(m)
             n.unmarked.removeAll { $0 == m }
         }
@@ -352,6 +394,38 @@ final class Notes: ObservableObject {
     }
 }
 
+// MARK: - 字形: a note's characters shown in 繁體 or 簡體 (what's kept stays as written)
+
+enum NoteScript {
+    static let key = "noteScript"
+    /// 0 as written, 1 繁體, 2 簡體
+    static var mode: Int { UserDefaults.standard.integer(forKey: key) }
+    static let names = ["照寫的", "繁體", "簡體"]
+    /// in 繁體: each 簡體 character the dictionaries know turned back (a 正體 one left as it is)
+    static func trad(_ s: String) -> String {
+        guard Simp.canReverse else { return s }
+        return String(s.map { Simp.reverse($0) ?? $0 })
+    }
+    /// as chosen
+    static func show(_ s: String) -> String {
+        switch mode {
+        case 1: return trad(s)
+        case 2: return Simp.convert(trad(s))
+        default: return s
+        }
+    }
+    /// a piece of a line in 簡體, its colours kept
+    static func simp(_ a: AttributedString) -> AttributedString {
+        var out = AttributedString()
+        for run in a.runs {
+            var p = AttributedString(Simp.convert(String(a[run.range].characters)))
+            p.setAttributes(run.attributes)
+            out += p
+        }
+        return out
+    }
+}
+
 // MARK: - reading what's written with the dictionary
 
 /// a word whose reading can be picked (台語): where it is (its line), and the choices
@@ -419,9 +493,12 @@ enum NoteInk {
 
     static func line(_ s: String, store: Store, scope: String?, base: Color = T.glyph) -> NoteLine {
         let d = UserDefaults.standard
-        let key = "\(generation)|\(store.lang)|\(store.zhRom)|\(store.zhPlace)|\(d.integer(forKey: "rom"))|\(d.object(forKey: "place") as? Int ?? -1)|\(ToneColors.system)|\(Simp.on)|\(AppTheme.paper)|\(base)|\(scope ?? "")|" + s
+        let script = NoteScript.mode
+        let key = "\(script)|\(generation)|\(store.lang)|\(store.zhRom)|\(store.zhPlace)|\(d.integer(forKey: "rom"))|\(d.object(forKey: "place") as? Int ?? -1)|\(ToneColors.system)|\(Simp.on)|\(AppTheme.paper)|\(base)|\(scope ?? "")|" + s
         if let l = made[key] { return l }
-        let l = read(s, store: store, scope: scope, base: base)
+        // (繁體 or 簡體 chosen for notes: read as 繁體, the dictionary's; shown in the one chosen)
+        var l = read(script == 0 ? s : NoteScript.trad(s), store: store, scope: scope, base: base)
+        if script == 2 { l.pieces = l.pieces.map(NoteScript.simp) }
         if made.count > 6000 { made.removeAll(keepingCapacity: true) }
         made[key] = l
         return l
@@ -699,14 +776,26 @@ struct NotePage: View {
     @State private var showMarks = false
     @State private var exporting = false
     @State private var jump: String?
+    /// AI: picking lines for a 圖解, example sentences or a table; the lines; what it's making now; what went wrong
+    @State private var picking = false
+    @State private var picked: Set<String> = []
+    @State private var making: NoteAI.Make?
+    @State private var aiError: String?
+    @State private var showVersions = false
+    @AppStorage(NoteScript.key) private var script = 0
 
     var body: some View {
         if let n = notes.note(id) {
             let edit = editing ?? !n.blocks.contains { !($0.isWriting && $0.text.isEmpty) }
             Group {
                 if edit, let b = Binding($draft) { NoteEditor(draft: b) }
-                else { NoteEntryView(note: n, marking: marking, jump: $jump) }
+                else { NoteEntryView(note: n, marking: marking, jump: $jump, picking: picking, picked: $picked) }
             }
+            .safeAreaInset(edge: .bottom) { if picking && !edit { aiBar } }
+            .alert(tr("AI 沒辦法做"), isPresented: Binding(get: { aiError != nil }, set: { if !$0 { aiError = nil } })) {
+                Button(tr("好"), role: .cancel) {}
+            } message: { Text(aiError ?? "") }
+            .sheet(isPresented: $showVersions) { NoteVersionsSheet(noteID: id).environmentObject(store) }
             .sheet(isPresented: $showMarks) {
                 NoteMarksView(noteID: id) { j in jump = j }.environmentObject(store)
             }
@@ -724,7 +813,14 @@ struct NotePage: View {
             .toolbar {
                 if !edit {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { marking.toggle() } } label: {
+                        Button { withAnimation(.snappy) { picking.toggle(); marking = false; picked = [] } } label: {
+                            Image(systemName: "wand.and.stars").foregroundStyle(picking ? T.blueInk : T.glyph)
+                        }
+                        .accessibilityLabel(tr("AI 說明"))
+                        .disabled(making != nil)
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { withAnimation(.snappy) { marking.toggle(); picking = false } } label: {
                             Image(systemName: marking ? "highlighter" : "highlighter")
                                 .symbolVariant(marking ? .fill : .none)
                                 .foregroundStyle(marking ? NoteMarkStyle.ink : T.glyph)
@@ -740,20 +836,27 @@ struct NotePage: View {
                         }
                         .accessibilityLabel(tr("重點"))
                     }
+                    // (the rest in one menu: the bar stays short on a phone)
                     ToolbarItem(placement: .primaryAction) {
-                        Button { exporting = true } label: { Image(systemName: "square.and.arrow.up") }
-                            .accessibilityLabel(tr("匯出 PDF"))
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { readings.toggle() } label: {
-                            Image(systemName: readings ? "textformat.abc.dottedunderline" : "textformat.abc")
-                        }
-                        .accessibilityLabel(tr("讀音"))
+                        Menu {
+                            Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
+                            Button { showVersions = true } label: { Label(tr("備份"), systemImage: "clock.arrow.circlepath") }
+                            Toggle(isOn: $readings) { Label(tr("讀音"), systemImage: "textformat.abc.dottedunderline") }
+                            Picker(selection: $script) {
+                                ForEach(NoteScript.names.indices, id: \.self) { i in Text(trs(NoteScript.names[i])).tag(i) }
+                            } label: { Label(tr("字形"), systemImage: "character") }
+                            .pickerStyle(.menu)
+                        } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityLabel(tr("更多"))
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(edit ? tr("完成") : tr("編輯")) {
-                        if edit { commit(); editing = false } else { draft = n; marking = false; editing = true }
+                        if edit { commit(); editing = false } else {
+                            // (a copy kept before it's written in: 備份 can bring it back)
+                            NoteVersions.shared.keep(n, why: .edit)
+                            draft = n; marking = false; picking = false; editing = true
+                        }
                     }
                     .disabled(edit && (draft?.title.trimmingCharacters(in: .whitespaces).isEmpty ?? false))
                     .keyboardShortcut("e", modifiers: .command)
@@ -778,6 +881,49 @@ struct NotePage: View {
         }
     }
 
+    /// AI: what to make for the lines picked (busy: what it's making)
+    private var aiBar: some View {
+        VStack(spacing: 8) {
+            if let m = making {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text(tr("Gemini 正在做\(m.title)…")).ffFont(.subheadline, .semibold)
+                }
+            } else {
+                Text(picked.isEmpty ? tr("先點幾行") : tr("選了 \(picked.count) 行：做成")).ffFont(.caption).foregroundStyle(T.muted)
+                HStack(spacing: 10) {
+                    ForEach(NoteAI.Make.allCases) { m in
+                        Button { run(m) } label: { Label(m.title, systemImage: m.icon).ffFont(.subheadline, .semibold) }
+                            .softButton()
+                            .disabled(picked.isEmpty)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+
+    private func run(_ m: NoteAI.Make) {
+        guard !Gemini.key.isEmpty else { aiError = tr("要用 Gemini：在設定 → AI 填上你的 Gemini 金鑰。"); return }
+        guard let n = notes.note(id) else { return }
+        // (a copy kept first: 備份 can bring the note back as it was)
+        NoteVersions.shared.keep(n, why: .ai)
+        withAnimation(.snappy) { making = m }
+        let spots = picked
+        Task { @MainActor in
+            do {
+                let first = try await NoteAI.make(m, noteID: id, spots: spots)
+                withAnimation(.snappy) { making = nil; picking = false; picked = [] }
+                if let first { try? await Task.sleep(nanoseconds: 300_000_000); jump = first.uuidString }
+            } catch {
+                withAnimation(.snappy) { making = nil }
+                aiError = (error as? NoteMakerError)?.errorDescription ?? Gemini.message(error)
+            }
+        }
+    }
+
     /// the draft kept (a title left empty: the old one stays; empty paragraphs at the end left out)
     private func commit() {
         guard var d = draft, let old = notes.note(id) else { return }
@@ -796,6 +942,13 @@ struct NoteEntryView: View {
     var marking = false
     /// a place to go to (a 重點 line's id), then back to nil
     @Binding var jump: String?
+    /// AI: lines being picked for a 圖解, example sentences or a table ("block|line")
+    var picking = false
+    var picked: Binding<Set<String>> = .constant([])
+    /// the highlighter's colour
+    @AppStorage("noteMarkColor") private var markColor = 0
+    /// 字形: 照寫的, 繁體, 簡體 (drawn again when it changes)
+    @AppStorage(NoteScript.key) private var script = 0
     @EnvironmentObject var store: Store
     @AppStorage("noteReadings") private var readings = true
     @State private var tap: NoteTap?
@@ -804,13 +957,15 @@ struct NoteEntryView: View {
 
     @State private var quizzing = false
 
-    /// "block|line" of the lines marked (worked out once per drawing)
+    /// "block|line" of the lines marked, and their colours (worked out once per drawing)
     @State private var spots: Set<String> = []
+    @State private var colours: [String: Int] = [:]
     /// a line just gone to: it glows a moment
     @State private var flash: String?
 
     var body: some View {
         let _ = picks
+        let _ = script
         let numbers = NoteTreeView.numbers(note.tree)
         ScrollViewReader { proxy in
             ScrollView {
@@ -825,10 +980,20 @@ struct NoteEntryView: View {
                     }
                     if NoteQuiz.canTest(note) && !marking { NoteQuizCard(note: note) { quizzing = true } }
                     if marking {
-                        Label(tr("螢光筆：點一行把它標成重點，再點一次取消。"), systemImage: "highlighter")
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(tr("螢光筆：點一行把它標成重點，再點一次取消；換顏色，再點一次。"), systemImage: "highlighter")
+                                .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                            NoteMarkColours(color: $markColor)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 16).fill(NoteMarkStyle.fill(markColor).opacity(0.9)))
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    if picking {
+                        Label(tr("點你想讓 AI 說明的那幾行，再在下面選要做什麼。"), systemImage: "wand.and.stars")
                             .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(NoteMarkStyle.fill.opacity(0.9)))
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(T.blueInk.opacity(0.18)))
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     ForEach(note.blocks) { b in
@@ -853,8 +1018,8 @@ struct NoteEntryView: View {
             }
         }
         .animation(.snappy, value: marking)
-        .onAppear { spots = note.markedSpots }
-        .onChange(of: note) { withAnimation(.snappy) { spots = note.markedSpots } }
+        .onAppear { spots = note.markedSpots; colours = note.markColours }
+        .onChange(of: note) { withAnimation(.snappy) { spots = note.markedSpots; colours = note.markColours } }
         .appBackground()
         .sheet(isPresented: $quizzing) { NoteQuizView(noteID: note.id).environmentObject(store) }
         .sheet(item: $tap) { t in
@@ -923,9 +1088,10 @@ struct NoteEntryView: View {
             let spot = "\(b.id.uuidString)|0"
             VStack(alignment: .leading, spacing: 4) {
                 example(NoteExample(text: b.text, codes: b.codes, trans: b.trans, audio: b.audio), key: b.key)
-                    .noteMark(on: spots.contains(spot), marking: marking, flash: flash == "mark-" + spot) {
-                        Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.text)
+                    .noteMark(on: spots.contains(spot), color: colours[spot] ?? 0, marking: marking, flash: flash == "mark-" + spot) {
+                        Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.text, color: markColor)
                     }
+                    .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
                     .id("mark-" + spot)
                 if !b.word.isEmpty {
                     Button { tap = NoteTap(key: b.key) } label: {
@@ -940,7 +1106,26 @@ struct NoteEntryView: View {
                 lines(b, size: 19)
                 translation(b)
             }
+        case .table, .diagram, .sample:
+            // a table, a 圖解, a highlighted example sentence: marked (and picked) as one line
+            let spot = "\(b.id.uuidString)|0"
+            Group {
+                switch b.kind {
+                case .table: NoteTableView(rows: b.rows)
+                case .diagram: if let d = b.diagram { NoteDiagramView(diagram: d) }
+                default: NoteSampleView(block: b)
+                }
+            }
+            .noteMark(on: spots.contains(spot), color: colours[spot] ?? 0, marking: marking, flash: flash == "mark-" + spot) {
+                Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.kind == .sample ? b.text : b.plain, color: markColor)
+            }
+            .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
+            .id("mark-" + spot)
         }
+    }
+
+    private func pick(_ spot: String) {
+        if picked.wrappedValue.contains(spot) { picked.wrappedValue.remove(spot) } else { picked.wrappedValue.insert(spot) }
     }
 
     /// what's written, a line at a time, each with how it's read under it
@@ -959,9 +1144,10 @@ struct NoteEntryView: View {
                             Text(r).latFont(size * 0.72).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
                         }
                     }
-                    .noteMark(on: on, marking: marking, flash: flash == "mark-" + spot) {
-                        Notes.shared.toggleMark(note.id, block: b.id, line: li, text: s)
+                    .noteMark(on: on, color: colours[spot] ?? 0, marking: marking, flash: flash == "mark-" + spot) {
+                        Notes.shared.toggleMark(note.id, block: b.id, line: li, text: s, color: markColor)
                     }
+                    .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
                     .id("mark-" + spot)
                 }
             }
@@ -1135,6 +1321,8 @@ struct NoteChoiceSheet: View {
 final class NoteEditState: ObservableObject {
     var focus: UUID?
     var selText = ""
+    /// the line the cursor is on (螢光筆 while writing)
+    var selLine = 0
     @Published var want: UUID?
 }
 
@@ -1206,7 +1394,8 @@ struct NoteEditor: View {
                     Text(v.kind == .heading ? tr("標題") : tr("重點")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
                 }
                 NoteTextView(text: b.text, id: v.id, size: v.kind == .heading ? 24 : 19, bold: v.kind == .heading, ed: ed,
-                             colours: { [store] t in NoteInk.uiColours(t, store: store, scope: v.id.uuidString) })
+                             colours: { [store] t in NoteInk.uiColours(t, store: store, scope: v.id.uuidString) },
+                             highlights: highlights(v.id))
                     .overlay(alignment: .topLeading) {
                         if v.text.isEmpty {
                             Text(v.kind == .heading ? tr("小標題") : tr("寫點什麼…"))
@@ -1236,6 +1425,22 @@ struct NoteEditor: View {
                 }
             }
             .padding(.vertical, 2)
+        case .table:
+            NoteTableEditor(rows: b.rows)
+        case .diagram:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tr("圖解")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
+                if let d = v.diagram { NoteDiagramView(diagram: d, size: 13) }
+            }
+            .padding(.vertical, 4)
+        case .sample:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tr("例句")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
+                TextField(tr("例句（用 **…** 標出重點）"), text: b.text, axis: .vertical).scaledFont(17)
+                TextField(tr("翻譯"), text: b.trans, axis: .vertical).ffFont(.subheadline).foregroundStyle(T.muted)
+                TextField(tr("說明"), text: b.word, axis: .vertical).ffFont(.caption).foregroundStyle(T.muted)
+            }
+            .padding(.vertical, 2)
         case .example:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "quote.opening").foregroundStyle(T.muted)
@@ -1248,6 +1453,23 @@ struct NoteEditor: View {
         }
     }
 
+    /// the lines of a block marked with the 螢光筆, in their colours
+    private func highlights(_ id: UUID) -> [Int: UIColor] {
+        var out: [Int: UIColor] = [:]
+        for p in draft.placedMarks where p.mark.block == id { out[p.line] = UIColor(NoteMarkStyle.fill(p.mark.color ?? 0)) }
+        return out
+    }
+
+    /// 螢光筆 while writing: the line the cursor is on, in a colour (again: taken off)
+    private func markLine(_ color: Int) {
+        guard let i = current, draft.blocks[i].isWriting else { return }
+        let b = draft.blocks[i]
+        let ls = Note.lines(b)
+        let li = ed.focus == b.id ? min(max(ed.selLine, 0), max(ls.count - 1, 0)) : 0
+        guard ls.indices.contains(li), !ls[li].trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        draft.toggleMark(block: b.id, line: li, text: ls[li], color: color)
+    }
+
     /// the tools, over the keyboard
     private var bar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -1257,6 +1479,20 @@ struct NoteEditor: View {
                 tool(tr("新的一段"), "plus") { addBlock(.text) }
                 tool(tr("標題"), "textformat.size") { toggleKind(.heading) }
                 tool(tr("重點"), "exclamationmark.bubble") { toggleKind(.callout) }
+                Menu {
+                    ForEach(NoteMarkStyle.colours.indices, id: \.self) { c in
+                        Button { markLine(c) } label: { Label(trs(NoteMarkStyle.names[c]), systemImage: "circle.fill") }
+                    }
+                } label: {
+                    Label(tr("螢光筆"), systemImage: "highlighter").ffFont(.subheadline, .semibold)
+                }
+                .softButton()
+                tool(tr("表格"), "tablecells") {
+                    var t = NoteBlock(kind: .table)
+                    t.rows = [["", ""], ["", ""], ["", ""]]
+                    let at = current.map { $0 + 1 } ?? draft.blocks.count
+                    draft.blocks.insert(t, at: min(at, draft.blocks.count))
+                }
                 tool(busy ? tr("翻譯中…") : tr("翻譯"), "character.bubble") { translate() }
                     .disabled(busy)
             }
@@ -1353,6 +1589,8 @@ struct NoteTextView: UIViewRepresentable {
     var bold = false
     @ObservedObject var ed: NoteEditState
     let colours: @MainActor (String) -> [(NSRange, UIColor)]
+    /// the lines marked with the 螢光筆, and their colours
+    var highlights: [Int: UIColor] = [:]
 
     private var font: UIFont {
         UIFont.systemFont(ofSize: UIFontMetrics.default.scaledValue(for: size), weight: bold ? .semibold : .regular)
@@ -1387,6 +1625,7 @@ struct NoteTextView: UIViewRepresentable {
             v.text = text
             c.recolour(now: true)
         }
+        if c.shownHighlights != Coord.sign(highlights) { c.recolour(now: true) }
         if ed.want == id {
             Task { @MainActor in
                 ed.want = nil
@@ -1412,6 +1651,11 @@ struct NoteTextView: UIViewRepresentable {
         /// a letter just typed (it dips as it comes)
         private var pendingDip: NSRange?
         private var dipping = 0
+        /// (the 螢光筆's lines as last drawn: which, in what colour)
+        var shownHighlights = ""
+        static func sign(_ h: [Int: UIColor]) -> String {
+            h.keys.sorted().map { k in "\(k):" + (h[k]?.cgColor.components ?? []).map { String(format: "%.2f", $0) }.joined(separator: ",") }.joined(separator: ";")
+        }
 
         init(_ p: NoteTextView) { parent = p }
 
@@ -1425,6 +1669,7 @@ struct NoteTextView: UIViewRepresentable {
             let r = t.selectedRange
             let ns = (t.text ?? "") as NSString
             parent.ed.selText = r.length > 0 && NSMaxRange(r) <= ns.length ? ns.substring(with: r) : ""
+            parent.ed.selLine = r.location <= ns.length ? ns.substring(to: r.location).components(separatedBy: "\n").count - 1 : 0
         }
 
         func textView(_ t: UITextView, shouldChangeTextIn r: NSRange, replacementText s: String) -> Bool {
@@ -1495,6 +1740,18 @@ struct NoteTextView: UIViewRepresentable {
             st.addAttribute(.foregroundColor, value: UIColor(T.glyph), range: all)
             st.addAttribute(.font, value: parent.font, range: all)
             for (r, c) in cs where NSMaxRange(r) <= all.length { st.addAttribute(.foregroundColor, value: c, range: r) }
+            // the lines marked with the 螢光筆
+            st.removeAttribute(.backgroundColor, range: all)
+            let hs = parent.highlights
+            if !hs.isEmpty {
+                var loc = 0
+                for (li, l) in text.components(separatedBy: "\n").enumerated() {
+                    let n = (l as NSString).length
+                    if let c = hs[li], n > 0, loc + n <= all.length { st.addAttribute(.backgroundColor, value: c, range: NSRange(location: loc, length: n)) }
+                    loc += n + 1
+                }
+            }
+            shownHighlights = Coord.sign(hs)
             st.endEditing()
             t.typingAttributes = plain
         }

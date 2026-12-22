@@ -3,21 +3,49 @@ import SwiftUI
 // MARK: - 重點: lines of a note marked with the 螢光筆, and all of them together under the headings they're in
 
 enum NoteMarkStyle {
-    /// a highlighter's yellow, soft enough for the text on it to read well in the dark and on paper
-    static var fill: Color { Color(hex: 0xf2c94c).opacity(AppTheme.paper ? 0.45 : 0.26) }
-    static var edge: Color { Color(hex: 0xf2c94c).opacity(0.8) }
-    static var ink: Color { Color(hex: 0xf2c94c) }
+    /// the highlighters: yellow, green, blue, pink, orange (the app icon's colours)
+    static let colours: [UInt32] = [0xf2c94c, 0x6fdb7e, 0x6da8fc, 0xfe8bc5, 0xfba74c]
+    static let names = ["黃", "綠", "藍", "粉紅", "橘"]
+    /// (the AI's names for them)
+    static let english = ["yellow", "green", "blue", "pink", "orange"]
+    static func base(_ c: Int) -> Color { Color(hex: colours[min(max(c, 0), colours.count - 1)]) }
+    /// soft enough for the text on it to read well in the dark and on paper
+    static func fill(_ c: Int) -> Color { base(c).opacity(AppTheme.paper ? 0.45 : 0.26) }
+    static func edge(_ c: Int) -> Color { base(c).opacity(0.8) }
+    static var fill: Color { fill(0) }
+    static var edge: Color { edge(0) }
+    static var ink: Color { base(0) }
+}
+
+/// the highlighter's colours to pick from (the one picked ringed)
+struct NoteMarkColours: View {
+    @Binding var color: Int
+    var size: CGFloat = 22
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(NoteMarkStyle.colours.indices, id: \.self) { i in
+                Button { withAnimation(.snappy) { color = i } } label: {
+                    Circle().fill(NoteMarkStyle.base(i))
+                        .frame(width: size, height: size)
+                        .overlay(Circle().stroke(T.glyph, lineWidth: color == i ? 2 : 0).padding(-3))
+                }
+                .buttonStyle(.fangPlain)
+                .accessibilityLabel(trs(NoteMarkStyle.names[i]))
+            }
+        }
+    }
 }
 
 extension View {
     /// a line that can be marked: highlighted when it is; with the 螢光筆 on, a tap marks it (or takes it off)
-    func noteMark(on: Bool, marking: Bool, flash: Bool, toggle: @escaping () -> Void) -> some View {
-        modifier(NoteMarkModifier(on: on, marking: marking, flash: flash, toggle: toggle))
+    func noteMark(on: Bool, color: Int = 0, marking: Bool, flash: Bool, toggle: @escaping () -> Void) -> some View {
+        modifier(NoteMarkModifier(on: on, color: color, marking: marking, flash: flash, toggle: toggle))
     }
 }
 
 private struct NoteMarkModifier: ViewModifier {
     let on: Bool
+    let color: Int
     let marking: Bool
     let flash: Bool
     let toggle: () -> Void
@@ -27,9 +55,9 @@ private struct NoteMarkModifier: ViewModifier {
             // (the mark drawn a little wider than the line, without moving it)
             .background {
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(on ? NoteMarkStyle.fill : Color.clear)
+                    .fill(on ? NoteMarkStyle.fill(color) : Color.clear)
                     .overlay(RoundedRectangle(cornerRadius: 6)
-                        .stroke(flash ? NoteMarkStyle.edge : (marking && !on ? T.fnEdge.opacity(0.6) : Color.clear),
+                        .stroke(flash ? NoteMarkStyle.edge(color) : (marking && !on ? T.fnEdge.opacity(0.6) : Color.clear),
                                 style: StrokeStyle(lineWidth: flash ? 2 : 1, dash: marking && !on && !flash ? [4, 3] : [])))
                     .padding(.horizontal, -6).padding(.vertical, -2)
             }
@@ -44,6 +72,7 @@ private struct NoteMarkModifier: ViewModifier {
                 }
             }
             .animation(.snappy, value: on)
+            .animation(.snappy, value: color)
             .animation(.easeOut(duration: 0.4), value: flash)
     }
 }
@@ -52,7 +81,7 @@ private struct NoteMarkModifier: ViewModifier {
 struct NoteMarkGroup: Identifiable {
     var id: String
     var path: [(title: String, number: String?, level: Int)]
-    var items: [(block: NoteBlock, line: Int, text: String)]
+    var items: [(block: NoteBlock, line: Int, text: String, color: Int)]
 
     /// a note's marks, grouped under the headings they're in (in the note's order)
     static func of(_ n: Note) -> [NoteMarkGroup] {
@@ -62,9 +91,9 @@ struct NoteMarkGroup: Identifiable {
             let id = path.map { $0.title }.joined(separator: "\u{1}")
             let b = n.blocks[p.block]
             if let last = out.last, last.id == id {
-                out[out.count - 1].items.append((b, p.line, p.mark.text))
+                out[out.count - 1].items.append((b, p.line, p.mark.text, p.mark.color ?? 0))
             } else {
-                out.append(NoteMarkGroup(id: id + "\u{2}\(out.count)", path: path, items: [(b, p.line, p.mark.text)]))
+                out.append(NoteMarkGroup(id: id + "\u{2}\(out.count)", path: path, items: [(b, p.line, p.mark.text, p.mark.color ?? 0)]))
             }
         }
         return out
@@ -147,7 +176,7 @@ struct NoteMarksView: View {
                     dismiss()
                     let j = "mark-\(it.block.id.uuidString)|\(it.line)"
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onJump(j) }
-                } label: { line(it.block, it.line, it.text) }
+                } label: { line(it.block, it.line, it.text, it.color) }
                 .buttonStyle(.fangPlain)
             }
         }
@@ -162,7 +191,7 @@ struct NoteMarksView: View {
     }
 
     /// a marked line, in tone colours with its reading, on the highlighter's yellow
-    private func line(_ b: NoteBlock, _ li: Int, _ s: String) -> some View {
+    private func line(_ b: NoteBlock, _ li: Int, _ s: String, _ color: Int) -> some View {
         let l = NoteInk.line(s, store: store, scope: "\(b.id.uuidString)|\(li)")
         return VStack(alignment: .leading, spacing: 2) {
             Text(l.pieces.reduce(into: AttributedString()) { $0 += $1 }).scaledFont(b.kind == .example ? 18 : 17)
@@ -172,7 +201,7 @@ struct NoteMarksView: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(NoteMarkStyle.fill))
+        .background(RoundedRectangle(cornerRadius: 8).fill(NoteMarkStyle.fill(color)))
         .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
