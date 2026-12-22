@@ -28,6 +28,7 @@ import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -143,7 +144,7 @@ fun main(args: Array<String>) {
             FilePick.window = window
             Links.window = window
             // (the Mac's menu bar: 工具 → 螢幕讀字, ⌘⇧R)
-            if (Os.mac) androidx.compose.ui.window.MenuBar {
+            if (Os.mac) MenuBar {
                 Menu(tr("工具")) {
                     Item(if (ScreenRead.on) tr("關掉螢幕讀字") else tr("螢幕讀字"),
                         shortcut = androidx.compose.ui.input.key.KeyShortcut(Key.R, meta = true, shift = true), onClick = { ScreenRead.toggle() })

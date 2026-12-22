@@ -43,7 +43,8 @@ fun App() {
         CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * factor)) {
             MaterialTheme(colorScheme = scheme) {
                 ProvideTextStyle(TextStyle(fontFamily = AppTheme.of(theme).fontFamily, color = T.glyph)) {
-                    Root()
+                    // (the loading screen over it while it opens: Launch.kt)
+                    LaunchCover { Root() }
                 }
             }
         }

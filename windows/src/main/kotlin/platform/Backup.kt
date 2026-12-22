@@ -43,22 +43,51 @@ object Backup {
     fun writeOwn() {
         if (!Store.loaded || Prefs.backupFolder.value.isEmpty()) return
         val dir = folder() ?: return
-        if (!dir.isDirectory) return
+        if (within(2) { dir.isDirectory } != true) return
         try { File(dir, ownFileName).writeText(Store.backupData()); Prefs.lastBackup.value = System.currentTimeMillis().toString() } catch (_: Exception) {}
     }
 
+    /** (the folder's work, one at a time, away from the window: an iCloud or OneDrive folder can take very long to
+     *  answer, and the program stood still meanwhile — at its start too, never opening) */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "backup").apply { isDaemon = true } }
+    private val reader = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "backup-read").apply { isDaemon = true } }
+    @Volatile private var busy = false
+
+    /** something of the folder, waited for at most `secs` seconds (null: it didn't answer in time, left) */
+    private fun <T> within(secs: Long, f: () -> T): T? = try {
+        reader.submit<T> { f() }.get(secs, java.util.concurrent.TimeUnit.SECONDS)
+    } catch (_: Exception) { null }
+
     fun syncNow(): String {
+        if (!Store.loaded) return ""
+        // (asked from the window: done in the background, its answer shown at the bottom of the window when it's done)
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+            if (Prefs.backupFolder.value.isEmpty()) return "還沒選擇備份資料夾。"
+            if (!busy) {
+                busy = true
+                worker.execute {
+                    val m = try { syncHere() } catch (e: Exception) { "備份失敗：${e.message}" } finally { busy = false }
+                    javax.swing.SwingUtilities.invokeLater { com.unoki99.fangfang.desktop.Note.text = m }
+                }
+            }
+            return "正在同步⋯"
+        }
+        return syncHere()
+    }
+
+    private fun syncHere(): String {
         if (!Store.loaded) return ""
         if (Prefs.backupFolder.value.isEmpty()) return "還沒選擇備份資料夾。"
         val dir = folder() ?: return "沒辦法使用這個資料夾。"
-        if (!dir.isDirectory) return "找不到資料夾「${dir.path}」。請重新選擇資料夾。"
+        if (within(10) { dir.isDirectory } != true) return "找不到資料夾「${dir.path}」，或它沒有回應。請重新選擇資料夾。"
         var changed = 0
         try {
             if (Prefs.syncDevices.value) {
-                for (f in dir.listFiles() ?: emptyArray()) {
+                for (f in within(15) { dir.listFiles() } ?: emptyArray()) {
                     val name = f.name
                     if (!name.startsWith(prefix) || !name.endsWith(".json") || name == ownFileName) continue
-                    val text = try { f.readText() } catch (_: Exception) { null } ?: continue
+                    // (a file still in the cloud, not answering: left for next time)
+                    val text = within(20) { try { f.readText() } catch (_: Exception) { null } } ?: continue
                     val obj = try { JReader(text).any() as? Map<String, Any?> } catch (_: Exception) { null } ?: continue
                     // (the files are read away from the window; what they bring is put in on the window's own thread)
                     if (obj["app"] == "fangfang-cards") onUi { changed += Store.mergeProgress(obj) }
@@ -66,9 +95,9 @@ object Backup {
                 if (changed > 0) onUi { Store.save() }
             }
             // (歌詞: the lyrics of your own, one .lrc file a song, the same folder as the iPhone / iPad app's)
-            try { OwnLyrics.sync(File(dir, "歌詞")) } catch (_: Exception) {}
+            within(30) { try { OwnLyrics.sync(File(dir, "歌詞")) } catch (_: Exception) {} }
             val data = Store.backupData()
-            try { File(dir, ownFileName).writeText(data) } catch (e: Exception) { return "備份失敗：沒辦法寫入「${dir.name}」。請重新選擇資料夾。" }
+            if (within(20) { File(dir, ownFileName).writeText(data); true } != true) return "備份失敗：沒辦法寫入「${dir.name}」。請重新選擇資料夾。"
             val old = File(dir, "方方詞卡舊備份").apply { mkdirs() }
             val base = ownFileName.removeSuffix(".json")
             try { File(old, base + "-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json").writeText(data) } catch (_: Exception) {}
