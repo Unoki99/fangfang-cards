@@ -77,6 +77,37 @@ private struct NoteMarkModifier: ViewModifier {
     }
 }
 
+extension View {
+    /// a line that can be saved to 重點: a bookmark beside it when it is; with the bookmark on, a tap saves it (or not)
+    func noteSave(on: Bool, saving: Bool, toggle: @escaping () -> Void) -> some View {
+        self
+            .overlay(alignment: .topLeading) {
+                if on {
+                    Image(systemName: "bookmark.fill").font(.system(size: 11)).foregroundStyle(T.blueInk)
+                        .offset(x: -17, y: 4)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .background {
+                if saving {
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(on ? T.blueInk : T.fnEdge.opacity(0.6), style: StrokeStyle(lineWidth: on ? 1.5 : 1, dash: on ? [] : [4, 3]))
+                        .padding(.horizontal, -6).padding(.vertical, -2)
+                }
+            }
+            .overlay {
+                if saving {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(.snappy) { toggle() }
+                        }
+                }
+            }
+            .animation(.snappy, value: on)
+    }
+}
+
 /// a group of marked lines: the headings they're under, then the lines
 struct NoteMarkGroup: Identifiable {
     var id: String
@@ -86,14 +117,16 @@ struct NoteMarkGroup: Identifiable {
     /// a note's marks, grouped under the headings they're in (in the note's order)
     static func of(_ n: Note) -> [NoteMarkGroup] {
         var out: [NoteMarkGroup] = []
-        for p in n.placedMarks {
+        // (重點: the lines saved; each in its highlighter colour when it has one)
+        let colours = n.markColours
+        for p in n.placedSaves {
             let path = n.path(before: p.block)
             let id = path.map { $0.title }.joined(separator: "\u{1}")
             let b = n.blocks[p.block]
             if let last = out.last, last.id == id {
-                out[out.count - 1].items.append((b, p.line, p.mark.text, p.mark.color ?? 0))
+                out[out.count - 1].items.append((b, p.line, p.mark.text, colours["\(b.id.uuidString)|\(p.line)"] ?? 0))
             } else {
-                out.append(NoteMarkGroup(id: id + "\u{2}\(out.count)", path: path, items: [(b, p.line, p.mark.text, p.mark.color ?? 0)]))
+                out.append(NoteMarkGroup(id: id + "\u{2}\(out.count)", path: path, items: [(b, p.line, p.mark.text, colours["\(b.id.uuidString)|\(p.line)"] ?? 0)]))
             }
         }
         return out
@@ -117,9 +150,9 @@ struct NoteMarksView: View {
                     let groups = NoteMarkGroup.of(n)
                     if groups.isEmpty {
                         VStack(spacing: 12) {
-                            Image(systemName: "highlighter").font(.system(size: 34)).foregroundStyle(NoteMarkStyle.ink)
+                            Image(systemName: "bookmark").font(.system(size: 34)).foregroundStyle(T.blueInk)
                             Text(tr("還沒有重點")).ffFont(.headline).foregroundStyle(T.glyph)
-                            Text(tr("按筆記上面的螢光筆，再點你想多看幾次的那幾行。標過的行會出現在這裡，跟它們所在的標題放在一起。"))
+                            Text(tr("按筆記上面的書籤，再點你想多看幾次的那幾行。存起來的行會出現在這裡，跟它們所在的標題放在一起。"))
                                 .ffFont(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.center)
                         }
                         .padding(30)
@@ -143,7 +176,7 @@ struct NoteMarksView: View {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Button { exporting = true } label: { Image(systemName: "square.and.arrow.up") }
-                        .disabled(notes.note(noteID)?.placedMarks.isEmpty ?? true)
+                        .disabled(notes.note(noteID)?.placedSaves.isEmpty ?? true)
                         .accessibilityLabel(tr("匯出 PDF"))
                 }
             }

@@ -2460,5 +2460,8 @@
  "點 1": "Tap 1",
  "再點要搬的": "Now tap what to move",
  "{0} 個搬到 1 下面": "{0} to move under 1",
- "搬過去": "Move"
+ "搬過去": "Move",
+ "書籤：點一行把它存到重點，再點一次取消。": "Bookmark: tap a line to save it to Highlights, tap again to remove.",
+ "存到重點": "Save to Highlights",
+ "按筆記上面的書籤，再點你想多看幾次的那幾行。存起來的行會出現在這裡，跟它們所在的標題放在一起。": "Tap the bookmark at the top of the note, then the lines you want to come back to. Saved lines show up here, under their headings."
 }

@@ -77,16 +77,22 @@ enum NoteOrder {
         }
         // (the marks: found again by their words, in the block they were in, or else the one their line went to)
         func spot(_ b: NoteBlock, _ t: String) -> Int? { Note.lines(b).firstIndex(of: t) ?? (b.plain == t ? 0 : nil) }
-        var marks: [NoteMark] = []
-        for m in n.marks {
-            if let b = blocks.first(where: { $0.id == m.block }), let li = spot(b, m.text) {
-                var x = m; x.line = li; marks.append(x)
-            } else if let b = blocks.first(where: { spot($0, m.text) != nil }), let li = spot(b, m.text) {
-                var x = m; x.block = b.id; x.line = li; marks.append(x)
+        func moved(_ list: [NoteMark]) -> [NoteMark] {
+            var out: [NoteMark] = []
+            for m in list {
+                if let b = blocks.first(where: { $0.id == m.block }), let li = spot(b, m.text) {
+                    var x = m; x.line = li; out.append(x)
+                } else if let b = blocks.first(where: { spot($0, m.text) != nil }), let li = spot(b, m.text) {
+                    var x = m; x.block = b.id; x.line = li; out.append(x)
+                }
             }
+            return out
         }
+        // (the 螢光筆's colours and 重點 both)
+        let marks = moved(n.marks), saves = moved(n.saves)
         n.blocks = blocks
         n.marks = marks
+        n.saves = saves
     }
 }
 

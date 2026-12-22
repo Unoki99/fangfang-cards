@@ -146,13 +146,16 @@ struct Note: Codable, Equatable, Identifiable {
     /// 考考你: how well each part was known the last time (a part's id, or a heading's text → 0…1), and when
     var scores: [String: Double] = [:]
     var tested: Date? = nil
-    /// 重點: the lines marked
+    /// the 螢光筆: lines highlighted in a colour (only how they look)
     var marks: [NoteMark] = []
     /// marks taken off (so another device's older copy doesn't bring them back when the two are put together)
     var unmarked: [NoteMark] = []
+    /// 重點: the lines saved to come back to (the bookmark), and the ones taken off again
+    var saves: [NoteMark] = []
+    var unsaved: [NoteMark] = []
 
     init(lang: Int, title: String, theme: String = "") { self.lang = lang; self.title = title; self.theme = theme }
-    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested, marks, unmarked }
+    enum CodingKeys: String, CodingKey { case id, lang, title, theme, blocks, made, edited, tree, links, scores, tested, marks, unmarked, saves, unsaved }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = c.nv(.id, UUID()); lang = c.nv(.lang, 0); title = c.nv(.title, ""); theme = c.nv(.theme, "")
@@ -161,6 +164,8 @@ struct Note: Codable, Equatable, Identifiable {
         tested = c.nv(.tested, nil as Date?)
         marks = c.nv(.marks, [])
         unmarked = c.nv(.unmarked, [])
+        // (a note from before 重點 and the 螢光筆 were apart: what was marked was saved too)
+        if c.contains(.saves) { saves = c.nv(.saves, []); unsaved = c.nv(.unsaved, []) } else { saves = marks.map { var m = $0; m.color = nil; return m } }
     }
     func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
@@ -173,19 +178,27 @@ struct Note: Codable, Equatable, Identifiable {
         if let tested { try c.encode(tested, forKey: .tested) }
         if !marks.isEmpty { try c.encode(marks, forKey: .marks) }
         if !unmarked.isEmpty { try c.encode(unmarked, forKey: .unmarked) }
+        try c.encode(saves, forKey: .saves)
+        if !unsaved.isEmpty { try c.encode(unsaved, forKey: .unsaved) }
     }
 
     /// a block's lines, as they're shown (one per line of its text)
     static func lines(_ b: NoteBlock) -> [String] { b.text.components(separatedBy: "\n") }
 
     /// the marks that are still there: where each is now (the block's place, the line's), in the note's order
-    var placedMarks: [(mark: NoteMark, block: Int, line: Int)] {
+    var placedMarks: [(mark: NoteMark, block: Int, line: Int)] { placed(marks) }
+    /// 重點: the lines saved that are still there, in the note's order
+    var placedSaves: [(mark: NoteMark, block: Int, line: Int)] { placed(saves) }
+    /// where the saved lines are now, as "block|line"
+    var savedSpots: Set<String> { Set(placedSaves.map { "\($0.mark.block.uuidString)|\($0.line)" }) }
+    func placed(_ list: [NoteMark]) -> [(mark: NoteMark, block: Int, line: Int)] {
         var out: [(mark: NoteMark, block: Int, line: Int)] = []
         let at = Dictionary(blocks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-        for m in marks {
+        for m in list {
             guard let bi = at[m.block] else { continue }
             let ls = Note.lines(blocks[bi])
             if ls.indices.contains(m.line), ls[m.line] == m.text { out.append((m, bi, m.line)) }
+            else if blocks[bi].plain == m.text { out.append((m, bi, 0)) }
             else if let li = ls.firstIndex(of: m.text) { out.append((m, bi, li)) }
         }
         return out.sorted { ($0.block, $0.line) < ($1.block, $1.line) }
@@ -328,6 +341,20 @@ final class Notes: ObservableObject {
     }
 
     /// a line marked as 重點, or not any more
+    /// a line saved to 重點, or not any more
+    func toggleSave(_ id: UUID, block: UUID, line: Int, text: String) {
+        guard var n = note(id) else { return }
+        if let i = n.placedSaves.first(where: { $0.mark.block == block && $0.line == line }) {
+            n.saves.removeAll { $0 == i.mark }
+            if !n.unsaved.contains(i.mark) { n.unsaved.append(i.mark) }
+        } else {
+            let m = NoteMark(block: block, line: line, text: text)
+            n.saves.append(m)
+            n.unsaved.removeAll { $0 == m }
+        }
+        update(n)
+    }
+
     /// (color: the highlighter's; a line marked in another colour takes this one instead)
     func toggleMark(_ id: UUID, block: UUID, line: Int, text: String, color: Int = 0) {
         guard var n = note(id) else { return }
@@ -416,6 +443,11 @@ final class Notes: ObservableObject {
                 let more = all[i].marks.filter { m in !have.contains(m) && !off.contains(m) && n.blocks.contains { $0.id == m.block } }
                 n.marks += more
                 n.unmarked = Array(off.subtracting(n.marks))
+                // (重點 the same way)
+                let haveS = Set(n.saves)
+                let offS = Set(q.unsaved + all[i].unsaved)
+                n.saves += all[i].saves.filter { m in !haveS.contains(m) && !offS.contains(m) && n.blocks.contains { $0.id == m.block } }
+                n.unsaved = Array(offS.subtracting(n.saves))
                 // (a copy without the 內容圖, from an app that didn't have it yet or that lost it: the other copy's
                 // kept; it's only ever made from files, never taken out)
                 if n.tree.isEmpty && !all[i].tree.isEmpty { n.tree = all[i].tree; n.links = all[i].links }
@@ -812,6 +844,8 @@ struct NotePage: View {
     @State private var saving: Task<Void, Never>?
     @AppStorage("noteReadings") private var readings = true
     @State private var marking = false
+    /// the bookmark on: lines tapped are saved to 重點
+    @State private var saving = false
     @State private var showMarks = false
     @State private var exporting = false
     @State private var jump: String?
@@ -829,7 +863,7 @@ struct NotePage: View {
             let edit = editing ?? !n.blocks.contains { !($0.isWriting && $0.text.isEmpty) }
             Group {
                 if edit, let b = Binding($draft) { NoteEditor(draft: b) }
-                else { NoteEntryView(note: n, marking: marking, jump: $jump, picking: picking, picked: $picked) }
+                else { NoteEntryView(note: n, marking: marking, jump: $jump, saving: saving, picking: picking, picked: $picked) }
             }
             .safeAreaInset(edge: .bottom) { if picking && !edit { aiBar } }
             .alert(tr("AI 沒辦法做"), isPresented: Binding(get: { aiError != nil }, set: { if !$0 { aiError = nil } })) {
@@ -854,19 +888,28 @@ struct NotePage: View {
             .toolbar {
                 if !edit {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { picking.toggle(); marking = false; picked = [] } } label: {
+                        Button { withAnimation(.snappy) { picking.toggle(); marking = false; saving = false; picked = [] } } label: {
                             Image(systemName: "wand.and.stars").foregroundStyle(picking ? T.blueInk : T.glyph)
                         }
                         .accessibilityLabel(tr("AI 說明"))
                         .disabled(making != nil)
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { marking.toggle(); picking = false } } label: {
+                        Button { withAnimation(.snappy) { marking.toggle(); picking = false; saving = false } } label: {
                             Image(systemName: "highlighter")
                                 .symbolVariant(marking ? .fill : .none)
                                 .foregroundStyle(marking ? NoteMarkStyle.base(markColor) : T.glyph)
                         }
                         .accessibilityLabel(tr("螢光筆"))
+                    }
+                    // 重點: save lines to come back to (the 螢光筆 only colours them)
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { withAnimation(.snappy) { saving.toggle(); marking = false; picking = false } } label: {
+                            Image(systemName: "bookmark")
+                                .symbolVariant(saving ? .fill : .none)
+                                .foregroundStyle(saving ? T.blueInk : T.glyph)
+                        }
+                        .accessibilityLabel(tr("存到重點"))
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -874,7 +917,7 @@ struct NotePage: View {
                         if edit { commit(); editing = false } else {
                             // (a copy kept before it's written in: 備份 can bring it back)
                             NoteVersions.shared.keep(n, why: .edit)
-                            draft = n; marking = false; picking = false; editing = true
+                            draft = n; marking = false; picking = false; saving = false; editing = true
                         }
                     } label: {
                         Label(edit ? tr("完成") : tr("編輯"), systemImage: edit ? "checkmark" : "square.and.pencil")
@@ -887,7 +930,7 @@ struct NotePage: View {
                 if !edit {
                     ToolbarItemGroup(placement: .secondaryAction) {
                             Button { showMarks = true } label: {
-                                Label(n.marks.isEmpty ? tr("重點") : tr("重點（\(n.placedMarks.count)）"), systemImage: "bookmark")
+                                Label(n.saves.isEmpty ? tr("重點") : tr("重點（\(n.placedSaves.count)）"), systemImage: "bookmark")
                             }
                             Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
                             Button { showVersions = true } label: { Label(tr("備份"), systemImage: "clock.arrow.circlepath") }
@@ -983,6 +1026,8 @@ struct NoteEntryView: View {
     var marking = false
     /// a place to go to (a 重點 line's id), then back to nil
     @Binding var jump: String?
+    /// the bookmark on: a tap on a line saves it to 重點 (or takes it off)
+    var saving = false
     /// AI: lines being picked for a 圖解, example sentences or a table ("block|line")
     var picking = false
     var picked: Binding<Set<String>> = .constant([])
@@ -1001,6 +1046,7 @@ struct NoteEntryView: View {
     /// "block|line" of the lines marked, and their colours (worked out once per drawing)
     @State private var spots: Set<String> = []
     @State private var colours: [String: Int] = [:]
+    @State private var saved: Set<String> = []
     /// a line just gone to: it glows a moment
     @State private var flash: String?
 
@@ -1029,6 +1075,13 @@ struct NoteEntryView: View {
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 16).fill(NoteMarkStyle.fill(markColor).opacity(0.9)))
                         .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    if saving {
+                        Label(tr("書籤：點一行把它存到重點，再點一次取消。"), systemImage: "bookmark")
+                            .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(T.blueInk.opacity(0.18)))
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     if picking {
                         Label(tr("點你想讓 AI 說明的那幾行，再在下面選要做什麼。"), systemImage: "wand.and.stars")
@@ -1059,8 +1112,9 @@ struct NoteEntryView: View {
             }
         }
         .animation(.snappy, value: marking)
-        .onAppear { spots = note.markedSpots; colours = note.markColours }
-        .onChange(of: note) { withAnimation(.snappy) { spots = note.markedSpots; colours = note.markColours } }
+        .animation(.snappy, value: saving)
+        .onAppear { spots = note.markedSpots; colours = note.markColours; saved = note.savedSpots }
+        .onChange(of: note) { withAnimation(.snappy) { spots = note.markedSpots; colours = note.markColours; saved = note.savedSpots } }
         .appBackground()
         .sheet(isPresented: $quizzing) { NoteQuizView(noteID: note.id).environmentObject(store) }
         .sheet(item: $tap) { t in
@@ -1133,6 +1187,7 @@ struct NoteEntryView: View {
                         Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.text, color: markColor)
                     }
                     .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
+                    .noteSave(on: saved.contains(spot), saving: saving) { Notes.shared.toggleSave(note.id, block: b.id, line: 0, text: b.text) }
                     .id("mark-" + spot)
                 if !b.word.isEmpty {
                     Button { tap = NoteTap(key: b.key) } label: {
@@ -1161,6 +1216,9 @@ struct NoteEntryView: View {
                 Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.kind == .sample ? b.text : b.plain, color: markColor)
             }
             .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
+            .noteSave(on: saved.contains(spot), saving: saving) {
+                Notes.shared.toggleSave(note.id, block: b.id, line: 0, text: b.kind == .sample ? b.text : b.plain)
+            }
             .id("mark-" + spot)
         }
     }
@@ -1189,6 +1247,7 @@ struct NoteEntryView: View {
                         Notes.shared.toggleMark(note.id, block: b.id, line: li, text: s, color: markColor)
                     }
                     .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
+                    .noteSave(on: saved.contains(spot), saving: saving) { Notes.shared.toggleSave(note.id, block: b.id, line: li, text: s) }
                     .id("mark-" + spot)
                 }
             }
@@ -1700,16 +1759,20 @@ struct NoteEditor: View {
             if out.count == 1 { t.trans = b.trans }
             out.append(t)
         }
-        // (the 螢光筆's marks on its lines go with them)
-        let moved = draft.marks.filter { $0.block == b.id }
-        draft.marks.removeAll { $0.block == b.id }
-        for m in moved {
-            for nb in out where nb.kind != .heading {
-                if let li = Note.lines(nb).firstIndex(of: m.text) {
-                    var x = m; x.block = nb.id; x.line = li; draft.marks.append(x); break
+        // (the 螢光筆's marks and 重點 on its lines go with them)
+        func carry(_ list: inout [NoteMark]) {
+            let moved = list.filter { $0.block == b.id }
+            list.removeAll { $0.block == b.id }
+            for m in moved {
+                for nb in out where nb.kind != .heading {
+                    if let li = Note.lines(nb).firstIndex(of: m.text) {
+                        var x = m; x.block = nb.id; x.line = li; list.append(x); break
+                    }
                 }
             }
         }
+        carry(&draft.marks)
+        carry(&draft.saves)
         draft.blocks.replaceSubrange(i...i, with: out)
         if let last = out.last, last.kind != .heading { ed.focus = last.id }
     }
