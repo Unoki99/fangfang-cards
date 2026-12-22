@@ -34,7 +34,12 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.rememberWindowState
+import com.unoki99.fangfang.Prefs
 import com.unoki99.fangfang.Store
+import com.unoki99.fangfang.engine.TwEnglish
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.style.TextOverflow
 import com.unoki99.fangfang.engine.Simp
 import com.unoki99.fangfang.engine.Zhuyin
 import com.unoki99.fangfang.engine.cps
@@ -77,6 +82,8 @@ object ScreenRead {
     var status by mutableStateOf<String?>(null)
     /** 0: the computer's own reading; 1: Gemini */
     var engine by mutableIntStateOf(Settings.int("engine", 0))
+    /** a short meaning under each word not marked 熟悉 (as the add-on does on pages) */
+    var glosses by mutableStateOf(Settings.int("glosses", 1) == 1)
     /** 簡體 read turned into 繁體 (the dictionary's) */
     var toTrad by mutableStateOf(Settings.int("toTrad", 1) == 1)
     /** the frame's inside, on the screen (Java's units) */
@@ -372,6 +379,11 @@ private fun WindowScope.LinesView() {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt(tr("詞下面的意思"), ff(FF.Footnote), T.muted)
+                Chip(tr("不熟的詞"), ScreenRead.glosses) { ScreenRead.glosses = true; ScreenRead.Settings.set("glosses", 1) }
+                Chip(tr("不顯示"), !ScreenRead.glosses) { ScreenRead.glosses = false; ScreenRead.Settings.set("glosses", 0) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(tr("簡體"), ff(FF.Footnote), T.muted)
                 Chip(tr("轉成繁體"), ScreenRead.toTrad) { ScreenRead.toTrad = true; ScreenRead.Settings.set("toTrad", 1) }
                 Chip(tr("照原樣"), !ScreenRead.toTrad) { ScreenRead.toTrad = false; ScreenRead.Settings.set("toTrad", 0) }
@@ -388,7 +400,7 @@ private fun WindowScope.LinesView() {
                 items(ScreenRead.lines.size) { i ->
                     val newest = i == ScreenRead.lines.size - 1
                     Box(Modifier.fillMaxWidth()) {
-                        LyricWords(ScreenRead.lines[i], if (newest) 24f else 19f, if (newest) T.glyph else T.glyph.copy(alpha = 0.6f), note = "screen-read")
+                        ScreenLine(ScreenRead.lines[i], if (newest) 24f else 19f, if (newest) T.glyph else T.glyph.copy(alpha = 0.6f))
                     }
                 }
             }
@@ -413,4 +425,45 @@ private fun Chip(name: String, on: Boolean, onClick: () -> Unit) {
     Txt(name, ff(FF.Footnote, if (on) FontWeight.SemiBold else null), if (on) T.btnInk else T.glyph,
         Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (on) T.btnEdge else T.fnEdge, RoundedCornerShape(50))
             .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 3.dp))
+}
+
+/** a line read: its words (clickable), each word you haven't marked 熟悉 with a short meaning under it, as the add-on
+ *  shows them on pages (the meaning in the language 設定 shows them in) */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScreenLine(line: String, size: Float, color: Color) {
+    val zk = listOf(Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
+    val words = remember(line, zk, Store.isZh, Store.lang) { lyricWords(line, "screen-read") }
+    if (words.isEmpty()) { Txt(line, sz(size), color); return }
+    Store.rev
+    val open = LocalLyricOpen.current
+    FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((i, w) in words.withIndex()) key(i) {
+            val key = w.key
+            val g = if (key != null && ScreenRead.glosses && Store.wordStatus(key) != 1) remember(key, w.zh, zk) { screenGloss(key, w.zh) } else null
+            Column(Modifier.padding(end = 3.dp).then(if (key != null) Modifier.clickable { open?.invoke(w) } else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(w.text, style = sz(size), color = color)
+                if (g != null) Text(g, style = sz(maxOf(10f, size * 0.46f)), color = T.purpleInk, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = maxOf(64f, size * 1.05f * w.letters + 16f).dp))
+            }
+        }
+    }
+}
+
+/** a word's short meaning: English when 設定 shows that language's meanings in English, else the first meaning (台語:
+ *  its 華語 words) */
+private fun screenGloss(key: String, zh: Boolean): String? {
+    fun short(t: String) = t.substringBefore("\n").substringBefore("。").substringBefore("；").trim().let { if (it.length > 24) it.take(23) + "…" else it }
+    if (zh) {
+        val z = LyricDicts.forKey(key) ?: Store.zh ?: return null
+        val e = z.entry(key) ?: return null
+        val en = when (z.lang) { 1 -> Prefs.zhEnglish.value; 3 -> Prefs.hakEnglish.value; else -> false }
+        if (en) e.enList.firstOrNull()?.let { return short(it) }
+        return e.senses.firstOrNull()?.text?.let { short(it) } ?: e.enList.firstOrNull()?.let { short(it) }
+    }
+    val d = Store.dict ?: return null
+    if (Prefs.twEnglish.value) TwEnglish.meanings(key).firstOrNull()?.let { return short(it) }
+    d.gl[key]?.takeIf { it.isNotEmpty() }?.let { g -> return g.take(3).joinToString("、") { it.t } }
+    return d.defText(key)?.let { short(it.replace(Regex("^\\d+[.．、]\\s*"), "")) }
 }
