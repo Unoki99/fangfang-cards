@@ -2602,5 +2602,7 @@
  "一個詞嵌兩個字（ABAC）": "One word with a character after each syllable (ABAC)",
  "漢字或其中一個詞": "Characters or one of its words",
  "疊字 AABB": "Reduplicated (AABB)",
- "每個字說兩次（AABB）": "Each character said twice (AABB)"
+ "每個字說兩次（AABB）": "Each character said twice (AABB)",
+ "額外要求": "Extra requests",
+ "例如：每個語法點多三個例句、和英文比較、補上課本沒講的…": "e.g. three more examples per grammar point, compare with English, add what the textbook leaves out…"
 }

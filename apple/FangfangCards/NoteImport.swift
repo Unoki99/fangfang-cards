@@ -102,7 +102,9 @@ enum NoteMaker {
 
     struct Made { var title: String; var tree: [NoteTopic]; var links: [NoteLink]; var blocks: [NoteBlock] }
 
-    static func make(_ urls: [URL], language: Int) async throws -> Made {
+    /// request: what you ask for besides (more examples, a comparison, a part the material leaves out…): worked into
+    /// the notes as if the material had it, not put after them
+    static func make(_ urls: [URL], language: Int, request: String = "") async throws -> Made {
         var files: [(mime: String, data: Data)] = []
         var texts: [String] = []
         for u in urls {
@@ -124,6 +126,16 @@ enum NoteMaker {
         }
         guard !files.isEmpty || texts.contains(where: { $0.count > 40 }) else { throw NoteMakerError.nothingToRead }
         let lang = languages[min(max(language, 0), languages.count - 1)].ask
+        let ask = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wish = ask.isEmpty ? "" : """
+        The learner also asks for this (in their words): «\(ask)»
+        Do what it asks inside the notes themselves, as if the material had it: give it parts of the tree (or put it in
+          the parts it belongs to), sections, points, grammar entries and links, written in the same style and depth as
+          the rest, so nothing shows it was asked for separately. Never add it as an appendix, an extra section at the
+          end, or a remark about the request. What the material doesn't cover, add from your own knowledge, accurately,
+          where it fits best. If it asks for a different emphasis, depth or form, follow it throughout.
+
+        """
         let prompt = """
         You are making clean study notes from the course material attached\(texts.isEmpty ? "" : " and/or given as text below").
         Answer with one JSON object:
@@ -154,7 +166,7 @@ enum NoteMaker {
             mistake: a common mistake with it and the right way ("" if none).
             Leave grammar empty for parts that aren't about language.
           key: the one thing to remember from it, in one sentence ("" if none).
-        The notes must be complete enough to learn the material from without it, with nothing padded or repeated.
+        \(wish)The notes must be complete enough to learn the material from without it, with nothing padded or repeated.
         Don't mention slides, pages or the files themselves.
         Write everything, titles too, in \(lang).
         \(texts.joined(separator: "\n\n"))
@@ -251,6 +263,8 @@ struct NoteImportSheet: View {
     @State private var failed: String?
     @State private var step = 0
     @State private var started: Date?
+    /// 額外要求: what you'd like added (worked into the notes, as part of them)
+    @State private var request = ""
 
     private var ready: Bool { !Gemini.key.isEmpty }
 
@@ -281,6 +295,10 @@ struct NoteImportSheet: View {
                         }
                     }
                 }
+                Section {
+                    TextField(tr("例如：每個語法點多三個例句、和英文比較、補上課本沒講的…"), text: $request, axis: .vertical)
+                        .lineLimit(3...8)
+                } header: { Text(tr("額外要求")) }
                 Section {
                     if !ready {
                         Text(tr("要用 Gemini：在設定 → AI 填上你的 Gemini 金鑰。")).foregroundStyle(T.muted)
@@ -340,7 +358,7 @@ struct NoteImportSheet: View {
         }
         defer { ticker.cancel() }
         do {
-            let m = try await NoteMaker.make(urls, language: language)
+            let m = try await NoteMaker.make(urls, language: language, request: request)
             let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
             var n = Note(lang: lang, title: t.isEmpty ? (m.title.isEmpty ? urls.first?.deletingPathExtension().lastPathComponent ?? tr("筆記") : m.title) : t,
                          theme: chosenTheme)
