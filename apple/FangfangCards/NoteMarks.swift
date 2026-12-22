@@ -3,11 +3,12 @@ import SwiftUI
 // MARK: - 重點: lines of a note marked with the 螢光筆, and all of them together under the headings they're in
 
 enum NoteMarkStyle {
-    /// the highlighters: yellow, green, blue, pink, orange (the app icon's colours)
-    static let colours: [UInt32] = [0xf2c94c, 0x6fdb7e, 0x6da8fc, 0xfe8bc5, 0xfba74c]
-    static let names = ["黃", "綠", "藍", "粉紅", "橘"]
+    /// the highlighters: the app's own eight colours (its icon's marks): yellow, green, blue, pink, orange, red,
+    /// purple, teal (the first five kept where they were, so lines already marked keep theirs)
+    static let colours: [UInt32] = [0xfedf65, 0x6fdb7e, 0x6da8fc, 0xfe8bc5, 0xfba74c, 0xfd6969, 0xc29afe, 0x4ed7c3]
+    static let names = ["黃", "綠", "藍", "粉紅", "橘", "紅", "紫", "青綠"]
     /// (the AI's names for them)
-    static let english = ["yellow", "green", "blue", "pink", "orange"]
+    static let english = ["yellow", "green", "blue", "pink", "orange", "red", "purple", "teal"]
     static func base(_ c: Int) -> Color { Color(hex: colours[min(max(c, 0), colours.count - 1)]) }
     /// soft enough for the text on it to read well in the dark and on paper
     static func fill(_ c: Int) -> Color { base(c).opacity(AppTheme.paper ? 0.45 : 0.26) }
@@ -22,7 +23,7 @@ struct NoteMarkColours: View {
     @Binding var color: Int
     var size: CGFloat = 22
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: size * 0.4) {
             ForEach(NoteMarkStyle.colours.indices, id: \.self) { i in
                 Button { withAnimation(.snappy) { color = i } } label: {
                     Circle().fill(NoteMarkStyle.base(i))

@@ -179,7 +179,7 @@ enum NoteMaker {
             a point may be an object {"text": ..., "highlight": color} to mark it with a highlighter: only the few
               must-know facts of the whole material, at most 1–2 per part; colours by kind: yellow the key facts and
               definitions, green rules and patterns, blue examples and uses, pink exceptions and common mistakes,
-              orange dates, numbers and names.
+              orange dates, numbers and names, red warnings, purple terms to learn, teal links to other parts.
         \(wish)The notes must be complete enough to learn the material from without it, with nothing padded or repeated.
         Don't mention slides, pages or the files themselves.
         Write everything, titles too, in \(lang).

@@ -886,7 +886,17 @@ struct NotePage: View {
                 if edit, let b = Binding($draft) { NoteEditor(draft: b) }
                 else { NoteEntryView(note: n, marking: marking, jump: $jump, saving: bookmarking, picking: picking, picked: $picked) }
             }
-            .safeAreaInset(edge: .bottom) { if picking && !edit { aiBar } }
+            .safeAreaInset(edge: .bottom) {
+                if picking && !edit { aiBar }
+                // (the pen's colours: down here, where they stay while the note scrolls)
+                else if marking && !edit {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        NoteMarkColours(color: $markColor, size: 26).padding(.horizontal, 16).padding(.vertical, 10)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                }
+            }
             .alert(tr("AI 沒辦法做"), isPresented: Binding(get: { aiError != nil }, set: { if !$0 { aiError = nil } })) {
                 Button(tr("好"), role: .cancel) {}
             } message: { Text(aiError ?? "") }
@@ -1082,7 +1092,6 @@ struct NoteEntryView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Label(tr("螢光筆：點一行把它塗上顏色、存到重點；同一個顏色再點一次取消，換顏色再點就換掉。"), systemImage: "highlighter")
                                 .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
-                            NoteMarkColours(color: $markColor)
                         }
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 16).fill(NoteMarkStyle.fill(markColor).opacity(0.9)))
@@ -1650,12 +1659,13 @@ struct NoteEditor: View {
             tool(tr("標題"), "textformat.size") { makeHeading() }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             // the highlighter: a tap on a colour marks the line the cursor is on (the same again: taken off)
-            HStack(spacing: 7) {
+            ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
                 ForEach(NoteMarkStyle.colours.indices, id: \.self) { c in
                     Button { markLine(c) } label: {
                         Circle().fill(NoteMarkStyle.base(c)).frame(width: 22, height: 22)
                             .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
-                            .frame(width: 30, height: 34)
+                            .frame(width: 28, height: 34)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.fangPlain)
@@ -1663,8 +1673,9 @@ struct NoteEditor: View {
                 }
             }
             .padding(.horizontal, 4)
+            }
             .background(Capsule().fill(T.fn.opacity(0.6)))
-            Spacer(minLength: 0)
+            .clipShape(Capsule())
             Button { addBlock(.text) } label: { Image(systemName: "text.append").frame(width: 34, height: 34) }
                 .accessibilityLabel(tr("新的一段"))
                 .softButton()
