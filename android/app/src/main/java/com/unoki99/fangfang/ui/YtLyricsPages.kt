@@ -714,21 +714,24 @@ const val FLOAT_DICT_HEIGHT = 380f
 
 /** 浮動歌詞: a word's dictionary entry under the lines (a word clicked in it opens here too; 收起 slides it away) */
 @Composable
-private fun FloatDict(key: String, zh: Boolean) {
+internal fun FloatDict(key: String, zh: Boolean, height: Float = FLOAT_DICT_HEIGHT,
+                       open: (String, Boolean) -> Unit = { k, z -> FloatWord.key = k; FloatWord.zh = z },
+                       close: () -> Unit = { FloatWord.key = null }, extra: @Composable RowScope.() -> Unit = {}) {
     val nav = remember { NavStack() }
     // (a word in the entry clicked: shown here instead)
     LaunchedEffect(nav.stack.size) {
         when (val r = nav.top) {
-            is Route.Entry -> { FloatWord.key = r.key; FloatWord.zh = false }
-            is Route.ZhEntry -> { FloatWord.key = r.key; FloatWord.zh = true }
+            is Route.Entry -> open(r.key, false)
+            is Route.ZhEntry -> open(r.key, true)
             else -> {}
         }
         nav.stack.clear()
     }
-    Column(Modifier.fillMaxWidth().height(FLOAT_DICT_HEIGHT.dp)) {
+    Column(Modifier.fillMaxWidth().height(height.dp)) {
         HorizontalDivider(color = T.fnEdge)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { FloatWord.key = null }) {
+            extra()
+            TextButton(onClick = { close() }) {
                 Icon(Icons.Filled.KeyboardArrowUp, null, tint = T.btnInk); Text(tr("收起"), color = T.btnInk)
             }
             Spacer(Modifier.weight(1f))

@@ -15,6 +15,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -65,6 +66,8 @@ fun main(args: Array<String>) {
     if (!Links.firstOne(args)) return
 
     Prefs.init(DesktopContext)
+    // (螢幕讀字: its button in 查詞)
+    com.unoki99.fangfang.ui.DesktopHooks.screenRead = { ScreenRead.toggle() }
     // (a mouse: words swell under the pointer, and the lyrics open word by word)
     com.unoki99.fangfang.ui.PointerUI.mouse = true
     Store.init(DesktopContext)
@@ -132,11 +135,20 @@ fun main(args: Array<String>) {
                     Key.Zero, Key.NumPad0 -> if (e.isCtrlPressed || e.isMetaPressed) { Prefs.textSize.value = 0; true } else false
                     // (⌘F / Ctrl+F: the cursor into the search field on screen)
                     Key.F -> if (e.isCtrlPressed || e.isMetaPressed) SearchFocus.focus() else false
+                    // (Ctrl+⇧R: 螢幕讀字; the Mac's ⌘⇧R is its menu's)
+                    Key.R -> if (!Os.mac && e.isCtrlPressed && e.isShiftPressed) { ScreenRead.toggle(); true } else false
                     else -> false
                 }
             }) {
             FilePick.window = window
             Links.window = window
+            // (the Mac's menu bar: 工具 → 螢幕讀字, ⌘⇧R)
+            if (Os.mac) androidx.compose.ui.window.MenuBar {
+                Menu(tr("工具")) {
+                    Item(if (ScreenRead.on) tr("關掉螢幕讀字") else tr("螢幕讀字"),
+                        shortcut = androidx.compose.ui.input.key.KeyShortcut(Key.R, meta = true, shift = true), onClick = { ScreenRead.toggle() })
+                }
+            }
             // (the window left: saved, and the backup folder written; coming back: the other devices' read)
             DisposableEffect(window) {
                 var lastSync = 0L
@@ -181,6 +193,8 @@ fun main(args: Array<String>) {
                 }
             }
         }
+        // 螢幕讀字: a frame over the screen's words, and the lines read from it to click (ScreenRead.kt)
+        ScreenReadWindows(icon)
         // 浮動歌詞: the line being sung in a small window of its own, over everything (drag it anywhere)
         if (UI.lyricsFloat) {
             val fs = rememberWindowState(size = DpSize(floatingLyricsWidth().dp, floatingLyricsHeight().dp), position = WindowPosition(Alignment.BottomCenter))

@@ -987,8 +987,11 @@ private fun LookupList(d: Dict) {
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own (日語借詞), 依常用度列出
             // (a 腔口 chosen: its own words too)
             val hasPlace = place >= 0 && place < d.raw.places.size
-            Box(tilesAt) { TileGrid(if (hasPlace) 6 else 5) { i, m ->
+            val screen = DesktopHooks.screenRead
+            Box(tilesAt) { TileGrid((if (hasPlace) 6 else 5) + (if (screen != null) 1 else 0)) { i, m ->
                 when (if (!hasPlace && i >= 4) i + 1 else i) {
+                    // (the computer: 螢幕讀字, the words on the screen read and shown to click)
+                    6 -> TileButton(Icons.Filled.CenterFocusWeak, tr("螢幕讀字"), m) { screen?.invoke() }
                     0 -> TileButton(Icons.Filled.GridView, tr("部首查字"), m) { nav.push(Route.Radicals(false)) }
                     1 -> TileButton(Icons.AutoMirrored.Filled.List, tr("依詞類列出"), m) { nav.push(Route.WordClasses) }
                     2 -> TileButton(Icons.Filled.VerticalSplit, tr("單詞比較"), m) { nav.push(Route.Compare) }

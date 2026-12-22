@@ -157,6 +157,8 @@ private fun ZhLookupList(z: ZhDict) {
                 // 四川話's own words (耍朋友, 日白 …), when 讀音 is 四川話
                 if (z.lang == 1 && place == 2 && z.sichuanWords.isNotEmpty())
                     add { m -> TileButton(Icons.Filled.Landscape, tr("四川話的詞"), m) { nav.push(Route.ZhClass(SICHUAN_WORDS)) } }
+                // (the computer: 螢幕讀字, the words on the screen read and shown to click)
+                DesktopHooks.screenRead?.let { go -> add { m -> TileButton(Icons.Filled.CenterFocusWeak, tr("螢幕讀字"), m) { go() } } }
             }
             Box(tilesAt) { TileGrid(tiles.size) { i, m -> tiles[i](m) } }
         }

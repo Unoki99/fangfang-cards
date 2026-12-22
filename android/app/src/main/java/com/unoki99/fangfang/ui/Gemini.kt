@@ -136,6 +136,39 @@ object Gemini {
         }
     }
 
+    /** the text in a picture (螢幕讀字 on the computer: a game's or a video's lines), line by line, as written */
+    suspend fun readImage(png: ByteArray): List<String> = withContext(Dispatchers.IO) {
+        if (key.isEmpty()) throw Failure(-1, "")
+        val m = if (fastFailed) model else fastModel
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 45000
+        c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", key)
+        val prompt = "Transcribe the Chinese (and any other) text in this screenshot exactly as written, character for character, " +
+            "in the same script (traditional or simplified), top to bottom, one entry per line of text. Leave out nothing and add nothing. " +
+            "Answer with JSON: {\"lines\": [\"...\"]}"
+        val parts = JSONArray()
+            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/png").put("data", java.util.Base64.getEncoder().encodeToString(png))))
+            .put(JSONObject().put("text", prompt))
+        val config = JSONObject().put("responseMimeType", "application/json").put("thinkingConfig", thinking(false, m)).put("maxOutputTokens", 4096)
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).put("generationConfig", config)
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = c.responseCode
+        if (code != 200) {
+            val e = try { c.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
+            val msg = try { JSONObject(e ?: "").optJSONObject("error")?.optString("message") ?: "" } catch (_: Exception) { "" }
+            c.disconnect()
+            if (code == 400 || code == 403 || code == 404) fastFailed = true
+            throw Failure(code, msg)
+        }
+        val t = c.inputStream.bufferedReader().use { it.readText() }; c.disconnect()
+        val ps = JSONObject(t).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return@withContext emptyList()
+        val text = (0 until ps.length()).mapNotNull { ps.optJSONObject(it) }.filter { !it.optBoolean("thought") }
+            .joinToString("") { it.optString("text") }.replace("```json", "").replace("```", "").trim()
+        val o = try { JSONObject(text) } catch (_: Exception) { return@withContext emptyList() }
+        val a = o.optJSONArray("lines") ?: return@withContext emptyList()
+        (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }
+    }
+
     fun message(e: Throwable): String = when {
         e is Failure && e.code == -1 -> tr("還沒有 Gemini 的 API 金鑰：設定 → 詞典 → Gemini。")
         e is Failure && (e.code == 400 || e.code == 401 || e.code == 403) -> tr("Gemini 不接受這個 API 金鑰（{0}）。", e.code) + if (e.msg.isEmpty()) "" else "\n" + e.msg

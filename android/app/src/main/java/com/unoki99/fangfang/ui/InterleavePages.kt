@@ -162,3 +162,9 @@ fun TwInterleavePage(d: Dict, kind: Int, onBack: () -> Unit) {
         }
     }
 }
+
+/** what only the computer version has, given by it at the start (nothing on Android) */
+object DesktopHooks {
+    /** 螢幕讀字: the two windows open or closed */
+    var screenRead: (() -> Unit)? = null
+}
