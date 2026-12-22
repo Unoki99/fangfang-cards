@@ -153,7 +153,8 @@ struct ZhWordClassListPage: View {
             // (not a word class: four-character expressions built of words woven together, 生龍活虎, 憑心藉筆)
             if !dict.isJa && !dict.isSv {
                 Section {
-                    NavigationLink(value: ZhInterleaveRef()) { Text(tr("結合鑲嵌")).foregroundStyle(T.pinkInk) }
+                    NavigationLink(value: ZhInterleaveRef(kind: 1)) { Text(Interleave.title(1)).foregroundStyle(T.pinkInk) }
+                    NavigationLink(value: ZhInterleaveRef(kind: 3)) { Text(Interleave.title(3)).foregroundStyle(T.pinkInk) }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
             }

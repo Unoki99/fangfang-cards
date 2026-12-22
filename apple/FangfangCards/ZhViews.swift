@@ -34,7 +34,7 @@ struct ZhGate<Content: View>: View {
                     .id(ObjectIdentifier(d))
                     .navigationDestination(for: ZhKey.self) { ZhEntryView(dict: d, key: $0.k) }
                     .navigationDestination(for: ZhCompareRef.self) { _ in ZhComparePage(dict: d) }
-                    .navigationDestination(for: ZhInterleaveRef.self) { _ in ZhInterleavePage(dict: d) }
+                    .navigationDestination(for: ZhInterleaveRef.self) { r in ZhInterleavePage(dict: d, kind: r.kind) }
                     .navigationDestination(for: ZhSpecRef.self) { r in ZhSpecWordsPage(dict: d, spec: r.spec) }
                     .navigationDestination(for: ZhFreqRef.self) { r in ZhFreqDestination(dict: d, level: r.level) }
                     .navigationDestination(for: ZhClassRef.self) { r in

@@ -2412,5 +2412,7 @@
  "結合鑲嵌": "Woven expressions",
  "兩個詞交錯（ABAB）": "Two words interleaved (ABAB)",
  "一個詞嵌兩個字（ABAC）": "One word with a character after each syllable (ABAC)",
- "漢字或其中一個詞": "Characters or one of its words"
+ "漢字或其中一個詞": "Characters or one of its words",
+ "疊字 AABB": "Reduplicated (AABB)",
+ "每個字說兩次（AABB）": "Each character said twice (AABB)"
 }

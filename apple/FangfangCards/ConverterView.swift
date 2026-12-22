@@ -21,7 +21,8 @@ enum MoreRoute: Hashable {
     case classes
     case japanese
     case placeWords(Int)
-    case interleave
+    /// 1: 結合鑲嵌 (ABAB); 3: 疊字 (AABB)
+    case interleave(Int)
 }
 struct PlaceRow: Hashable { let han: String; let codes: String; let places: [Int] }
 struct PlaceGroup: Hashable { let zh: String; let rows: [PlaceRow] }
@@ -2687,8 +2688,8 @@ struct MorePage: View {
             JapaneseWordsPage(dict: dict)
         case .placeWords(let p):
             PlaceWordsPage(dict: dict, place: p)
-        case .interleave:
-            TwInterleavePage(dict: dict)
+        case .interleave(let k):
+            TwInterleavePage(dict: dict, kind: k)
         case .places(let groups):
             // (each meaning its own group, each word its own row, as in the dictionary's lists: one row with all the
             // words in it opened every word above the one tapped, one page on top of another)
@@ -4065,7 +4066,8 @@ struct WordClassListPage: View {
             .listRowBackground(T.fn.opacity(0.7))
             // (not a word class: four-character expressions built of words woven together, 生龍活虎, 憑心藉筆)
             Section {
-                NavigationLink(value: MoreRoute.interleave) { Text(tr("結合鑲嵌")).foregroundStyle(T.pinkInk) }
+                NavigationLink(value: MoreRoute.interleave(1)) { Text(Interleave.title(1)).foregroundStyle(T.pinkInk) }
+                NavigationLink(value: MoreRoute.interleave(3)) { Text(Interleave.title(3)).foregroundStyle(T.pinkInk) }
             }
             .listRowBackground(T.fn.opacity(0.7))
         }
