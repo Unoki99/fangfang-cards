@@ -2640,5 +2640,13 @@
  "第三層": "level 3",
  "一般標題（不在內容圖）": "Plain heading (not in the outline)",
  "內容圖・": "Outline · ",
- "重點框": "Callout box"
+ "重點框": "Callout box",
+ "字形・": "Script · ",
+ "重點（{0}）": "Highlights ({0})",
+ "排順序": "Reorder",
+ "依順序點：1 是要放在哪裡下面，2、3…是要搬過去的，會照順序排在 1 的下面。": "Tap in order: 1 is where things go under; 2, 3… are moved there, in that order, right under 1.",
+ "點 1": "Tap 1",
+ "再點要搬的": "Now tap what to move",
+ "{0} 個搬到 1 下面": "{0} to move under 1",
+ "搬過去": "Move"
 }

@@ -822,6 +822,7 @@ struct NotePage: View {
     @State private var aiError: String?
     @State private var showVersions = false
     @AppStorage(NoteScript.key) private var script = 0
+    @AppStorage("noteMarkColor") private var markColor = 0
 
     var body: some View {
         if let n = notes.note(id) {
@@ -849,6 +850,7 @@ struct NotePage: View {
             .navigationTitle(edit ? "" : n.title)
             .pageTools()
             .navigationBarTitleDisplayMode(.inline)
+            // (one layer: the main buttons in the bar, the rest straight in its ⋯ menu; never a menu in a menu)
             .toolbar {
                 if !edit {
                     ToolbarItem(placement: .primaryAction) {
@@ -860,45 +862,43 @@ struct NotePage: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button { withAnimation(.snappy) { marking.toggle(); picking = false } } label: {
-                            Image(systemName: marking ? "highlighter" : "highlighter")
+                            Image(systemName: "highlighter")
                                 .symbolVariant(marking ? .fill : .none)
-                                .foregroundStyle(marking ? NoteMarkStyle.ink : T.glyph)
+                                .foregroundStyle(marking ? NoteMarkStyle.base(markColor) : T.glyph)
                         }
                         .accessibilityLabel(tr("螢光筆"))
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { showMarks = true } label: {
-                            HStack(spacing: 3) {
-                                Image(systemName: "bookmark")
-                                if !n.marks.isEmpty { Text("\(n.placedMarks.count)").ffFont(.caption, .bold).monospacedDigit() }
-                            }
-                        }
-                        .accessibilityLabel(tr("重點"))
-                    }
-                    // (the rest in one menu: the bar stays short on a phone)
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
-                            Button { showVersions = true } label: { Label(tr("備份"), systemImage: "clock.arrow.circlepath") }
-                            Toggle(isOn: $readings) { Label(tr("讀音"), systemImage: "textformat.abc.dottedunderline") }
-                            Picker(selection: $script) {
-                                ForEach(NoteScript.names.indices, id: \.self) { i in Text(trs(NoteScript.names[i])).tag(i) }
-                            } label: { Label(tr("字形"), systemImage: "character") }
-                            .pickerStyle(.menu)
-                        } label: { Image(systemName: "ellipsis.circle") }
-                        .accessibilityLabel(tr("更多"))
-                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(edit ? tr("完成") : tr("編輯")) {
+                    Button {
                         if edit { commit(); editing = false } else {
                             // (a copy kept before it's written in: 備份 can bring it back)
                             NoteVersions.shared.keep(n, why: .edit)
                             draft = n; marking = false; picking = false; editing = true
                         }
+                    } label: {
+                        Label(edit ? tr("完成") : tr("編輯"), systemImage: edit ? "checkmark" : "square.and.pencil")
                     }
                     .disabled(edit && (draft?.title.trimmingCharacters(in: .whitespaces).isEmpty ?? false))
                     .keyboardShortcut("e", modifiers: .command)
+                }
+                // (the system's own ⋯ menu: these straight in it, and any of the buttons above with no room in the bar
+                // beside them, all in one menu)
+                if !edit {
+                    ToolbarItemGroup(placement: .secondaryAction) {
+                            Button { showMarks = true } label: {
+                                Label(n.marks.isEmpty ? tr("重點") : tr("重點（\(n.placedMarks.count)）"), systemImage: "bookmark")
+                            }
+                            Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
+                            Button { showVersions = true } label: { Label(tr("備份"), systemImage: "clock.arrow.circlepath") }
+                            Toggle(isOn: $readings) { Label(tr("讀音"), systemImage: "textformat.abc.dottedunderline") }
+                            // (字形: its three choices right here, not in a menu of their own)
+                            ForEach(NoteScript.names.indices, id: \.self) { i in
+                                Button { script = i } label: {
+                                    Label(tr("字形・") + trs(NoteScript.names[i]), systemImage: script == i ? "checkmark" : "character")
+                                }
+                            }
+                    }
                 }
             }
             .onAppear {
@@ -1378,25 +1378,36 @@ struct NoteEditor: View {
     @State private var newTheme = ""
     @State private var busy = false
     @State private var error: String?
+    /// 排順序: picking lines and parts in order (their ids)
+    @State private var ordering = false
+    @State private var order: [String] = []
 
     var body: some View {
         List {
-            Section {
-                TextField(tr("標題（一定要有）"), text: $draft.title)
-                    .scaledFont(26, weight: .semibold)
-                themeMenu
-            }
-            Section {
-                ForEach($draft.blocks) { $b in row($b) }
-                    .onDelete { draft.blocks.remove(atOffsets: $0) }
-                    .onMove { draft.blocks.move(fromOffsets: $0, toOffset: $1) }
-            } footer: {
-                if let error { Text(error).foregroundStyle(T.unknownInk) }
+            if ordering {
+                Section {
+                    NoteOrderPicker(note: draft, order: $order)
+                } header: {
+                    Text(tr("依順序點：1 是要放在哪裡下面，2、3…是要搬過去的，會照順序排在 1 的下面。")).textCase(nil)
+                }
+            } else {
+                Section {
+                    TextField(tr("標題（一定要有）"), text: $draft.title)
+                        .scaledFont(26, weight: .semibold)
+                    themeMenu
+                }
+                Section {
+                    ForEach($draft.blocks) { $b in row($b) }
+                        .onDelete { draft.blocks.remove(atOffsets: $0) }
+                        .onMove { draft.blocks.move(fromOffsets: $0, toOffset: $1) }
+                } footer: {
+                    if let error { Text(error).foregroundStyle(T.unknownInk) }
+                }
             }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .safeAreaInset(edge: .bottom) { bar }
+        .safeAreaInset(edge: .bottom) { if ordering { orderBar } else { bar } }
         .sheet(item: $picking) { p in
             NoteMeaningPicker(pick: p) { bs in insert(bs, after: p.after) }.environmentObject(store)
         }
@@ -1596,6 +1607,11 @@ struct NoteEditor: View {
                     let at = current.map { $0 + 1 } ?? draft.blocks.count
                     draft.blocks.insert(t, at: min(at, draft.blocks.count))
                 } label: { Label(tr("表格"), systemImage: "tablecells") }
+                Button {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    order = []
+                    withAnimation(.snappy) { ordering = true }
+                } label: { Label(tr("排順序"), systemImage: "list.number") }
                 Divider()
                 Button { translate() } label: { Label(busy ? tr("翻譯中…") : tr("翻譯"), systemImage: "character.bubble") }
                     .disabled(busy)
@@ -1604,6 +1620,28 @@ struct NoteEditor: View {
             }
             .accessibilityLabel(tr("更多"))
             .softButton()
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    /// 排順序: how many picked, then move them under 1
+    private var orderBar: some View {
+        HStack(spacing: 10) {
+            Button(tr("取消")) { withAnimation(.snappy) { ordering = false; order = [] } }
+                .softButton()
+            Spacer(minLength: 0)
+            Text(order.isEmpty ? tr("點 1") : order.count == 1 ? tr("再點要搬的") : tr("\(order.count - 1) 個搬到 1 下面"))
+                .ffFont(.subheadline).foregroundStyle(T.muted)
+            Spacer(minLength: 0)
+            Button {
+                withAnimation(.snappy) {
+                    NoteOrder.apply(&draft, order: order)
+                    ordering = false; order = []
+                }
+            } label: { Label(tr("搬過去"), systemImage: "arrow.turn.down.right").ffFont(.subheadline, .semibold) }
+                .softButton()
+                .disabled(order.count < 2)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(.bar)
