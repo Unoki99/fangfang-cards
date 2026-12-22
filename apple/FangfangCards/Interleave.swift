@@ -36,7 +36,8 @@ enum Interleave {
     /// which part each of the four characters belongs to
     static func owners(_ kind: Int) -> [Int] { kind == 1 ? [0, 1, 0, 1] : [0, 1, 0, 2] }
 
-    // the expressions in a dictionary (kept: worked out once)
+    // the dictionary's ABAB expressions (kept: worked out once). Not ABAC: any four-character word whose 1st and
+    // 3rd characters make a word fits it (也就是說), so it's only for taking apart one the dictionary doesn't have
     @MainActor private static var zhKept: [ObjectIdentifier: [ZhItem]] = [:]
     @MainActor private static var twKept: [ObjectIdentifier: [TwItem]] = [:]
 
@@ -48,7 +49,7 @@ enum Interleave {
             var out: [ZhItem] = []
             var seen = Set<String>()
             for (i, e) in d.entries.enumerated() where e.h.count == 4 && !seen.contains(e.h) {
-                if let s = split(e.h, isWord: { d.byHan[$0] != nil }) { seen.insert(e.h); out.append(ZhItem(i: i, s: s)) }
+                if let s = split(e.h, isWord: { d.byHan[$0] != nil }), s.kind == 1 { seen.insert(e.h); out.append(ZhItem(i: i, s: s)) }
             }
             return out
         }.value
@@ -62,7 +63,7 @@ enum Interleave {
             var out: [TwItem] = []
             var seen = Set<String>()
             for w in d.raw.words where w.count == 2 && w[0].count == 4 && !seen.contains(w[0]) {
-                if let s = split(w[0], isWord: { d.hanMap[$0] != nil }) { seen.insert(w[0]); out.append(TwItem(k: w[0] + "\t" + w[1], s: s)) }
+                if let s = split(w[0], isWord: { d.hanMap[$0] != nil }), s.kind == 1 { seen.insert(w[0]); out.append(TwItem(k: w[0] + "\t" + w[1], s: s)) }
             }
             return out
         }.value
@@ -122,29 +123,12 @@ private struct InterleaveRowParts: View {
     }
 }
 
-/// which expressions the list shows: all, ABAB or ABAC
-private struct InterleaveKindPicker: View {
-    @Binding var kind: Int
-    var body: some View {
-        Picker("", selection: $kind) {
-            Text(tr("全部")).tag(0)
-            Text("ABAB").tag(1)
-            Text("ABAC").tag(2)
-        }
-        .pickerStyle(.segmented)
-    }
-}
-
 private struct InterleaveExplain: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 InterleaveWord(word: "生龍活虎", kind: 1, size: 20)
                 InterleaveParts(parts: ["生活", "龍虎"], size: 14)
-            }
-            HStack(spacing: 10) {
-                InterleaveWord(word: "憑心藉筆", kind: 2, size: 20)
-                InterleaveParts(parts: ["憑藉", "心", "筆"], size: 14)
             }
         }
         .padding(.vertical, 4)
@@ -155,16 +139,14 @@ private struct InterleaveExplain: View {
 struct ZhInterleavePage: View {
     let dict: ZhDict
     @State private var all: [Interleave.ZhItem]? = nil
-    @State private var kind = 0
     @State private var query = ""
     var body: some View {
         let list = (all ?? []).filter { x in
-            (kind == 0 || x.s.kind == kind) && (query.isEmpty || dict.entries[x.i].h.contains(query) || x.s.parts.contains(query))
+            (query.isEmpty || dict.entries[x.i].h.contains(query) || x.s.parts.contains(query))
         }
         List {
             Section {
                 InterleaveExplain()
-                InterleaveKindPicker(kind: $kind)
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
                     TextField(tr("漢字或其中一個詞"), text: $query)
@@ -203,16 +185,14 @@ struct ZhInterleavePage: View {
 struct TwInterleavePage: View {
     let dict: Dict
     @State private var all: [Interleave.TwItem]? = nil
-    @State private var kind = 0
     @State private var query = ""
     var body: some View {
         let list = (all ?? []).filter { x in
-            (kind == 0 || x.s.kind == kind) && (query.isEmpty || x.k.contains(query) || x.s.parts.contains(query))
+            (query.isEmpty || x.k.contains(query) || x.s.parts.contains(query))
         }
         List {
             Section {
                 InterleaveExplain()
-                InterleaveKindPicker(kind: $kind)
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
                     TextField(tr("漢字或其中一個詞"), text: $query)
