@@ -42,6 +42,9 @@ struct GlassSurface<S: Shape>: ViewModifier {
 /// when a big surface is dragged around, so the cards use this instead.)
 struct CardSurface: ViewModifier {
     var frosted = true                    // only the top card needs the (costly) blur
+    /// the rim's colour and width (詞典's card: the tiles' around it); nil = the cards' own
+    var edge: Color? = nil
+    var edgeWidth: CGFloat = 2
     private let glassOn = false   // the Liquid Glass look was taken out
 
     func body(content: Content) -> some View {
@@ -66,7 +69,7 @@ struct CardSurface: ViewModifier {
         } else {
             content
                 .background(shape.fill(T.fn))
-                .overlay(shape.stroke(T.keyEdge, lineWidth: 2))
+                .overlay(shape.stroke(edge ?? T.keyEdge, lineWidth: edgeWidth))
         }
     }
 }

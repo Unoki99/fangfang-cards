@@ -111,7 +111,8 @@ fun HomeCardFace(card: Card, height: Dp) {
     val english = (Store.allEnglish(card) ?: emptyList()).let { en -> val zh = card.d.map { it.t }.toSet(); en.filter { it !in zh } }
     val en = if (hasHan) english else english.ifEmpty { card.d.map { it.t } }
     val defs = if (hasHan) card.d.take(if (short) 2 else 4) else emptyList()
-    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(T.fn).border(2.dp, T.keyEdge, RoundedCornerShape(28.dp))
+    // (its rim as the tiles' above it: the colour the theme gives them)
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(T.fn).border(1.5.dp, T.fnEdge, RoundedCornerShape(28.dp))
         .padding(if (short) 14.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

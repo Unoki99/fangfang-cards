@@ -166,7 +166,8 @@ struct HomeCardFace: View {
         }
         .padding(short ? 14 : 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .modifier(CardSurface(frosted: true))
+        // (its rim as the tiles' above it: the colour the theme gives them)
+        .modifier(CardSurface(frosted: true, edge: T.fnEdge, edgeWidth: 1.5))
         .contentShape(RoundedRectangle(cornerRadius: 28))
         .sheet(isPresented: $showDetail) { CardSheet(card: card).environmentObject(store) }
     }
