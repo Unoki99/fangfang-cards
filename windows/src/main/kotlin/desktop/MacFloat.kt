@@ -26,7 +26,7 @@ object MacFloat {
     private val system: NativeLibrary? by lazy { try { NativeLibrary.getInstance("System") } catch (_: Throwable) { null } }
 
     fun over(w: java.awt.Window) {
-        if (!Os.mac) return
+        if (!Os.mac) { WinFloat.keepOnTop(w); return }
         try {
             val ptr = nsWindow(w) ?: return
             val sys = system ?: return
@@ -61,5 +61,27 @@ object MacFloat {
             } catch (_: NoSuchFieldException) { c = c.superclass }
         }
         return null
+    }
+}
+
+/** (Windows) a floating window kept over a game: a game in full screen puts itself on top whenever it's in front, and a
+ *  window made "always on top" once stays behind it. So it's put back on top every half second (SetWindowPos, without
+ *  taking the keyboard from the game) for as long as it's open. A game in exclusive full screen still can't have
+ *  anything over it: use its borderless (windowed full screen) mode */
+object WinFloat {
+    private val user32: NativeLibrary? by lazy { try { NativeLibrary.getInstance("user32") } catch (_: Throwable) { null } }
+
+    fun keepOnTop(w: java.awt.Window) {
+        val setPos = user32?.getFunction("SetWindowPos") ?: return
+        Thread({
+            try {
+                while (w.isDisplayable) {
+                    val hwnd = com.sun.jna.Native.getWindowPointer(w)
+                    // HWND_TOPMOST (-1); SWP_NOSIZE 1 | SWP_NOMOVE 2 | SWP_NOACTIVATE 0x10 | SWP_NOOWNERZORDER 0x200
+                    if (hwnd != null && w.isVisible) setPos.invokeInt(arrayOf<Any?>(hwnd, Pointer(-1L), 0, 0, 0, 0, 0x1 or 0x2 or 0x10 or 0x200))
+                    Thread.sleep(500)
+                }
+            } catch (_: Throwable) {}
+        }, "keep-on-top").apply { isDaemon = true }.start()
     }
 }
