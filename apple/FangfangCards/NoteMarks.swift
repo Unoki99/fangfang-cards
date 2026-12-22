@@ -150,9 +150,9 @@ struct NoteMarksView: View {
                     let groups = NoteMarkGroup.of(n)
                     if groups.isEmpty {
                         VStack(spacing: 12) {
-                            Image(systemName: "bookmark").font(.system(size: 34)).foregroundStyle(T.blueInk)
+                            Image(systemName: "highlighter").font(.system(size: 34)).foregroundStyle(NoteMarkStyle.ink)
                             Text(tr("還沒有重點")).ffFont(.headline).foregroundStyle(T.glyph)
-                            Text(tr("按筆記上面的書籤，再點你想多看幾次的那幾行。存起來的行會出現在這裡，跟它們所在的標題放在一起。"))
+                            Text(tr("按筆記上面的螢光筆，再點你想多看幾次的那幾行。標過的行會出現在這裡，跟它們所在的標題放在一起。（寫筆記時塗的顏色只是顏色，不會放進來。）"))
                                 .ffFont(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.center)
                         }
                         .padding(30)

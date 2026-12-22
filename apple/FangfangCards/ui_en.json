@@ -2651,5 +2651,7 @@
  "搬過去": "Move",
  "書籤：點一行把它存到重點，再點一次取消。": "Bookmark: tap a line to save it to Highlights, tap again to remove.",
  "存到重點": "Save to Highlights",
- "按筆記上面的書籤，再點你想多看幾次的那幾行。存起來的行會出現在這裡，跟它們所在的標題放在一起。": "Tap the bookmark at the top of the note, then the lines you want to come back to. Saved lines show up here, under their headings."
+ "按筆記上面的書籤，再點你想多看幾次的那幾行。存起來的行會出現在這裡，跟它們所在的標題放在一起。": "Tap the bookmark at the top of the note, then the lines you want to come back to. Saved lines show up here, under their headings.",
+ "螢光筆：點一行把它塗上顏色、存到重點；同一個顏色再點一次取消，換顏色再點就換掉。": "Highlighter: tap a line to colour it and save it to Highlights; the same colour again removes it, another colour changes it.",
+ "按筆記上面的螢光筆，再點你想多看幾次的那幾行。標過的行會出現在這裡，跟它們所在的標題放在一起。（寫筆記時塗的顏色只是顏色，不會放進來。）": "Tap the highlighter at the top of the note, then the lines you want to come back to. They show up here, under their headings. (Colours added while writing only colour; they don't come here.)"
 }

@@ -341,6 +341,27 @@ final class Notes: ObservableObject {
     }
 
     /// a line marked as 重點, or not any more
+    /// the 螢光筆 while reading: a line coloured and saved to 重點 (again with the same colour: both taken off; another
+    /// colour: coloured anew, still saved; a line only coloured while writing: saved now too)
+    func pen(_ id: UUID, block: UUID, line: Int, text: String, color: Int) {
+        guard var n = note(id) else { return }
+        let mark = n.placedMarks.first { $0.mark.block == block && $0.line == line }
+        let save = n.placedSaves.first { $0.mark.block == block && $0.line == line }
+        if let mark, (mark.mark.color ?? 0) == color, save != nil {
+            n.toggleMark(block: block, line: line, text: text, color: color)
+            n.saves.removeAll { $0 == save!.mark }
+            if !n.unsaved.contains(save!.mark) { n.unsaved.append(save!.mark) }
+        } else {
+            if (mark?.mark.color ?? -1) != color { n.toggleMark(block: block, line: line, text: text, color: color) }
+            if save == nil {
+                let m = NoteMark(block: block, line: line, text: text)
+                n.saves.append(m)
+                n.unsaved.removeAll { $0 == m }
+            }
+        }
+        update(n)
+    }
+
     /// a line saved to 重點, or not any more
     func toggleSave(_ id: UUID, block: UUID, line: Int, text: String) {
         guard var n = note(id) else { return }
@@ -902,15 +923,6 @@ struct NotePage: View {
                         }
                         .accessibilityLabel(tr("螢光筆"))
                     }
-                    // 重點: save lines to come back to (the 螢光筆 only colours them)
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { bookmarking.toggle(); marking = false; picking = false } } label: {
-                            Image(systemName: "bookmark")
-                                .symbolVariant(bookmarking ? .fill : .none)
-                                .foregroundStyle(bookmarking ? T.blueInk : T.glyph)
-                        }
-                        .accessibilityLabel(tr("存到重點"))
-                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -1068,7 +1080,7 @@ struct NoteEntryView: View {
                     if NoteQuiz.canTest(note) && !marking { NoteQuizCard(note: note) { quizzing = true } }
                     if marking {
                         VStack(alignment: .leading, spacing: 10) {
-                            Label(tr("螢光筆：點一行把它標成重點，再點一次取消；換顏色，再點一次。"), systemImage: "highlighter")
+                            Label(tr("螢光筆：點一行把它塗上顏色、存到重點；同一個顏色再點一次取消，換顏色再點就換掉。"), systemImage: "highlighter")
                                 .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                             NoteMarkColours(color: $markColor)
                         }
@@ -1184,7 +1196,7 @@ struct NoteEntryView: View {
             VStack(alignment: .leading, spacing: 4) {
                 example(NoteExample(text: b.text, codes: b.codes, trans: b.trans, audio: b.audio), key: b.key)
                     .noteMark(on: spots.contains(spot), color: colours[spot] ?? 0, marking: marking, flash: flash == "mark-" + spot) {
-                        Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.text, color: markColor)
+                        Notes.shared.pen(note.id, block: b.id, line: 0, text: b.text, color: markColor)
                     }
                     .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
                     .noteSave(on: saved.contains(spot), saving: saving) { Notes.shared.toggleSave(note.id, block: b.id, line: 0, text: b.text) }
@@ -1213,7 +1225,7 @@ struct NoteEntryView: View {
                 }
             }
             .noteMark(on: spots.contains(spot), color: colours[spot] ?? 0, marking: marking, flash: flash == "mark-" + spot) {
-                Notes.shared.toggleMark(note.id, block: b.id, line: 0, text: b.kind == .sample ? b.text : b.plain, color: markColor)
+                Notes.shared.pen(note.id, block: b.id, line: 0, text: b.kind == .sample ? b.text : b.plain, color: markColor)
             }
             .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
             .noteSave(on: saved.contains(spot), saving: saving) {
@@ -1244,7 +1256,7 @@ struct NoteEntryView: View {
                         }
                     }
                     .noteMark(on: on, color: colours[spot] ?? 0, marking: marking, flash: flash == "mark-" + spot) {
-                        Notes.shared.toggleMark(note.id, block: b.id, line: li, text: s, color: markColor)
+                        Notes.shared.pen(note.id, block: b.id, line: li, text: s, color: markColor)
                     }
                     .notePick(on: picked.wrappedValue.contains(spot), picking: picking) { pick(spot) }
                     .noteSave(on: saved.contains(spot), saving: saving) { Notes.shared.toggleSave(note.id, block: b.id, line: li, text: s) }
