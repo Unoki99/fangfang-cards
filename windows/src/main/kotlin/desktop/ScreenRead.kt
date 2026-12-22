@@ -107,34 +107,47 @@ object ScreenRead {
         }
     }
 
-    /** the loop: the frame's inside looked at a few times a second; when it changes and then stays still a moment (a
-     *  line typed out letter by letter finished), read */
+    /** the loop: the frame's inside looked at a few times a second, and read whenever it changed. In a game the
+     *  picture behind the words never stands still (it moved all the time, and waiting for it to stop meant nothing
+     *  was ever read but a still loading screen's "100%"), so it's the words that have to stay the same: a text read
+     *  the same twice running is taken (a line typed out letter by letter: once it's all there). Gemini, which costs
+     *  a question each time: only when the picture has stood still a moment, or every few seconds */
     suspend fun loop() = withContext(Dispatchers.IO) {
         val robot = try { Robot() } catch (e: Exception) { status = tr("這台電腦不能截取畫面。"); return@withContext }
-        var last: IntArray? = null
-        var changedAt = 0L
-        var read = true
+        var lastRead: IntArray? = null
+        var lastSig: IntArray? = null
+        var still = 0L
+        var lastAt = 0L
+        var pending: String? = null
         var blankShown = false
         while (isActive) {
-            delay(350)
+            delay(300)
             val r = area ?: continue
             if (!running || r.width < 20 || r.height < 12) continue
             val img = capture(robot, r) ?: continue
             val sig = signature(img)
             val now = System.currentTimeMillis()
-            if (last == null || differs(last, sig)) { last = sig; changedAt = now; read = false; continue }
-            if (read || now - changedAt < 450) continue
-            read = true
+            if (lastSig == null || differs(lastSig, sig)) still = now
+            lastSig = sig
+            // (nothing new since the last reading: nothing to do)
+            if (lastRead != null && !differs(lastRead, sig) && pending == null) continue
+            val gemini = engine == 1
+            if (gemini && now - still < 600 && now - lastAt < 4000) continue
+            if (!gemini && now - lastAt < 650) continue
             // (all one colour: nothing on it, or the Mac not letting this program see other windows)
             if (sig.max() - sig.min() < 6) {
                 if (Os.mac && !blankShown) { blankShown = true; status = tr("看不到畫面：到「系統設定 → 隱私權與安全性 → 螢幕與系統錄音」打開方方詞卡（電腦版），再重新打開它。") }
                 continue
             }
-            val got = try { if (engine == 1) Gemini.readImage(png(img)) else Ocr.read(img) } catch (e: Exception) {
-                status = if (engine == 1) Gemini.message(e) else (e.message ?: tr("讀不出來。")); continue
+            lastAt = now; lastRead = sig
+            val got = try { if (gemini) Gemini.readImage(png(img)) else Ocr.read(img) } catch (e: Exception) {
+                status = if (gemini) Gemini.message(e) else (e.message ?: tr("讀不出來。")); continue
             }
             if (status != null && got.isNotEmpty()) status = null
-            add(got)
+            val t = joined(got)
+            if (t.isEmpty()) { pending = null; continue }
+            // (Gemini's answer is taken at once; the computer's own reading when it says the same twice)
+            if (gemini || t == pending) { add(t); pending = null } else pending = t
         }
     }
 
@@ -165,13 +178,19 @@ object ScreenRead {
     }
     private fun png(img: BufferedImage): ByteArray = java.io.ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
 
-    /** what was read: Chinese lines put together without spaces (a line that wrapped is one sentence); the same again
-     *  left out; the same line read again further along (typed out letter by letter): the one before replaced */
-    private suspend fun add(got: List<String>) {
-        val han = got.joinToString("").cps().count { Zhuyin.isHan(it.firstCp()) }
-        var t = (if (han * 2 >= got.joinToString("").length) got.joinToString("") else got.joinToString(" ")).trim()
-        if (t.isEmpty()) return
+    /** what was read, as one text: Chinese lines put together without spaces (a line that wrapped is one sentence),
+     *  簡體 turned into 繁體 when that's chosen */
+    private fun joined(got: List<String>): String {
+        val all = got.joinToString("")
+        val han = all.cps().count { Zhuyin.isHan(it.firstCp()) }
+        var t = (if (han * 2 >= all.length) all else got.joinToString(" ")).trim()
         if (toTrad) t = t.cps().joinToString("") { c -> Simp.reverse(c.firstCp())?.let { String(Character.toChars(it)) } ?: c }
+        return t
+    }
+
+    /** a text taken: the same again left out; the same line read again further along (typed out letter by letter):
+     *  the one before replaced */
+    private suspend fun add(t: String) {
         withContext(Dispatchers.Main) {
             val prev = lines.lastOrNull()
             when {
