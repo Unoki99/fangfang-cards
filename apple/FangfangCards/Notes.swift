@@ -1321,8 +1321,9 @@ struct NoteChoiceSheet: View {
 final class NoteEditState: ObservableObject {
     var focus: UUID?
     var selText = ""
-    /// the line the cursor is on (螢光筆 while writing)
+    /// the line the cursor is on (螢光筆 while writing), and what's chosen (where, how long)
     var selLine = 0
+    var selRange = NSRange(location: 0, length: 0)
     @Published var want: UUID?
 }
 
@@ -1477,7 +1478,7 @@ struct NoteEditor: View {
                 tool(tr("加意思"), "text.book.closed") { openPicker() }
                     .keyboardShortcut("m", modifiers: .command)
                 tool(tr("新的一段"), "plus") { addBlock(.text) }
-                tool(tr("標題"), "textformat.size") { toggleKind(.heading) }
+                tool(tr("標題"), "textformat.size") { makeHeading() }
                 tool(tr("重點"), "exclamationmark.bubble") { toggleKind(.callout) }
                 Menu {
                     ForEach(NoteMarkStyle.colours.indices, id: \.self) { c in
@@ -1518,6 +1519,54 @@ struct NoteEditor: View {
         draft.blocks.insert(b, at: min(at, draft.blocks.count))
         ed.focus = b.id
         ed.want = b.id
+    }
+
+    /// 標題: what's chosen made a heading where it is: what was before it stays above, what came after it goes on
+    /// under it as it was. Nothing chosen: the line the cursor is on (a paragraph of one line: all of it, as before)
+    private func makeHeading() {
+        guard let i = current, draft.blocks[i].isWriting, draft.blocks[i].kind != .heading else { toggleKind(.heading); return }
+        let b = draft.blocks[i]
+        let ns = b.text as NSString
+        var r = ed.focus == b.id ? ed.selRange : NSRange(location: 0, length: 0)
+        if r.length == 0 {
+            // (nothing chosen: the cursor's line)
+            guard ed.focus == b.id, b.text.contains("\n"), r.location <= ns.length else { toggleKind(.heading); return }
+            r = ns.lineRange(for: NSRange(location: r.location, length: 0))
+        }
+        guard NSMaxRange(r) <= ns.length else { toggleKind(.heading); return }
+        let before = ns.substring(to: r.location)
+        let title = ns.substring(with: r).components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let after = ns.substring(from: NSMaxRange(r))
+        guard !title.isEmpty else { return }
+        // (the line breaks at the cut taken off; the rest as it was)
+        func trimEnd(_ s: String) -> String { var t = s; while t.hasSuffix("\n") || t.hasSuffix(" ") { t.removeLast() }; return t }
+        func trimStart(_ s: String) -> String { var t = Substring(s); while t.hasPrefix("\n") || t.hasPrefix(" ") { t.removeFirst() }; return String(t) }
+        var out: [NoteBlock] = []
+        let top = trimEnd(before)
+        if !top.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { var t = b; t.text = top; t.trans = ""; out.append(t) }
+        var h = NoteBlock(kind: .heading, text: title)
+        // (in a note with a 內容圖: a heading under the part it's in, one level deeper)
+        if !draft.tree.isEmpty { h.sense = min((draft.blocks[..<i].last { $0.kind == .heading }?.sense ?? 0) + 1, 1) }
+        out.append(h)
+        let rest = trimStart(after)
+        if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            var t = NoteBlock(kind: b.kind, text: rest)
+            if out.count == 1 { t.trans = b.trans }
+            out.append(t)
+        }
+        // (the 螢光筆's marks on its lines go with them)
+        let moved = draft.marks.filter { $0.block == b.id }
+        draft.marks.removeAll { $0.block == b.id }
+        for m in moved {
+            for nb in out where nb.kind != .heading {
+                if let li = Note.lines(nb).firstIndex(of: m.text) {
+                    var x = m; x.block = nb.id; x.line = li; draft.marks.append(x); break
+                }
+            }
+        }
+        draft.blocks.replaceSubrange(i...i, with: out)
+        if let last = out.last, last.kind != .heading { ed.focus = last.id }
     }
 
     private func toggleKind(_ k: NoteBlock.Kind) {
@@ -1669,6 +1718,7 @@ struct NoteTextView: UIViewRepresentable {
             let r = t.selectedRange
             let ns = (t.text ?? "") as NSString
             parent.ed.selText = r.length > 0 && NSMaxRange(r) <= ns.length ? ns.substring(with: r) : ""
+            parent.ed.selRange = r
             parent.ed.selLine = r.location <= ns.length ? ns.substring(to: r.location).components(separatedBy: "\n").count - 1 : 0
         }
 
