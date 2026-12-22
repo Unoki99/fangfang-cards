@@ -2446,5 +2446,10 @@
  "橘": "Orange",
  "Gemini 正在做{0}…": "Gemini is making the {0}…",
  "選了 {0} 行：做成": "{0} lines picked. Make:",
- "編輯之前、AI 加東西之前也會自己備份一份（每篇最多 {0} 份；自己做的都會留著）。備份存在這台裝置上。": "A backup is also made by itself before editing and before the AI adds something (up to {0} per note; the ones you make are all kept). Backups are kept on this device."
+ "編輯之前、AI 加東西之前也會自己備份一份（每篇最多 {0} 份；自己做的都會留著）。備份存在這台裝置上。": "A backup is also made by itself before editing and before the AI adds something (up to {0} per note; the ones you make are all kept). Backups are kept on this device.",
+ "第一層": "level 1",
+ "第二層": "level 2",
+ "第三層": "level 3",
+ "一般標題（不在內容圖）": "Plain heading (not in the outline)",
+ "內容圖・": "Outline · "
 }

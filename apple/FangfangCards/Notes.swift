@@ -209,6 +209,45 @@ struct Note: Codable, Equatable, Identifiable {
         return out
     }
 
+    /// headings that are parts of the 內容圖 (a key), as the tree they make: each one under the nearest part before
+    /// it that's a level up (第一層 0, 第二層 1, 第三層 2)
+    var partsTree: [NoteTopic] {
+        var seen = Set<String>()
+        let items = blocks.compactMap { b -> (id: String, title: String, level: Int)? in
+            guard b.kind == .heading, !b.key.isEmpty, seen.insert(b.key).inserted else { return nil }
+            let t = b.text.components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+            return (b.key, t.trimmingCharacters(in: .whitespaces), min(max(b.sense, 0), 2))
+        }
+        var i = 0
+        func build(_ level: Int) -> [NoteTopic] {
+            var out: [NoteTopic] = []
+            // (a part deeper than the one before it can be, with nothing above it: taken as this level)
+            while i < items.count, items[i].level >= level, items[i].level == level || out.isEmpty {
+                let it = items[i]; i += 1
+                out.append(NoteTopic(id: it.id, title: it.title, children: level < 2 ? build(level + 1) : []))
+            }
+            return out
+        }
+        var out: [NoteTopic] = []
+        while i < items.count { out += build(0) }
+        return out
+    }
+    /// whether its headings make a 內容圖
+    var usesParts: Bool { !tree.isEmpty || blocks.contains { $0.kind == .heading && !$0.key.isEmpty } }
+    /// the 內容圖 made again from the headings (written in, renamed, moved, a level changed); its links between parts
+    /// that are gone, let go
+    mutating func rebuildTree() {
+        // (two headings with the same key, one copied from the other: the second gets its own)
+        var seen = Set<String>()
+        for i in blocks.indices where blocks[i].kind == .heading && !blocks[i].key.isEmpty {
+            if !seen.insert(blocks[i].key).inserted { blocks[i].key = Note.newPartKey(); seen.insert(blocks[i].key) }
+        }
+        tree = partsTree
+        let ids = Set(tree.flatMap(\.all).map(\.id))
+        links = links.filter { ids.contains($0.from) && ids.contains($0.to) }
+    }
+    static func newPartKey() -> String { "p" + String(UUID().uuidString.prefix(8)) }
+
     /// a line marked in a colour, or not any more (the same colour again: taken off; another: changed)
     mutating func toggleMark(block: UUID, line: Int, text: String, color: Int) {
         if let i = placedMarks.first(where: { $0.mark.block == block && $0.line == line }) {
@@ -929,6 +968,8 @@ struct NotePage: View {
         guard var d = draft, let old = notes.note(id) else { return }
         if d.title.trimmingCharacters(in: .whitespaces).isEmpty { d.title = old.title }
         while d.blocks.count > 1, let l = d.blocks.last, l.isWriting, l.text.isEmpty, l.trans.isEmpty { d.blocks.removeLast() }
+        // (its headings that are parts: the 內容圖 made from them as they are now)
+        if d.usesParts { d.rebuildTree() }
         notes.update(d)
     }
 }
@@ -1391,8 +1432,10 @@ struct NoteEditor: View {
         switch v.kind {
         case .text, .heading, .callout:
             VStack(alignment: .leading, spacing: 4) {
-                if v.kind != .text {
-                    Text(v.kind == .heading ? tr("標題") : tr("重點")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
+                if v.kind == .heading {
+                    partMenu(b)
+                } else if v.kind != .text {
+                    Text(tr("重點")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
                 }
                 NoteTextView(text: b.text, id: v.id, size: v.kind == .heading ? 24 : 19, bold: v.kind == .heading, ed: ed,
                              colours: { [store] t in NoteInk.uiColours(t, store: store, scope: v.id.uuidString) },
@@ -1452,6 +1495,53 @@ struct NoteEditor: View {
             }
             .padding(.vertical, 2)
         }
+    }
+
+    /// a heading's place in the 內容圖: not in it, or a part of the first, second or third level (its number, in its
+    /// branch's colour)
+    private func partMenu(_ b: Binding<NoteBlock>) -> some View {
+        let v = b.wrappedValue
+        let nums = NoteTreeView.numbers(draft.partsTree)
+        let number = v.key.isEmpty ? nil : nums[v.key]
+        let levels = [tr("第一層"), tr("第二層"), tr("第三層")]
+        return Menu {
+            Button { b.wrappedValue.key = ""; b.wrappedValue.sense = 0 } label: {
+                if v.key.isEmpty { Label(tr("一般標題（不在內容圖）"), systemImage: "checkmark") } else { Text(tr("一般標題（不在內容圖）")) }
+            }
+            ForEach(0..<3, id: \.self) { l in
+                Button {
+                    if b.wrappedValue.key.isEmpty { b.wrappedValue.key = Note.newPartKey() }
+                    b.wrappedValue.sense = l
+                } label: {
+                    if !v.key.isEmpty && v.sense == l { Label(tr("內容圖・") + levels[l], systemImage: "checkmark") }
+                    else { Text(tr("內容圖・") + levels[l]) }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if let number {
+                    Text(number).font(.system(size: 12, weight: .bold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(NoteTreeView.tint(number))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(NoteTreeView.tint(number).opacity(0.15)))
+                    Text(tr("內容圖・") + levels[min(max(v.sense, 0), 2)])
+                } else {
+                    Text(tr("標題"))
+                }
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+            }
+            .ffFont(.caption2, .bold).foregroundStyle(T.muted)
+        }
+        .padding(.leading, CGFloat(v.key.isEmpty ? 0 : min(max(v.sense, 0), 2)) * 14)
+    }
+
+    /// a new heading where the note's headings make a 內容圖: a part too, a level under the part before it (the first
+    /// level when there's none)
+    private func asPart(_ h: inout NoteBlock, at i: Int) {
+        guard draft.usesParts else { return }
+        h.key = Note.newPartKey()
+        let prev = draft.blocks[..<min(i, draft.blocks.count)].last { $0.kind == .heading && !$0.key.isEmpty }
+        h.sense = prev.map { min($0.sense + 1, 2) } ?? 0
     }
 
     /// the lines of a block marked with the 螢光筆, in their colours
@@ -1546,8 +1636,8 @@ struct NoteEditor: View {
         let top = trimEnd(before)
         if !top.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { var t = b; t.text = top; t.trans = ""; out.append(t) }
         var h = NoteBlock(kind: .heading, text: title)
-        // (in a note with a 內容圖: a heading under the part it's in, one level deeper)
-        if !draft.tree.isEmpty { h.sense = min((draft.blocks[..<i].last { $0.kind == .heading }?.sense ?? 0) + 1, 1) }
+        // (in a note whose headings make a 內容圖: a part too, a level under the part it's in)
+        asPart(&h, at: i)
         out.append(h)
         let rest = trimStart(after)
         if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1571,7 +1661,11 @@ struct NoteEditor: View {
 
     private func toggleKind(_ k: NoteBlock.Kind) {
         guard let i = current, draft.blocks[i].isWriting else { addBlock(k); return }
-        draft.blocks[i].kind = draft.blocks[i].kind == k ? .text : k
+        let to: NoteBlock.Kind = draft.blocks[i].kind == k ? .text : k
+        draft.blocks[i].kind = to
+        // (a heading made: a part of the 內容圖 when the note has one; one made a paragraph again: not a part any more)
+        if to == .heading, draft.blocks[i].key.isEmpty { var h = draft.blocks[i]; asPart(&h, at: i); draft.blocks[i] = h }
+        if to != .heading { draft.blocks[i].key = ""; draft.blocks[i].sense = 0 }
     }
 
     private func openPicker() {
