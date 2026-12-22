@@ -86,6 +86,8 @@ object ScreenRead {
     var glosses by mutableStateOf(Settings.int("glosses", 1) == 1)
     /** 簡體 read turned into 繁體 (the dictionary's) */
     var toTrad by mutableStateOf(Settings.int("toTrad", 1) == 1)
+    /** where the lines' window is (the word's entry opens beside it) */
+    @Volatile var linesBox: Rectangle? = null
     /** the frame's inside, on the screen (Java's units) */
     @Volatile var area: Rectangle? = null
 
@@ -314,13 +316,49 @@ fun ApplicationScope.ScreenReadWindows(icon: androidx.compose.ui.graphics.painte
         }
         FrameView(window)
     }
-    // the lines read, to click
+    // the lines read, to click (it keeps the size you give it)
     val lines = rememberWindowState(size = DpSize(620.dp, 300.dp), position = WindowPosition(Alignment.BottomEnd))
-    val wantH = 300f + if (ScreenRead.word != null) 340f else 0f
-    LaunchedEffect(wantH) { lines.size = DpSize(lines.size.width, wantH.dp) }
     Window(onCloseRequest = { ScreenRead.toggle() }, state = lines, title = tr("螢幕讀字"), icon = icon,
         alwaysOnTop = true, undecorated = true, transparent = true, resizable = true) {
+        // (where it is: the word's entry opens beside it)
+        LaunchedEffect(Unit) { while (true) { ScreenRead.linesBox = window.bounds; delay(300) } }
         LinesView()
+    }
+    // a word clicked: its entry in a small window of its own beside the lines (the lines' window stays as it is)
+    ScreenRead.word?.let { k ->
+        val w = 380; val h = 470
+        val at = remember {
+            val b = ScreenRead.linesBox
+            val screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+            if (b == null) WindowPosition(Alignment.Center) else {
+                // (to its left, its bottom with the lines' bottom; no room there: to its right)
+                val x = if (b.x - w - 10 >= screen.x) b.x - w - 10 else minOf(b.x + b.width + 10, screen.x + screen.width - w)
+                val y = (b.y + b.height - h).coerceIn(screen.y, maxOf(screen.y, screen.y + screen.height - h))
+                WindowPosition(x.dp, y.dp)
+            }
+        }
+        val ds = rememberWindowState(size = DpSize(w.dp, h.dp), position = at)
+        Window(onCloseRequest = { ScreenRead.word = null }, state = ds, title = tr("詞典"), icon = icon,
+            alwaysOnTop = true, undecorated = true, transparent = true, resizable = true) {
+            WordView(k, h)
+        }
+    }
+}
+
+/** the word's entry: 熟悉 / 不熟 / 收藏 on top, the entry under them; drag it by its top */
+@Composable
+private fun WindowScope.WordView(k: String, h: Int) {
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(T.bg.copy(alpha = 0.96f)).border(1.dp, T.fnEdge, RoundedCornerShape(16.dp))) {
+        WindowDraggableArea(Modifier.fillMaxWidth().height(10.dp)) { Box(Modifier.fillMaxSize()) }
+        FloatDict(k, ScreenRead.wordZh, height = (h - 12).toFloat(),
+            open = { key, zh -> ScreenRead.word = key; ScreenRead.wordZh = zh },
+            close = { ScreenRead.word = null }) {
+            Store.rev
+            val st = Store.wordStatus(k)
+            TextButton(onClick = { Store.setWord(k, if (st == 1) 0 else 1) }) { Text(tr("熟悉"), color = if (st == 1) T.greenInk else T.muted) }
+            TextButton(onClick = { Store.setWord(k, if (st == 2) 0 else 2) }) { Text(tr("不熟"), color = if (st == 2) T.unknownInk else T.muted) }
+            TextButton(onClick = { Store.toggleSaved(k) }) { Text(if (Store.isSaved(k)) tr("已收藏") else tr("收藏"), color = if (Store.isSaved(k)) T.oliveInk else T.muted) }
+        }
     }
 }
 
@@ -403,18 +441,6 @@ private fun WindowScope.LinesView() {
                         ScreenLine(ScreenRead.lines[i], if (newest) 24f else 19f, if (newest) T.glyph else T.glyph.copy(alpha = 0.6f))
                     }
                 }
-            }
-        }
-        ScreenRead.word?.let { k ->
-            FloatDict(k, ScreenRead.wordZh, height = 340f,
-                open = { key, zh -> ScreenRead.word = key; ScreenRead.wordZh = zh },
-                close = { ScreenRead.word = null }) {
-                // (熟悉 / 不熟 / 收藏, right here)
-                Store.rev
-                val st = Store.wordStatus(k)
-                TextButton(onClick = { Store.setWord(k, if (st == 1) 0 else 1) }) { Text(tr("熟悉"), color = if (st == 1) T.greenInk else T.muted) }
-                TextButton(onClick = { Store.setWord(k, if (st == 2) 0 else 2) }) { Text(tr("不熟"), color = if (st == 2) T.unknownInk else T.muted) }
-                TextButton(onClick = { Store.toggleSaved(k) }) { Text(if (Store.isSaved(k)) tr("已收藏") else tr("收藏"), color = if (Store.isSaved(k)) T.oliveInk else T.muted) }
             }
         }
     }
