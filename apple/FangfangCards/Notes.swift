@@ -845,7 +845,7 @@ struct NotePage: View {
     @AppStorage("noteReadings") private var readings = true
     @State private var marking = false
     /// the bookmark on: lines tapped are saved to 重點
-    @State private var saving = false
+    @State private var bookmarking = false
     @State private var showMarks = false
     @State private var exporting = false
     @State private var jump: String?
@@ -863,7 +863,7 @@ struct NotePage: View {
             let edit = editing ?? !n.blocks.contains { !($0.isWriting && $0.text.isEmpty) }
             Group {
                 if edit, let b = Binding($draft) { NoteEditor(draft: b) }
-                else { NoteEntryView(note: n, marking: marking, jump: $jump, saving: saving, picking: picking, picked: $picked) }
+                else { NoteEntryView(note: n, marking: marking, jump: $jump, saving: bookmarking, picking: picking, picked: $picked) }
             }
             .safeAreaInset(edge: .bottom) { if picking && !edit { aiBar } }
             .alert(tr("AI 沒辦法做"), isPresented: Binding(get: { aiError != nil }, set: { if !$0 { aiError = nil } })) {
@@ -888,14 +888,14 @@ struct NotePage: View {
             .toolbar {
                 if !edit {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { picking.toggle(); marking = false; saving = false; picked = [] } } label: {
+                        Button { withAnimation(.snappy) { picking.toggle(); marking = false; bookmarking = false; picked = [] } } label: {
                             Image(systemName: "wand.and.stars").foregroundStyle(picking ? T.blueInk : T.glyph)
                         }
                         .accessibilityLabel(tr("AI 說明"))
                         .disabled(making != nil)
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { marking.toggle(); picking = false; saving = false } } label: {
+                        Button { withAnimation(.snappy) { marking.toggle(); picking = false; bookmarking = false } } label: {
                             Image(systemName: "highlighter")
                                 .symbolVariant(marking ? .fill : .none)
                                 .foregroundStyle(marking ? NoteMarkStyle.base(markColor) : T.glyph)
@@ -904,10 +904,10 @@ struct NotePage: View {
                     }
                     // 重點: save lines to come back to (the 螢光筆 only colours them)
                     ToolbarItem(placement: .primaryAction) {
-                        Button { withAnimation(.snappy) { saving.toggle(); marking = false; picking = false } } label: {
+                        Button { withAnimation(.snappy) { bookmarking.toggle(); marking = false; picking = false } } label: {
                             Image(systemName: "bookmark")
-                                .symbolVariant(saving ? .fill : .none)
-                                .foregroundStyle(saving ? T.blueInk : T.glyph)
+                                .symbolVariant(bookmarking ? .fill : .none)
+                                .foregroundStyle(bookmarking ? T.blueInk : T.glyph)
                         }
                         .accessibilityLabel(tr("存到重點"))
                     }
@@ -917,7 +917,7 @@ struct NotePage: View {
                         if edit { commit(); editing = false } else {
                             // (a copy kept before it's written in: 備份 can bring it back)
                             NoteVersions.shared.keep(n, why: .edit)
-                            draft = n; marking = false; picking = false; saving = false; editing = true
+                            draft = n; marking = false; picking = false; bookmarking = false; editing = true
                         }
                     } label: {
                         Label(edit ? tr("完成") : tr("編輯"), systemImage: edit ? "checkmark" : "square.and.pencil")
