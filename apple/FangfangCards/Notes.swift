@@ -1561,34 +1561,51 @@ struct NoteEditor: View {
         draft.toggleMark(block: b.id, line: li, text: ls[li], color: color)
     }
 
-    /// the tools, over the keyboard
+    /// the tools, over the keyboard: what's used over and over right there (標題, the highlighter's colours, a new
+    /// paragraph); the rest in one menu (+), and 翻譯
     private var bar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                tool(tr("加意思"), "text.book.closed") { openPicker() }
-                    .keyboardShortcut("m", modifiers: .command)
-                tool(tr("新的一段"), "plus") { addBlock(.text) }
-                tool(tr("標題"), "textformat.size") { makeHeading() }
-                tool(tr("重點"), "exclamationmark.bubble") { toggleKind(.callout) }
-                Menu {
-                    ForEach(NoteMarkStyle.colours.indices, id: \.self) { c in
-                        Button { markLine(c) } label: { Label(trs(NoteMarkStyle.names[c]), systemImage: "circle.fill") }
+        HStack(spacing: 10) {
+            tool(tr("標題"), "textformat.size") { makeHeading() }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+            // the highlighter: a tap on a colour marks the line the cursor is on (the same again: taken off)
+            HStack(spacing: 7) {
+                ForEach(NoteMarkStyle.colours.indices, id: \.self) { c in
+                    Button { markLine(c) } label: {
+                        Circle().fill(NoteMarkStyle.base(c)).frame(width: 22, height: 22)
+                            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                            .frame(width: 30, height: 34)
+                            .contentShape(Rectangle())
                     }
-                } label: {
-                    Label(tr("螢光筆"), systemImage: "highlighter").ffFont(.subheadline, .semibold)
+                    .buttonStyle(.fangPlain)
+                    .accessibilityLabel(tr("螢光筆") + trs(NoteMarkStyle.names[c]))
                 }
+            }
+            .padding(.horizontal, 4)
+            .background(Capsule().fill(T.fn.opacity(0.6)))
+            Spacer(minLength: 0)
+            Button { addBlock(.text) } label: { Image(systemName: "text.append").frame(width: 34, height: 34) }
+                .accessibilityLabel(tr("新的一段"))
                 .softButton()
-                tool(tr("表格"), "tablecells") {
+            Menu {
+                Button { openPicker() } label: { Label(tr("加意思"), systemImage: "text.book.closed") }
+                    .keyboardShortcut("m", modifiers: .command)
+                Button { toggleKind(.callout) } label: { Label(tr("重點框"), systemImage: "exclamationmark.bubble") }
+                Button {
                     var t = NoteBlock(kind: .table)
                     t.rows = [["", ""], ["", ""], ["", ""]]
                     let at = current.map { $0 + 1 } ?? draft.blocks.count
                     draft.blocks.insert(t, at: min(at, draft.blocks.count))
-                }
-                tool(busy ? tr("翻譯中…") : tr("翻譯"), "character.bubble") { translate() }
+                } label: { Label(tr("表格"), systemImage: "tablecells") }
+                Divider()
+                Button { translate() } label: { Label(busy ? tr("翻譯中…") : tr("翻譯"), systemImage: "character.bubble") }
                     .disabled(busy)
+            } label: {
+                Image(systemName: busy ? "ellipsis" : "plus").frame(width: 34, height: 34)
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .accessibilityLabel(tr("更多"))
+            .softButton()
         }
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .background(.bar)
     }
 
