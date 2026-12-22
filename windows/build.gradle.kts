@@ -53,6 +53,8 @@ dependencies {
     // AAC (radio stations that send AAC, or HLS with AAC in it)
     // (de.sfuhrm: the JAAD decoder as published on Maven Central; the same classes, net.sourceforge.jaad)
     implementation("de.sfuhrm:jaad:0.8.7")
+    // (the Mac: 螢幕讀字's and 浮動歌詞's windows over full-screen games too, through the Objective-C runtime: MacFloat.kt)
+    implementation("net.java.dev.jna:jna:5.14.0")
 }
 
 // (made with the Java install-windows.bat found, 17–23; the program runs on Java 17 or newer)
@@ -76,6 +78,9 @@ compose.desktop {
     application {
         mainClass = "com.unoki99.fangfang.desktop.MainKt"
         jvmArgs += listOf("-Xss16m", "-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8")
+        // (MacFloat.kt: the Mac's window behind a Java window, reached through Java's own parts)
+        jvmArgs += listOf("--add-opens=java.desktop/sun.awt=ALL-UNNAMED", "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+            "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "FangfangCards"

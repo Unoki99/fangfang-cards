@@ -1,0 +1,46 @@
+package com.unoki99.fangfang.desktop
+
+import com.sun.jna.Function
+import com.sun.jna.NativeLibrary
+import com.sun.jna.Pointer
+
+/** (the Mac) a floating window over full-screen apps too: a full-screen game has a Space of its own, and an ordinary
+ *  window, "always on top" or not, stays behind on the desktop's. The window is set to go to every Space, full-screen
+ *  ones included (NSWindow's collection behaviour), above other windows (its level), and not to hide when another
+ *  program is in front. Through the Objective-C runtime (JNA); Java's own window is reached by its private parts
+ *  (the build opens them: build.gradle.kts). Nothing happens on Windows, or when any of it can't be reached */
+object MacFloat {
+    private val objc: NativeLibrary? by lazy { try { NativeLibrary.getInstance("objc") } catch (_: Throwable) { null } }
+    private val sel: Function? by lazy { objc?.getFunction("sel_registerName") }
+    private val send: Function? by lazy { objc?.getFunction("objc_msgSend") }
+
+    fun over(w: java.awt.Window) {
+        if (!Os.mac) return
+        try {
+            val ptr = nsWindow(w) ?: return
+            val win = Pointer(ptr)
+            fun s(n: String): Pointer = sel!!.invokePointer(arrayOf<Any>(n))
+            // canJoinAllSpaces (1) | stationary (16) | ignoresCycle (64) | fullScreenAuxiliary (256)
+            send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setCollectionBehavior:"), 1L or 16L or 64L or 256L))
+            // (NSPopUpMenuWindowLevel: above a full-screen app's own window)
+            send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setLevel:"), 101L))
+            send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setHidesOnDeactivate:"), 0))
+        } catch (_: Throwable) {}
+    }
+
+    /** the NSWindow behind a Java window (its platform window's pointer) */
+    private fun nsWindow(w: java.awt.Window): Long? {
+        val accessor = Class.forName("sun.awt.AWTAccessor").getMethod("getComponentAccessor").invoke(null)
+        val peer = Class.forName("sun.awt.AWTAccessor\$ComponentAccessor")
+            .getMethod("getPeer", java.awt.Component::class.java).invoke(accessor, w) ?: return null
+        val pw = Class.forName("sun.lwawt.LWWindowPeer").getMethod("getPlatformWindow").invoke(peer) ?: return null
+        var c: Class<*>? = pw.javaClass
+        while (c != null) {
+            try {
+                val f = c.getDeclaredField("ptr"); f.isAccessible = true
+                return f.getLong(pw).takeIf { it != 0L }
+            } catch (_: NoSuchFieldException) { c = c.superclass }
+        }
+        return null
+    }
+}

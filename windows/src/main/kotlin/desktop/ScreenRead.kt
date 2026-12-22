@@ -298,7 +298,8 @@ fun ApplicationScope.ScreenReadWindows(icon: androidx.compose.ui.graphics.painte
         position = if (fx >= 0) WindowPosition(fx.dp, fy.dp) else WindowPosition(Alignment.Center))
     Window(onCloseRequest = { ScreenRead.toggle() }, state = frame, title = tr("螢幕讀字：框"), icon = icon,
         alwaysOnTop = true, undecorated = true, transparent = true, resizable = true, focusable = false) {
-        // (where its inside is on the screen, as it moves or changes size)
+        // (over full-screen games too: MacFloat.kt; where its inside is on the screen, as it moves or changes size)
+        LaunchedEffect(Unit) { delay(300); MacFloat.over(window) }
         LaunchedEffect(Unit) {
             while (true) {
                 val b = window.bounds
@@ -321,6 +322,7 @@ fun ApplicationScope.ScreenReadWindows(icon: androidx.compose.ui.graphics.painte
     Window(onCloseRequest = { ScreenRead.toggle() }, state = lines, title = tr("螢幕讀字"), icon = icon,
         alwaysOnTop = true, undecorated = true, transparent = true, resizable = true) {
         // (where it is: the word's entry opens beside it)
+        LaunchedEffect(Unit) { delay(300); MacFloat.over(window) }
         LaunchedEffect(Unit) { while (true) { ScreenRead.linesBox = window.bounds; delay(300) } }
         LinesView()
     }
@@ -340,6 +342,7 @@ fun ApplicationScope.ScreenReadWindows(icon: androidx.compose.ui.graphics.painte
         val ds = rememberWindowState(size = DpSize(w.dp, h.dp), position = at)
         Window(onCloseRequest = { ScreenRead.word = null }, state = ds, title = tr("詞典"), icon = icon,
             alwaysOnTop = true, undecorated = true, transparent = true, resizable = true) {
+            LaunchedEffect(Unit) { delay(300); MacFloat.over(window) }
             WordView(k, h)
         }
     }
@@ -362,30 +365,25 @@ private fun WindowScope.WordView(k: String, h: Int) {
     }
 }
 
-private const val BORDER = 3
-private const val HANDLE = 22
+private const val BORDER = 4
+private const val HANDLE = 0
 
-/** the frame: a bar on top to drag it by, an edge around, a corner to make it bigger or smaller; see-through inside */
+/** the frame: a faint edge (drag it to move the frame), a corner to make it bigger or smaller; see-through inside, no
+ *  words on it */
 @Composable
 private fun WindowScope.FrameView(window: java.awt.Window) {
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            WindowDraggableArea(Modifier.fillMaxWidth().height(HANDLE.dp)) {
-                Row(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).background(T.btnEdge.copy(alpha = 0.85f))
-                    .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt(tr("螢幕讀字：把框放在字上"), ff(FF.Caption), Color.White, Modifier.weight(1f), maxLines = 1)
-                    Txt(if (ScreenRead.running) tr("讀取中") else tr("暫停"), ff(FF.Caption), Color.White.copy(alpha = 0.8f))
-                }
-            }
-            Box(Modifier.fillMaxWidth().weight(1f).border(BORDER.dp, T.btnEdge.copy(alpha = 0.9f)))
+        // (only the edge is drawn: the inside, not drawn at all, lets clicks through to what's under it)
+        WindowDraggableArea(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().border(BORDER.dp, T.fnEdge.copy(alpha = if (ScreenRead.running) 0.75f else 0.35f), RoundedCornerShape(8.dp)))
         }
         // (the corner: dragged, the frame bigger or smaller)
-        Box(Modifier.align(Alignment.BottomEnd).size(18.dp).background(T.btnEdge, RoundedCornerShape(topStart = 6.dp))
+        Box(Modifier.align(Alignment.BottomEnd).size(14.dp).background(T.fnEdge.copy(alpha = 0.8f), RoundedCornerShape(topStart = 6.dp, bottomEnd = 8.dp))
             .pointerInput(Unit) {
                 detectDragGestures { ch, d ->
                     ch.consume()
                     val b = window.bounds
-                    window.setSize(maxOf(120, b.width + d.x.toInt()), maxOf(60, b.height + d.y.toInt()))
+                    window.setSize(maxOf(120, b.width + d.x.toInt()), maxOf(40, b.height + d.y.toInt()))
                 }
             })
     }
@@ -397,16 +395,16 @@ private fun WindowScope.LinesView() {
     val list = rememberLazyListState()
     var gear by remember { mutableStateOf(false) }
     LaunchedEffect(ScreenRead.lines.size, ScreenRead.lines.lastOrNull()) { if (ScreenRead.lines.isNotEmpty()) list.animateScrollToItem(ScreenRead.lines.size - 1) }
+    // (no words on top: the whole window drags it, the few buttons sit small at its top right)
+    WindowDraggableArea(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(T.bg.copy(alpha = 0.92f)).border(1.dp, T.fnEdge, RoundedCornerShape(16.dp))) {
-        WindowDraggableArea(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(tr("螢幕讀字"), ff(FF.Footnote, FontWeight.SemiBold), T.muted, Modifier.weight(1f))
-                IconButton(onClick = { ScreenRead.running = !ScreenRead.running }, Modifier.size(30.dp)) {
-                    Icon(if (ScreenRead.running) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (ScreenRead.running) tr("暫停") else tr("繼續"), tint = T.glyph)
-                }
-                IconButton(onClick = { ScreenRead.lines.clear() }, Modifier.size(30.dp)) { Icon(Icons.Filled.DeleteSweep, tr("清掉"), tint = T.muted) }
-                IconButton(onClick = { gear = !gear }, Modifier.size(30.dp)) { Icon(Icons.Filled.Settings, tr("設定"), tint = if (gear) T.btnInk else T.muted) }
-                IconButton(onClick = { ScreenRead.toggle() }, Modifier.size(30.dp)) { Icon(Icons.Filled.Close, tr("關"), tint = T.muted) }
+        Row(Modifier.fillMaxWidth().padding(end = 4.dp, top = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            for ((icon, act) in listOf(
+                (if (ScreenRead.running) Icons.Filled.Pause else Icons.Filled.PlayArrow) to { ScreenRead.running = !ScreenRead.running },
+                Icons.Filled.DeleteSweep to { ScreenRead.lines.clear() },
+                Icons.Filled.Settings to { gear = !gear },
+                Icons.Filled.Close to { ScreenRead.toggle() })) {
+                IconButton(onClick = act, Modifier.size(22.dp)) { Icon(icon, null, tint = T.muted.copy(alpha = 0.7f), modifier = Modifier.size(15.dp)) }
             }
         }
         if (gear) Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -426,7 +424,7 @@ private fun WindowScope.LinesView() {
                 Chip(tr("轉成繁體"), ScreenRead.toTrad) { ScreenRead.toTrad = true; ScreenRead.Settings.set("toTrad", 1) }
                 Chip(tr("照原樣"), !ScreenRead.toTrad) { ScreenRead.toTrad = false; ScreenRead.Settings.set("toTrad", 0) }
             }
-            Txt(tr("只看畫面上的字，像錄影一樣：不讀、不改、也不操作其他程式。遊戲要用「無邊框視窗」，全螢幕時框蓋不上去。"), ff(FF.Caption), T.muted)
+            Txt(tr("只看畫面上的字，像錄影一樣：不讀、不改、也不操作其他程式。Windows 的遊戲要用「無邊框視窗」：獨佔全螢幕時，什麼都蓋不上去。"), ff(FF.Caption), T.muted)
         }
         ScreenRead.status?.let { Txt(it, ff(FF.Footnote), T.unknownInk, Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
         CompositionLocalProvider(LocalLyricOpen provides { w: LyricWord -> if (w.key != null) { ScreenRead.word = w.key; ScreenRead.wordZh = w.zh } }) {
@@ -443,6 +441,7 @@ private fun WindowScope.LinesView() {
                 }
             }
         }
+    }
     }
 }
 

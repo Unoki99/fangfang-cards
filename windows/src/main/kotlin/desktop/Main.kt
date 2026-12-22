@@ -216,6 +216,8 @@ fun main(args: Array<String>) {
             }
             Window(onCloseRequest = { UI.lyricsFloat = false; FloatWord.key = null }, state = fs, title = "浮動歌詞", icon = icon,
                 alwaysOnTop = true, undecorated = true, transparent = true, resizable = false, onPreviewKeyEvent = { floatSpaceKey(it) }) {
+                // (over full-screen apps too, on the Mac)
+                LaunchedEffect(Unit) { delay(300); MacFloat.over(window) }
                 WindowDraggableArea(Modifier.fillMaxSize()) {
                     FloatingLyrics { UI.lyricsFloat = false }
                 }
