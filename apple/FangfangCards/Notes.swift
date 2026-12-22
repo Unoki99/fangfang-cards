@@ -335,7 +335,17 @@ final class Notes: ObservableObject {
                 let more = all[i].marks.filter { m in !have.contains(m) && !off.contains(m) && n.blocks.contains { $0.id == m.block } }
                 n.marks += more
                 n.unmarked = Array(off.subtracting(n.marks))
+                // (a copy without the 內容圖, from an app that didn't have it yet or that lost it: the other copy's
+                // kept; it's only ever made from files, never taken out)
+                if n.tree.isEmpty && !all[i].tree.isEmpty { n.tree = all[i].tree; n.links = all[i].links }
+                if n.scores.isEmpty && !all[i].scores.isEmpty { n.scores = all[i].scores; n.tested = all[i].tested }
                 all[i] = n; changed = true
+            } else if all[i].tree.isEmpty && !q.tree.isEmpty {
+                // (this copy is the newer one but lost its 內容圖: the older copy's put back, and this one marked as
+                // changed so the other devices get it whole again)
+                all[i].tree = q.tree; all[i].links = q.links
+                if all[i].scores.isEmpty { all[i].scores = q.scores; all[i].tested = q.tested }
+                all[i].edited = Date(); changed = true
             }
         }
         if changed { save() }
