@@ -14,18 +14,37 @@ object MacFloat {
     private val sel: Function? by lazy { objc?.getFunction("sel_registerName") }
     private val send: Function? by lazy { objc?.getFunction("objc_msgSend") }
 
+    /** (called on the Mac's own main thread: AppKit stops the program when a window is changed from any other, as
+     *  Java's window thread is — that's what happened) */
+    private interface MainBlock : com.sun.jna.Callback { fun callback(ctx: Pointer?) }
+    private val waiting = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    private val onMain = object : MainBlock {
+        override fun callback(ctx: Pointer?) {
+            while (true) { val p = waiting.poll() ?: break; try { apply(p) } catch (_: Throwable) {} }
+        }
+    }
+    private val system: NativeLibrary? by lazy { try { NativeLibrary.getInstance("System") } catch (_: Throwable) { null } }
+
     fun over(w: java.awt.Window) {
         if (!Os.mac) return
         try {
             val ptr = nsWindow(w) ?: return
-            val win = Pointer(ptr)
-            fun s(n: String): Pointer = sel!!.invokePointer(arrayOf<Any>(n))
-            // canJoinAllSpaces (1) | stationary (16) | ignoresCycle (64) | fullScreenAuxiliary (256)
-            send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setCollectionBehavior:"), 1L or 16L or 64L or 256L))
-            // (NSPopUpMenuWindowLevel: above a full-screen app's own window)
-            send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setLevel:"), 101L))
-            send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setHidesOnDeactivate:"), 0))
+            val sys = system ?: return
+            waiting.add(ptr)
+            // dispatch_async_f(dispatch_get_main_queue(), NULL, onMain): the main queue is the symbol _dispatch_main_q
+            val q = sys.getGlobalVariableAddress("_dispatch_main_q")
+            sys.getFunction("dispatch_async_f").invoke(Void.TYPE, arrayOf<Any?>(q, Pointer.NULL, onMain))
         } catch (_: Throwable) {}
+    }
+
+    private fun apply(ptr: Long) {
+        val win = Pointer(ptr)
+        fun s(n: String): Pointer = sel!!.invokePointer(arrayOf<Any>(n))
+        // canJoinAllSpaces (1) | stationary (16) | ignoresCycle (64) | fullScreenAuxiliary (256)
+        send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setCollectionBehavior:"), 1L or 16L or 64L or 256L))
+        // (NSPopUpMenuWindowLevel: above a full-screen app's own window)
+        send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setLevel:"), 101L))
+        send!!.invoke(Void.TYPE, arrayOf<Any>(win, s("setHidesOnDeactivate:"), 0))
     }
 
     /** the NSWindow behind a Java window (its platform window's pointer) */
