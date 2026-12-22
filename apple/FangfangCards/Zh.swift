@@ -1526,6 +1526,8 @@ final class ZhDict: @unchecked Sendable {
         /// several words searched at once (陰謀論 → 陰謀, 論; or 陰謀 論): each word and its entries
         var parts: [String] = []
         var partWords: [[Int]] = []
+        /// 結合鑲嵌: the expression (not a word of the dictionary) taken apart, its parts above
+        var interleave: Interleave.Split? = nil
         /// 瑞典語: a compound the dictionary doesn't have, in its parts
         var svEst: SvEstimate? = nil
         /// 瑞典語: words found through the English of a 華語 word (汽車 → car → bil), and that English
@@ -1664,8 +1666,12 @@ final class ZhDict: @unchecked Sendable {
         // 粵語: the words for a 華語 word (聊天 → 傾偈, 吹水…); 四川話 too (聊天 → 擺龍門陣, 日白…)
         // 客語: the words whose meaning is that 華語 word (聊天 → 打嘴鼓…)
         if isYue || isHak || lang == 1, let ms = byMandarin[q] { f.mandarin = ms }
-        if let ps = Segmenter.parts(q, maxLen: maxLen, isWord: { byHan[$0] != nil }) {
+        // 結合鑲嵌 the dictionary doesn't have (憑心藉筆 → 憑藉 + 心 + 筆; 生龍活虎 → 生活 + 龍虎), before the words
+        // one after another
+        let woven = (isJa || isSv || isEn || byHan[q] != nil) ? nil : Interleave.split(q, isWord: { byHan[$0] != nil })
+        if let ps = woven?.parts ?? Segmenter.parts(q, maxLen: maxLen, isWord: { byHan[$0] != nil }) {
             f.parts = ps
+            f.interleave = woven
             f.partWords = ps.map { byHan[$0] ?? [] }
             // (陰謀論 itself may still be inside longer words)
             if !q.contains(where: { $0.isWhitespace }) {

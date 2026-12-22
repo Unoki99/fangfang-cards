@@ -21,6 +21,7 @@ enum MoreRoute: Hashable {
     case classes
     case japanese
     case placeWords(Int)
+    case interleave
 }
 struct PlaceRow: Hashable { let han: String; let codes: String; let places: [Int] }
 struct PlaceGroup: Hashable { let zh: String; let rows: [PlaceRow] }
@@ -1988,6 +1989,8 @@ struct LookupResult: Sendable {
     /// several words searched at once (陰謀論 → 陰謀, 論; or 陰謀 論): each word and what it finds
     var parts: [String] = []
     var partResults: [LookupResult] = []
+    /// 結合鑲嵌: the expression (not a word of the dictionary) taken apart, its parts above
+    var interleave: Interleave.Split? = nil
     /// words whose English (Wiktionary) has the word: added after the rest, which stay as they are
     var english: [String] = []
     /// only your own words found, nothing of the dictionary's (Gemini is asked too)
@@ -2358,8 +2361,11 @@ enum Lookup {
         r.synonyms = d.withLocal(r.synonyms).filter { !shown.contains($0) && !r.contains.contains($0) && !r.gloss.contains($0) }
         addSentences(d, &r, r.exact)
         // not one word: the words it's made of, each searched on its own
-        if split, r.exact.isEmpty, let ps = Segmenter.parts(q, isWord: { d.termIndex[$0] != nil || d.hanMap[$0] != nil }) {
+        // (結合鑲嵌 the dictionary doesn't have: 憑心藉筆 → 憑藉 + 心 + 筆, before the words one after another)
+        let woven = split && r.exact.isEmpty && d.hanMap[q] == nil ? Interleave.split(q, isWord: { d.hanMap[$0] != nil }) : nil
+        if split, r.exact.isEmpty, let ps = woven?.parts ?? Segmenter.parts(q, isWord: { d.termIndex[$0] != nil || d.hanMap[$0] != nil }) {
             r.parts = ps
+            r.interleave = woven
             r.partResults = ps.map { run(d, $0, place: place, split: false) }
         }
         return r
@@ -2431,7 +2437,8 @@ struct LookupPane: View {
     /// (the page as it looks, kept for LookupWaiting)
     private var look: LookupLook {
         var t: [LookupLook.Tile] = [.init(icon: "square.grid.3x3", title: trs("部首查字")), .init(icon: "list.bullet.indent", title: trs("依詞類列出")),
-                                    .init(icon: "rectangle.split.2x1", title: trs("單詞比較")), .init(icon: "globe.asia.australia", title: trs("日語借詞"))]
+                                    .init(icon: "rectangle.split.2x1", title: trs("單詞比較")), .init(icon: "globe.asia.australia", title: trs("日語借詞")),
+                                    .init(icon: "square.grid.2x2", title: trs("結合鑲嵌"))]
         if place >= 0, place < dict.raw.places.count {
             t.append(.init(icon: "mappin.and.ellipse", title: PlaceWordsPage.title(dict, place), count: PlaceWordsPage.words(dict, place).count, cap: 1_000_000))
         }
@@ -2447,6 +2454,8 @@ struct LookupPane: View {
             AnyView(NavigationLink(value: MoreRoute.classes) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)),
             AnyView(NavigationLink(value: MoreRoute.compare) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)),
             AnyView(NavigationLink(value: MoreRoute.japanese) { TileLabel(icon: "globe.asia.australia", title: trs("日語借詞")) }.buttonStyle(.fangPlain)),
+            // 結合鑲嵌: 生龍活虎, 憑心藉筆
+            AnyView(NavigationLink(value: MoreRoute.interleave) { TileLabel(icon: "square.grid.2x2", title: trs("結合鑲嵌")) }.buttonStyle(.fangPlain)),
         ]
         // (with a 腔口 chosen: the words that place uses and (almost) no other does: 鹿港偏好用詞)
         if place >= 0, place < dict.raw.places.count {
@@ -2502,6 +2511,10 @@ struct LookupPane: View {
                 group(tr("華語近義詞「\(result.synWords.prefix(4).joined(separator: "、"))」"), result.synonyms)
             }
             KeyListSection(dict: dict, title: tr("英文「\(query)」（維基詞典）"), keys: result.english, englishQuery: query)
+            if let s = result.interleave {
+                Section(tr("結合鑲嵌")) { InterleaveBlock(word: query, split: s) }
+                    .listRowBackground(T.fn.opacity(0.7))
+            }
             if !result.parts.isEmpty {
                 ForEach(Array(result.parts.enumerated()), id: \.offset) { i, w in
                     let pr = result.partResults[i]
@@ -2677,6 +2690,8 @@ struct MorePage: View {
             JapaneseWordsPage(dict: dict)
         case .placeWords(let p):
             PlaceWordsPage(dict: dict, place: p)
+        case .interleave:
+            TwInterleavePage(dict: dict)
         case .places(let groups):
             // (each meaning its own group, each word its own row, as in the dictionary's lists: one row with all the
             // words in it opened every word above the one tapped, one page on top of another)
