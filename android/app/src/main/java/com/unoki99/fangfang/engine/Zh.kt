@@ -828,6 +828,34 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                 if (m != null && m != t) map.getOrPut(c + "\u0001" + m) { HashSet() }.add(t)
             }
         }
+        // (the words both dictionaries have, said differently: 星期 ㄒㄧㄥ ㄑㄧˊ, in 大陸 ㄒㄧㄥ ㄑㄧ, so 期 read ㄑㄧ there
+        // is ㄑㄧˊ here. Counted: a character's single entry doesn't always say it, 期's doesn't)
+        val words = HashMap<String, HashMap<String, Int>>()
+        for (e in out) {
+            if (e.extra) continue
+            val cs = e.h.cps()
+            val lu = e.lu ?: continue
+            if (cs.size < 2 || lu.size != e.tw.size || lu.size != cs.size) continue
+            for (n in cs.indices) {
+                if (lu[n] == e.tw[n] || Zhuyin.tone(e.tw[n]) == 0) continue
+                val m = words.getOrPut(cs[n] + "\u0001" + lu[n]) { HashMap() }
+                m[e.tw[n]] = (m[e.tw[n]] ?: 0) + 1
+            }
+        }
+        /** this character's Taiwan reading for the 大陸 syllable an 普通話-only word has */
+        fun taiwan(c: String, syl: String): String? {
+            map[c + "\u0001" + syl]?.let { if (it.size == 1) return it.first() }
+            // (most of the words that say it so, at least two of them)
+            words[c + "\u0001" + syl]?.let { counts ->
+                val best = counts.maxByOrNull { it.value }
+                if (best != null && best.value >= 2 && best.value.toDouble() >= counts.values.sum() * 0.8) return best.key
+            }
+            // (the character has one reading here, only its tone different: that one; not a light tone, which a word
+            // can have where the character alone doesn't)
+            val mine = own[c]
+            if (Zhuyin.tone(syl) != 0 && mine != null && mine.size == 1 && Zhuyin.plainSyllable(mine.first()) == Zhuyin.plainSyllable(syl)) return mine.first()
+            return null
+        }
         for (i in out.indices) {
             val e = out[i]
             if (!e.extra) continue
@@ -838,9 +866,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
             for (n in cs.indices) {
                 val syl = tw[n]
                 if (own[cs[n]]?.contains(syl) == true) continue
-                val ts = map[cs[n] + "\u0001" + syl] ?: continue
-                if (ts.size != 1) continue
-                val t = ts.first()
+                val t = taiwan(cs[n], syl) ?: continue
                 if (t == syl || !alike(t, syl)) continue
                 tw[n] = t; changed = true
             }
@@ -1328,6 +1354,8 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         /** several words searched at once (陰謀論 → 陰謀, 論; or 陰謀 論): each word and its entries */
         var parts: List<String> = emptyList()
         var partWords: List<List<Int>> = emptyList()
+        /** 結合鑲嵌: the expression (not a word of the dictionary) taken apart, its parts above */
+        var interleave: Interleave.Split? = null
         /** 粵語: the words for this 華語 word (華語 → 粵語) */
         val mandarin = ArrayList<Int>()
         /** the English meanings shown before the readings ("me", "I") */
@@ -1445,8 +1473,12 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         }
         // 粵語: the words for a 華語 word (聊天 → 傾偈, 吹水…)
         if (isYue || (lang == 1 && place == 2)) byMandarin[q]?.let { f.mandarin.addAll(it) }
-        Segmenter.parts(q, maxLen) { byHan.containsKey(it) }?.let { ps ->
+        // 結合鑲嵌 the dictionary doesn't have (憑心藉筆 → 憑藉 + 心 + 筆; 生龍活虎 → 生活 + 龍虎), before the words one
+        // after another
+        val woven = if (isJa || isSv || isEn || byHan.containsKey(q)) null else Interleave.split(q) { byHan.containsKey(it) }
+        (woven?.parts ?: Segmenter.parts(q, maxLen) { byHan.containsKey(it) })?.let { ps ->
             f.parts = ps
+            f.interleave = woven
             f.partWords = ps.map { byHan[it] ?: emptyList<Int>() }
             // (陰謀論 itself may still be inside longer words)
             if (!q.any { it.isWhitespace() }) for ((i, e) in entries.withIndex()) {

@@ -1167,6 +1167,27 @@ object Store {
 
     /** 主要解釋 = 英文 (設定, each of 台語, 華語, 客語): a card's English meanings (null: the dictionary's own;
      *  粵語's and 日語's are English already). 台語's are Wiktionary's (tw_en.json). */
+    /** 詞典's card: a word of the language not seen yet, picked at random (the more common ones more often) */
+    fun randomNewWord(avoid: Set<String>): String? {
+        val n = cards.size
+        if (n == 0) return null
+        repeat(400) {
+            val x = Math.random()
+            val k = cards[minOf(n - 1, (x * x * n).toInt())].k
+            if (k !in avoid && (progress.status[k] ?: 0) == 0) return k
+        }
+        return null
+    }
+    fun isNewWord(k: String): Boolean = (progress.status[k] ?: 0) == 0
+    /** the English meanings, whichever language 設定 shows them in (台語: Wiktionary's; 華語, 客語: the dictionary's) */
+    fun allEnglish(c: Card): List<String>? {
+        val kind = Lang.kind(c.k)
+        if (kind == 0) return TwEnglish.meanings(c.k).takeIf { it.isNotEmpty() }
+        val d = zh ?: return null
+        if (d.lang != kind) return null
+        val e = Lang.charOf(c.k)?.let { d.entryForChar(it, "") } ?: d.entry(c.k)
+        return e?.enList?.takeIf { it.isNotEmpty() }
+    }
     fun englishMeanings(c: Card): List<String>? {
         val kind = Lang.kind(c.k)
         if (kind == 0) {

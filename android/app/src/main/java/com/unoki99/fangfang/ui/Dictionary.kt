@@ -796,6 +796,8 @@ fun WordClassesPage(d: Dict, onBack: () -> Unit) {
                         }
                     }
                 }
+                // (not a word class: 結合鑲嵌 (生龍活虎) and 疊字 (迂迂曲曲))
+                InterleaveListLinks(zh = false)
             }
         }
     }
@@ -974,8 +976,10 @@ private fun LookupList(d: Dict) {
         val q = query
         result = withContext(Dispatchers.Default) { Lookup.run(d, q, place, Prefs) }
         searched = q
+        if (q.isNotEmpty()) HomeWord.searched()
     }
     val r = result
+    HomeCardHost(query.isEmpty()) { tilesAt ->
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             SearchField(query, { query = it }, tr("華語、台語漢字、羅馬字或方音"))
@@ -983,7 +987,7 @@ private fun LookupList(d: Dict) {
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own (日語借詞), 依常用度列出
             // (a 腔口 chosen: its own words too)
             val hasPlace = place >= 0 && place < d.raw.places.size
-            TileGrid(if (hasPlace) 6 else 5) { i, m ->
+            Box(tilesAt) { TileGrid(if (hasPlace) 6 else 5) { i, m ->
                 when (if (!hasPlace && i >= 4) i + 1 else i) {
                     0 -> TileButton(Icons.Filled.GridView, tr("部首查字"), m) { nav.push(Route.Radicals(false)) }
                     1 -> TileButton(Icons.AutoMirrored.Filled.List, tr("依詞類列出"), m) { nav.push(Route.WordClasses) }
@@ -992,15 +996,12 @@ private fun LookupList(d: Dict) {
                     4 -> TileButton(Icons.Filled.Place, PlaceWords.title(d, place), m) { nav.push(Route.PlaceWords(place)) }
                     else -> TileButton(Icons.Filled.BarChart, tr("依常用度列出"), m, ring = true) { nav.push(Route.FreqBands(false)) }
                 }
-            }
+            } }
         }
         if (query.isNotEmpty() && r.empty && searched == query) item { Txt(tr("找不到「{0}」。", query), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
         if (r.isPattern) {
             keyItems(d, tr("台語詞「{0}」（{1}）", query, if (r.pattern.size == 300) "300+" else r.pattern.size.toString()), r.pattern)
             keyItems(d, tr("華語「{0}」的台語講法", query), r.patternZh)
-        } else if (query.isEmpty()) item {
-            Txt(tr("可以查華語、台語漢字、皓羅／台羅／白話字（聲調可以不打，例如 tsiah png）、方音或英文（eat）。\n往右滑一個詞加到「不熟」，往左滑收藏。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*仔 → 仔結尾　*水* → 水在中間　?仔 → 兩個字、仔結尾\n打聲調數字找聲調組合：4-5、2 2、817…"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
         }
         if (r.tones.isNotEmpty()) keyItems(d, tr("聲調「{0}」（{1}）", query.filter { it.isDigit() }.toList().joinToString("-"), if (r.tones.size >= 1000) "1000+" else r.tones.size.toString()), r.tones)
         r.toneNote?.let { item { Txt(it, ff(FF.Footnote), T.muted, Modifier.padding(8.dp)) } }
@@ -1009,6 +1010,8 @@ private fun LookupList(d: Dict) {
         // (華語 近義詞: 幫忙 → the 台語 words explained as 幫助)
         if (r.synonyms.isNotEmpty()) keyItems(d, tr("華語近義詞「{0}」", r.synWords.take(4).joinToString("、")), r.synonyms)
         keyItems(d, tr("英文「{0}」（維基詞典）", query), r.english, englishQuery = query)
+        // 結合鑲嵌 the dictionary doesn't have: its parts, each in its colour (their words below)
+        interleaveItem(query, r.interleave)
         // several words searched at once: each word's words, then a capsule for each to see its 更多
         for ((i, w) in r.parts.withIndex()) {
             val pr = r.partResults[i]
@@ -1029,6 +1032,7 @@ private fun LookupList(d: Dict) {
                 found = { w -> Lookup.run(d, w, place, Prefs).let { (it.taigi + it.exact).distinct() } }, row = { k -> KeyRow(d, k) })
         }
         item { Spacer(Modifier.height(40.dp)) }
+    }
     }
 }
 

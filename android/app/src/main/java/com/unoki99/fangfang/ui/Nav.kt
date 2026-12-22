@@ -30,6 +30,8 @@ sealed class Route {
     data class PlaceWords(val place: Int) : Route()
     data class ScopeEditor(val name: String?) : Route()
     object WordClasses : Route()
+    /** 依詞類列出 → 結合鑲嵌 (kind 1, ABAB) or 疊字 (kind 3, AABB), of the 華語-like dictionary (zh) or 台語's */
+    data class Interleave(val zh: Boolean, val kind: Int) : Route()
     /** 華語 */
     data class ZhEntry(val key: String) : Route()
     data class ZhLevel(val level: Int) : Route()

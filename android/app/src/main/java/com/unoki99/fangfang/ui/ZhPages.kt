@@ -133,8 +133,10 @@ private fun ZhLookupList(z: ZhDict) {
         val q = query
         found = withContext(Dispatchers.Default) { z.search(q, place) }
         searched = q
+        if (q.isNotEmpty()) HomeWord.searched()
     }
     val f = found
+    HomeCardHost(query.isEmpty()) { tilesAt ->
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             val nav = LocalNav.current
@@ -156,21 +158,9 @@ private fun ZhLookupList(z: ZhDict) {
                 if (z.lang == 1 && place == 2 && z.sichuanWords.isNotEmpty())
                     add { m -> TileButton(Icons.Filled.Landscape, tr("四川話的詞"), m) { nav.push(Route.ZhClass(SICHUAN_WORDS)) } }
             }
-            TileGrid(tiles.size) { i, m -> tiles[i](m) }
+            Box(tilesAt) { TileGrid(tiles.size) { i, m -> tiles[i](m) } }
         }
-        if (query.isEmpty()) item {
-            if (z.isEn) Txt(tr("可以查英文（變化過的形也可以：ran → run）、中文的意思（跑步）或瑞典文（springa）。英文的解釋找得到的詞也會列出來。\n讀音用 IPA：英式和美式（設定 → 語言與讀音 → 英語）。解釋要顯示英文、中文或瑞典文，也在那裡選。\n* 代表一個以上的字母，? 代表剛好一個：*ness → ness 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp)) else
-            if (z.isSv) Txt(tr("可以查瑞典文（變化過的形也可以：bilarna → bil）、英文（read）或中文的意思（汽車）。\n每個詞分成詞素：詞根、前綴、後綴、連接音和詞尾各用一種顏色。點進一個詞，再點它的一個部分，看那個部分的意思和作用。\n* 代表一個以上的字母，? 代表剛好一個：*het → het 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp)) else
-            if (z.isJa) Txt(tr("可以查漢字、假名、羅馬字（taberu）或英文（eat）。變化過的形也找得到：食べなかった、書かれた → 食べる、書く。英文的意思越接近（剛好是那個詞）排越前面。\n* 代表一個以上的字，? 代表剛好一個字：食* → 食開頭\n往右滑一個詞加到「不熟」，往左滑收藏。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp)) else
-            if (z.isHak) Txt(tr("可以查漢字、客語拼音（不用打聲調：siid fan）、華語的意思（吃飯）或英文（eat）。\n* 代表一個以上的字，? 代表剛好一個字：\n*仔 → 仔結尾\u3000食* → 食開頭\n打聲調類別的數字找聲調組合：1 陰平、2 上聲、3 去聲、4 陰入、5 陽平、7 陽去、8 陽入，例如 8-3。\n讀音照選的腔顯示。\n往右滑一個詞加到「不熟」，往左滑收藏。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp)) else
-            if (z.isYue) Txt(tr("可以查漢字（正體或簡體）、粵拼（聲調可以不打，或用數字：sik6 faan6）或英文（eat、computer）。打華語的詞（聊天、沒有）會列出粵語的講法。\n* 代表一個以上的字，? 代表剛好一個字：\n唔* → 唔開頭的詞\u3000*仔 → 仔結尾\n打聲調數字找聲調組合：1-4、6 6。\n往右滑一個詞加到「不熟」，往左滑收藏。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp)) else
-            Txt(tr("可以查漢字（正體或簡體）、拼音（聲調可以不打，或用數字：chi1fan4）、注音或英文（eat、computer）。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*子 → 子結尾　*水* → 水在中間　?子 → 兩個字、子結尾\n打聲調數字找聲調組合：1-4、3 3、2 0（0 或 5 = 輕聲）。\n讀音照上面選的「臺灣／大陸」和「拼音／注音」顯示。\n往右滑一個詞加到「不熟」，往左滑收藏。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
+        if (query.isEmpty()) {
         } else if (f.empty && searched == query) {
             item { Txt(tr("找不到「{0}」。", query), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
         }
@@ -180,6 +170,7 @@ private fun ZhLookupList(z: ZhDict) {
         zhItems(z, if (z.isYue) tr("華語「{0}」的粵語講法", query) else tr("華語「{0}」的四川話講法", query), f.mandarin)
         if (f.englishFirst) zhItems(z, tr("英文「{0}」", query), f.english, english = true, query = query)
         zhItems(z, "「$query」", f.words)
+        interleaveItem(query, f.interleave)
         for ((i, w) in f.parts.withIndex()) zhItems(z, "「$w」", f.partWords[i])
         zhItems(z, tr("開頭是「{0}」", query), f.starts)
         if (!f.englishFirst) zhItems(z, tr("英文「{0}」", query), f.english, english = true, query = query)
@@ -200,6 +191,7 @@ private fun ZhLookupList(z: ZhDict) {
                 found = { w -> z.wordIndices(w).filter { it < z.entries.size } }, row = { i -> ZhListRow(z, i) })
         }
         item { Spacer(Modifier.height(40.dp)) }
+    }
     }
 }
 

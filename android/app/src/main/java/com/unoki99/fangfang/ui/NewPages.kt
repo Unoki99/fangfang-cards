@@ -422,6 +422,8 @@ fun ZhWordClassListPage(z: ZhDict, onBack: () -> Unit) {
                     }
                 }
                 Txt(tr("詞類來自 HSK 3.0 和 TOCFL 的詞表，所以只有詞表裡的詞有。"), ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
+                // (not a word class: 結合鑲嵌 (生龍活虎) and 疊字 (迂迂曲曲))
+                if (!z.isJa && !z.isSv) InterleaveListLinks(zh = true)
             }
         }
     }

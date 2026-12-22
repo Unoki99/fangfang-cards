@@ -25,6 +25,8 @@ class LookupResult {
     /** several words searched at once (陰謀論 → 陰謀, 論; or 陰謀 論): each word and what it finds */
     var parts: List<String> = emptyList()
     var partResults: List<LookupResult> = emptyList()
+    /** 結合鑲嵌: the expression (not a word of the dictionary) taken apart, its parts above */
+    var interleave: Interleave.Split? = null
     /** words whose English (Wiktionary) has the word: added after the rest, which stay as they are */
     var english: List<String> = emptyList()
     val empty: Boolean
@@ -292,8 +294,11 @@ object Lookup {
         r.synonyms = d.withLocal(r.synonyms).filter { it !in shown && it !in inContains && it !in inGloss }
         addSentences(d, r, r.exact)
         // not one word: the words it's made of, each searched on its own
-        if (split && r.exact.isEmpty()) Segmenter.parts(q) { d.termIndex.containsKey(it) || d.hanMap.containsKey(it) }?.let { ps ->
+        // (結合鑲嵌 the dictionary doesn't have: 憑心藉筆 → 憑藉 + 心 + 筆, before the words one after another)
+        val woven = if (split && r.exact.isEmpty() && !d.hanMap.containsKey(q)) Interleave.split(q) { d.hanMap.containsKey(it) } else null
+        if (split && r.exact.isEmpty()) (woven?.parts ?: Segmenter.parts(q) { d.termIndex.containsKey(it) || d.hanMap.containsKey(it) })?.let { ps ->
             r.parts = ps
+            r.interleave = woven
             r.partResults = ps.map { run(d, it, place, prefs, false) }
         }
         return r

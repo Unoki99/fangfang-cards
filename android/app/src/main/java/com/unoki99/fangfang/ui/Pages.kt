@@ -87,6 +87,7 @@ fun RoutePage(r: Route, onBack: () -> Unit) {
         is Route.Radicals -> { RadicalPage(r.zh, onBack); return }
         is Route.ZhCompare -> { ZhGate { z -> ZhComparePage(z, onBack) }; return }
         is Route.ZhClasses -> { ZhGate { z -> ZhWordClassListPage(z, onBack) }; return }
+        is Route.Interleave -> { if (r.zh) ZhGate { z -> ZhInterleavePage(z, r.kind, onBack) } else DictGate { d -> TwInterleavePage(d, r.kind, onBack) }; return }
         is Route.ZhClass -> { ZhGate { z -> ZhWordClassPage(z, r.cls, onBack) }; return }
         is Route.ZhChars -> { ZhCharListPage(onBack); return }
         is Route.ToneColorPicker -> { ToneColorPickerPage(onBack); return }

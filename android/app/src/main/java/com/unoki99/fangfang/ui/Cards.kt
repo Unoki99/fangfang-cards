@@ -189,7 +189,8 @@ object SwipeKeys {
 /** a stack plus its buttons */
 @Composable
 fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), rightLabel: String = tr("認識"),
-                         onSwipe: (Card, Boolean) -> Unit, undo: (() -> Unit)? = null, buttons: Boolean = true) {
+                         onSwipe: (Card, Boolean) -> Unit, undo: (() -> Unit)? = null, buttons: Boolean = true,
+                         face: (@Composable (Card) -> Unit)? = null, depth: Int = 3, keys: Boolean = true) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val dens = LocalDensity.current.density
@@ -215,7 +216,8 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth().heightIn(max = 680.dp).onSizeChanged { boxSize = it }) {
-        val shown = cards.take(3)
+        // (詞典's card: one, none showing behind it)
+        val shown = cards.take(depth)
         for (i in shown.indices.reversed()) {
             val card = shown[i]
             key(card.k) {
@@ -246,7 +248,7 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
                     Box(if (top) Modifier.drawWithContent {
                         picture.record { this@drawWithContent.drawContent() }
                         drawLayer(picture)
-                    } else Modifier) { WordCard(card, top) }
+                    } else Modifier) { if (face != null) face(card) else WordCard(card, top) }
                     if (top) {
                         val sw = (offset.value.x / dens / 140f).coerceIn(-1f, 1f)
                         CardLight(sw)
@@ -264,7 +266,8 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
     // ← → on a keyboard: the top card, like the buttons (also when they're put away)
     val topNow = rememberUpdatedState(cards.firstOrNull())
     val flyNow = rememberUpdatedState<(Card, Boolean) -> Unit> { c, right -> fly(c, right) }
-    DisposableEffect(Unit) {
+    // (詞典's card: not the arrow keys, which move in the search box there)
+    if (keys) DisposableEffect(Unit) {
         val h: (Boolean) -> Unit = { right -> topNow.value?.let { flyNow.value(it, right) } }
         SwipeKeys.add(h)
         // (⇧ 詳細 open / closed; ⌫ undo)
