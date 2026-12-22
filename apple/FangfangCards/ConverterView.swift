@@ -2437,8 +2437,7 @@ struct LookupPane: View {
     /// (the page as it looks, kept for LookupWaiting)
     private var look: LookupLook {
         var t: [LookupLook.Tile] = [.init(icon: "square.grid.3x3", title: trs("部首查字")), .init(icon: "list.bullet.indent", title: trs("依詞類列出")),
-                                    .init(icon: "rectangle.split.2x1", title: trs("單詞比較")), .init(icon: "globe.asia.australia", title: trs("日語借詞")),
-                                    .init(icon: "square.grid.2x2", title: trs("結合鑲嵌"))]
+                                    .init(icon: "rectangle.split.2x1", title: trs("單詞比較")), .init(icon: "globe.asia.australia", title: trs("日語借詞"))]
         if place >= 0, place < dict.raw.places.count {
             t.append(.init(icon: "mappin.and.ellipse", title: PlaceWordsPage.title(dict, place), count: PlaceWordsPage.words(dict, place).count, cap: 1_000_000))
         }
@@ -2454,8 +2453,6 @@ struct LookupPane: View {
             AnyView(NavigationLink(value: MoreRoute.classes) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)),
             AnyView(NavigationLink(value: MoreRoute.compare) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)),
             AnyView(NavigationLink(value: MoreRoute.japanese) { TileLabel(icon: "globe.asia.australia", title: trs("日語借詞")) }.buttonStyle(.fangPlain)),
-            // 結合鑲嵌: 生龍活虎, 憑心藉筆
-            AnyView(NavigationLink(value: MoreRoute.interleave) { TileLabel(icon: "square.grid.2x2", title: trs("結合鑲嵌")) }.buttonStyle(.fangPlain)),
         ]
         // (with a 腔口 chosen: the words that place uses and (almost) no other does: 鹿港偏好用詞)
         if place >= 0, place < dict.raw.places.count {
@@ -4064,6 +4061,11 @@ struct WordClassListPage: View {
                         Text("\(dict.wordClassCount(c))").ffFont(.footnote, mono: true).foregroundStyle(T.muted)
                     }
                 }
+            }
+            .listRowBackground(T.fn.opacity(0.7))
+            // (not a word class: four-character expressions built of words woven together, 生龍活虎, 憑心藉筆)
+            Section {
+                NavigationLink(value: MoreRoute.interleave) { Text(tr("結合鑲嵌")).foregroundStyle(T.pinkInk) }
             }
             .listRowBackground(T.fn.opacity(0.7))
         }

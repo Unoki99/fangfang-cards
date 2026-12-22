@@ -134,7 +134,6 @@ struct ZhLookupPane: View {
         if !dict.isJa && !dict.isSv { t.append(.init(icon: "square.grid.3x3", title: trs("部首查字"))) }
         t.append(.init(icon: "list.bullet.indent", title: trs("依詞類列出")))
         t.append(.init(icon: "rectangle.split.2x1", title: trs("單詞比較")))
-        if !dict.isJa && !dict.isSv { t.append(.init(icon: "square.grid.2x2", title: trs("結合鑲嵌"))) }
         if dict.isJa {
             t.append(.init(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")))
             t.append(.init(icon: "slider.horizontal.3", title: trs("實驗室")))
@@ -158,10 +157,6 @@ struct ZhLookupPane: View {
         }
         t.append(AnyView(NavigationLink(value: ZhClassRef()) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)))
         t.append(AnyView(NavigationLink(value: ZhCompareRef()) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)))
-        // 結合鑲嵌: 生龍活虎, 憑心藉筆 (not 日語, 瑞典語, 英語)
-        if !dict.isJa && !dict.isSv {
-            t.append(AnyView(NavigationLink(value: ZhInterleaveRef()) { TileLabel(icon: "square.grid.2x2", title: trs("結合鑲嵌")) }.buttonStyle(.fangPlain)))
-        }
         if dict.isJa {
             t.append(AnyView(NavigationLink { JaParticlesPage() } label: { TileLabel(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")) }.buttonStyle(.fangPlain)))
             t.append(AnyView(NavigationLink { JaLabPage(dict: dict, start: nil) } label: { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.buttonStyle(.fangPlain)))

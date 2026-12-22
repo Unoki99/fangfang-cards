@@ -150,6 +150,13 @@ struct ZhWordClassListPage: View {
                 Text(tr("詞類來自 HSK 3.0 和 TOCFL 的詞表，所以只有詞表裡的詞有。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
+            // (not a word class: four-character expressions built of words woven together, 生龍活虎, 憑心藉筆)
+            if !dict.isJa && !dict.isSv {
+                Section {
+                    NavigationLink(value: ZhInterleaveRef()) { Text(tr("結合鑲嵌")).foregroundStyle(T.pinkInk) }
+                }
+                .listRowBackground(T.fn.opacity(0.7))
+            }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
