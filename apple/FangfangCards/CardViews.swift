@@ -38,8 +38,13 @@ struct WordCard: View {
                             HStack(spacing: 6) { ForEach(pos, id: \.self) { Chip(text: $0) } }
                         }
                         if let ens = englishMeanings {
-                            // 設定 → 主要解釋: 英文 (numbered in blue)
-                            ZhEnglishList(items: ens, max: compact ? 2 : 4, lineLimit: compact ? 1 : 2, font: compact ? .subheadline : .body)
+                            // 設定 → 主要解釋: 英文: the word's own meanings and the English side by side
+                            // (as in the dictionary's entries and on the home card)
+                            let n = compact ? 2 : 4
+                            let k = Lang.kind(card.k)
+                            MeaningsOverview(zh: card.d.prefix(n).enumerated().map { (n: $0.offset + 1, t: shownDef(card.k, $0.offset, $0.element.t)) },
+                                             zhLabel: tr(k == 0 ? "台" : k == 3 ? "客" : "華"),
+                                             en: Array(ens.prefix(n)))
                         } else {
                             let n = compact ? 2 : 4
                             ForEach(Array(card.d.prefix(n).enumerated()), id: \.offset) { i, d in
