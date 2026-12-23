@@ -210,7 +210,9 @@ fi
 TEAMARG=()
 IDARG=()
 if grep -q 'DEVELOPMENT_TEAM = "";' "$DEST/FangfangCards.xcodeproj/project.pbxproj"; then
-  TEAM="${FANGFANG_TEAM:-$(cat "$HOME/.fangfang-team" 2>/dev/null)}"
+  # (only a real team, 10 letters/digits on a line of its own: a broken ~/.fangfang-team with more in it was
+  #  passed on as is and the signing failed with "No Account for Team")
+  TEAM="${FANGFANG_TEAM:-$(grep -oE '^[A-Z0-9]{10}$' "$HOME/.fangfang-team" 2>/dev/null | grep -v '^DEVELOPMEN$' | head -1)}"
   if [ -z "$TEAM" ]; then
     TEAM=$(defaults read com.apple.dt.Xcode 2>/dev/null | grep -oE 'teamID = "?[A-Z0-9]{10}' | head -1 | grep -oE '[A-Z0-9]{10}$')
   fi
