@@ -135,6 +135,8 @@ object YtLyricsState {
     }
     /** the line being sung at p (only timed lines count) */
     fun lineAt(p: Double): Int = lines.indexOfLast { it.t != null && it.t <= p }
+    /** the lyrics shown this much ahead of the song (seconds): there's always a little delay before they're drawn */
+    const val EARLY = 0.25
     fun endOf(i: Int): Double {
         for (j in i + 1 until lines.size) lines[j].t?.let { return it }
         return YtLink.song?.d?.takeIf { it > 0 } ?: Double.MAX_VALUE
@@ -172,7 +174,7 @@ private fun PicksFor(song: YtSong?) {
 @Composable
 private fun rememberSongPos(): Double {
     var pos by remember { mutableDoubleStateOf(0.0) }
-    LaunchedEffect(Unit) { while (true) { pos = YtLink.position() + YtLyricsState.offset; delay(100) } }
+    LaunchedEffect(Unit) { while (true) { pos = YtLink.position() + YtLyricsState.offset + YtLyricsState.EARLY; delay(100) } }
     return pos
 }
 
@@ -544,7 +546,7 @@ private fun LyricBall(syls: List<BallSyl>, rects: Map<Int, androidx.compose.ui.g
     val lead = Prefs.lyricsBallLead.value.toDouble()
     var now by remember { mutableDoubleStateOf(0.0) }
     // (every frame: the ball moves smoothly)
-    LaunchedEffect(Unit) { while (true) { androidx.compose.runtime.withFrameNanos { }; now = YtLink.position() + YtLyricsState.offset } }
+    LaunchedEffect(Unit) { while (true) { androidx.compose.runtime.withFrameNanos { }; now = YtLink.position() + YtLyricsState.offset + YtLyricsState.EARLY } }
     val ink = T.btnInk
     val glow = T.btnEdge
     androidx.compose.foundation.Canvas(modifier) {

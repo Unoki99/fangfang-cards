@@ -206,6 +206,8 @@ final class LyricsBridge: ObservableObject {
     @Published private(set) var barSlot = 0
     /// 歌詞條: the line being sung shown over the other pages too, on by default
     static let floatKey = "lyricsFloat"
+    /// the lyrics shown this much ahead of the song (seconds): there's always a little delay before they're drawn
+    static let early = 0.25
     /// the colours' glow in the lyrics (the page and the bar), apart from the rest of the app; on by default
     static let glowKey = "lyricsGlow"
     /// the word being sung also brighter; off by default
@@ -340,7 +342,9 @@ final class LyricsBridge: ObservableObject {
         // (動態島的歌詞: the app seen awake, for 設定)
         if LyricsIsland.on { LyricsIsland.shared.heartbeat(songPos) }
         // (歌詞對時 open: the lyrics behind it don't follow the song meanwhile; less to draw, less heat)
-        guard timed, !SongPlayer.shared.editing, let pos = songPos else { return }
+        guard timed, !SongPlayer.shared.editing, let raw = songPos else { return }
+        // (every timed song a quarter of a second early: the words came a little late, after the sound)
+        let pos = raw + Self.early
         // (歌詞通知: the lines handed to iOS ahead, checked against the song)
         if LyricsNotify.on { LyricsNotify.shared.check(pos: pos, cues: cues, texts: lineTexts, song: song) }
         var lo = 0, hi = cues.count - 1, k = -1
