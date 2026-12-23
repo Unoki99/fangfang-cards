@@ -1710,6 +1710,9 @@ final class Store: ObservableObject {
     /// how common a word is (0 = the most): 華語 / 粵語 / 客語 / 日語 / 瑞典語 its place in the dictionary (which is in
     /// that order), 台語 its place among the cards. The same as Safari 查詞 uses (its "f"), so the bars and the
     /// subtitles' 不常用的詞 agree.
+    /// the 台語 cards' places, for work away from the screen (FreqCache)
+    func rankSnapshot() -> [String: Int] { rank }
+
     func rankOf(_ key: String) -> Int {
         if let d = zh, Lang.kind(key) == d.lang, let i = d.index[key] { return i }
         return Lang.kind(key) == 0 ? (rank[key] ?? Int.max) : Int.max

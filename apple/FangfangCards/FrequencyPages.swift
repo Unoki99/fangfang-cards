@@ -31,6 +31,15 @@ enum FreqLevels {
     /// 新詞's topic for a step: -105 很常用 … -101 少見
     static func topic(_ l: Int) -> Int { -100 - l }
     static func level(ofTopic t: Int) -> Int? { (-105 ... -101).contains(t) ? -100 - t : nil }
+    /// the step a place is in (as FrequencyBadge.level; here for work away from the screen)
+    nonisolated static func level(_ rank: Int) -> Int {
+        let c = cuts
+        if rank < c[0] { return 5 }
+        if rank < c[1] { return 4 }
+        if rank < c[2] { return 3 }
+        if rank < c[3] { return 2 }
+        return 1
+    }
 }
 
 /// the bars of a step, in the language's colour
@@ -44,9 +53,59 @@ struct FreqLevelBars: View {
     }
 }
 
-/// the list of steps; `keys` the words; `row` how a word is shown (and opened)
+/// the steps' words and their 熟悉 / 不熟 counts, worked out away from the screen: the 華語 dictionary has 190 000 words
+/// to sort, and a page waiting for that opened a second late. Worked out again each time the list of steps comes back
+/// (the counts change as words are learnt), the last ones shown meanwhile
+@MainActor final class FreqCache: ObservableObject {
+    static let shared = FreqCache()
+    struct Bands { var words: [Int: [String]] = [:]; var known: [Int: Int] = [:]; var unknown: [Int: Int] = [:] }
+    @Published private(set) var bands: [String: Bands] = [:]
+    private var running: Set<String> = []
+
+    /// works out the steps of the words `keys()` gives (called away from the screen), under the name `id`
+    func load(_ id: String, _ store: Store, keys: @escaping @Sendable () -> [String]) {
+        guard running.insert(id).inserted else { return }
+        let zh = store.zh, rank = store.rankSnapshot(), status = store.progress.status
+        Task.detached(priority: .userInitiated) {
+            let b = FreqCache.work(keys(), zh, rank, status)
+            await MainActor.run {
+                // (one list per kind kept: a dictionary loaded again leaves its old words behind)
+                let kind = id.prefix(3)
+                FreqCache.shared.bands = FreqCache.shared.bands.filter { !$0.key.hasPrefix(kind) || $0.key == id }
+                FreqCache.shared.bands[id] = b
+                FreqCache.shared.running.remove(id)
+            }
+        }
+    }
+
+    nonisolated static func work(_ keys: [String], _ zh: ZhDict?, _ rank: [String: Int], _ status: [String: Int]) -> Bands {
+        var out: [Int: [(Int, String)]] = [:]
+        var b = Bands()
+        for k in keys {
+            let kind = Lang.kind(k)
+            let r: Int
+            if let d = zh, kind == d.lang, let i = d.index[k] { r = i }
+            else if kind == 0, let i = rank[k] { r = i }
+            else { continue }
+            let l = FreqLevels.level(r)
+            out[l, default: []].append((r, k))
+            switch status[k] ?? 0 {
+            case 1: b.known[l, default: 0] += 1
+            case 2: b.unknown[l, default: 0] += 1
+            default: break
+            }
+        }
+        b.words = out.mapValues { $0.sorted { $0.0 < $1.0 }.map(\.1) }
+        return b
+    }
+}
+
+/// the list of steps; `id` names the list of words (FreqCache), `keys` gives them; `row` how a word is shown (and
+/// opened)
 struct FreqBandsPage: View {
-    let keys: [String]
+    let id: String
+    let keys: @Sendable () -> [String]
+    let kind: Int
     let row: (String) -> AnyView
     /// where a step opens: a value for the stack's own navigationDestination (a page pushed by a closure was thrown
     /// away when a word in it was opened by value: you saw the list again instead of the word)
@@ -54,40 +113,31 @@ struct FreqBandsPage: View {
     /// is an AnyHashable found no navigationDestination and did nothing)
     var link = 0
     @EnvironmentObject var store: Store
-
-    /// the words of each step, the most common first (words without a place: none)
-    private var byLevel: [Int: [String]] { Self.levels(keys, store) }
-
-    static func levels(_ keys: [String], _ store: Store) -> [Int: [String]] {
-        var out: [Int: [(Int, String)]] = [:]
-        for k in keys {
-            let r = store.rankOf(k)
-            guard r != Int.max else { continue }
-            out[FrequencyBadge.level(r), default: []].append((r, k))
-        }
-        return out.mapValues { $0.sorted { $0.0 < $1.0 }.map(\.1) }
-    }
+    @ObservedObject private var cache = FreqCache.shared
 
     var body: some View {
-        let levels = byLevel
-        let kind = keys.first.map(Lang.kind) ?? store.lang
+        let bands = cache.bands[id]
         List {
             Section {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { l in
-                    let ks = levels[l] ?? []
-                    if !ks.isEmpty {
-                        if link == 1 {
-                            NavigationLink(value: TwFreqRef(level: l)) { label(l, ks, kind) }
-                        } else if link == 2 {
-                            NavigationLink(value: ZhFreqRef(level: l)) { label(l, ks, kind) }
-                        } else {
-                            NavigationLink {
-                                FreqBandPage(keys: ks, level: l, kind: kind, row: row)
-                            } label: {
-                                label(l, ks, kind)
+                if let bands {
+                    ForEach([5, 4, 3, 2, 1], id: \.self) { l in
+                        let ks = bands.words[l] ?? []
+                        if !ks.isEmpty {
+                            if link == 1 {
+                                NavigationLink(value: TwFreqRef(level: l)) { label(l, ks.count, bands) }
+                            } else if link == 2 {
+                                NavigationLink(value: ZhFreqRef(level: l)) { label(l, ks.count, bands) }
+                            } else {
+                                NavigationLink {
+                                    FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row)
+                                } label: {
+                                    label(l, ks.count, bands)
+                                }
                             }
                         }
                     }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
                 }
             } footer: {
                 Text(tr("照每個詞旁邊常用度圓圈有多滿分五級。綠色是熟悉的詞，紅色是不熟的詞。"))
@@ -98,19 +148,19 @@ struct FreqBandsPage: View {
         .appBackground()
         .navigationTitle(tr("依常用度列出"))
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { cache.load(id, store, keys: keys) }
     }
 
-    private func label(_ l: Int, _ ks: [String], _ kind: Int) -> some View {
-        let st = ks.map { store.wordStatus($0) }
-        let known = st.filter { $0 == 1 }.count, unknown = st.filter { $0 == 2 }.count
-        let n = max(ks.count, 1)
+    private func label(_ l: Int, _ count: Int, _ bands: FreqCache.Bands) -> some View {
+        let known = bands.known[l] ?? 0, unknown = bands.unknown[l] ?? 0
+        let n = max(count, 1)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 FreqLevelBars(level: l, kind: kind)
                 Text(FreqLevels.name(l)).ffFont(.body, .semibold).foregroundStyle(T.glyph)
                 Text(FreqLevels.range(l)).ffFont(.caption).foregroundStyle(T.muted)
                 Spacer()
-                Text(tr("\(ks.count) 個詞")).ffFont(.caption).foregroundStyle(T.muted)
+                Text(tr("\(count) 個詞")).ffFont(.caption).foregroundStyle(T.muted)
             }
             GeometryReader { g in
                 HStack(spacing: 0) {
@@ -129,16 +179,21 @@ struct FreqBandsPage: View {
 
 /// one step's words
 struct FreqBandPage: View {
-    let keys: [String]
+    let id: String
+    let keys: @Sendable () -> [String]
     let level: Int
     let kind: Int
     let row: (String) -> AnyView
     @EnvironmentObject var store: Store
+    @ObservedObject private var cache = FreqCache.shared
     /// -1 全部, 0 新詞, 2 不熟, 1 熟悉
     @State private var show = -1
+    /// the words of 新詞 / 不熟 / 熟悉, picked out away from the screen
+    @State private var only: [String]?
 
     var body: some View {
-        let list = keys.filter { show < 0 || store.wordStatus($0) == show }
+        let all = cache.bands[id]?.words[level]
+        let list = show < 0 ? all : only
         List {
             Section {
                 Picker(tr("顯示"), selection: $show) {
@@ -150,16 +205,27 @@ struct FreqBandPage: View {
                 .pickerStyle(.segmented)
             }
             .listRowBackground(Color.clear)
-            Section(tr("\(list.count) 個詞")) {
-                ForEach(list.prefix(3000), id: \.self) { k in row(k) }
+            if let list {
+                Section(tr("\(list.count) 個詞")) {
+                    ForEach(list.prefix(3000), id: \.self) { k in row(k) }
+                }
+                .listRowBackground(T.fn.opacity(0.7))
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20).listRowBackground(Color.clear)
             }
-            .listRowBackground(T.fn.opacity(0.7))
         }
         .scrollContentBackground(.hidden)
         .appBackground()
         .navigationTitle(FreqLevels.name(level))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { FreqLevelBars(level: level, kind: kind) } }
+        .onAppear { if all == nil { cache.load(id, store, keys: keys) } }
+        .task(id: "\(show) \(all?.count ?? -1)") {
+            guard show >= 0, let all else { only = nil; return }
+            only = nil
+            let status = store.progress.status, want = show
+            only = await Task.detached(priority: .userInitiated) { all.filter { (status[$0] ?? 0) == want } }.value
+        }
     }
 }
 
@@ -174,12 +240,15 @@ struct TwFreqDestination: View {
     let level: Int?
     @EnvironmentObject var store: Store
     var body: some View {
-        let keys = store.lang == 0 ? store.cards.map(\.k) : []
+        let ks = store.lang == 0 ? store.cards.map(\.k) : []
+        let keys: @Sendable () -> [String] = { ks }
+        let id = "tw:\(ks.count):\(ks.first ?? "")"
+        let kind = ks.first.map(Lang.kind) ?? store.lang
         let row: (String) -> AnyView = { k in AnyView(EntryLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }) }
         if let l = level {
-            FreqBandPage(keys: FreqBandsPage.levels(keys, store)[l] ?? [], level: l, kind: keys.first.map(Lang.kind) ?? store.lang, row: row)
+            FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row)
         } else {
-            FreqBandsPage(keys: keys, row: row, link: 1)
+            FreqBandsPage(id: id, keys: keys, kind: kind, row: row, link: 1)
         }
     }
 }
@@ -190,16 +259,20 @@ struct ZhFreqDestination: View {
     let level: Int?
     @EnvironmentObject var store: Store
     var body: some View {
-        let keys = dict.entries.map(\.k)
+        // (the dictionary's 190 000 words listed away from the screen too)
+        let d = dict
+        let keys: @Sendable () -> [String] = { d.entries.map(\.k) }
+        let id = "zh:\(ObjectIdentifier(dict).hashValue)"
+        let kind = dict.lang
         let row: (String) -> AnyView = { k in
             AnyView(Group {
                 if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) } }
             })
         }
         if let l = level {
-            FreqBandPage(keys: FreqBandsPage.levels(keys, store)[l] ?? [], level: l, kind: keys.first.map(Lang.kind) ?? store.lang, row: row)
+            FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row)
         } else {
-            FreqBandsPage(keys: keys, row: row, link: 2)
+            FreqBandsPage(id: id, keys: keys, kind: kind, row: row, link: 2)
         }
     }
 }
