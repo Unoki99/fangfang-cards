@@ -254,3 +254,44 @@ private fun enIpaLine(z: ZhDict, line: String): AnnotatedString = buildAnnotated
         else withStyle(SpanStyle(color = T.muted)) { append(w) }
     }
 }
+
+/** 歌的語言, 自動: which language a song's lyrics are in, from what they look like (as on the iPhone / iPad). Kana: 日語.
+ *  Mostly letters: 瑞典語 (å ä ö, och, jag, inte…) or 英語 (the, and, you…). Mostly 漢字: 台語 when it has enough of
+ *  台語's own words (毋, 袂, 佇, 阮, 咧, 攏, 按怎…) and more of them than 華語's (了, 們, 嗎, 什麼…), else 華語. */
+object LyricLangGuess {
+    private val twStrong = listOf("毋", "袂", "𣍐", "佇", "恁", "阮", "𪜶", "怹", "咧", "矣", "遮", "遐", "攏", "嘛", "囝", "呣",
+        "佮", "按怎", "啥物", "予", "閣", "欲", "抑", "汝", "佗", "這馬", "今仔日", "干焦", "煞", "毋通")
+    private val twWeak = listOf("伊", "厝", "足", "較", "彼", "共", "食")
+    private val zhMarks = listOf("了", "們", "嗎", "吧", "呢", "什麼", "沒有", "怎麼", "為什麼", "這麼", "她", "我們", "你們")
+    private val svWords = setOf("och", "jag", "inte", "är", "det", "du", "som", "för", "att", "på", "med", "mig", "dig",
+        "hon", "han", "vi", "ni", "de", "aldrig", "när", "kan", "vill", "min", "din", "allt", "nu", "bara")
+    private val enWords = setOf("the", "and", "you", "i", "to", "is", "of", "my", "me", "love", "it", "in", "that", "your",
+        "we", "don't", "can", "all", "be", "on", "for", "never", "with", "this", "oh")
+
+    fun guess(lines: List<String>): Int? {
+        val text = lines.joinToString("\n")
+        var kana = 0; var han = 0; var latin = 0
+        var i = 0
+        while (i < text.length) {
+            val v = text.codePointAt(i); i += Character.charCount(v)
+            when {
+                v in 0x3040..0x30FF -> kana++
+                v in 0x3400..0x9FFF || v in 0x20000..0x3134F || v in 0xF900..0xFAFF -> han++
+                Character.isLetter(v) && v < 0x250 -> latin++
+            }
+        }
+        val all = kana + han + latin
+        if (all < 8) return null
+        if (kana >= 3 && kana >= all * 0.05) return 4
+        if (latin > han) {
+            val low = text.lowercase()
+            var sv = low.count { it in "åäö" } * 2; var en = 0
+            for (w in low.split(Regex("[^\\p{L}']+"))) { if (w in svWords) sv++; if (w in enWords) en++ }
+            return if (sv > en) 5 else 6
+        }
+        fun count(s: String): Int { var n = 0; var at = text.indexOf(s); while (at >= 0) { n++; at = text.indexOf(s, at + s.length) }; return n }
+        val tw = twStrong.sumOf { count(it) * 2 } + twWeak.sumOf { count(it) }
+        val zh = zhMarks.sumOf { count(it) }
+        return if (tw >= 4 && tw > zh) 0 else 1
+    }
+}

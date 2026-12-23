@@ -148,7 +148,11 @@ private var picksHolders = 0
 @Composable
 private fun PicksFor(song: YtSong?) {
     val k = YtLyricsState.picksKey(song)
-    val tag = SongLangs.version.let { SongLangs.get(k) }
+    // (歌的語言: set by hand; else the one the lyrics look like, 自動)
+    val lns = YtLyricsState.lines
+    val guess = remember(lns) { LyricLangGuess.guess(lns.map { it.text })?.takeIf { it == 0 || DataFiles.has(listOf("cards", "zh", "yue", "hak", "ja", "sv", "en")[it]) } }
+    val chosen = SongLangs.version.let { SongLangs.get(k) }
+    val tag = chosen ?: guess
     DisposableEffect(Unit) { picksHolders++; onDispose { picksHolders--; if (picksHolders <= 0) { LyricPicks.songKey = null; LyricPicks.lang = null } } }
     LaunchedEffect(k, tag) {
         LyricPicks.songKey = k
@@ -156,8 +160,10 @@ private fun PicksFor(song: YtSong?) {
         // (a song tagged 華語, 粵語, 客語 or 日語: on a phone the app goes to that language, its dictionary then reads the
         // lyrics; on the computer the song's language has a dictionary of its own and the app stays as it is. 台語's is
         // always there, so a 台語 song needs no switch)
+        // (a phone switches only for a language chosen by hand, not a guessed one: the app isn't moved to English
+        // because an English song is playing)
         if (tag != null && tag in 1 until com.unoki99.fangfang.engine.Lang.count && Store.lang != tag) {
-            if (com.unoki99.fangfang.engine.EngineSettings.desktop) LyricDicts.get(tag) else Store.setLanguage(tag)
+            if (com.unoki99.fangfang.engine.EngineSettings.desktop) LyricDicts.get(tag) else if (chosen != null) Store.setLanguage(tag)
         }
     }
 }

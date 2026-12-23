@@ -1775,13 +1775,28 @@ final class SongLanguage: ObservableObject {
             .trimmingCharacters(in: .whitespaces)
     }
 
+    /// the song's 歌的語言 as set by hand: by its title and singer; else by its lyrics' id or its title alone (the same
+    /// song came back under a slightly different name, from another source: it was read in the app's language again)
     func tag(_ h: LyricHit?) -> Int? {
         guard let h else { return nil }
-        return tags[Self.songKey(h.trackName, h.artistName)]
+        return tags[Self.songKey(h.trackName, h.artistName)] ?? tags["id:\(h.id)"] ?? tags[Self.songKey(h.trackName, "")]
     }
 
-    /// the language the lyrics are read in: the song's own, else the app's
-    func lang(_ h: LyricHit?, _ store: Store) -> Int { tag(h) ?? store.lang }
+    /// the language the lyrics are read in: the song's own; else the one its words look like (自動); else the app's
+    func lang(_ h: LyricHit?, _ store: Store) -> Int { tag(h) ?? guessed(h) ?? store.lang }
+
+    /// (自動) the language the song's lyrics look like, for the song whose lyrics are shown; worked out once a song
+    private var guessFor: (String, Int, Int?)?
+    func guessed(_ h: LyricHit?) -> Int? {
+        guard let h, LyricsBridge.shared.song?.id == h.id else { return nil }
+        let k = Self.songKey(h.trackName, h.artistName), v = LyricsBridge.shared.version
+        if let g = guessFor, g.0 == k, g.1 == v { return g.2 }
+        var l = LyricsLangGuess.guess(LyricsBridge.shared.lineTexts)
+        // (only a language whose dictionary is installed)
+        if let x = l, x != 0, !DataFiles.has(["cards", "zh", "yue", "hak", "ja", "sv", "en"][x]) { l = nil }
+        guessFor = (k, v, l)
+        return l
+    }
 
     /// a language's dictionary for the lyrics (台語's is the app's own Dict, not here); nil while it's read
     func dict(_ l: Int, _ store: Store) -> ZhDict? {
@@ -1808,8 +1823,11 @@ final class SongLanguage: ObservableObject {
     /// (and out of the one it was in before)
     func set(_ h: LyricHit, _ l: Int?) {
         let k = Self.songKey(h.trackName, h.artistName)
-        let old = tags[k]
+        let old = tag(h)
         tags[k] = l
+        // (also by its lyrics' id and its title alone: found again when it comes back under another name)
+        tags["id:\(h.id)"] = l
+        tags[Self.songKey(h.trackName, "")] = l
         UserDefaults.standard.set(tags, forKey: Self.key)
         Task {
             let lib = MusicLibrary.shared
@@ -2212,5 +2230,46 @@ struct LyricsEnglishRow: View {
             .liquidGlass(Capsule())
             .padding(.bottom, 4)
         }
+    }
+}
+
+/// 歌的語言, 自動: which language a song's lyrics are in, from what they look like. Kana: 日語. Mostly letters: 瑞典語
+/// (å ä ö, och, jag, inte…) or 英語 (the, and, you…). Mostly 漢字: 台語 when it has enough of 台語's own words (毋, 袂, 佇,
+/// 阮, 咧, 攏, 按怎…) and more of them than 華語's (了, 們, 嗎, 什麼, 沒有…), else 華語. (粵語 and 客語 aren't guessed.)
+enum LyricsLangGuess {
+    private static let twStrong = ["毋", "袂", "𣍐", "佇", "恁", "阮", "𪜶", "怹", "咧", "矣", "遮", "遐", "攏", "嘛", "囝", "呣",
+                                   "佮", "按怎", "啥物", "予", "閣", "欲", "抑", "汝", "佗", "這馬", "今仔日", "干焦", "煞", "毋通"]
+    private static let twWeak = ["伊", "厝", "足", "較", "彼", "共", "食"]
+    private static let zhMarks = ["了", "們", "嗎", "吧", "呢", "什麼", "沒有", "怎麼", "為什麼", "這麼", "她", "我們", "你們"]
+    private static let svWords: Set<String> = ["och", "jag", "inte", "är", "det", "du", "som", "för", "att", "på", "med", "mig", "dig",
+                                               "hon", "han", "vi", "ni", "de", "aldrig", "när", "kan", "vill", "min", "din", "allt", "nu", "bara"]
+    private static let enWords: Set<String> = ["the", "and", "you", "i", "to", "is", "of", "my", "me", "love", "it", "in", "that", "your",
+                                               "we", "don't", "can", "all", "be", "on", "for", "never", "with", "this", "oh"]
+
+    static func guess(_ lines: [String]) -> Int? {
+        let text = lines.joined(separator: "\n")
+        var kana = 0, han = 0, latin = 0
+        for u in text.unicodeScalars {
+            let v = u.value
+            if (0x3040...0x30FF).contains(v) { kana += 1 }
+            else if (0x3400...0x9FFF).contains(v) || (0x20000...0x3134F).contains(v) || (0xF900...0xFAFF).contains(v) { han += 1 }
+            else if u.properties.isAlphabetic && v < 0x250 { latin += 1 }
+        }
+        let all = kana + han + latin
+        guard all >= 8 else { return nil }
+        if kana >= 3 && Double(kana) >= Double(all) * 0.05 { return 4 }
+        if latin > han {
+            let words = text.lowercased().components(separatedBy: CharacterSet.letters.union(CharacterSet(charactersIn: "'")).inverted)
+            var sv = text.lowercased().filter { "åäö".contains($0) }.count * 2, en = 0
+            for w in words where !w.isEmpty {
+                if svWords.contains(w) { sv += 1 }
+                if enWords.contains(w) { en += 1 }
+            }
+            return sv > en ? 5 : 6
+        }
+        func count(_ s: String) -> Int { text.components(separatedBy: s).count - 1 }
+        let tw = twStrong.reduce(0) { $0 + count($1) * 2 } + twWeak.reduce(0) { $0 + count($1) }
+        let zh = zhMarks.reduce(0) { $0 + count($1) }
+        return tw >= 4 && tw > zh ? 0 : 1
     }
 }
