@@ -1685,7 +1685,7 @@ private struct BarLine: View {
         Group {
             if line.isEmpty {
                 Text("♪").ffFont(.title3).foregroundStyle(T.muted)
-            } else if let t = songLangs.lineLang(text: line, LyricsBridge.shared.song) ?? songLangs.lang(LyricsBridge.shared.song, store),
+            } else if case let t = songLangs.lineLang(text: line, LyricsBridge.shared.song) ?? songLangs.lang(LyricsBridge.shared.song, store),
                       t != store.lang {
                 // (the song's language, or the line's own when it's marked as sung in another)
                 LyricsLangPane(textKey: key, bar: true, lang: t)
