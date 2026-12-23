@@ -77,6 +77,10 @@ final class YtPlayer: ObservableObject {
     func applySpeed() { run("v.playbackRate=\(speed);") }
     /// (the song whose lyrics were looked for: the video and its name)
     private var lyricsFor = ""
+    /// 影片懂多少: the video being watched, how long it's been played, when it was last counted
+    private var watchedId = ""
+    private var watched = 0.0
+    private var seenAt = -1.0
     private var lyricsJob: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
 
@@ -280,6 +284,7 @@ final class YtPlayer: ObservableObject {
     }
 
     fileprivate func got(_ x: YtTick) {
+        let since = Date().timeIntervalSince(lastTick)
         lastTick = Date()
         let cb = web?.canGoBack ?? false
         if cb != canBack { canBack = cb }
@@ -305,12 +310,48 @@ final class YtPlayer: ObservableObject {
         if SongPlayer.shared.active || RadioPlayer.shared.isOn { return }
         let n = YtNow(id: x.id, title: x.title, artist: x.artist, d: x.d, music: x.music)
         if now != n { now = n }
+        // (影片懂多少: a video watched here counts too, after 45 seconds of it, and again every 2 minutes)
+        if n.id != watchedId { watchedId = n.id; watched = 0; seenAt = -1 }
+        else if playing { watched += min(2, max(0, since)) }
+        if watched >= 45 && (seenAt < 0 || watched - seenAt >= 120) { seenAt = watched; noteSeen(n) }
         // (the video and its name: a name corrected a moment after a new video starts is looked up again)
         let key = n.id + "|" + n.title
         if key != lyricsFor {
             lyricsFor = key
             hook()
             findLyrics(n, key)
+        }
+    }
+
+    /// 影片懂多少 for a video watched here: how much of its lyrics' (or subtitles') words you know, as Safari 查詞's
+    /// subtitle panel counts it, kept with the add-on's (and synced like them). Only when the lyrics are in the
+    /// language whose dictionary is open (its words are what's counted)
+    private func noteSeen(_ n: YtNow) {
+        let store = Store.shared, b = LyricsBridge.shared
+        guard let song = b.song, !b.lineTexts.isEmpty, let d = store.zh else { return }
+        let lang = SongLanguage.shared.lang(song, store)
+        guard lang == store.lang, d.lang == lang,
+              let code = [1: "zh", 2: "yue", 3: "hak", 4: "ja", 5: "sv", 6: "eng"][lang] else { return }
+        let text = b.lineTexts.joined(separator: "\n")
+        let bili = n.id.count != 11 && (n.id.hasPrefix("BV") || n.id.hasPrefix("av"))
+        let id = (bili ? "bili:" : "yt:") + n.id
+        let url = bili ? "https://www.bilibili.com/video/" + n.id : "https://www.youtube.com/watch?v=" + n.id
+        let name = n.title
+        Task {
+            let keys = await Task.detached(priority: .utility) { () -> [String] in
+                var out: [String] = []
+                for line in text.components(separatedBy: "\n") {
+                    for p in d.convertPieces(line) where p.tw != nil {
+                        if let k = d.entry(for: p)?.k { out.append(k) }
+                    }
+                }
+                return out
+            }.value
+            // (too few words to say)
+            guard keys.count >= 10, now?.id == n.id else { return }
+            let known = keys.filter { store.wordStatus($0) == 1 }.count
+            store.noteSeen(id, name: name, url: url, pct: (100 * Double(known) / Double(keys.count)).rounded(),
+                           at: Date().timeIntervalSince1970, lang: code)
         }
     }
 
