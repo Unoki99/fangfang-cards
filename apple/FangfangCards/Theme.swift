@@ -470,20 +470,36 @@ struct CompactReadingMenu: View {
                 ToneMenuItems()
             } label: { Label(tr("聲調顏色"), systemImage: "paintpalette") }
         } label: {
-            HStack(spacing: 5) {
-                Text(trs(store.isZh ? Lang.romNames[min(max(store.zhRom, 0), 1)] : ROM_NAMES[TwRom.lat(rom)]))
-                    .ffFont(.subheadline, .bold)
-                    .lineLimit(1)
-                ToneDots(system: system)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-            }
-            .foregroundStyle(T.langColors(store.lang).ink)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(Capsule().fill(T.langColors(store.lang).fill))
-            .overlay(Capsule().stroke(T.langColors(store.lang).edge, lineWidth: 2))
-            .id(colorVersion)
+            // (the iPhone / iPad app on a Mac: the window's toolbar drew only the arrow; a picture of it keeps it all)
+            if ProcessInfo.processInfo.isiOSAppOnMac, let img = MacToolbarImage.of(label) { img } else { label }
         }
         .accessibilityLabel(tr("讀音和聲調顏色"))
+    }
+
+    private var label: some View {
+        HStack(spacing: 5) {
+            Text(trs(store.isZh ? Lang.romNames[min(max(store.zhRom, 0), 1)] : ROM_NAMES[TwRom.lat(rom)]))
+                .ffFont(.subheadline, .bold)
+                .lineLimit(1)
+            ToneDots(system: system)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+        }
+        .foregroundStyle(T.langColors(store.lang).ink)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Capsule().fill(T.langColors(store.lang).fill))
+        .overlay(Capsule().stroke(T.langColors(store.lang).edge, lineWidth: 2))
+        .id(colorVersion)
+    }
+}
+
+/// the iPhone / iPad app on a Mac: the window's toolbar draws its buttons in one colour (a coloured circle came out
+/// grey, a menu's label as only its arrow). A picture of the view, drawn as it is (not as a template), keeps its colours.
+enum MacToolbarImage {
+    @MainActor static func of<V: View>(_ v: V) -> Image? {
+        let r = ImageRenderer(content: v.environment(\.colorScheme, AppTheme.paper ? .light : .dark))
+        r.scale = 2
+        guard let ui = r.uiImage else { return nil }
+        return Image(uiImage: ui.withRenderingMode(.alwaysOriginal)).renderingMode(.original)
     }
 }
 

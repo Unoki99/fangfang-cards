@@ -339,7 +339,9 @@ struct ProfileButton: View {
     @ObservedObject private var profiles = Profiles.shared
     var body: some View {
         Button { Router.shared.profileOpen = true } label: {
-            ProfileCircle(profile: profiles.current, size: 26)
+            // (the iPhone / iPad app on a Mac: its toolbar drew the circle grey; a picture of it keeps the colour)
+            if ProcessInfo.processInfo.isiOSAppOnMac, let img = MacToolbarImage.of(ProfileCircle(profile: profiles.current, size: 26)) { img }
+            else { ProfileCircle(profile: profiles.current, size: 26) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tr("我的進度"))
