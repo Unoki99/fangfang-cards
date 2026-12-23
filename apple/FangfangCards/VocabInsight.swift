@@ -246,11 +246,6 @@ struct KnownTotalCard: View {
                     }
                 }
             }
-            if chars > 0 {
-                Text(tr("含 \(chars) 個用漢字卡學的字（已經是單字詞的字只算一次）")).ffFont(.caption).foregroundStyle(T.muted)
-            }
-            Text(tr("算的是整本詞典裡標成熟悉的詞（滑卡、詞典、歌詞、影片和 Safari 查詞標的都算），不只詞表裡的；下面每個等級只算那個詞表的詞。點這裡看這些詞怎麼組成。"))
-                .ffFont(.caption).foregroundStyle(T.muted)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
