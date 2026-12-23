@@ -14,7 +14,8 @@ import java.util.Locale
  * (the same file names as the iPhone / iPad app, so a shared folder works with those too).
  */
 object Backup {
-    private const val prefix = "方方詞卡-"
+    /** (each user's own: the first user's are the old names, 方方詞卡-…; see Profiles) */
+    private val prefix: String get() = Profiles.prefix()
     private val ownFileName get() = prefix + "Android-" + Prefs.deviceId.value + ".json"
 
     val folderName: String?
@@ -66,6 +67,9 @@ object Backup {
                 }
                 if (changed > 0) Store.save()
             }
+            // (every device's users: see Profiles)
+            folder.findFile(Profiles.SHARED_FILE)?.let { read(it) }?.let { Profiles.merge(Profiles.parseShared(it)) }
+            if (Profiles.list.isNotEmpty()) write(folder, Profiles.SHARED_FILE, Profiles.sharedText())
             val data = Store.backupData()
             if (!write(folder, ownFileName, data)) return "備份失敗：沒辦法寫入「${folder.name}」。請重新選擇資料夾。"
             val old = folder.findFile("方方詞卡舊備份") ?: folder.createDirectory("方方詞卡舊備份")

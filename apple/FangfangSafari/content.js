@@ -181,7 +181,27 @@
                 const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
                 const o = JSON.parse(txt);
                 o.at = Date.now();
-                await store.set({ ffKnown: o });
+                // (使用者: the words are kept for the app's user they belong to; another user's are put away for them)
+                const p = Array.isArray(o.p) ? o.p : null;
+                delete o.p;
+                let forOther = false;
+                if (p && p[0]) {
+                    const r = await store.get(["ffUsers", "ffUser"]);
+                    const users = r.ffUsers || [];
+                    let u = users.find(x => x.id === p[0]);
+                    if (!u) { u = { id: p[0], at: 0 }; users.push(u); }
+                    u.name = p[1] || u.name || p[0]; u.color = +p[2] || 0; u.gone = false;
+                    const cur = users.some(x => x.id === r.ffUser && !x.gone) ? r.ffUser : "";
+                    await store.set(cur ? { ffUsers: users } : { ffUsers: users, ffUser: p[0] });
+                    if (cur && cur !== p[0]) {
+                        const k = "ffU:" + p[0];
+                        const st = (await store.get([k]))[k] || {};
+                        st.ffKnown = o;
+                        await store.set({ [k]: st });
+                        forOther = true;
+                    }
+                }
+                if (!forOther) await store.set({ ffKnown: o });
                 const n = Object.values(o.k || {}).reduce((a, x) => a + x.length, 0);
                 const u = Object.values(o.u || {}).reduce((a, x) => a + x.length, 0);
                 history.replaceState(null, "", location.pathname);

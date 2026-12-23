@@ -95,6 +95,9 @@ object Notes {
         try { val o = JSONObject(deletedFile.readText()); for (k in o.keys()) deleted[k] = o.optDouble(k) } catch (_: Exception) {}
     }
 
+    /** another user: theirs read when next needed */
+    fun reload() { all.clear(); deleted.clear(); read = false; version++ }
+
     private fun save() {
         version++
         val a = JSONArray(); for (n in all) a.put(n.o)

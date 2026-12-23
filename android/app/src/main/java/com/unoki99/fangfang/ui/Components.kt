@@ -363,9 +363,11 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, close: Boolean = false, 
             IconButton(onClick = onBack) {
                 Icon(if (close) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, if (close) tr("結束") else tr("返回"), tint = T.glyph)
             }
+            // (使用者: their circle at the top left of every page with ⚙︎, beside the back button)
+            if (settings) ProfileBarButton()
         } else {
-            // (the main pages: 我的進度 at the top left, as on the iPhone / iPad)
-            IconButton(onClick = { UI.profileOpen = true }, Modifier.hand()) { Icon(Icons.Filled.AccountCircle, tr("我的進度"), tint = T.glyph) }
+            // (the main pages: 我的進度 at the top left, as on the iPhone / iPad: the user's circle, in their colour)
+            ProfileBarButton()
         }
         Text(title, style = ff(FF.Headline), color = T.glyph, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         extra()

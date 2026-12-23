@@ -35,6 +35,12 @@ object BrowserImport {
     @Suppress("UNCHECKED_CAST")
     fun handle(uri: Uri): Int {
         if (uri.scheme != "fangfangcards") return 0
+        // (使用者: chosen by this user in the add-on: the app switches to them first, so nothing goes into someone
+        // else's progress; a user made in the add-on is made here too)
+        uri.getQueryParameter("p")?.takeIf { it.isNotEmpty() && !Profiles.needsFirst }?.let { pid ->
+            Profiles.adopt(pid, uri.getQueryParameter("pn") ?: "", uri.getQueryParameter("pc")?.toIntOrNull() ?: 2)
+            if (pid != Profiles.currentId) Profiles.switchTo(pid)
+        }
         // (我的進度: the minutes watched with the subtitle panel, by day; and each video's 懂 %,
         // {"yt:abc123": [its name, address, %, when in seconds]}), as on the iPhone / iPad
         if (Store.loaded) {
@@ -106,7 +112,10 @@ object BrowserKnown {
             val l = names[Lang.kind(k).coerceIn(0, names.size - 1)]
             (if (st == 1) known else unknown).getOrPut(l) { HashSet() }.add(head)
         }
-        val json = JWriter.any(mapOf("v" to 1, "k" to known.mapValues { it.value.toList() }, "u" to unknown.mapValues { it.value.toList() }, "f" to emptyList<Any>()))
+        // (使用者: whose words these are, so the add-on keeps them for that user: [id, name, colour])
+        val me = Profiles.current
+        val json = JWriter.any(mapOf("v" to 1, "k" to known.mapValues { it.value.toList() }, "u" to unknown.mapValues { it.value.toList() }, "f" to emptyList<Any>(),
+            "p" to listOf(me?.id ?: Profiles.MAIN, me?.name ?: "", (me?.color ?: 2).toString())))
         // raw deflate, base64url (what the add-on reads)
         val d = java.util.zip.Deflater(java.util.zip.Deflater.BEST_COMPRESSION, true)
         d.setInput(json.toByteArray(Charsets.UTF_8)); d.finish()

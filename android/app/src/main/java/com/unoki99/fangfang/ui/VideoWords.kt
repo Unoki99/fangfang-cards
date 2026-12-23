@@ -45,6 +45,9 @@ object VideoWords {
         } catch (_: Exception) {}
     }
 
+    /** another user: theirs read when next needed */
+    fun reload() { lists.clear(); read = false }
+
     private fun save() {
         val o = JSONObject()
         for ((id, ws) in lists) { val a = JSONArray(); for (w in ws) a.put(JSONArray(w)); o.put(id, a) }

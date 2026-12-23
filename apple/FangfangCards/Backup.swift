@@ -7,7 +7,13 @@ import CryptoKit
 /// so iPhone and iPad stay in step through the same folder.
 extension Store {
     private static let bookmarkKey = "backupBookmark"
-    private static let prefix = "方方詞卡-"
+    /// (each user's own: the first user's are the old names, 方方詞卡-…; see Profiles)
+    private static var prefix: String { Profiles.prefixNow }
+
+    /// another user: the files merged last are theirs
+    func resetSyncMerged() {
+        SyncState.merged = Set(UserDefaults.standard.stringArray(forKey: "syncMergedFiles") ?? [])
+    }
 
     var syncDevices: Bool {
         get { UserDefaults.standard.object(forKey: "syncDevices") as? Bool ?? true }
@@ -82,6 +88,7 @@ extension Store {
             let ok = folder.startAccessingSecurityScopedResource()
             let others = devices ? Store.readOthers(folder, prefix: prefix, own: own) : []
             let lyrics = OwnLyrics.scan(folder)
+            let users = Profiles.readShared(folder)
             if ok { folder.stopAccessingSecurityScopedResource() }
             // (the other devices' files read here, off the main thread: at start-up the app stood still meanwhile;
             // one that's the same as when it was last merged is left: nothing new in it)
@@ -93,6 +100,8 @@ extension Store {
                       obj["app"] as? String == "fangfang-cards" else { return nil }
                 return obj
             })
+            // (every device's users: see Profiles)
+            let usersOut = await MainActor.run { Profiles.shared.merge(users) }
             let (obj, plan, changed, came) = await MainActor.run { () -> (SendBox<[String: Any]>, OwnLyrics.Plan, Int, Int) in
                 DictOpenInfo.mark("同步：合併其他裝置的（\(theirs.v.count) 個有改過）")
                 var changed = 0
@@ -110,6 +119,7 @@ extension Store {
             let ok2 = folder.startAccessingSecurityScopedResource()
             OwnLyrics.perform(plan)
             let wrote = Store.writeOwn(data, folder: folder, own: own)
+            if !usersOut.isEmpty { Profiles.writeShared(folder, usersOut) }
             if ok2 { folder.stopAccessingSecurityScopedResource() }
             await MainActor.run {
                 let msg: String
@@ -156,7 +166,7 @@ extension Store {
         for u in items {
             let name = u.lastPathComponent
             guard name.hasPrefix(prefix + "查詞-"), name.hasSuffix(".json"),
-                  let m = name.range(of: #"^方方詞卡-查詞-[^-]+-[0-9A-F]{4}"#, options: .regularExpression) else { continue }
+                  let m = name.range(of: "^" + NSRegularExpression.escapedPattern(for: prefix) + "查詞-[^-]+-[0-9A-F]{4}", options: .regularExpression) else { continue }
             let t = (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
             addOn[String(name[m]), default: []].append((u, t))
         }
@@ -225,7 +235,7 @@ extension Store {
             for u in items {
                 let name = u.lastPathComponent
                 guard name.hasPrefix(Self.prefix + "查詞-"), name.hasSuffix(".json"),
-                      let m = name.range(of: #"^方方詞卡-查詞-[^-]+-[0-9A-F]{4}"#, options: .regularExpression) else { continue }
+                      let m = name.range(of: "^" + NSRegularExpression.escapedPattern(for: Self.prefix) + "查詞-[^-]+-[0-9A-F]{4}", options: .regularExpression) else { continue }
                 let t = (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
                 addOn[String(name[m]), default: []].append((u, t))
             }
@@ -235,6 +245,8 @@ extension Store {
         }
         // 自己的歌詞: the 歌詞 folder beside the backups
         let lyricsIn = OwnLyrics.shared.sync(in: folder)
+        // (every device's users: see Profiles)
+        Profiles.writeShared(folder, Profiles.shared.merge(Profiles.readShared(folder)))
 
         let data = backupData()
         guard coordinatedWrite(data, to: folder.appendingPathComponent(ownFileName)) else {

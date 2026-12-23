@@ -313,6 +313,14 @@ final class Notes: ObservableObject {
         syncLater()
     }
 
+    /// another user: their notes read
+    func reload() {
+        pending?.cancel()
+        all = []; deleted = [:]
+        if let d = try? Data(contentsOf: Self.file), let a = try? JSONDecoder().decode([Note].self, from: d) { all = a }
+        if let d = try? Data(contentsOf: Self.deletedFile), let a = try? JSONDecoder().decode([String: Date].self, from: d) { deleted = a }
+    }
+
     /// 備份與同步 a few seconds after the last change (a 重點 marked, a note written), so the other devices get it
     /// without this one being left first; and while a note is open, now and then, so theirs come here too
     private var pending: Task<Void, Never>?

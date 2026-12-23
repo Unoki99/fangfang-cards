@@ -49,6 +49,12 @@ final class NoteVersions: ObservableObject {
         if let d = try? Data(contentsOf: Self.file), let a = try? JSONDecoder().decode([String: [NoteVersion]].self, from: d) { all = a }
     }
 
+    /// another user: their copies read
+    func reload() {
+        all = [:]
+        if let d = try? Data(contentsOf: Self.file), let a = try? JSONDecoder().decode([String: [NoteVersion]].self, from: d) { all = a }
+    }
+
     private func save() {
         let a = all
         Task.detached(priority: .utility) {

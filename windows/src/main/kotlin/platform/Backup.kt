@@ -10,7 +10,8 @@ import java.util.Locale
 /** (Windows) the backup folder, the same as the Android app's: a folder chosen once (a OneDrive or Google Drive folder
  *  on this computer works too). Each device writes its own file (方方詞卡-Windows-<id>.json) and reads the others'. */
 object Backup {
-    private const val prefix = "方方詞卡-"
+    /** (each user's own: the first user's are the old names, 方方詞卡-…; see Profiles) */
+    private val prefix: String get() = com.unoki99.fangfang.Profiles.prefix()
     private val ownFileName get() = prefix + com.unoki99.fangfang.desktop.Os.name + "-" + Prefs.deviceId.value + ".json"
 
     private fun folder(): File? {
@@ -96,6 +97,14 @@ object Backup {
             }
             // (歌詞: the lyrics of your own, one .lrc file a song, the same folder as the iPhone / iPad app's)
             within(30) { try { OwnLyrics.sync(File(dir, "歌詞")) } catch (_: Exception) {} }
+            // (every device's users: see Profiles)
+            val users = within(20) { try { File(dir, com.unoki99.fangfang.Profiles.SHARED_FILE).readText() } catch (_: Exception) { null } }
+            var usersText = ""
+            onUi {
+                com.unoki99.fangfang.Profiles.merge(com.unoki99.fangfang.Profiles.parseShared(users))
+                if (com.unoki99.fangfang.Profiles.list.isNotEmpty()) usersText = com.unoki99.fangfang.Profiles.sharedText()
+            }
+            if (usersText.isNotEmpty()) within(20) { File(dir, com.unoki99.fangfang.Profiles.SHARED_FILE).writeText(usersText) }
             val data = Store.backupData()
             if (within(20) { File(dir, ownFileName).writeText(data); true } != true) return "備份失敗：沒辦法寫入「${dir.name}」。請重新選擇資料夾。"
             val old = File(dir, "方方詞卡舊備份").apply { mkdirs() }

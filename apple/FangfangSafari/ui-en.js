@@ -507,4 +507,6 @@ var FF_EN = {
     "華語、台語、粵語、客語的英文解釋。要查英文的詞，打開「英語」。": "English meanings for 華語, 台語, 粵語 and 客語. To look up English words, turn on 英語.",
     "意思用英文，不用中文": "Meanings in English instead of Chinese",
     "英文字幕的每個字下面加中文（要先裝英語詞典）": "Chinese under each word of English subtitles (needs the English dictionary)",
+    "名字": "Name", "開始": "Start", "新增": "Add", "刪除": "Delete", "好": "OK",
+    "黃": "Yellow", "綠": "Green", "藍": "Blue", "粉紅": "Pink", "橘": "Orange", "紅": "Red", "紫": "Purple", "青綠": "Teal"
 };

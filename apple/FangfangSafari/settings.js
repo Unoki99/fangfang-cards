@@ -29,9 +29,212 @@ async function ffTakeKnown(b64) {
     const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
     const o = JSON.parse(txt);
     o.at = Date.now();
-    await ffStore.set({ ffKnown: o });
+    await ffKnownFor(o);
     return o;
 }
+// ── 使用者: the same users as the app's (a name and one of its eight colours). Each has their own settings and
+// words here: the one using the add-on has theirs in the usual keys, the others' are put away in "ffU:<id>".
+// Their words go to the app with their id (p=…), and the app takes them in for that user.
+const FF_USER_KEYS = ["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffMine"];
+const FF_COLOURS = ["#fedf65", "#6fdb7e", "#6da8fc", "#fe8bc5", "#fba74c", "#fd6969", "#c29afe", "#4ed7c3"];
+const FF_COLOUR_NAMES = ["黃", "綠", "藍", "粉紅", "橘", "紅", "紫", "青綠"];
+async function ffUsers() {
+    const r = await ffStore.get(["ffUsers", "ffUser"]).catch(() => ({}));
+    const all = r.ffUsers || [];
+    const list = all.filter(u => !u.gone);
+    const cur = list.find(u => u.id === r.ffUser) || null;
+    return { all, list, cur };
+}
+/// the backup files of the user using the add-on (the first user's: the old names)
+function ffUserPrefix(u) { return !u || u.id === "main" ? "方方詞卡-" : "方方詞卡@" + u.id + "-"; }
+/// another user: this one's things put away, theirs brought back
+async function ffUserSwitch(id) {
+    const { cur } = await ffUsers();
+    if (cur && cur.id === id) return;
+    if (cur) {
+        const live = await ffStore.get(FF_USER_KEYS).catch(() => ({}));
+        await ffStore.set({ ["ffU:" + cur.id]: live });
+    }
+    const theirs = (await ffStore.get(["ffU:" + id]).catch(() => ({})))["ffU:" + id] || {};
+    await ffStore.remove(FF_USER_KEYS.filter(k => !(k in theirs))).catch(() => {});
+    await ffStore.set(Object.assign({}, theirs, { ffUser: id }));
+    await ffStore.remove("ffU:" + id).catch(() => {});
+}
+/// a new user, used from now on (the first one keeps what's here already)
+async function ffUserCreate(name, color) {
+    const { all, list, cur } = await ffUsers();
+    const now = Date.now() / 1000;
+    if (!cur) {
+        const known = list.find(u => u.id === "main");
+        if (!known) {
+            const rest = all.filter(u => u.id !== "main");
+            rest.push({ id: "main", name, color, at: now });
+            await ffStore.set({ ffUsers: rest, ffUser: "main" });
+            return;
+        }
+        await ffStore.set({ ffUser: "main" });
+    }
+    let id;
+    do { id = Math.random().toString(16).slice(2, 8); } while (all.some(u => u.id === id));
+    all.push({ id, name, color, at: now });
+    await ffStore.set({ ffUsers: all });
+    await ffUserSwitch(id);
+}
+/// the first time: one of the users known (from the app or the backup folder) chosen
+async function ffUserChoose(id) {
+    const { cur } = await ffUsers();
+    if (!cur) { await ffStore.set({ ffUser: "main" }); if (id === "main") return; }
+    await ffUserSwitch(id);
+}
+async function ffUserUpdate(id, name, color) {
+    const { all } = await ffUsers();
+    const u = all.find(x => x.id === id);
+    if (!u) return;
+    if (name) u.name = name;
+    u.color = color; u.at = Date.now() / 1000;
+    await ffStore.set({ ffUsers: all });
+}
+async function ffUserDelete(id) {
+    const { all, cur } = await ffUsers();
+    if (cur && cur.id === id) return;
+    const u = all.find(x => x.id === id);
+    if (!u) return;
+    u.gone = true; u.at = Date.now() / 1000;
+    await ffStore.set({ ffUsers: all });
+    await ffStore.remove("ffU:" + id).catch(() => {});
+}
+/// users from the app or the backup folder ([{id, name, color, at, gone}]): each as it was changed last
+async function ffUsersMerge(theirs) {
+    const { all, cur } = await ffUsers();
+    let changed = false;
+    for (const p of theirs || []) {
+        if (!p || !p.id) continue;
+        const u = all.find(x => x.id === p.id);
+        if (!u) { all.push(p); changed = true; }
+        else if ((p.at || 0) > (u.at || 0) && !(p.gone && cur && cur.id === p.id)) { Object.assign(u, p); changed = true; }
+    }
+    if (changed) await ffStore.set({ ffUsers: all });
+}
+/// the user's circle: their colour and the first letter of their name
+function ffUserCircle(u, size) {
+    const c = document.createElement("span");
+    c.textContent = u ? [...(u.name || "")][0] || "" : "";
+    c.style.cssText = "display:inline-grid;place-items:center;flex:none;border-radius:50%;font-weight:700;color:rgba(0,0,0,.75);" +
+        "width:" + size + "px;height:" + size + "px;font-size:" + Math.round(size * 0.5) + "px;background:" + FF_COLOURS[(u && u.color) || 0];
+    return c;
+}
+/// a user's name and colour (done(name, colour))
+function ffUserForm(name, color, okText, done) {
+    const f = document.createElement("div");
+    f.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 0";
+    let col = color;
+    const prev = document.createElement("div");
+    const inp = document.createElement("input");
+    inp.value = name; inp.placeholder = ffT("名字");
+    inp.style.cssText = "font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid #2e3039;background:#23242c;color:#eef0f6;text-align:center;width:220px";
+    const dots = document.createElement("div");
+    dots.style.cssText = "display:grid;grid-template-columns:repeat(4,40px);gap:10px";
+    const ok = document.createElement("button");
+    ok.textContent = okText; ok.className = "act main";
+    const draw = () => {
+        prev.replaceChildren(ffUserCircle({ name: inp.value, color: col }, 60));
+        dots.replaceChildren(...FF_COLOURS.map((c, i) => {
+            const b = document.createElement("button");
+            b.title = ffT(FF_COLOUR_NAMES[i]);
+            b.style.cssText = "width:36px;height:36px;border-radius:50%;cursor:pointer;background:" + c +
+                ";border:3px solid " + (i === col ? "#eef0f6" : "transparent");
+            b.addEventListener("click", () => { col = i; draw(); });
+            return b;
+        }));
+        ok.disabled = !inp.value.trim();
+    };
+    inp.addEventListener("input", draw);
+    ok.addEventListener("click", () => { if (inp.value.trim()) done(inp.value.trim(), col); });
+    draw();
+    f.append(prev, inp, dots, ok);
+    return f;
+}
+/// the users, for the toolbar window and the settings page: tap one to switch, + for a new one, hold (or right
+/// click) one to change its name and colour. No user yet: only making the first (or choosing one known).
+/// → false when there's no user yet (the rest of the page isn't shown)
+async function ffUserBar(box) {
+    const { list, cur } = await ffUsers();
+    const reload = () => location.reload();
+    if (!cur) {
+        if (list.length) {
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex;gap:12px;justify-content:center;flex-wrap:wrap;padding-top:6px";
+            for (const u of list) {
+                const b = document.createElement("button");
+                b.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;color:#eef0f6;cursor:pointer;font:inherit;font-size:12px";
+                b.append(ffUserCircle(u, 44), document.createTextNode(u.name));
+                b.addEventListener("click", async () => { await ffUserChoose(u.id); reload(); });
+                row.appendChild(b);
+            }
+            box.appendChild(row);
+        }
+        box.appendChild(ffUserForm("", list.length % FF_COLOURS.length, ffT("開始"), async (n, c) => { await ffUserCreate(n, c); reload(); }));
+        return false;
+    }
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px";
+    const edit = document.createElement("div");
+    for (const u of list) {
+        const b = document.createElement("button");
+        const on = u.id === cur.id;
+        b.title = u.name;
+        b.style.cssText = "padding:2px;border-radius:50%;background:none;cursor:pointer;border:2.5px solid " + (on ? FF_COLOURS[u.color || 0] : "transparent");
+        b.appendChild(ffUserCircle(u, 30));
+        b.addEventListener("click", async () => { if (!on) { await ffUserSwitch(u.id); reload(); } });
+        const editIt = e => {
+            e.preventDefault();
+            edit.replaceChildren(ffUserForm(u.name, u.color || 0, ffT("好"), async (n, c) => { await ffUserUpdate(u.id, n, c); reload(); }));
+            if (!on) {
+                const del = document.createElement("button");
+                del.textContent = ffT("刪除"); del.className = "act";
+                del.addEventListener("click", async () => { await ffUserDelete(u.id); reload(); });
+                edit.appendChild(del);
+            }
+        };
+        b.addEventListener("contextmenu", editIt);
+        let hold = null;
+        b.addEventListener("touchstart", e => { hold = setTimeout(() => editIt(e), 600); }, { passive: true });
+        b.addEventListener("touchend", () => clearTimeout(hold));
+        row.appendChild(b);
+    }
+    const add = document.createElement("button");
+    add.textContent = "+"; add.className = "act";
+    add.style.cssText = "width:36px;height:36px;border-radius:50%;padding:0;font-size:20px";
+    add.addEventListener("click", () => {
+        edit.replaceChildren(ffUserForm("", list.length % FF_COLOURS.length, ffT("新增"), async (n, c) => { await ffUserCreate(n, c); reload(); }));
+    });
+    row.appendChild(add);
+    row.appendChild(document.createTextNode(cur.name));
+    box.append(row, edit);
+    return true;
+}
+/// the words you know from the app (o, with its user as o.p = [id, name, colour]): kept for that user
+async function ffKnownFor(o) {
+    const p = Array.isArray(o.p) ? o.p : null;
+    delete o.p;
+    if (p && p[0]) {
+        await ffUsersMerge([{ id: p[0], name: p[1] || p[0], color: +p[2] || 0, at: 0 }]);
+        const { cur, all } = await ffUsers();
+        // (the app's name and colour for its user)
+        const u = all.find(x => x.id === p[0]);
+        if (u) { u.name = p[1] || u.name; u.color = +p[2] || 0; u.gone = false; await ffStore.set({ ffUsers: all }); }
+        if (!cur) await ffStore.set({ ffUser: p[0] });
+        else if (cur.id !== p[0]) {
+            const k = "ffU:" + p[0];
+            const s = (await ffStore.get([k]).catch(() => ({})))[k] || {};
+            s.ffKnown = o;
+            await ffStore.set({ [k]: s });
+            return;
+        }
+    }
+    await ffStore.set({ ffKnown: o });
+}
+
 /// one language at a time (華語, 台語, 粵語, 客語, 瑞典語 or 英語): the first one on, or 華語; `pick`: that one
 const FF_LANGS = ["zh", "tw", "yue", "hak", "sv", "eng"];
 function ffOneLang(prefs, pick) {
@@ -51,7 +254,10 @@ async function ffSend(queue, watch, seen) {
     const ops = queue.map(ffOp(op));
     // (each video's words you didn't know, for the app's 每天的影片 → the video → its words)
     const vw = (await ffStore.get(["ffVidWords"]).catch(() => ({}))).ffVidWords || {};
-    const url = ffAppURL("ops=" + pack(ops) + (Object.keys(watch || {}).length ? "&w=" + pack(watch) : "") +
+    // (使用者: whose words these are)
+    const me = (await ffUsers()).cur;
+    const who = me ? "&p=" + encodeURIComponent(me.id) + "&pn=" + encodeURIComponent(me.name) + "&pc=" + (me.color || 0) : "";
+    const url = ffAppURL("ops=" + pack(ops) + who + (Object.keys(watch || {}).length ? "&w=" + pack(watch) : "") +
         (Object.keys(groups).length ? "&gr=" + pack(groups) : "") +
         (seen && Object.keys(seen).length ? "&vk=" + pack(seen) : "") +
         (Object.keys(vw).length ? "&vw=" + pack(vw) : ""));
@@ -157,8 +363,14 @@ async function ffKeepMine(queue) {
 async function ffReadFolder(files) {
     const best = new Map();       // key → [status, time]
     let read = 0;
+    // (使用者: only the files of the user using the add-on; the users themselves from 方方詞卡-使用者.json)
+    const pre = ffUserPrefix((await ffUsers()).cur);
     for (const f of files) {
-        if (!/^方方詞卡-.*\.json$/.test(f.name) || /舊備份/.test(f.webkitRelativePath || "")) continue;
+        if (f.name === "方方詞卡-使用者.json") {
+            try { const u = JSON.parse(await f.text()); if (u && u.app === "fangfang-profiles") await ffUsersMerge(u.users); } catch (e) {}
+            continue;
+        }
+        if (!f.name.startsWith(pre) || !f.name.endsWith(".json") || /舊備份/.test(f.webkitRelativePath || "")) continue;
         let o;
         try { o = JSON.parse(await f.text()); } catch (e) { continue; }
         if (!o || o.app !== "fangfang-cards" || !o.status) continue;
@@ -244,7 +456,7 @@ async function ffFolderBuild(queue) {
     for (const [s, i] of Object.entries(mine.fi || {})) if (keptS.has(s)) foundInfo[s] = i;
     const obj = { app: "fangfang-cards", version: 1, exported: new Date().toISOString(), from: "add-on", status, added, saved,
         streak: {}, own: {}, ownInfo: {}, senses: {}, week: {}, weekStart: {}, srs: {}, log: {}, groupTime: {}, groupInfo, groupWords: {}, seen, found, foundInfo };
-    const name = "方方詞卡-查詞-" + browserName + "-" + id + ".json";
+    const name = ffUserPrefix((await ffUsers()).cur) + "查詞-" + browserName + "-" + id + ".json";
     const text = JSON.stringify(obj, null, 1);
     const n = Object.keys(status).length + Object.keys(saved).length;
     return { name, text, n, now };
@@ -272,7 +484,7 @@ async function ffSyncFolder(queue, pick) {
     if ((await dir.queryPermission({ mode: "readwrite" })) !== "granted" &&
         (await dir.requestPermission({ mode: "readwrite" })) !== "granted") return null;
     const files = [];
-    for await (const [name, h] of dir.entries()) if (h.kind === "file" && /^方方詞卡-.*\.json$/.test(name)) files.push(await h.getFile());
+    for await (const [name, h] of dir.entries()) if (h.kind === "file" && /^方方詞卡[-@].*\.json$/.test(name)) files.push(await h.getFile());
     const r = await ffReadFolder(files);
     const w = await ffFolderFile(queue, dir);
     return Object.assign(r, { name: w.name, n: w.n, folder: dir.name });

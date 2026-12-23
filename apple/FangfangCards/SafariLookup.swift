@@ -31,6 +31,14 @@ enum SafariImport {
             while b.count % 4 != 0 { b += "=" }
             return Data(base64Encoded: b)
         }
+        // (使用者: chosen by this user in the add-on: the app switches to them first, so nothing goes into someone
+        // else's progress; a user made in the add-on is made here too)
+        if let pid = items.first(where: { $0.name == "p" })?.value, !pid.isEmpty, !Profiles.shared.needsFirst {
+            let pn = items.first(where: { $0.name == "pn" })?.value ?? ""
+            let pc = Int(items.first(where: { $0.name == "pc" })?.value ?? "") ?? 2
+            Profiles.shared.adopt(id: pid, name: pn, color: pc)
+            if pid != Profiles.shared.currentId { Profiles.shared.switchTo(pid) }
+        }
         // (練習統計: the minutes watched with the subtitle panel, by day)
         if let w = items.first(where: { $0.name == "w" })?.value, let d = unpack(w),
            let days = try? JSONSerialization.jsonObject(with: d) as? [String: Double] {
@@ -129,7 +137,10 @@ enum SafariKnownSync {
         for (k, ss) in store.progress.found where !inGroup.contains(k) && (store.progress.status[k] == 2 || store.isSaved(k)) {
             for s in ss.suffix(3) where !s.isEmpty { found.append([k, s]) }
         }
-        let obj: [String: Any] = ["v": 1, "k": known.mapValues { Array($0) }, "u": unknown.mapValues { Array($0) }, "f": found]
+        // (使用者: whose words these are, so the add-on keeps them for that user: [id, name, colour])
+        let me = Profiles.shared.current
+        let obj: [String: Any] = ["v": 1, "k": known.mapValues { Array($0) }, "u": unknown.mapValues { Array($0) }, "f": found,
+                                  "p": [me?.id ?? Profiles.mainId, me?.name ?? "", String(me?.color ?? 2)]]
         guard let json = try? JSONSerialization.data(withJSONObject: obj),
               let packed = try? (json as NSData).compressed(using: .zlib) as Data else { return nil }
         let b = packed.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")

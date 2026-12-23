@@ -105,6 +105,8 @@ private fun Root() {
         if (Store.seenCount > 0 || Prefs.lang.value != 0) SideEffect { Prefs.pickedLanguage.value = true }
         else LanguageWelcome { l -> Store.setLanguage(l); Prefs.pickedLanguage.value = true }
     }
+    // 使用者: there's always one; who's using the app comes first of all
+    if (Store.loaded && Profiles.needsFirst) ProfileFirst()
 }
 
 private class TabItem(val value: Int, val title: String, val icon: ImageVector, val on: ImageVector)
@@ -125,8 +127,10 @@ private fun Tabs() {
             // 台語 ⇄ 華語 ⇄ 粵語: every page starts again with the other deck
             val zh = Store.lang
             val lv = Store.listVersion
-            LaunchedEffect(zh) { for (t in UI.tabs) t.stack.clear() }
-            key(tab, zh, lv, Prefs.uiLanguage.value) { StackHost(UI.tabs[tab]) {
+            // (another user: every page starts again too)
+            val pv = Profiles.version
+            LaunchedEffect(zh, pv) { for (t in UI.tabs) t.stack.clear() }
+            key(tab, zh, lv, Prefs.uiLanguage.value, pv) { StackHost(UI.tabs[tab]) {
                 when (tab) {
                     0 -> NewDeckTab()
                     1 -> UnknownTab()

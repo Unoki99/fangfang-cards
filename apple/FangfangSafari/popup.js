@@ -5,6 +5,11 @@
     const { prefs } = d;
     const main = document.getElementById("main");
     const el = ffEl;
+    // (使用者 first: no user yet, only making the first one)
+    const users = el("div", null, "card");
+    users.style.padding = "10px 12px";
+    main.appendChild(users);
+    if (!(await ffUserBar(users))) return;
     if (!d.ready) main.appendChild(el("div", ffT("還沒有安裝詞典：按下面的「所有設定」，在「詞典」選一個語言安裝。"), "off"));
 
     // 1. 傳到 App first (no scrolling past the words to reach it)

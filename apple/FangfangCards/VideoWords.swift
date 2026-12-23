@@ -26,6 +26,12 @@ final class VideoWords: ObservableObject {
         if let d = try? Data(contentsOf: Self.file), let o = try? JSONDecoder().decode([String: [[String]]].self, from: d) { lists = o }
     }
 
+    /// another user: theirs read when next needed
+    func reload() {
+        lists = [:]
+        read = false
+    }
+
     private func save() {
         let l = lists
         Task.detached(priority: .utility) {

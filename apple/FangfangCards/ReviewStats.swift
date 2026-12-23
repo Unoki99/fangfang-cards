@@ -335,10 +335,13 @@ struct Heatmap: View {
 
 /// the top-left button of the main pages: 我的進度
 struct ProfileButton: View {
+    /// (the user's colour: whose progress is shown)
+    @ObservedObject private var profiles = Profiles.shared
     var body: some View {
         Button { Router.shared.profileOpen = true } label: {
-            Image(systemName: "person.crop.circle").foregroundStyle(T.glyph)
+            ProfileCircle(profile: profiles.current, size: 26)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(tr("我的進度"))
     }
 }
@@ -359,6 +362,11 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                // (使用者: who's using the app; tap another to switch, + for a new one)
+                ProfileSwitcher()
+                    .padding(.horizontal)
+                    .frame(maxWidth: 1100, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
                     // (studying first, then the videos, the levels last)
                     tile(tr("最近 30 天的練習"), "graduationcap") { practiceTile }

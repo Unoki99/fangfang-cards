@@ -245,6 +245,9 @@ object GrammarPoints {
         } catch (_: Exception) {}
     }
 
+    /** another user: theirs read when next needed */
+    fun reload() { all.clear(); deleted.clear(); read = false; version++ }
+
     private fun save() {
         version++
         val a = JSONArray(); for (p in all) a.put(p.o)

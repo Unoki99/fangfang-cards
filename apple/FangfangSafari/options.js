@@ -6,6 +6,12 @@
     const { prefs, places } = d;
     const main = document.getElementById("main"), nav = document.getElementById("nav");
     const el = ffEl;
+    // (使用者 first: no user yet, only making the first one)
+    {
+        const users = el("section", null, "part");
+        main.appendChild(users);
+        if (!(await ffUserBar(users))) return;
+    }
 
     const part = (id, title, colour, lead) => {
         const s = el("section", null, "part");

@@ -196,6 +196,19 @@ object Store {
         }
     }
 
+    /** another user (使用者): their progress read, in their language (Profiles.switchTo has put their files and
+     *  settings in place) */
+    fun reloadForProfile() {
+        saveJob?.cancel()
+        progress = try { if (progressFile.exists()) Progress.parse(progressFile.readText()) else Progress() } catch (_: Exception) { Progress() }
+        undoStack.clear(); canUndo = false
+        val want = Prefs.lang.value.coerceIn(0, Lang.count - 1)
+        if (want != lang) setLanguage(want)
+        changed()
+        listVersion++
+        BrowserImport.apply()
+    }
+
     fun saveNow() {
         saveJob?.cancel()
         if (!loaded) return

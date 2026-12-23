@@ -191,6 +191,13 @@ final class GrammarPoints: ObservableObject {
         if let d = try? JSONEncoder().encode(deleted) { try? d.write(to: Self.deletedFile, options: .atomic) }
     }
 
+    /// another user: their 語法點 read
+    func reload() {
+        all = []; deleted = [:]
+        if let d = try? Data(contentsOf: Self.file), let a = try? JSONDecoder().decode([GrammarPoint].self, from: d) { all = a }
+        if let d = try? Data(contentsOf: Self.deletedFile), let a = try? JSONDecoder().decode([String: Date].self, from: d) { deleted = a }
+    }
+
     // MARK: 備份與同步
 
     /// what goes into this device's file in the sync folder

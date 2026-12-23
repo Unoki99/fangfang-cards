@@ -241,6 +241,25 @@ final class Store: ObservableObject {
         }
     }
 
+    /// another user (使用者): their progress read, in their language and word list (Profiles.switchTo has put
+    /// their files and settings in place)
+    func reloadForProfile() {
+        saveTask?.cancel()
+        var p = Progress()
+        if let d = try? Data(contentsOf: progressURL), let x = try? JSONDecoder().decode(Progress.self, from: d) { p = x }
+        progress = p
+        undoStack = []; canUndo = false
+        lastBackup = nil
+        restoreBackupState()
+        resetSyncMerged()
+        let want = Lang.current
+        if want != lang || zhList != Lang.zhList { setLanguage(want) }
+        recount()
+        listVersion += 1
+        objectWillChange.send()
+        SafariImport.apply(self)
+    }
+
     /// immediate save (when the app goes to the background)
     func saveNow() {
         saveTask?.cancel()

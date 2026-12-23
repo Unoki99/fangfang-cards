@@ -99,6 +99,8 @@ struct RootView: View {
     @AppStorage(HongimTone1.allKey) private var hongimAll = false
     @AppStorage(ZhMeaning.key) private var zhEnglish = false
     @AppStorage("pickedLanguage") private var pickedLanguage = false
+    /// 使用者: there's always one; switching makes every page again
+    @ObservedObject private var profiles = Profiles.shared
     @AppStorage(UILang.key) private var uiLang = 0
     /// (someone who used the app before this question was added: not asked)
     private var alreadyUsed: Bool {
@@ -125,7 +127,10 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if store.loaded && needsWelcome {
+            if store.loaded && profiles.needsFirst {
+                // (who's using the app comes first of all)
+                ProfileFirstView()
+            } else if store.loaded && needsWelcome {
                 // (the app's pages aren't made until then: nothing of 台語 is shown or offered first)
                 LanguageWelcome { l in
                     store.setLanguage(l)
@@ -143,9 +148,9 @@ struct RootView: View {
                         Tab(tr("轉換"), systemImage: "arrow.left.arrow.right", value: 3) { NavigationStack { ConverterView().rootPage(tr("轉換")) } }
                     }
                     .tabViewStyle(.sidebarAdaptable)
-                    .id("\(store.lang)\(uiLang)")          // 台語 ⇄ 華語 (or 介面語言): every page starts again
+                    .id("\(store.lang)\(uiLang)\(profiles.version)")          // 台語 ⇄ 華語 (or 介面語言, or 使用者): every page starts again
                 } else {
-                    tabs.id("\(store.lang)\(uiLang)")
+                    tabs.id("\(store.lang)\(uiLang)\(profiles.version)")
                 }
             } else {
                 VStack(spacing: 14) {
@@ -163,7 +168,7 @@ struct RootView: View {
         }
         .overlay {
             // the language shown has no dictionary yet (台語's words, or 華語 / 粵語 / 客語 / 日語): install it here
-            if store.loaded && !needsWelcome && !store.switching
+            if store.loaded && !needsWelcome && !profiles.needsFirst && !store.switching
                 && ((store.lang == 0 && store.taigiMissing) || (store.lang != 0 && store.missingDict)) {
                 ZStack {
                     T.bg.opacity(0.85).ignoresSafeArea(edges: .bottom)
@@ -263,13 +268,19 @@ extension View {
 
 extension View {
     func settingsButton() -> some View {
-        toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }
+        toolbar {
+            // (使用者: their circle at the top left wherever ⚙︎ is)
+            ToolbarItem(placement: .topBarLeading) { ProfileButton() }
+            ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+        }
     }
 
     /// a page opened inside a tab (語法點, a note…): the spelling / language / tone colours menu and ⚙︎ at the
     /// right, as on the tab's own page (they're the app's core: always to hand)
     func pageTools() -> some View {
         toolbar {
+            // (使用者: their circle at the top left, beside the back button)
+            ToolbarItem(placement: .topBarLeading) { ProfileButton() }
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 10) {
                     CompactReadingMenu()

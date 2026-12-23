@@ -41,6 +41,21 @@ class Pref<T>(private val key: String, private val default: T) {
             onChange?.invoke(v)
         }
 
+    /** 使用者 (Profiles): the setting's key; set from a saved value; back to its default */
+    val prefKey: String get() = key
+    @Suppress("UNCHECKED_CAST")
+    fun put(v: Any?) {
+        val x: Any? = when (default) {
+            is Int -> (v as? Number)?.toInt()
+            is Boolean -> v as? Boolean
+            is Float -> (v as? Number)?.toFloat()
+            is String -> v as? String
+            else -> null
+        }
+        value = (x ?: default) as T
+    }
+    fun reset() { value = default }
+
     operator fun getValue(thisRef: Any?, property: KProperty<*>): T = value
     operator fun setValue(thisRef: Any?, property: KProperty<*>, v: T) { value = v }
 }
@@ -294,6 +309,9 @@ object Prefs : KeyValue {
         copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, hideReading, practiceWrite, themeMotion, motionSaver,
         zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, weekPickTopic, dictFont, lyricsReadings, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings)
 
+    /** 使用者 (Profiles): the settings that are a user's (all but the device's own: the backup folder, its id) */
+    fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== syncDevices }
+
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
         sp = ctx.getSharedPreferences("fangfang", Context.MODE_PRIVATE)
@@ -320,6 +338,7 @@ object Prefs : KeyValue {
         svMeanings.onChange = { com.unoki99.fangfang.engine.SvGuess.show = svMeanings.value }
         val en = { _: Boolean -> com.unoki99.fangfang.engine.EngineSettings.let { e -> e.enShowEn = enShowEn.value; e.enShowZh = enShowZh.value; e.enShowSv = enShowSv.value } }
         en(true); enShowEn.onChange = en; enShowZh.onChange = en; enShowSv.onChange = en
+        Profiles.init()
     }
 
     /** 瑞典語's colours, for the engine */
