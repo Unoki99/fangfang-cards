@@ -177,6 +177,8 @@ class SvAffix(val zh: String, val does: String, val en: String, val ex: String) 
 }
 
 object SvAffixes {
+    /** two-letter words that are parts of compounds (te|fat, el|ljus, halv|ö) */
+    val twoLetter = setOf("te", "el", "is", "ek", "ko", "tå", "kö", "by", "ö", "å", "år", "ål", "öl", "ox", "bo", "sy", "bi", "ås", "ur", "ug", "rå", "ny")
     val prefixes: Map<String, SvAffix> = mapOf(
         "o" to SvAffix("不、非", "加在形容詞或名詞前面，意思變成相反。", "un-, not: turns the meaning into its opposite", "lycklig 幸福 → olycklig 不幸"),
         "be" to SvAffix("（使動）", "把動詞變成及物動詞，或把名詞、形容詞變成動詞：對某物做某事。", "makes a verb take an object, or makes a verb of a noun or adjective", "tala 說 → betala 付錢；fri 自由 → befria 解放"),
@@ -240,6 +242,7 @@ object SvAffixes {
         "dom" to SvAffix("…狀態、…時期", "把名詞或形容詞變成名詞（en-詞）：狀態、時期或領域。", "-dom, -hood", "ung 年輕 → ungdom 青春、青年"),
         "else" to SvAffix("…的行為、結果", "把動詞變成名詞（en- 或 ett-詞）：動作或它的結果。", "makes a noun of a verb (the act or its result)", "röra 動 → rörelse 運動"),
         "nad" to SvAffix("…的行為、結果", "把動詞變成名詞（en-詞）。", "makes a noun of a verb", "bygga 建 → byggnad 建築"),
+        "d" to SvAffix("…的狀態、結果", "-nad 加在 -na 結尾的動詞後面時只剩 -d：把動詞變成名詞（en-詞）。", "-nad after a verb in -na: makes a noun of the verb", "svullna 腫起來 → svullnad 腫塊；tystna 安靜下來 → tystnad 安靜"),
         "eri" to SvAffix("…店、…業、…行為", "把名詞或動詞變成名詞（ett-詞）：地方、行業或一種行為。", "-ery: a place, trade or activity", "baka 烘焙 → bageri 麵包店"),
         "era" to SvAffix("（動詞）", "把外來的詞變成動詞（重音在 e 上）。", "makes a verb (often of words from other languages)", "studie 研究 → studera 讀書"),
         "ering" to SvAffix("…的行為", "-era 動詞的名詞：那個動作。", "the noun of an -era verb", "reparera 修理 → reparering 修理"),
@@ -419,7 +422,11 @@ fun svSplitWord(s: String): Triple<String, String, String> {
  *  (sen|are), not -are of a person (läs|are); splits that make two words better; o- that isn't "not"; -ning that's
  *  -ing on a verb in -n; verbs made of a short verb (omhänder|ta); a phrase without morphemes of its own gets its
  *  words'. (the entries' morphemes, `tw`, are changed) */
-internal fun svFix(es: List<ZhEntry>, byPlain: Map<String, List<Int>>) {
+internal fun svFix(es: List<ZhEntry>, byPlain: Map<String, List<Int>>, partsToo: Boolean = true) {
+    if (!partsToo) {
+        for (e in es) if (e.h.contains(" ") && SvMorpheme.parse(e.tw).isEmpty()) svPhrase(e.h, es, byPlain)?.let { e.tw = it }
+        return
+    }
     fun idx(w: String) = byPlain[w.lowercase()] ?: emptyList()
     val orig = es.map { it.tw }
     fun describes(w: String) = idx(w).any { i -> es[i].pos.any { it == "形容詞" || it == "副詞" } }
@@ -587,7 +594,7 @@ fun ZhDict.svWords(m: SvMorpheme, except: String, limit: Int = 60): List<ZhEntry
 /** 瑞典語: a word the dictionary has without its parts (jobbigt, Arvsfonden), its parts worked out by the rules
  *  ("text:kind" each; [] when there's nothing to work out); kept */
 fun ZhDict.svWordSyl(w: String): List<String> {
-    if (!isSv || isEn || w.length < 5 || w.contains(" ")) return emptyList()
+    if (!isSv || isEn || svFinal || w.length < 5 || w.contains(" ")) return emptyList()
     svSylCache[w]?.let { return it }
     val est = svEstimate(w, skipSelf = true)
     val out = if (est != null && est.ms.size > 1) est.ms.map { it.code } else emptyList()
@@ -645,7 +652,8 @@ fun ZhDict.svCompound(word: String, skipWhole: Boolean = false): List<SvPart>? {
     fun key(a: Int, b: Int) = low.subList(a, b).joinToString("")
     fun shown(a: Int, b: Int) = orig.subList(a, b).joinToString("")
     fun headword(s: String): Int? = svIndices(s).firstOrNull { entries[it].h.lowercase() == s && !entries[it].h.contains(" ") }
-    fun front(s: String): Int? = headword(s) ?: headword(s + "a") ?: headword(s + "e")
+    // (a first part of two letters only from the words that make compounds: te|fat)
+    fun front(s: String): Int? = if (s.length <= 2 && s !in SvAffixes.twoLetter) null else headword(s) ?: headword(s + "a") ?: headword(s + "e")
     // (a form of a shorter word first: områden → område + n)
     fun last(s: String): Int? {
         svIndices(s).firstOrNull { val h = entries[it].h.lowercase(); h.length < s.length && s.startsWith(h) && !h.contains(" ") }?.let { return it }
@@ -720,7 +728,7 @@ fun ZhDict.svGloss(e: ZhEntry): String = e.svZh.firstOrNull() ?: e.en?.split(";"
 /** 瑞典語: a word's morphemes: its own, or for a word the dictionary has without them (Arvsfonden), worked out */
 fun ZhDict.svSyl(e: ZhEntry): List<String> {
     if (isEn) return e.tw
-    if (!isSv || SvMorpheme.parse(e.tw).size > 1 || e.h.contains(" ")) return e.tw
+    if (!isSv || svFinal || SvMorpheme.parse(e.tw).size > 1 || e.h.contains(" ")) return e.tw
     return svWordSyl(e.h).ifEmpty { e.tw }
 }
 
@@ -812,6 +820,8 @@ fun ZhDict.svEstimate(word: String, skipSelf: Boolean = false): SvEstimate? {
     }
     val top = analyze(w).firstOrNull() ?: return null
     if (top.steps.isEmpty() && top.parts.size <= 1) return null
+    // (roots of a letter or two are letters, not words: brott isn't bro + t + t; but te|fat, el|ljus)
+    if (!top.ms.all { it.kind != SvMorpheme.Kind.ROOT || it.text.length >= 3 || it.text.lowercase() in SvAffixes.twoLetter }) return null
     // (in the letters as written: Omhändertagandet)
     val orig = word.cps()
     var at = 0

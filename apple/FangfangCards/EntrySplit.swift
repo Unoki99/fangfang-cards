@@ -61,6 +61,9 @@ struct EntrySplit<ListPane: View, Detail: View>: View {
                     list()
                         .environment(\.entryPicker, EntryPicker(pick: { v in withAnimation(.snappy) { picked = v } }, picked: picked))
                         .frame(width: min(480, max(320, geo.size.width * 0.42)))
+                        // (drawn over the line and the right side: a card swiped or turned in the list goes over
+                        // them, not under the line)
+                        .zIndex(1)
                     Rectangle().fill(T.fnEdge).frame(width: 1).ignoresSafeArea(edges: .bottom)
                     Group {
                         if let p = picked {

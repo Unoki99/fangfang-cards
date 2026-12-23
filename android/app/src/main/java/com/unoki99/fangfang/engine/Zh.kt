@@ -490,6 +490,10 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     /** the 瑞典語 dictionary (sv.json, Install/swedish.js; the computer version): `tw` is the word's morphemes, `eq` its
      *  forms, `jp` its Chinese meanings */
     var isSv = false; private set
+    /** 瑞典語: sv.json's version; from 5 on its morphemes are worked out whole by the converter: a word it left in one
+     *  piece is one piece (manifest, brott), not worked out again by the rules, and its parts aren't fixed up here */
+    var svVersion = 0; private set
+    val svFinal: Boolean get() = isSv && !isEn && svVersion >= 5
     /** the 英語 dictionary (en.json, Install/english.js; isSv too, for the pages they share): `tw` is the British and
      *  the American reading in IPA ("-" for none), `jp` its Chinese meanings, `sw` its Swedish words */
     var isEn = false; private set
@@ -597,6 +601,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         fun head(j: JReader, key: String): Boolean {
             when (key) {
                 "nc" -> nc = j.nextInt()
+                "v" -> svVersion = j.nextInt()
                 "lang" -> { val l = j.nextString(); isYue = l == "yue"; isHak = l == "hak"; isJa = l == "ja"; isEn = l == "en"; isSv = l == "sv" || isEn }
                 "ce" -> { val m = HashMap<String, String>(); j.obj { k -> m[k] = j.nextString() }; svCE = m }
                 "ht" -> { val m = ArrayList<List<String>>(); j.arr { m.add(j.strList()) }; hakMarks = m }
@@ -762,7 +767,8 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         maxLen = minOf(m, 12)
         if (jk != null) jaKana = jk
         // 瑞典語: comparatives (sen|are) and phrases (hitta på) as their parts
-        if (isSv && !isEn) svFix(out, byPlain)
+        // (a v5 sv.json has them right already: only the phrases)
+        if (isSv && !isEn) svFix(out, byPlain, partsToo = svVersion < 5)
     }
 
     /** 客語: a word the accent chosen doesn't have is shown in another accent's reading (`tw` is the first accent that
@@ -1124,7 +1130,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         // 瑞典語: each morpheme in its colour (the root, a prefix, a suffix, the linking letter, the ending)
         if (isSv) {
             var ms = SvMorpheme.parse(syl)
-            if (colours != 0 && ms.size <= 1) { val w = SvMorpheme.parse(svWordSyl(han)); if (w.size > 1) ms = w }
+            if (colours != 0 && ms.size <= 1 && !svFinal) { val w = SvMorpheme.parse(svWordSyl(han)); if (w.size > 1) ms = w }
             if (colours == 0 || ms.size <= 1 || ms.joinToString("") { it.text } != han) return styled(han, base)
             return SvColors.styledOf(ms, base, true)
         }

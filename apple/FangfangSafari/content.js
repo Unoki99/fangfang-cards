@@ -474,6 +474,8 @@
         }
         return ms;
     }
+    // two-letter words that are parts of compounds (te|fat, el|ljus, halv|ö)
+    const SV_TWO = new Set(["te", "el", "is", "ek", "ko", "tå", "kö", "by", "ö", "å", "år", "ål", "öl", "ox", "bo", "sy", "bi", "ås", "ur", "ug", "rå", "ny"]);
     async function svEstimate(w, meta, skipSelf) {
         if (w.length < 3 || w.length > 40 || w.includes(" ")) return null;
         const memo = new Map();
@@ -538,6 +540,8 @@
         }
         const top = (await analyze(w))[0];
         if (!top || (!top.steps.length && top.parts.length < 2)) return null;
+        // (roots of a letter or two are letters, not words: brott isn't bro + t + t; but te|fat, el|ljus)
+        if (!top.ms.every(m => m.k !== "r" || m.t.length >= 3 || SV_TWO.has(m.t.toLowerCase()))) return null;
         return top;
     }
 

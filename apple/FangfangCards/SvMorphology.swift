@@ -216,8 +216,14 @@ extension ZhDict {
     /// 瑞典語, when the dictionary is read: -are and -ast(e) on an adjective or adverb are its comparative and
     /// superlative (sen|are 更晚, snar|are, snabb|ast), not -are of a person (läs|are); and a phrase without morphemes
     /// of its own (hitta på) gets its words'
-    static func svFix(_ es0: [ZhEntry], _ byPlain: [String: [Int]]) -> [ZhEntry] {
+    static func svFix(_ es0: [ZhEntry], _ byPlain: [String: [Int]], partsToo: Bool = true) -> [ZhEntry] {
         var es = es0
+        if !partsToo {
+            for i in es.indices where es[i].h.contains(" ") && SvMorpheme.parse(es[i].tw).isEmpty {
+                if let t = svPhrase(es[i].h, es, byPlain) { es[i].tw = t }
+            }
+            return es
+        }
         func describes(_ w: String) -> Bool {
             (byPlain[w.lowercased()] ?? []).contains { i in es0[i].pos.contains { $0 == "形容詞" || $0 == "副詞" } }
         }
@@ -381,6 +387,8 @@ struct SvAffix {
 }
 
 enum SvAffixes {
+    /// two-letter words that are parts of compounds (te|fat, el|ljus, halv|ö)
+    static let twoLetter: Set<String> = ["te", "el", "is", "ek", "ko", "tå", "kö", "by", "ö", "å", "år", "ål", "öl", "ox", "bo", "sy", "bi", "ås", "ur", "ug", "rå", "ny"]
     static let prefixes: [String: SvAffix] = [
         "o": .init(zh: "不、非", does: "加在形容詞或名詞前面，意思變成相反。", en: "un-, not: turns the meaning into its opposite", ex: "lycklig 幸福 → olycklig 不幸"),
         "be": .init(zh: "（使動）", does: "把動詞變成及物動詞，或把名詞、形容詞變成動詞：對某物做某事。", en: "makes a verb take an object, or makes a verb of a noun or adjective", ex: "tala 說 → betala 付錢；fri 自由 → befria 解放"),
@@ -444,6 +452,7 @@ enum SvAffixes {
         "dom": .init(zh: "…狀態、…時期", does: "把名詞或形容詞變成名詞（en-詞）：狀態、時期或領域。", en: "-dom, -hood", ex: "ung 年輕 → ungdom 青春、青年"),
         "else": .init(zh: "…的行為、結果", does: "把動詞變成名詞（en- 或 ett-詞）：動作或它的結果。", en: "makes a noun of a verb (the act or its result)", ex: "röra 動 → rörelse 運動"),
         "nad": .init(zh: "…的行為、結果", does: "把動詞變成名詞（en-詞）。", en: "makes a noun of a verb", ex: "bygga 建 → byggnad 建築"),
+        "d": .init(zh: "…的狀態、結果", does: "-nad 加在 -na 結尾的動詞後面時只剩 -d：把動詞變成名詞（en-詞）。", en: "-nad after a verb in -na: makes a noun of the verb", ex: "svullna 腫起來 → svullnad 腫塊；tystna 安靜下來 → tystnad 安靜"),
         "eri": .init(zh: "…店、…業、…行為", does: "把名詞或動詞變成名詞（ett-詞）：地方、行業或一種行為。", en: "-ery: a place, trade or activity", ex: "baka 烘焙 → bageri 麵包店"),
         "era": .init(zh: "（動詞）", does: "把外來的詞變成動詞（重音在 e 上）。", en: "makes a verb (often of words from other languages)", ex: "studie 研究 → studera 讀書"),
         "ering": .init(zh: "…的行為", does: "-era 動詞的名詞：那個動作。", en: "the noun of an -era verb", ex: "reparera 修理 → reparering 修理"),
@@ -1099,7 +1108,11 @@ extension ZhDict {
         func headword(_ s: String) -> Int? {
             svIndices(s).first { entries[$0].h.lowercased() == s && !entries[$0].h.contains(" ") }
         }
-        func front(_ s: String) -> Int? { headword(s) ?? headword(s + "a") ?? headword(s + "e") }
+        func front(_ s: String) -> Int? {
+            // (a first part of two letters only from the words that make compounds: te|fat)
+            if s.count <= 2 && !SvAffixes.twoLetter.contains(s) { return nil }
+            return headword(s) ?? headword(s + "a") ?? headword(s + "e")
+        }
         // (the endings are the rules' to work out: svEstimate)
         // (a form of a shorter word first: områden → område + n, though the dictionary also has områden itself)
         func last(_ s: String) -> Int? {
@@ -1188,7 +1201,7 @@ extension ZhDict {
     /// 瑞典語: a word's morphemes ("text:kind" each): its own, or for a word the dictionary has without them
     /// (Arvsfonden), worked out by the rules (arvs|fond|en)
     func svSyl(_ e: ZhEntry) -> [String] {
-        guard isSv, !isEn, SvMorpheme.parse(e.tw).count <= 1, !e.h.contains(" ") else { return e.tw }
+        guard isSv, !isEn, !svFinal, SvMorpheme.parse(e.tw).count <= 1, !e.h.contains(" ") else { return e.tw }
         let w = svWordSyl(e.h)
         return w.isEmpty ? e.tw : w
     }
@@ -1427,6 +1440,8 @@ extension ZhDict {
         }
 
         guard var top = analyze(w).first, !top.steps.isEmpty || top.parts.count > 1 else { return nil }
+        // (roots of a letter or two are letters, not words: brott isn't bro + t + t; but te|fat, el|ljus)
+        guard top.ms.allSatisfy({ $0.kind != .root || $0.text.count >= 3 || SvAffixes.twoLetter.contains($0.text.lowercased()) }) else { return nil }
         // (in the letters as written: Omhändertagandet)
         let orig = Array(word)
         var at = 0

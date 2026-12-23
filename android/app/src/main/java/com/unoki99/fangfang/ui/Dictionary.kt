@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import androidx.compose.ui.zIndex
 import com.unoki99.fangfang.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -938,7 +939,8 @@ private fun LookupPane(d: Dict) {
         else {
             var picked by remember { mutableStateOf<String?>(null) }
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                // (over the line and the right side: a card swiped in the list goes over them)
+                Box(Modifier.weight(0.42f).fillMaxHeight().zIndex(1f)) {
                     CompositionLocalProvider(LocalSplitPick provides { k: String -> picked = k }) { LookupList(d) }
                 }
                 VerticalDivider(color = T.fnEdge)

@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import androidx.compose.ui.zIndex
 import com.unoki99.fangfang.tr
 import com.unoki99.fangfang.UILang
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,7 +93,8 @@ private fun ZhLookupPane(z: ZhDict) {
         else {
             var picked by remember(z) { mutableStateOf<String?>(null) }
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                // (over the line and the right side: a card swiped in the list goes over them)
+                Box(Modifier.weight(0.42f).fillMaxHeight().zIndex(1f)) {
                     CompositionLocalProvider(LocalSplitPick provides { k: String -> picked = k }) { ZhLookupList(z) }
                 }
                 VerticalDivider(color = T.fnEdge)

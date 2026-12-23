@@ -665,6 +665,9 @@ final class ZhDict: @unchecked Sendable {
     /// the 瑞典語 dictionary (sv.json, Install/swedish.js): `tw` is the word's morphemes ("läs:r a:e"), `eq` its
     /// forms, `jp` its Chinese meanings
     let isSv: Bool
+    /// 瑞典語: sv.json made by the converter that works each word's morphemes out whole (v 5 on): a word it left in one
+    /// piece is one piece (manifest, brott), not worked out again by the rules, and its parts aren't fixed up here
+    let svFinal: Bool
     /// the 英語 dictionary (en.json, Install/english.js; isSv too, for the pages they share): `tw` is the British and
     /// the American reading in IPA ("-" for none), `jp` its Chinese meanings, `sw` its Swedish words
     let isEn: Bool
@@ -997,6 +1000,7 @@ final class ZhDict: @unchecked Sendable {
         isJa = obj["lang"] as? String == "ja"
         isEn = obj["lang"] as? String == "en"
         isSv = obj["lang"] as? String == "sv" || isEn
+        svFinal = obj["lang"] as? String == "sv" && (obj["v"] as? Int ?? 0) >= 5
         svCE = isSv ? (obj["ce"] as? [String: String] ?? [:]) : [:]
         jaTags = obj["tags"] as? [String: String] ?? [:]
         self.accent = accent
@@ -1056,7 +1060,8 @@ final class ZhDict: @unchecked Sendable {
             }
         }
         // 瑞典語: comparatives (sen|are) and phrases (hitta på) as their parts
-        if obj["lang"] as? String == "sv" { out = Self.svFix(out, byPlain) }
+        // (a v5 sv.json has them right already: only the phrases)
+        if obj["lang"] as? String == "sv" { out = Self.svFix(out, byPlain, partsToo: (obj["v"] as? Int ?? 0) < 5) }
         entries = out
         jaKana = jk
         Simp.learn(out.map { e in (e.h, e.alt ?? e.h) })
@@ -1757,7 +1762,7 @@ final class ZhDict: @unchecked Sendable {
     /// 瑞典語: a word the dictionary has without its parts (jobbigt, Arvsfonden), its parts worked out by the rules
     /// ("text:kind" each; [] when there's nothing to work out); kept, as lists and cards ask often
     func svWordSyl(_ w: String) -> [String] {
-        guard isSv, !isEn, w.count >= 5, !w.contains(" ") else { return [] }
+        guard isSv, !isEn, !svFinal, w.count >= 5, !w.contains(" ") else { return [] }
         svLock.lock()
         let had = svSylCache[w]
         svLock.unlock()
