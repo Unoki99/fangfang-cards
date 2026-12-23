@@ -219,9 +219,11 @@ struct KaraokeView: View {
         // (what makes the lines again: on a view of its own, so the page's body stays small enough for the compiler)
         .background { rebuildTriggers }
         .sheet(isPresented: $settings) {
+            // (a full-size sheet, like the app's other settings: the old half-height one was cramped)
             KaraokeSettingsView()
-                .presentationDetents([.medium])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+                .macSheetSize()
                 .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
@@ -433,6 +435,7 @@ private struct KaraokeSettingsView: View {
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
     @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -463,8 +466,6 @@ private struct KaraokeSettingsView: View {
                             Text(tr("提早 \(String(format: "%.2f", ballLead)) 秒"))
                         }
                     }
-                } footer: {
-                    Text(tr("一顆球跳到下一個要唱的字上面，比唱的時候早這麼多秒。")).ffFont(.footnote)
                 }
                 Section {
                     Toggle(tr("聲調顏色"), isOn: $colours)
@@ -475,6 +476,11 @@ private struct KaraokeSettingsView: View {
             .appBackground()
             .navigationTitle(tr("卡拉 OK"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { dismiss() } label: { Text(tr("完成")).ffFont(.headline) }
+                }
+            }
         }
     }
 }
