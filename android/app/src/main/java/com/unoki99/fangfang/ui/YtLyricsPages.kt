@@ -1188,7 +1188,8 @@ private fun YtKaraoke() {
     PicksFor(song)
     val pos = rememberSongPos()
     val lines = st.lines
-    val cur = st.lineAt(pos)
+    // (the next line comes 0.3 seconds early: in place before its first word is sung, so that word has time to light up)
+    val cur = st.lineAt(pos + 0.3)
     val size = Prefs.karaokeSize.value
     val showRd = Prefs.karaokeReadings.value
     Column(Modifier.fillMaxSize().background(T.bg)) {

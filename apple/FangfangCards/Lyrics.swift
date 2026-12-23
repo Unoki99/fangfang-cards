@@ -179,6 +179,10 @@ final class LyricsBeat: ObservableObject {
     static let idle = LyricsBeat()
     @Published var line = -1
     @Published var frac = 0.0
+    /// (卡拉 OK) the line coming up 0.3 seconds early: it's in place, at full size, before its first word is sung, so
+    /// that word has time to grow
+    @Published var lead = -1
+    static let leadTime = 0.3
 }
 
 /// the song's lyrics for the 歌詞 window: each time the station says a new song is playing, its lyrics are looked up
@@ -290,7 +294,7 @@ final class LyricsBridge: ObservableObject {
         timed = !cues.isEmpty
         // (歌詞通知: the last song's lines taken back; the new one's given at the next tick)
         LyricsNotify.shared.clear()
-        LyricsBeat.shared.line = -1; LyricsBeat.shared.frac = 0
+        LyricsBeat.shared.line = -1; LyricsBeat.shared.frac = 0; LyricsBeat.shared.lead = -1
         nextLine = ""
         for k in Self.barKeys { UserDefaults.standard.set("", forKey: k) }
         if timed {
@@ -342,6 +346,10 @@ final class LyricsBridge: ObservableObject {
         var lo = 0, hi = cues.count - 1, k = -1
         while lo <= hi { let m = (lo + hi) / 2; if cues[m].t <= pos { k = m; lo = m + 1 } else { hi = m - 1 } }
         let line = k >= 0 ? cues[k].line : -1
+        // (卡拉 OK's line, 0.3 seconds ahead: the next line's cue when it's that close, else this one)
+        var lead = line
+        if k + 1 < cues.count, cues[k + 1].t - pos <= LyricsBeat.leadTime, cues[k + 1].line >= 0 { lead = cues[k + 1].line }
+        if LyricsBeat.shared.lead != lead { LyricsBeat.shared.lead = lead }
         var frac = 0.0
         if k >= 0 {
             let t0 = cues[k].t, t1 = k + 1 < cues.count ? cues[k + 1].t : t0 + 5
@@ -453,7 +461,7 @@ final class LyricsBridge: ObservableObject {
         job?.cancel()
         beatTimer?.invalidate(); beatTimer = nil
         timed = false; cues = []; nextLine = ""
-        LyricsBeat.shared.line = -1; LyricsBeat.shared.frac = 0
+        LyricsBeat.shared.line = -1; LyricsBeat.shared.frac = 0; LyricsBeat.shared.lead = -1
         for k in Self.barKeys { UserDefaults.standard.set("", forKey: k) }
         song = nil
         notFound = nil

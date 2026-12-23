@@ -193,7 +193,7 @@ struct KaraokeView: View {
                     .animation(.easeInOut(duration: 0.45), value: current)
                 }
                 .scrollDisabled(true)
-                .onReceive(LyricsBeat.shared.$line.removeDuplicates()) { l in
+                .onReceive(LyricsBeat.shared.$lead.removeDuplicates()) { l in
                     if l != current { pieceFrames = [:] }
                     current = l
                     if l >= 0 { last = l }
@@ -229,7 +229,7 @@ struct KaraokeView: View {
             lyrics.karaoke = true
             UIApplication.shared.isIdleTimerDisabled = true
             rebuild()
-            current = LyricsBeat.shared.line
+            current = LyricsBeat.shared.lead
             last = current
             show()
         }
@@ -408,11 +408,11 @@ struct KaraokeBarLines: View {
         .shadow(color: .black.opacity(0.9), radius: 4)
         .shadow(color: .black.opacity(0.6), radius: 10)
         .animation(.easeInOut(duration: 0.4), value: shown)
-        .onReceive(LyricsBeat.shared.$line.removeDuplicates()) { l in
+        .onReceive(LyricsBeat.shared.$lead.removeDuplicates()) { l in
             current = l
             if l >= 0 { last = l }
         }
-        .onAppear { rebuild(); current = LyricsBeat.shared.line; if current >= 0 { last = current } }
+        .onAppear { rebuild(); current = LyricsBeat.shared.lead; if current >= 0 { last = current } }
         .onChange(of: lyrics.version) { _, _ in current = -1; last = -1; rebuild() }
         .onChange(of: colours) { _, _ in rebuild() }
         .onChange(of: readings) { _, _ in rebuild() }
