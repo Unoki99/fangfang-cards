@@ -39,9 +39,19 @@ private struct YtTick: Sendable {
 @MainActor
 final class YtPlayer: ObservableObject {
     static let shared = YtPlayer()
-    /// 0 YouTube, 1 YouTube Music
+    /// 0 YouTube, 1 YouTube Music, 2 bilibili
     static let siteKey = "ytSite"
-    static let sites = ["https://m.youtube.com/", "https://music.youtube.com/"]
+    static let sites = ["https://m.youtube.com/", "https://music.youtube.com/", "https://m.bilibili.com/"]
+
+    /// a video's page again, at t seconds (bilibili's ids are BV… / av…, with ?p= for a part)
+    static func watchURL(_ id: String, _ t: Int) -> URL? {
+        // (YouTube's ids are 11 characters; bilibili's BV ids 12, av ids av and a number)
+        if id.count != 11 && (id.hasPrefix("BV") || id.hasPrefix("av")) {
+            return URL(string: "https://m.bilibili.com/video/" + id + (id.contains("?") ? "&" : "?") + "t=\(t)")
+        }
+        let base = UserDefaults.standard.integer(forKey: siteKey) == 1 ? "https://music.youtube.com/watch?v=" : "https://m.youtube.com/watch?v="
+        return URL(string: base + id + "&t=\(t)s")
+    }
 
     /// the YouTube window shown (big or as the small card)
     @Published private(set) var open = false
@@ -103,8 +113,7 @@ final class YtPlayer: ObservableObject {
     func pageLost() {
         guard let w = web else { return }
         if let id = now?.id, !id.isEmpty {
-            let base = UserDefaults.standard.integer(forKey: Self.siteKey) == 1 ? "https://music.youtube.com/watch?v=" : "https://m.youtube.com/watch?v="
-            if let u = URL(string: base + id + "&t=\(Int(lastT))s") { w.load(URLRequest(url: u)); return }
+            if let u = Self.watchURL(id, Int(lastT)) { w.load(URLRequest(url: u)); return }
         }
         if w.url != nil { w.reload() } else { load(UserDefaults.standard.integer(forKey: Self.siteKey)) }
     }
@@ -153,7 +162,7 @@ final class YtPlayer: ObservableObject {
         expand()
     }
 
-    /// YouTube or YouTube Music
+    /// YouTube, YouTube Music or bilibili
     func load(_ site: Int) {
         let s = min(max(site, 0), Self.sites.count - 1)
         UserDefaults.standard.set(s, forKey: Self.siteKey)
@@ -446,10 +455,24 @@ final class YtPlayer: ObservableObject {
           var m = navigator.mediaSession && navigator.mediaSession.metadata;
           var u = new URL(location.href);
           var music = location.hostname.indexOf('music.') === 0;
+          var bili = location.hostname.indexOf('bilibili.com') >= 0;
           var id = u.searchParams.get('v') || '';
+          if (bili) {
+            // (bilibili: the video's BV… / av… id from its address, with its part when it has several)
+            var b = location.pathname.match(/\\/video\\/(BV[0-9A-Za-z]+|av\\d+)/);
+            id = b ? b[1] : '';
+            var pp = u.searchParams.get('p');
+            if (id && pp && pp !== '1') id += '?p=' + pp;
+          }
           var title = (m && m.title) || '';
           var artist = (m && m.artist) || '';
-          if (!title && id) title = document.title.replace(/\\s*-\\s*YouTube( Music)?\\s*$/, '');
+          if (!title && id) title = bili
+            ? document.title.replace(/\\s*[_\\-]\\s*(哔哩哔哩|嗶哩嗶哩|bilibili).*$/i, '')
+            : document.title.replace(/\\s*-\\s*YouTube( Music)?\\s*$/, '');
+          if (bili && !artist) {
+            var up = document.querySelector('.up-name, .m-video-author .name, .author-name, .up-info .name');
+            if (up) artist = (up.textContent || '').trim();
+          }
           var ad = !!document.querySelector('.ad-showing, .ad-interrupting');
           window.webkit.messageHandlers.ff.postMessage({id: id, title: title, artist: artist,
             t: v ? v.currentTime : 0, d: (v && isFinite(v.duration)) ? v.duration : 0,
@@ -647,9 +670,10 @@ struct YtHost: View {
             Picker("", selection: Binding(get: { site }, set: { v in site = v; yt.load(v) })) {
                 Text("YouTube").tag(0)
                 Text("YouTube Music").tag(1)
+                Text("bilibili").tag(2)
             }
             .pickerStyle(.segmented)
-            .frame(maxWidth: 320)
+            .frame(maxWidth: 400)
             Spacer(minLength: 0)
             Button { picking = true } label: {
                 Image(systemName: "text.badge.checkmark").font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
