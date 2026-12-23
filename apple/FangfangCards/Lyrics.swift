@@ -1365,6 +1365,9 @@ struct LyricsFloat: View {
     @ObservedObject private var songs = SongPlayer.shared
     /// (YouTube in the app: its songs' lyrics show here too)
     @ObservedObject private var yt = YtPlayer.shared
+    /// (歌詞放在影片上: over YouTube's video the bar looks like 卡拉 OK)
+    @AppStorage("ytLyricsOver") private var lyricsOver = false
+    private var overVideo: Bool { lyricsOver && yt.open && yt.expanded }
 
     var body: some View {
         if on, lyrics.timed, radio.isOn || songs.active || yt.following, !songs.editing, !lyrics.karaoke, let h = lyrics.song, lyrics.barHiddenFor != h.id,
@@ -1405,22 +1408,31 @@ struct LyricsFloat: View {
                 .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
                     .onChanged { onDrag($0.translation) }
                     .onEnded { onDragEnd($0.translation) })
-                BarLines()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .environment(\.noToneGlow, !lyricsGlow)
-                if !lyrics.nextLine.isEmpty {
-                    Text(lyrics.nextLine).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
-                        .id(lyrics.nextLine)
-                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                if overVideo {
+                    // (over YouTube's video: the lines as 卡拉 OK shows them)
+                    KaraokeBarLines()
+                        .environment(\.noToneGlow, !lyricsGlow)
+                } else {
+                    BarLines()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.noToneGlow, !lyricsGlow)
+                    if !lyrics.nextLine.isEmpty {
+                        Text(lyrics.nextLine).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
+                            .id(lyrics.nextLine)
+                            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                    }
+                    LyricsNudge().frame(maxWidth: .infinity)
                 }
-                LyricsNudge().frame(maxWidth: .infinity)
             }
             .animation(.easeInOut(duration: 0.4), value: lyrics.nextLine)
             .padding(12)
-            .frame(maxWidth: 640)
-            .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.94)))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1))
-            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+            .frame(maxWidth: overVideo ? 900 : 640)
+            // (over the video: only a soft shade behind the words, no box)
+            .background(RoundedRectangle(cornerRadius: 18).fill(overVideo
+                ? AnyShapeStyle(LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.5)], startPoint: .top, endPoint: .bottom))
+                : AnyShapeStyle(T.fn.opacity(0.94))))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(overVideo ? Color.clear : T.fnEdge, lineWidth: 1))
+            .shadow(color: .black.opacity(overVideo ? 0 : 0.35), radius: 14, y: 6)
             // (where it is: touches there go to the bar, everywhere else to the app under it)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { LyricsOverlay.barFrame = $0 }
             .onDisappear { LyricsOverlay.barFrame = .zero }

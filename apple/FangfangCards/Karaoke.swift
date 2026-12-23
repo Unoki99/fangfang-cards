@@ -357,6 +357,72 @@ struct KaraokeView: View {
     }
 }
 
+/// the lyrics bar over YouTube's video (its 歌詞放在影片上): the lines as 卡拉 OK shows them, the one being sung big and
+/// lit in the tone colours, the next one under it small and dim; with 卡拉 OK's own Aa settings (size, font, colours,
+/// readings) and 英文翻譯
+struct KaraokeBarLines: View {
+    @ObservedObject private var lyrics = LyricsBridge.shared
+    @EnvironmentObject var store: Store
+    @Environment(\.horizontalSizeClass) private var hSize
+    @AppStorage(KaraokeSettings.sizeKey) private var size = 1.0
+    @AppStorage(KaraokeSettings.fontKey) private var fontStyle = 0
+    @AppStorage(KaraokeSettings.coloursKey) private var colours = true
+    @AppStorage(KaraokeSettings.readingsKey) private var readings = false
+    @AppStorage(LyricsEnglish.onKey) private var englishOn = false
+    @State private var current = -1
+    @State private var last = -1
+    @State private var lines: [KaraokeLine] = []
+
+    var body: some View {
+        let big: CGFloat = (hSize == .regular ? 36 : 24) * size
+        let font = DictFont.font(big, weight: .bold, style: fontStyle) ?? .system(size: big, weight: .bold)
+        let rfont = DictFont.font(big * 0.5, weight: .medium, style: fontStyle) ?? .system(size: big * 0.5, weight: .medium)
+        // (between lines: the last one sung, dimmer)
+        let shown = current >= 0 ? current : last
+        VStack(spacing: 8) {
+            if shown >= 0 && shown < lines.count {
+                VStack(spacing: 3) {
+                    Text(lines[shown].text).font(font)
+                    if let r = lines[shown].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
+                    if let e = lines[shown].english { Text(e).font(rfont).italic().foregroundStyle(T.muted.opacity(0.9)) }
+                }
+                .foregroundStyle(T.glyph)
+                .opacity(current >= 0 ? 1 : 0.6)
+                .id("now\(shown)")
+                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+            }
+            if shown + 1 < lines.count, shown + 1 >= 0 {
+                Text(lines[shown + 1].text).font(font)
+                    .scaleEffect(0.55)
+                    .frame(height: big * 0.8)
+                    .opacity(0.45)
+                    .id("next\(shown + 1)")
+                    .transition(.opacity)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.5)
+        .frame(maxWidth: .infinity)
+        // (readable over any picture)
+        .shadow(color: .black.opacity(0.9), radius: 4)
+        .shadow(color: .black.opacity(0.6), radius: 10)
+        .animation(.easeInOut(duration: 0.4), value: shown)
+        .onReceive(LyricsBeat.shared.$line.removeDuplicates()) { l in
+            current = l
+            if l >= 0 { last = l }
+        }
+        .onAppear { rebuild(); current = LyricsBeat.shared.line; if current >= 0 { last = current } }
+        .onChange(of: lyrics.version) { _, _ in current = -1; last = -1; rebuild() }
+        .onChange(of: colours) { _, _ in rebuild() }
+        .onChange(of: readings) { _, _ in rebuild() }
+        .onChange(of: englishOn) { _, _ in rebuild() }
+        .onChange(of: store.lang) { _, _ in rebuild() }
+    }
+
+    private func rebuild() { lines = KaraokeLines.make(lyrics.lineTexts, colours: colours, readings: readings) }
+}
+
 /// 卡拉 OK's Aa: the size, the font, the colours, the readings
 private struct KaraokeSettingsView: View {
     @AppStorage(KaraokeSettings.sizeKey) private var size = 1.0
