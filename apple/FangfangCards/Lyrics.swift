@@ -1370,8 +1370,10 @@ struct LyricsFloat: View {
     private var overVideo: Bool { lyricsOver && yt.open && yt.expanded }
 
     var body: some View {
-        if on, lyrics.timed, radio.isOn || songs.active || yt.following, !songs.editing, !lyrics.karaoke, let h = lyrics.song, lyrics.barHiddenFor != h.id,
-           !radio.sheetOpen {
+        // (歌詞放在影片上, turned on in YouTube's window: shown there even with the floating bar turned off, or closed
+        // for this song)
+        if on || overVideo, lyrics.timed, radio.isOn || songs.active || yt.following, !songs.editing, !lyrics.karaoke, let h = lyrics.song,
+           overVideo || lyrics.barHiddenFor != h.id, !radio.sheetOpen {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "line.3.horizontal").foregroundStyle(T.muted).ffFont(.caption)
@@ -1453,8 +1455,10 @@ enum LyricsOverlay {
     /// something open over the app's pages (a game, a sheet)
     static var appCovered: Bool { appWindow?.rootViewController?.presentedViewController != nil }
 
-    /// over YouTube's window too (its lyrics on the video), or back under it
+    /// over YouTube's window too (its lyrics on the video), or back under it (remembered: the window may be made after)
+    private static var over = false
     static func raise(_ over: Bool) {
+        self.over = over
         window?.windowLevel = over ? .normal + 3 : .normal + 1
     }
 
@@ -1470,7 +1474,7 @@ enum LyricsOverlay {
         let host = UIHostingController(rootView: LyricsFloatHost().environmentObject(store))
         host.view.backgroundColor = .clear
         w.rootViewController = host
-        w.windowLevel = .normal + 1
+        w.windowLevel = over ? .normal + 3 : .normal + 1
         w.backgroundColor = .clear
         w.overrideUserInterfaceStyle = .dark
         w.isHidden = false
