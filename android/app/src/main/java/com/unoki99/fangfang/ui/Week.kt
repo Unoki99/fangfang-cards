@@ -43,8 +43,8 @@ fun WeekPanel() {
         } else {
             val known = words.count { Store.status(it) == 1 }
             Txt(tr("{0} 個詞・已經學會 {1} 個", words.size, known), ff(FF.Footnote), T.muted)
-            // the week: how many of its 7 days have gone
-            PotionBar((7 - left) / 7.0, 16.dp, showMarks = false, label = tr("這一週"), palette = PotionPalette.BLUE)
+            // how many of the week's words are learned (熟悉); the days left are at the top right
+            PotionBar(known.toDouble() / maxOf(1, words.size), 16.dp, showMarks = false, label = tr("已經學會"), palette = PotionPalette.BLUE)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (c in words.take(24)) {
                     val k = Store.status(c) == 1

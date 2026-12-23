@@ -2487,5 +2487,6 @@
  "照原樣": "As it is",
  "只看畫面上的字，像錄影一樣：不讀、不改、也不操作其他程式。遊戲要用「無邊框視窗」，全螢幕時框蓋不上去。": "It only looks at the text on the screen, like a recording: it doesn't read, change or control any other program. Play games in borderless windowed mode; in full screen the frame can't go over them.",
  "把另一個框拖到遊戲或影片的字上。字一出來，這裡就會出現，點詞看意思。": "Drag the other frame over the text of a game or video. As soon as text appears it shows up here; click a word for its meaning.",
- "詞下面的意思": "Meanings under words"
+ "詞下面的意思": "Meanings under words",
+ "已經學會": "Learned"
 }

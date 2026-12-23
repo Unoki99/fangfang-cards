@@ -30,8 +30,8 @@ struct WeekPanel: View {
             } else {
                 let known = words.filter { store.status($0) == 1 }.count
                 Text(tr("\(words.count) 個詞・已經學會 \(known) 個")).ffFont(.footnote).foregroundStyle(T.muted)
-                // the week: how many of its 7 days have gone
-                PotionBar(value: Double(7 - left) / 7, height: 16, showMarks: false, label: trs("這一週"), palette: .blue)
+                // how many of the week's words are learned (熟悉); the days left are at the top right
+                PotionBar(value: Double(known) / Double(max(1, words.count)), height: 16, showMarks: false, label: trs("已經學會"), palette: .blue)
                 FlowLayout(spacing: 6) {
                     ForEach(words.prefix(24)) { c in
                         Text(c.h).ffFont(.subheadline)
