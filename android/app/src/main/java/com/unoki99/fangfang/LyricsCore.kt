@@ -32,8 +32,11 @@ object LRC {
         v in 0x20000..0x3134F || v in 0xAC00..0xD7AF
 
     /** the pieces a line's word times go by: every 漢字 (or kana, hangul) its own, other words by the spaces;
-     *  punctuation and spaces go with the piece before. Joined they're the line again. */
+     *  punctuation and spaces go with the piece before. Joined they're the line again.
+     *  日語 (a line with kana): by its words instead (君 の 名 は), as the system's word finder splits Japanese: a 漢字 has
+     *  several syllables and a word's kana go with it, so a press times a whole word (as on the iPhone / iPad) */
     fun pieces(text: String): List<String> {
+        if (text.any { it.code in 0x3040..0x30FF }) japaneseWords(text)?.let { return it }
         val out = ArrayList<String>()
         val cur = StringBuilder(); var letters = 0; var curCJK = false; var gap = false
         var i = 0
@@ -51,6 +54,29 @@ object LRC {
         if (cur.isNotEmpty()) { if (letters == 0 && out.isNotEmpty()) out[out.size - 1] = out.last() + cur else out.add(cur.toString()) }
         return out
     }
+    private val jaCache = HashMap<String, List<String>>()
+    /** (日語) the line cut where its words start (each piece a word, with the punctuation and spaces after it); null:
+     *  fewer than two words found */
+    @Synchronized private fun japaneseWords(text: String): List<String>? {
+        jaCache[text]?.let { return it.ifEmpty { null } }
+        val bi = java.text.BreakIterator.getWordInstance(java.util.Locale.JAPANESE)
+        bi.setText(text)
+        val starts = ArrayList<Int>()
+        var a = bi.first(); var b = bi.next()
+        while (b != java.text.BreakIterator.DONE) {
+            // (a word with a letter in it: not punctuation or spaces)
+            if (text.substring(a, b).any { Character.isLetterOrDigit(it) }) starts.add(a)
+            a = b; b = bi.next()
+        }
+        if (starts.size < 2) { jaCache[text] = emptyList(); return null }
+        // (the first piece from the line's start: punctuation before the first word goes with it)
+        val cuts = listOf(0) + starts.drop(1)
+        val out = cuts.indices.map { i -> text.substring(cuts[i], if (i + 1 < cuts.size) cuts[i + 1] else text.length) }
+        if (jaCache.size > 400) jaCache.clear()
+        jaCache[text] = out
+        return out
+    }
+
     private fun letters(s: String): Int { var n = 0; var i = 0; while (i < s.length) { val cp = s.codePointAt(i); if (Character.isLetterOrDigit(cp)) n++; i += Character.charCount(cp) }; return n }
     /** letters before each piece */
     fun pieceStarts(ps: List<String>): List<Int> { var acc = 0; return ps.map { p -> val a = acc; acc += letters(p); a } }

@@ -268,7 +268,10 @@ enum LRC {
 
     /// the pieces a line's word times go by: every 漢字 (or kana, hangul) its own, other words by the spaces;
     /// punctuation and spaces go with the piece before. Joined they're the line again; each has a letter.
+    /// 日語 (a line with kana): by its words instead (君 の 名 は, 走って), as the system's Japanese word finder splits it:
+    /// a 漢字 has several syllables and a word's kana go with it, so a press times a whole word
     static func pieces(_ text: String) -> [String] {
+        if text.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }), let ws = japaneseWords(text) { return ws }
         var out: [String] = []
         var cur = "", letters = 0, curCJK = false, gap = false
         for ch in text {
@@ -286,6 +289,37 @@ enum LRC {
         if !cur.isEmpty {
             if letters == 0, !out.isEmpty { out[out.count - 1] += cur } else { out.append(cur) }
         }
+        return out
+    }
+
+    /// (日語) the line cut where its words start (each piece a word, with the punctuation and spaces after it); nil:
+    /// fewer than two words found
+    nonisolated(unsafe) private static var jaCache: [String: [String]] = [:]
+    private static func japaneseWords(_ text: String) -> [String]? {
+        if let c = jaCache[text] { return c.isEmpty ? nil : c }
+        let ns = text as NSString
+        let tok = CFStringTokenizerCreate(nil, text as CFString, CFRange(location: 0, length: ns.length),
+                                          kCFStringTokenizerUnitWord, Locale(identifier: "ja") as CFLocale)
+        var starts: [Int] = []
+        var r = CFStringTokenizerAdvanceToNextToken(tok)
+        while r.rawValue != 0 {
+            let range = CFStringTokenizerGetCurrentTokenRange(tok)
+            // (a word with a letter in it: not punctuation)
+            let w = ns.substring(with: NSRange(location: range.location, length: range.length))
+            if w.contains(where: { $0.isLetter || $0.isNumber }) { starts.append(range.location) }
+            r = CFStringTokenizerAdvanceToNextToken(tok)
+        }
+        guard starts.count >= 2 else { jaCache[text] = []; return nil }
+        // (the first piece from the line's start: punctuation before the first word goes with it)
+        var cuts = Array(starts.dropFirst())
+        cuts.insert(0, at: 0)
+        var out: [String] = []
+        for (i, c) in cuts.enumerated() {
+            let end = i + 1 < cuts.count ? cuts[i + 1] : ns.length
+            out.append(ns.substring(with: NSRange(location: c, length: end - c)))
+        }
+        if jaCache.count > 400 { jaCache.removeAll() }
+        jaCache[text] = out
         return out
     }
 
