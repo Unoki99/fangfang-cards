@@ -1381,10 +1381,6 @@ struct LyricsFloat: View {
     /// (歌詞放在影片上: over YouTube's video the bar looks like 卡拉 OK)
     @AppStorage("ytLyricsOver") private var lyricsOver = false
     private var overVideo: Bool { lyricsOver && yt.open && yt.expanded }
-    /// (歌詞背景 over the video: how dark the shade behind the words is, 0 clear … 1 solid)
-    @AppStorage(LyricsFloat.shadeKey) private var shade = 0.5
-    static let shadeKey = "ytLyricsShade"
-    static let shades: [(TR, Double)] = [("透明", 0), ("淡", 0.25), ("一半", 0.5), ("深", 0.75), ("不透明", 1)]
 
     var body: some View {
         // (歌詞放在影片上, turned on in YouTube's window: shown there even with the floating bar turned off, or closed
@@ -1416,16 +1412,6 @@ struct LyricsFloat: View {
                             .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                     }
                     LyricsGlowToggle().buttonStyle(.fangPlain)
-                    if overVideo {
-                        // (歌詞背景: how see-through the shade behind the words is)
-                        Menu {
-                            Picker(tr("歌詞背景"), selection: $shade) {
-                                ForEach(LyricsFloat.shades.indices, id: \.self) { i in Text(tr(LyricsFloat.shades[i].0)).tag(LyricsFloat.shades[i].1) }
-                            }
-                        } label: { Image(systemName: "circle.lefthalf.filled") }
-                        .foregroundStyle(T.muted)
-                        .accessibilityLabel(tr("歌詞背景"))
-                    }
                     Button { LyricsBridge.showInConvert() } label: { Image(systemName: "text.alignleft") }
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("打開歌詞"))
@@ -1437,31 +1423,23 @@ struct LyricsFloat: View {
                 .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
                     .onChanged { onDrag($0.translation) }
                     .onEnded { onDragEnd($0.translation) })
-                if overVideo {
-                    // (over YouTube's video: the lines as 卡拉 OK shows them)
-                    KaraokeBarLines()
-                        .environment(\.noToneGlow, !lyricsGlow)
-                } else {
-                    BarLines()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .environment(\.noToneGlow, !lyricsGlow)
-                    if !lyrics.nextLine.isEmpty {
-                        Text(lyrics.nextLine).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
-                            .id(lyrics.nextLine)
-                            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
-                    }
-                    LyricsNudge().frame(maxWidth: .infinity)
+                // (over YouTube's video too: the same bar as everywhere else in the app)
+                BarLines()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.noToneGlow, !lyricsGlow)
+                if !lyrics.nextLine.isEmpty {
+                    Text(lyrics.nextLine).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
+                        .id(lyrics.nextLine)
+                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                 }
+                LyricsNudge().frame(maxWidth: .infinity)
             }
             .animation(.easeInOut(duration: 0.4), value: lyrics.nextLine)
             .padding(12)
-            .frame(maxWidth: overVideo ? 900 : 640)
-            // (over the video: only a soft shade behind the words, no box)
-            .background(RoundedRectangle(cornerRadius: 18).fill(overVideo
-                ? AnyShapeStyle(LinearGradient(colors: [.black.opacity(shade >= 1 ? 1 : shade * 0.3), .black.opacity(shade)], startPoint: .top, endPoint: .bottom))
-                : AnyShapeStyle(T.fn.opacity(0.94))))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(overVideo ? Color.clear : T.fnEdge, lineWidth: 1))
-            .shadow(color: .black.opacity(overVideo ? 0 : 0.35), radius: 14, y: 6)
+            .frame(maxWidth: 640)
+            .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.94)))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
             // (where it is: touches there go to the bar, everywhere else to the app under it)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { LyricsOverlay.barFrame = $0 }
             .onDisappear { LyricsOverlay.barFrame = .zero }
