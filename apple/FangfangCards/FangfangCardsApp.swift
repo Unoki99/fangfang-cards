@@ -331,7 +331,10 @@ struct RootPageBar<Extra: View>: ViewModifier {
                     // a narrow top bar (iPhone held upright), or an iPad (its tabs float in the middle of the top
                     // bar): the page's own button (新詞's group) on the left, the spelling, language and tone colours
                     // in one menu on the right; 我的進度 first on the left
-                    ToolbarItem(placement: .topBarLeading) { HStack(spacing: 12) { ProfileButton(); extra }.fixedSize() }
+                    // (each its own item, the circle first: in one item with 新詞's group menu, the iPad showed only the
+                    // menu)
+                    ToolbarItem(placement: .topBarLeading) { ProfileButton() }
+                    if Extra.self != EmptyView.self { ToolbarItem(placement: .topBarLeading) { extra } }
                     ToolbarItem(placement: .topBarTrailing) {
                         HStack(spacing: 10) {
                             CompactReadingMenu()

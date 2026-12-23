@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -55,9 +58,16 @@ fun ProfileSwitcher() {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         for (u in Profiles.visible) {
             val on = u.id == Profiles.currentId
-            Column(Modifier.width(64.dp).combinedClickable(onClick = { Profiles.switchTo(u.id) }, onLongClick = { editing = u }).hand(),
+            // (the one in use, tapped again: its name and colour to change)
+            Column(Modifier.width(64.dp).combinedClickable(onClick = { if (on) editing = u else Profiles.switchTo(u.id) }, onLongClick = { editing = u }).hand(),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.border(2.5.dp, if (on) Profiles.colour(u.color) else Color.Transparent, CircleShape).padding(3.dp)) { ProfileCircle(u, 44) }
+                Box {
+                    Box(Modifier.border(2.5.dp, if (on) Profiles.colour(u.color) else Color.Transparent, CircleShape).padding(3.dp)) { ProfileCircle(u, 44) }
+                    if (on) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(T.fn).border(1.dp, T.fnEdge, CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Edit, null, tint = T.glyph, modifier = Modifier.size(12.dp))
+                    }
+                }
                 Text(u.name, style = ff(FF.Caption, if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) T.glyph else T.muted, maxLines = 1)
             }
         }

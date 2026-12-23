@@ -279,11 +279,20 @@ struct ProfileSwitcher: View {
             HStack(spacing: 14) {
                 ForEach(profiles.visible) { p in
                     let on = p.id == profiles.currentId
-                    Button { profiles.switchTo(p.id) } label: {
+                    // (the one in use, tapped again: its name and colour to change)
+                    Button { if on { editing = p } else { profiles.switchTo(p.id) } } label: {
                         VStack(spacing: 4) {
                             ProfileCircle(profile: p, size: 44)
                                 .padding(3)
                                 .overlay(Circle().stroke(on ? Profiles.colour(p.color) : .clear, lineWidth: 2.5))
+                                .overlay(alignment: .bottomTrailing) {
+                                    if on {
+                                        Image(systemName: "pencil").font(.system(size: 10, weight: .bold)).foregroundStyle(T.glyph)
+                                            .frame(width: 20, height: 20)
+                                            .background(Circle().fill(T.fn))
+                                            .overlay(Circle().stroke(T.fnEdge, lineWidth: 1))
+                                    }
+                                }
                             Text(p.name).ffFont(.caption, on ? .semibold : .regular).foregroundStyle(on ? T.glyph : T.muted).lineLimit(1)
                         }
                         .frame(width: 64)
