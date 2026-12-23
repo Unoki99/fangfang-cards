@@ -181,6 +181,7 @@ fun SettingsScreen() {
                         Group {
                             SwitchRow(tr("新卡片自動播放發音"), Prefs.autoPlay)
                             RowDivider()
+                            if (Prefs.autoPlay.value) { StepRow(tr("播放 {0} 次", Prefs.autoPlayTimes.value), Prefs.autoPlayTimes, 1, 5, 1); RowDivider() }
                             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.VolumeMute, null, tint = T.muted)
                                 Slider(Prefs.volume.value, { Prefs.volume.value = it }, Modifier.weight(1f), colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))

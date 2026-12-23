@@ -45,6 +45,20 @@ struct WordCard: View {
                             MeaningsOverview(zh: card.d.prefix(n).enumerated().map { (n: $0.offset + 1, t: shownDef(card.k, $0.offset, $0.element.t)) },
                                              zhLabel: tr(k == 0 ? "台" : k == 3 ? "客" : "華"),
                                              en: Array(ens.prefix(n)))
+                        } else if svSplit {
+                            // 瑞典語 / 英語: the Chinese meaning (中, or 中≈ guessed from the English) beside the English
+                            // ones, as in the dictionary (英語: its Swedish words a third column)
+                            let n = compact ? 2 : 4
+                            let zhP: Set<String> = ["中", "中≈"]
+                            let zhD = card.d.filter { zhP.contains($0.p) }
+                            let zhItems = zhD.flatMap { $0.t.components(separatedBy: CharacterSet(charactersIn: "、；")) }
+                                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(n)
+                            let svItems = card.d.filter { $0.p == "瑞" }.flatMap { $0.t.components(separatedBy: "、") }
+                                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(n)
+                            let enItems = card.d.filter { !zhP.contains($0.p) && $0.p != "瑞" && !$0.t.isEmpty }.map(\.t).prefix(n)
+                            MeaningsOverview(zh: zhItems.enumerated().map { (n: $0.offset + 1, t: $0.element) },
+                                             zhLabel: zhD.first?.p ?? trs("中"),
+                                             en: Array(enItems), sv: Array(svItems))
                         } else {
                             let n = compact ? 2 : 4
                             ForEach(Array(card.d.prefix(n).enumerated()), id: \.offset) { i, d in
@@ -125,6 +139,10 @@ extension WordCard {
         _ = (zhEnglish, twEnglish, hakEnglish)      // (redrawn when 設定 changes)
         guard Lang.charOf(card.k) == nil else { return nil }
         return store.englishMeanings(card)
+    }
+    /// 瑞典語 / 英語 with a Chinese meaning (or 英語's Swedish words): shown side by side with the English
+    var svSplit: Bool {
+        store.isSv && Lang.charOf(card.k) == nil && card.d.contains { $0.p == "中" || $0.p == "中≈" || $0.p == "瑞" }
     }
 }
 

@@ -737,6 +737,7 @@ private struct SearchOrderSection: View {
 
 private struct SoundSettings: View {
     @AppStorage("autoPlay") private var autoPlay = false
+    @AppStorage("autoPlayTimes") private var autoPlayTimes = 1
     @AppStorage("volume") private var volume = 0.8
     @AppStorage("audioBase") private var audioBase = Audio.defaultBase
     @State private var message: String?
@@ -746,6 +747,9 @@ private struct SoundSettings: View {
         SettingsPage(title: tr("聲音")) {
             Section {
                 Toggle(tr("新卡片自動播放發音"), isOn: $autoPlay)
+                if autoPlay {
+                    Stepper(tr("播放 \(autoPlayTimes) 次"), value: $autoPlayTimes, in: 1...5)
+                }
                 HStack {
                     Image(systemName: "speaker.fill").foregroundStyle(T.muted)
                     Slider(value: $volume, in: 0...1, step: 0.05)

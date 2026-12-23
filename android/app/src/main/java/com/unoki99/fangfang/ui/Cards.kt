@@ -66,7 +66,8 @@ fun NewDeckTab() {
     var menu by remember { mutableStateOf(false) }
     val queue = Store.newQueue(4, topic)
     LaunchedEffect(queue.firstOrNull()?.k) {
-        if (Prefs.autoPlay.value) queue.firstOrNull()?.audio?.let { Player.play(it) }
+        // (設定 → 聲音: as many times as chosen)
+        if (Prefs.autoPlay.value) queue.firstOrNull()?.audio?.let { Player.playTimes(it, Prefs.autoPlayTimes.value) }
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("新詞"), extra = {
@@ -184,6 +185,15 @@ object SwipeKeys {
     fun removeOthers(detail: () -> Unit, undo: (() -> Unit)?) { details.remove(detail); undo?.let { undos.remove(it) } }
     fun shift(): Boolean { if (decks.isEmpty()) return false; val h = details.lastOrNull() ?: return false; h(); return true }
     fun back(): Boolean { if (decks.isEmpty()) return false; val h = undos.lastOrNull() ?: return false; h(); return true }
+    /** P: the top card's sound played */
+    private val audios = mutableListOf<() -> String?>()
+    fun addAudio(a: () -> String?) { audios.add(a) }
+    fun removeAudio(a: () -> String?) { audios.remove(a) }
+    fun play(): Boolean {
+        if (decks.isEmpty()) return false
+        val p = audios.lastOrNull()?.invoke() ?: return false
+        com.unoki99.fangfang.Player.play(p); return true
+    }
 }
 
 /** a stack plus its buttons */
@@ -278,7 +288,10 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
         }
         val u = undo
         SwipeKeys.addOthers(d, u)
-        onDispose { SwipeKeys.remove(h); SwipeKeys.removeOthers(d, u) }
+        // (P: the top card's sound)
+        val a: () -> String? = { topNow.value?.audio }
+        SwipeKeys.addAudio(a)
+        onDispose { SwipeKeys.remove(h); SwipeKeys.removeOthers(d, u); SwipeKeys.removeAudio(a) }
     }
 }
 
@@ -373,8 +386,18 @@ fun WordCard(card: Card, isTop: Boolean) {
                 Prefs.zhEnglish.value; Prefs.twEnglish.value; Prefs.hakEnglish.value      // (drawn again when 設定 changes)
                 val ens = if (Lang.charOf(card.k) == null) Store.englishMeanings(card) else null
                 val exs = card.cardExamples.take(if (ens == null) 2 else 1)
+                // 瑞典語 / 英語: the Chinese meaning (中, or 中≈ guessed from the English) beside the English ones, as in the
+                // dictionary (英語: its Swedish words a third column)
+                val zhP = setOf("中", "中≈")
+                val svSplit = ens == null && Store.isSv && Lang.charOf(card.k) == null && card.d.any { it.p in zhP || it.p == "瑞" }
                 if (ens != null) EnglishList(ens, max = 5, maxLines = 1, style = ff(FF.Body))
-                else {
+                else if (svSplit) {
+                    val zhD = card.d.filter { it.p in zhP }
+                    val zhItems = zhD.flatMap { d -> d.t.split("、", "；").map { it.trim() }.filter { it.isNotEmpty() } }.take(4)
+                    val svItems = card.d.filter { it.p == "瑞" }.flatMap { d -> d.t.split("、").map { it.trim() }.filter { it.isNotEmpty() } }.take(4)
+                    val enItems = card.d.filter { it.p !in zhP && it.p != "瑞" && it.t.isNotEmpty() }.map { it.t }.take(4)
+                    MeaningsOverview(zhItems.withIndex().map { (i, t) -> Pair(i + 1, t) }, zhD.firstOrNull()?.p ?: tr("中"), enItems, sv = svItems)
+                } else {
                     for ((i, d) in card.d.take(3).withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumBadge(i + 1)
                         if (d.p.isNotEmpty()) Chip(d.p)

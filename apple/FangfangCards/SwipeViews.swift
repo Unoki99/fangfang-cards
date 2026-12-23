@@ -349,6 +349,7 @@ struct SwipeButtons: View {
 struct NewDeckView: View {
     @EnvironmentObject var store: Store
     @AppStorage("autoPlay") private var autoPlay = false
+    @AppStorage("autoPlayTimes") private var autoPlayTimes = 1
     @AppStorage("topic") private var taigiTopic = -1
     /// 華語: an HSK level (-1 = all of them, level by level)
     @AppStorage("zhTopic") private var zhTopic = -1
@@ -492,7 +493,9 @@ struct NewDeckView: View {
             }
         }
         .onChange(of: queue.first?.k) { _, _ in
-            if autoPlay, let a = queue.first?.audio { Player.shared.play(a) }
+            // (設定 → 聲音: as many times as chosen)
+            Player.shared.cancelRepeat()
+            if autoPlay, let a = queue.first?.audio { Player.shared.playTimes(a, autoPlayTimes) }
         }
     }
 }
@@ -551,7 +554,9 @@ struct DeckArea: View {
                           if detail != nil { detail = nil }
                           else if !ArrowKeys.closeSheet() { detail = cards.first }
                       },
-                      onBack: store.canUndo ? undo.map { u in { u(); undoTick += 1 } } : nil)
+                      onBack: store.canUndo ? undo.map { u in { u(); undoTick += 1 } } : nil,
+                      // (P: the top card's sound)
+                      onPlay: { if let a = cards.first?.audio { Player.shared.play(a) } })
                 .frame(width: 0, height: 0)
         }
         .sheet(item: $detail) { c in CardSheet(card: c).environmentObject(store) }
@@ -570,12 +575,15 @@ struct ArrowKeys: UIViewRepresentable {
     var onShift: (() -> Void)? = nil
     /// ⌫
     var onBack: (() -> Void)? = nil
+    /// P
+    var onPlay: (() -> Void)? = nil
 
     func makeUIView(context: Context) -> KeyView { KeyView() }
     func updateUIView(_ v: KeyView, context: Context) {
         v.onArrow = onArrow
         v.onShift = onShift
         v.onBack = onBack
+        v.onPlay = onPlay
         v.active = active
         DispatchQueue.main.async { v.claim() }
     }
@@ -593,6 +601,7 @@ struct ArrowKeys: UIViewRepresentable {
         var onArrow: (Bool) -> Void = { _ in }
         var onShift: (() -> Void)?
         var onBack: (() -> Void)?
+        var onPlay: (() -> Void)?
         var active = true
         private var shiftAlone = false
         override var canBecomeFirstResponder: Bool { active }
@@ -629,6 +638,11 @@ struct ArrowKeys: UIViewRepresentable {
             shiftAlone = false
             if let k = presses.first?.key, k.keyCode == .keyboardDeleteOrBackspace, active, onTop, let b = onBack {
                 b(); return
+            }
+            // (P by itself: the top card's sound)
+            if let k = presses.first?.key, k.keyCode == .keyboardP, k.modifierFlags.intersection([.command, .control, .alternate]).isEmpty,
+               active, onTop, let p = onPlay {
+                p(); return
             }
             super.pressesBegan(presses, with: event)
         }

@@ -77,6 +77,8 @@ object Prefs : KeyValue {
     val toneGlow = Pref("toneGlow", true)
     val hideMeaning = Pref("hideMeaning", false)
     val autoPlay = Pref("autoPlay", false)
+    /** 新卡片自動播放: how many times a new card's sound plays */
+    val autoPlayTimes = Pref("autoPlayTimes", 1)
     val volume = Pref("volume", 0.8f)
     /** 電台 音量: the radio's own loudness (0…1), on top of the device's volume */
     val radioVolume = Pref("radioVolume", 1f)
@@ -302,7 +304,7 @@ object Prefs : KeyValue {
     /** 轉換: the 筆記's readings shown */
     val noteReadings = Pref("noteReadings", true)
 
-    private val all = listOf<Pref<*>>(rom, place, toneSys, toneMarks, hongimTone1, hongimTone1Space, hongimSpaceAll, hongimLightKeep, toneGlow, hideMeaning, autoPlay, volume, radioVolume, goal, sessionSize,
+    private val all = listOf<Pref<*>>(rom, place, toneSys, toneMarks, hongimTone1, hongimTone1Space, hongimSpaceAll, hongimLightKeep, toneGlow, hideMeaning, autoPlay, autoPlayTimes, volume, radioVolume, goal, sessionSize,
         audioBase, theme, swellAnim, widgetBG, textSize, syncDevices, topic, dictTab, lookupQuery, pronQuery, convText, latin,
         swaps, swapOff, compareA, compareB, backupFolder, lastBackup, deviceId,
         lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, imeOn, imeCJ, imeWB, imeLiu,

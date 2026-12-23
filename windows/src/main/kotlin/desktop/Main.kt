@@ -128,6 +128,8 @@ fun main(args: Array<String>) {
                     Key.DirectionRight -> SwipeKeys.arrow(true)
                     // (⌫: the last card back, as on the iPad; ⇧ by itself: see below)
                     Key.Backspace -> SwipeKeys.back()
+                    // (P: the top card's sound; not with ⌘ / Ctrl, not while typing: a text field has the key then)
+                    Key.P -> if (!e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) SwipeKeys.play() else false
                     // (⌘+ ⌘− ⌘0 / Ctrl: the app's text size bigger, smaller, back to 100%, as on the iPad and the Mac)
                     Key.Equals, Key.Plus, Key.NumPadAdd -> if (e.isCtrlPressed || e.isMetaPressed) {
                         Prefs.textSize.value = (Prefs.textSize.value + 1).coerceAtMost(TextSize.names.size - 1); true } else false

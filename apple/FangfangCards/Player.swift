@@ -56,6 +56,30 @@ final class Player: ObservableObject {
         }
     }
 
+    /// 新卡片自動播放: a card's sound n times, one after the other (stopped when another sound starts, or by
+    /// cancelRepeat when the card is swiped)
+    private var repeatTask: Task<Void, Never>?
+    func playTimes(_ path: String, _ n: Int) {
+        repeatTask?.cancel()
+        let times = min(max(n, 1), 10)
+        repeatTask = Task { @MainActor in
+            for i in 0..<times {
+                if i > 0 { try? await Task.sleep(nanoseconds: 350_000_000) }
+                if Task.isCancelled { return }
+                self.play(path)
+                let my = self.token
+                // (till it has finished: at most a minute)
+                var waited = 0
+                while self.playing == path && self.token == my && waited < 600 {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    waited += 1
+                }
+                if Task.isCancelled || self.token != my || self.failed == path { return }
+            }
+        }
+    }
+    func cancelRepeat() { repeatTask?.cancel(); repeatTask = nil }
+
     private func load(_ path: String) async throws -> Data {
         // (a sentence's sound kept from the radio)
         if path.hasPrefix("clip:") { return try Data(contentsOf: RadioClip.url(path)) }

@@ -131,6 +131,17 @@ object Player {
     }
 
     fun clearCache() { cacheDir.deleteRecursively() }
+
+    /** 新卡片自動播放: a card's sound n times, one after the other (it stops when another sound is started, or when the
+     *  card is swiped: the caller's coroutine ends) */
+    suspend fun playTimes(path: String, n: Int) {
+        for (i in 0 until n.coerceIn(1, 10)) {
+            if (i > 0) delay(350)
+            play(path)
+            job?.join()
+            if (failed == path || (playing != null && playing != path)) break
+        }
+    }
 }
 
 /**
