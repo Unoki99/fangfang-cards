@@ -766,7 +766,8 @@ struct LyricsWindow: View {
         if !SongLanguage.shared.marks(lyrics.song).isEmpty {
             // (lines in other languages marked: each part read in its own)
             MixedLyricsPane()
-        } else if let t = SongLanguage.shared.tag(lyrics.song), t != store.lang {
+        } else if SongLanguage.shared.lang(lyrics.song, store) != store.lang {
+            // (the song's language: set by hand, or (自動) the one its words look like)
             LyricsLangPane(textKey: LyricsBridge.textKey)
         } else if store.isSv {
             ZhGate { z in SvConvertPane(dict: z, textKey: LyricsBridge.textKey, lyrics: true) }
@@ -1684,7 +1685,7 @@ private struct BarLine: View {
         Group {
             if line.isEmpty {
                 Text("♪").ffFont(.title3).foregroundStyle(T.muted)
-            } else if let t = songLangs.lineLang(text: line, LyricsBridge.shared.song) ?? songLangs.tag(LyricsBridge.shared.song),
+            } else if let t = songLangs.lineLang(text: line, LyricsBridge.shared.song) ?? songLangs.lang(LyricsBridge.shared.song, store),
                       t != store.lang {
                 // (the song's language, or the line's own when it's marked as sung in another)
                 LyricsLangPane(textKey: key, bar: true, lang: t)
