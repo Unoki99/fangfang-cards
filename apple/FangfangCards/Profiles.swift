@@ -341,8 +341,10 @@ struct ProfileEditor: View {
         VStack(spacing: 22) {
             ProfileCircle(profile: UserProfile(id: "", name: name, color: color), size: 84)
             TextField(trs("名字"), text: $name)
-                .textFieldStyle(.roundedBorder)
+                .ffFont(.title3)
                 .multilineTextAlignment(.center)
+                .padding(.vertical, 10).padding(.horizontal, 16)
+                .glassSurface(Capsule())
                 .frame(maxWidth: 280)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 12), count: 4), spacing: 12) {
                 ForEach(0..<Profiles.colourCount, id: \.self) { i in
@@ -361,7 +363,7 @@ struct ProfileEditor: View {
             } label: {
                 Text(first ? tr("開始") : tr("好")).ffFont(.headline).frame(maxWidth: 240).padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(28)
