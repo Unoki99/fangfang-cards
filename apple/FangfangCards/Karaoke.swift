@@ -434,6 +434,7 @@ private struct KaraokeSettingsView: View {
     @AppStorage(KaraokeSettings.ballKey) private var ball = false
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
+    @AppStorage(LyricsFloat.shadeKey) private var shade = 0.5
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
@@ -466,6 +467,13 @@ private struct KaraokeSettingsView: View {
                             Text(tr("提早 \(String(format: "%.2f", ballLead)) 秒"))
                         }
                     }
+                }
+                Section(tr("歌詞背景")) {
+                    // (over YouTube's video: how see-through the shade behind the words is)
+                    Picker(tr("歌詞背景"), selection: $shade) {
+                        ForEach(LyricsFloat.shades.indices, id: \.self) { i in Text(tr(LyricsFloat.shades[i].0)).tag(LyricsFloat.shades[i].1) }
+                    }
+                    .pickerStyle(.segmented)
                 }
                 Section {
                     Toggle(tr("聲調顏色"), isOn: $colours)

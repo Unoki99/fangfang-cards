@@ -1381,12 +1381,16 @@ struct LyricsFloat: View {
     /// (歌詞放在影片上: over YouTube's video the bar looks like 卡拉 OK)
     @AppStorage("ytLyricsOver") private var lyricsOver = false
     private var overVideo: Bool { lyricsOver && yt.open && yt.expanded }
+    /// (歌詞背景 over the video: how dark the shade behind the words is, 0 clear … 1 solid)
+    @AppStorage(LyricsFloat.shadeKey) private var shade = 0.5
+    static let shadeKey = "ytLyricsShade"
+    static let shades: [(TR, Double)] = [("透明", 0), ("淡", 0.25), ("一半", 0.5), ("深", 0.75), ("不透明", 1)]
 
     var body: some View {
         // (歌詞放在影片上, turned on in YouTube's window: shown there even with the floating bar turned off, or closed
         // for this song)
         if on || overVideo, lyrics.timed, radio.isOn || songs.active || yt.following, !songs.editing, !lyrics.karaoke, let h = lyrics.song,
-           overVideo || lyrics.barHiddenFor != h.id, !radio.sheetOpen {
+           overVideo || lyrics.barHiddenFor != h.id, overVideo || !radio.sheetOpen {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "line.3.horizontal").foregroundStyle(T.muted).ffFont(.caption)
@@ -1412,6 +1416,16 @@ struct LyricsFloat: View {
                             .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                     }
                     LyricsGlowToggle().buttonStyle(.fangPlain)
+                    if overVideo {
+                        // (歌詞背景: how see-through the shade behind the words is)
+                        Menu {
+                            Picker(tr("歌詞背景"), selection: $shade) {
+                                ForEach(LyricsFloat.shades.indices, id: \.self) { i in Text(tr(LyricsFloat.shades[i].0)).tag(LyricsFloat.shades[i].1) }
+                            }
+                        } label: { Image(systemName: "circle.lefthalf.filled") }
+                        .foregroundStyle(T.muted)
+                        .accessibilityLabel(tr("歌詞背景"))
+                    }
                     Button { LyricsBridge.showInConvert() } label: { Image(systemName: "text.alignleft") }
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("打開歌詞"))
@@ -1444,7 +1458,7 @@ struct LyricsFloat: View {
             .frame(maxWidth: overVideo ? 900 : 640)
             // (over the video: only a soft shade behind the words, no box)
             .background(RoundedRectangle(cornerRadius: 18).fill(overVideo
-                ? AnyShapeStyle(LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.5)], startPoint: .top, endPoint: .bottom))
+                ? AnyShapeStyle(LinearGradient(colors: [.black.opacity(shade >= 1 ? 1 : shade * 0.3), .black.opacity(shade)], startPoint: .top, endPoint: .bottom))
                 : AnyShapeStyle(T.fn.opacity(0.94))))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(overVideo ? Color.clear : T.fnEdge, lineWidth: 1))
             .shadow(color: .black.opacity(overVideo ? 0 : 0.35), radius: 14, y: 6)

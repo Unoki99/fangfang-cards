@@ -2677,5 +2677,8 @@
  "把另一個框拖到遊戲或影片的字上。字一出來，這裡就會出現，點詞看意思。": "Drag the other frame over the text of a game or video. As soon as text appears it shows up here; click a word for its meaning.",
  "詞下面的意思": "Meanings under words",
  "已經學會": "Learned",
- "播放 {0} 次": "Play {0} times"
+ "播放 {0} 次": "Play {0} times",
+ "淡": "Light",
+ "深": "Dark",
+ "歌詞背景": "Lyrics background"
 }
