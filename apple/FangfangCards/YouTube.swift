@@ -324,14 +324,15 @@ final class YtPlayer: ObservableObject {
     }
 
     /// 影片懂多少 for a video watched here: how much of its lyrics' (or subtitles') words you know, as Safari 查詞's
-    /// subtitle panel counts it, kept with the add-on's (and synced like them). Only when the lyrics are in the
-    /// language whose dictionary is open (its words are what's counted)
+    /// subtitle panel counts it, kept with the add-on's (and synced like them)
     private func noteSeen(_ n: YtNow) {
         let store = Store.shared, b = LyricsBridge.shared
-        guard let song = b.song, !b.lineTexts.isEmpty, let d = store.zh else { return }
+        guard let song = b.song, !b.lineTexts.isEmpty else { return }
+        // (the lyrics' language's dictionary: the one open, or the one the lyrics use (read the first time, counted
+        // the next))
         let lang = SongLanguage.shared.lang(song, store)
-        guard lang == store.lang, d.lang == lang,
-              let code = [1: "zh", 2: "yue", 3: "hak", 4: "ja", 5: "sv", 6: "eng"][lang] else { return }
+        guard let code = [1: "zh", 2: "yue", 3: "hak", 4: "ja", 5: "sv", 6: "eng"][lang],
+              let d = SongLanguage.shared.dict(lang, store) else { return }
         let text = b.lineTexts.joined(separator: "\n")
         let bili = n.id.count != 11 && (n.id.hasPrefix("BV") || n.id.hasPrefix("av"))
         let id = (bili ? "bili:" : "yt:") + n.id
