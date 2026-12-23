@@ -403,6 +403,8 @@ final class LyricsBridge: ObservableObject {
 
     /// the song shown
     @Published private(set) var song: LyricHit?
+    /// 找別的歌詞 opened from the lyrics bar (shown from the bar's own window, over everything)
+    @Published var picking = false
     /// (bumped with each new song: the window draws its words again)
     @Published private(set) var version = 0
     /// looking up the song the station started playing
@@ -717,6 +719,10 @@ struct LyricsWindow: View {
     /// 繁／簡, 讀音, 光暈, 自己的歌詞, 跳到哪一行, 存這首歌, 分享 (LRC 檔), 找別的歌詞: small round buttons on one strip of glass
     private func tools(_ h: LyricHit) -> some View {
         HStack(spacing: 2) {
+            // (找別的歌詞 first: always in reach, not scrolled away at the end)
+            Button { picking = true } label: { Image(systemName: "text.magnifyingglass").toolCircle() }
+                .buttonStyle(.fangPlain)
+                .accessibilityLabel(tr("找別的歌詞"))
             if lyrics.canSwitchScript {
                 Button { lyrics.keepSimplified.toggle() } label: {
                     Text(lyrics.keepSimplified ? "簡" : "繁").ffFont(.subheadline, .bold).toolCircle()
@@ -752,9 +758,6 @@ struct LyricsWindow: View {
             SaveSongButton(size: 16, song: h).toolCircle()
             // (分享: 打開 LRC 檔, 分享 LRC 檔)
             LyricsFileMenu(hit: h)
-            Button { picking = true } label: { Image(systemName: "text.magnifyingglass").toolCircle() }
-                .buttonStyle(.fangPlain)
-                .accessibilityLabel(tr("找別的歌詞"))
         }
         .foregroundStyle(T.btnInk)
         .padding(.horizontal, 6)
@@ -1412,6 +1415,9 @@ struct LyricsFloat: View {
                             .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                     }
                     LyricsGlowToggle().buttonStyle(.fangPlain)
+                    Button { lyrics.picking = true } label: { Image(systemName: "text.magnifyingglass") }
+                        .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
+                        .accessibilityLabel(tr("找別的歌詞"))
                     Button { LyricsBridge.showInConvert() } label: { Image(systemName: "text.alignleft") }
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("打開歌詞"))
@@ -1499,6 +1505,7 @@ enum LyricsOverlay {
 /// the bar's place: at the bottom (above the tab bar on iPhone) until it's dragged somewhere; remembered
 struct LyricsFloatHost: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var lyrics = LyricsBridge.shared
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
     /// (卷軸 亮 or 暗: everything drawn again when it changes)
     @AppStorage(AppTheme.scrollModeKey) private var scrollMode = 0
@@ -1532,6 +1539,13 @@ struct LyricsFloatHost: View {
             }
             .frame(width: geo.size.width)
             .position(x: geo.size.width / 2 + x, y: geo.size.height - bottom - size.height / 2 + y)
+        }
+        .sheet(isPresented: $lyrics.picking) {
+            NavigationStack { LyricsPage(inSheet: true) }
+                .environmentObject(store)
+                .preferredColorScheme(AppTheme.scheme)
+                .tint(AppTint.accent)
+                .macSheetSize()
         }
         .id(theme + customColors)
         .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)

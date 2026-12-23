@@ -676,7 +676,7 @@ struct YtHost: View {
             .frame(maxWidth: 400)
             Spacer(minLength: 0)
             Button { picking = true } label: {
-                Image(systemName: "text.badge.checkmark").font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
+                Image(systemName: "text.magnifyingglass").font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
             }
             .accessibilityLabel(tr("選歌詞"))
             // the lyrics over the video, on or off (when the song has timed lyrics)
@@ -753,7 +753,7 @@ struct YtMusicSection: View {
                     .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                 }
                 Button { LyricsBridge.showInConvert() } label: { Label(tr("歌詞"), systemImage: "music.note.list") }
-                Button { picking = true } label: { Label(tr("選歌詞"), systemImage: "text.badge.checkmark") }
+                Button { picking = true } label: { Label(tr("選歌詞"), systemImage: "text.magnifyingglass") }
             }
         } footer: {
             Text(tr("在 App 裡開 YouTube 或 YouTube Music。找到歌以後按收起，影片會縮成角落的小窗，歌詞在 轉換 → 歌詞 跟著歌走。離開 App 的時候歌會停。"))

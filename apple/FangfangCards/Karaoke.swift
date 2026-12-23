@@ -167,6 +167,8 @@ struct KaraokeView: View {
     @State private var controls = true
     @State private var hideJob: Task<Void, Never>?
     @State private var settings = false
+    /// 找別的歌詞
+    @State private var picking = false
     @State private var lines: [KaraokeLine] = []
     @AppStorage(KaraokeSettings.ballKey) private var ball = false
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
@@ -218,6 +220,13 @@ struct KaraokeView: View {
         .statusBarHidden(true)
         // (what makes the lines again: on a view of its own, so the page's body stays small enough for the compiler)
         .background { rebuildTriggers }
+        .sheet(isPresented: $picking) {
+            NavigationStack { LyricsPage(inSheet: true) }
+                .environmentObject(Store.shared)
+                .preferredColorScheme(AppTheme.scheme)
+                .tint(AppTint.accent)
+                .macSheetSize()
+        }
         .sheet(isPresented: $settings) {
             // (a full-size sheet, like the app's other settings: the old half-height one was cramped)
             KaraokeSettingsView()
@@ -320,6 +329,12 @@ struct KaraokeView: View {
                         .foregroundStyle(T.btnInk)
                         .simultaneousGesture(TapGesture().onEnded { show() })
                 }
+                // 找別的歌詞
+                Button { picking = true; show() } label: {
+                    Image(systemName: "text.magnifyingglass").font(.system(size: 18)).frame(width: 40, height: 40)
+                }
+                .softButton()
+                .accessibilityLabel(tr("找別的歌詞"))
                 Button { settings = true; show() } label: {
                     Image(systemName: "textformat.size").font(.system(size: 18)).frame(width: 40, height: 40)
                 }
@@ -354,7 +369,7 @@ struct KaraokeView: View {
         hideJob?.cancel()
         hideJob = Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
-            if !Task.isCancelled && !settings { withAnimation(.easeInOut(duration: 0.4)) { controls = false } }
+            if !Task.isCancelled && !settings && !picking { withAnimation(.easeInOut(duration: 0.4)) { controls = false } }
         }
     }
 }
