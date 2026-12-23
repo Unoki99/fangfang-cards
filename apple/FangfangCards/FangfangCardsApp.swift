@@ -234,6 +234,7 @@ struct SettingsSheet: ViewModifier {
         return content
         .sheet(isPresented: $router.profileOpen) {
             ProfileView().environmentObject(Store.shared).preferredColorScheme(AppTheme.scheme).tint(AppTint.accent)
+                .macSheetSize()
         }
         .sheet(isPresented: $router.settingsOpen) {
             NavigationStack {
@@ -245,7 +246,18 @@ struct SettingsSheet: ViewModifier {
             .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
             .preferredColorScheme(AppTheme.scheme)
             .tint(AppTint.accent)
+            .macSheetSize()
         }
+    }
+}
+
+extension View {
+    /// the iPhone / iPad app on a Mac: a sheet as big as a page (the Mac's default sheet was a small box in the middle
+    /// of a big window: 我的進度's tiles in one narrow column, 設定 cramped)
+    @ViewBuilder func macSheetSize() -> some View {
+        if #available(iOS 18.0, *) {
+            if ProcessInfo.processInfo.isiOSAppOnMac { self.presentationSizing(.page) } else { self }
+        } else { self }
     }
 }
 
@@ -298,7 +310,10 @@ struct RootPageBar<Extra: View>: ViewModifier {
             .toolbar {
                 ToolbarItem(placement: .principal) { Text("") }
                 if iPadAppOnMac {
-                    ToolbarItem(placement: .topBarLeading) { HStack(spacing: 12) { ProfileButton(); extra }.fixedSize() }
+                    // (each its own item: in one item with 新詞's group menu, the Mac made the two one menu, and
+                    // 我的進度 opened the group menu instead)
+                    ToolbarItem(placement: .topBarLeading) { ProfileButton() }
+                    if Extra.self != EmptyView.self { ToolbarItem(placement: .topBarLeading) { extra } }
                     ToolbarItem(placement: .primaryAction) { SettingsButton() }
                     ToolbarItem(placement: .topBarTrailing) { CompactReadingMenu().fixedSize() }
                 } else if hsc == .compact || onPad {

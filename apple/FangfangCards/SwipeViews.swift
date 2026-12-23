@@ -36,6 +36,9 @@ struct SwipeStack: View {
                         .offset(i == 0 ? offset : .zero)
                         .rotationEffect(.degrees(i == 0 ? Double(offset.width / 18) : 0))
                         .allowsHitTesting(i == 0)
+                        // (the cards under the top one: out of reach of VoiceOver, Voice Control and the Mac's
+                        // accessibility too, which pressed the 詳細 of a card underneath: 天平's opened 玄機)
+                        .accessibilityHidden(i != 0)
                         .gesture(drag(card, size: g.size))
                         .zIndex(Double(10 - i))
                         .transition(.identity)          // (it turns into the squares instead)
@@ -371,7 +374,10 @@ struct NewDeckView: View {
         VStack(spacing: sideways ? 0 : 18) {
             // (a phone on its side: no counts, no buttons, no tab bar; just the cards)
             if !sideways {
-                Text(tr("已看 \(store.listSeen) / \(store.cards.count)　熟悉 \(store.listKnown)　不熟 \(store.listUnknown)"))
+                // (華語 / 英語: the word list's name first: these are its words and character cards, not all the
+                // words you know (我的進度 counts those, so its 熟悉 is bigger))
+                let list = (store.lang == 1 || store.isEn) && store.zhList < Lang.listNames.count ? Lang.listNames[store.zhList] + "　" : ""
+                Text(list + tr("已看 \(store.listSeen) / \(store.cards.count)　熟悉 \(store.listKnown)　不熟 \(store.listUnknown)"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
             if queue.isEmpty {

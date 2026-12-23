@@ -924,6 +924,7 @@ struct RadioSheetModifier: ViewModifier {
             .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
             .preferredColorScheme(AppTheme.scheme)
             .tint(AppTint.accent)
+            .macSheetSize()
         }
     }
 }
