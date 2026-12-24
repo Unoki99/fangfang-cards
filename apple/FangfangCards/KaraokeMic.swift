@@ -62,12 +62,17 @@ final class KaraokeMicMixer: @unchecked Sendable {
         do { try engine.start(); running = true } catch { running = false }
     }
 
+    /// (the players are stopped after the lock is let go: stopping one calls its buffers' "finished" callbacks,
+    /// which take the lock; holding it there froze the app)
     func stop() {
-        lock.lock(); defer { lock.unlock() }
-        for (_, m) in mics { m.player.stop(); for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.detach(n) } }
+        lock.lock()
+        let all = Array(mics.values)
         mics = [:]
-        engine.stop()
         running = false
+        lock.unlock()
+        for m in all { m.player.stop() }
+        engine.stop()
+        for m in all { for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.detach(n) } }
     }
 
     /// a microphone's voice: played as it comes; when too much is waiting (the connection caught up after a pause),
@@ -76,28 +81,30 @@ final class KaraokeMicMixer: @unchecked Sendable {
         let n = data.count / 2
         guard n > 0, let buf = AVAudioPCMBuffer(pcmFormat: KaraokeMicLink.voiceFormat, frameCapacity: AVAudioFrameCount(n)) else { return }
         buf.frameLength = AVAudioFrameCount(n)
+        lock.lock(); defer { lock.unlock() }
+        if !running { return }
+        if mics[id] == nil { add(id) }
+        guard var m = mics[id], m.queued < 6, !m.muted else { return }
+        // (the singer's volume, up to 200%: a player's own volume stops at 100%, so the samples are made louder)
+        let gain = min(2, max(0, m.volume)) / 32768
         let out = buf.floatChannelData![0]
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             for i in 0..<n {
                 let v = Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i * 2, as: Int16.self))
-                out[i] = Float(v) / 32768
+                out[i] = max(-1, min(1, Float(v) * gain))
             }
         }
-        lock.lock()
-        if !running { lock.unlock(); return }
-        if mics[id] == nil { add(id) }
-        guard var m = mics[id], m.queued < 6, !m.muted else { lock.unlock(); return }
         m.queued += 1
-        let player = m.player
         let first = !m.started
         m.started = true
         mics[id] = m
-        lock.unlock()
-        player.scheduleBuffer(buf) { [weak self] in
+        // (scheduled and started with the lock held, so a microphone being removed can't be started half-way; its
+        // "finished" callback takes the lock later, on the audio's own thread)
+        m.player.scheduleBuffer(buf) { [weak self] in
             guard let self else { return }
             self.lock.lock(); if var x = self.mics[id] { x.queued = max(0, x.queued - 1); self.mics[id] = x }; self.lock.unlock()
         }
-        if first { player.play() }
+        if first, engine.isRunning { m.player.play() }
     }
 
     /// (with the lock held)
@@ -126,7 +133,7 @@ final class KaraokeMicMixer: @unchecked Sendable {
         if mics[id] == nil, running { add(id) }
         guard var m = mics[id] else { return }
         m.volume = volume; m.muted = muted
-        m.player.volume = muted ? 0 : min(2, max(0, volume))
+        m.player.volume = muted ? 0 : 1
         let e = min(1, max(0, echo))
         m.delay.wetDryMix = 45 * e
         m.reverb.wetDryMix = 8 + 30 * e
@@ -134,8 +141,10 @@ final class KaraokeMicMixer: @unchecked Sendable {
     }
 
     func remove(_ id: String) {
-        lock.lock(); defer { lock.unlock() }
-        guard let m = mics.removeValue(forKey: id) else { return }
+        lock.lock()
+        let m = mics.removeValue(forKey: id)
+        lock.unlock()
+        guard let m else { return }
         m.player.stop()
         for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.detach(n) }
     }

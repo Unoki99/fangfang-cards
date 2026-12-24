@@ -107,32 +107,9 @@ final class MusicLibrary: ObservableObject {
 /// the radio button's window: 電台 and 音樂, side by side like 詞典's sections
 struct MediaTabs: View {
     @ObservedObject private var lyrics = LyricsBridge.shared
-    @ObservedObject private var songs = SongPlayer.shared
-    @ObservedObject private var radio = RadioPlayer.shared
-    @ObservedObject private var yt = YtPlayer.shared
     var body: some View {
-        // (as on the computer: first where the music comes from, YouTube or Apple Music, then the radios by
-        // language; 歌詞 at the bottom of the screen)
-        RadioView(top: AnyView(MediaSources()))
-            .safeAreaInset(edge: .bottom) {
-                Button { lyrics.pageOpen = true } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "music.note.list")
-                        if let h = lyrics.song {
-                            Text(tr("歌詞：\(h.trackName)")).lineLimit(1)
-                        } else {
-                            Text(tr("歌詞"))
-                        }
-                    }
-                    .ffFont(.headline)
-                    .foregroundStyle(T.btnInk)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Capsule().fill(T.fn))
-                    .overlay(Capsule().stroke(T.fnEdge, lineWidth: 2))
-                }
-                .buttonStyle(.fangPlain)
-                .padding(.horizontal).padding(.bottom, 6)
-            }
+        // (the main page in tiles: what is playing, YouTube, Apple Music, 歌詞, 卡拉 OK, the microphones, the radios)
+        MediaHome()
             .navigationDestination(isPresented: $lyrics.pageOpen) {
                 LyricsWindow(inConvert: true).appBackground().navigationTitle(tr("歌詞")).navigationBarTitleDisplayMode(.inline)
             }

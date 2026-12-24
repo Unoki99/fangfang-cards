@@ -17,6 +17,8 @@ enum KaraokeSettings {
     static let swellKey = "karaokeSwell"
     /// the word being sung lights up instead of growing
     static let lightKey = "karaokeLight"
+    /// (日語 with readings) each word's reading under it, the words spaced apart; off: the reading under the line
+    static let spacedKey = "karaokeSpaced"
 }
 
 /// one line, made once per song (and again when the colours, readings or language change)
@@ -210,6 +212,7 @@ struct KaraokeView: View {
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
     @AppStorage(KaraokeSettings.lightKey) private var glow = false
+    @AppStorage(KaraokeSettings.spacedKey) private var spaced = true
     /// (跳跳球) where each syllable of the line being sung is
     @State private var pieceFrames: [Int: CGRect] = [:]
 
@@ -288,7 +291,6 @@ struct KaraokeView: View {
             show()
         }
         .onDisappear {
-            KaraokeMicHost.shared.stop()
             lyrics.karaoke = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -317,7 +319,7 @@ struct KaraokeView: View {
         let dim: Double = on ? 1 : (i == last && current < 0 ? 0.75 : 0.38)
         let ink: Color = colours ? T.glyph : (on ? T.glyph : T.muted)
         // (日語: each word's reading right under it, as on the lyrics page)
-        let ruby = lines[i].readingPieces.flatMap { $0.count == lines[i].pieces.count ? $0 : nil }
+        let ruby = spaced ? lines[i].readingPieces.flatMap { $0.count == lines[i].pieces.count ? $0 : nil } : nil
         VStack(spacing: 4 * size) {
             lineText(i, on: on, font: font, big: big, ruby: ruby, rfont: rfont)
             if ruby == nil, let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
@@ -518,6 +520,7 @@ private struct KaraokeSettingsView: View {
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
     @AppStorage(KaraokeSettings.lightKey) private var glow = false
+    @AppStorage(KaraokeSettings.spacedKey) private var spaced = true
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
@@ -561,6 +564,13 @@ private struct KaraokeSettingsView: View {
                 Section {
                     Toggle(tr("聲調顏色"), isOn: $colours)
                     if !store.isSv { Toggle(tr("讀音（在每一句下面）"), isOn: $readings) }
+                    if !store.isSv && readings {
+                        Picker(tr("讀音"), selection: $spaced) {
+                            Text(tr("每個詞下面")).tag(true)
+                            Text(tr("整句下面")).tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
