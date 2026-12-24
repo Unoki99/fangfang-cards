@@ -303,12 +303,11 @@ struct KaraokeView: View {
         let on = i == current
         let dim: Double = on ? 1 : (i == last && current < 0 ? 0.75 : 0.38)
         let ink: Color = colours ? T.glyph : (on ? T.glyph : T.muted)
+        // (日語: each word's reading right under it, as on the lyrics page)
+        let ruby = lines[i].readingPieces.flatMap { $0.count == lines[i].pieces.count ? $0 : nil }
         VStack(spacing: 4 * size) {
-            lineText(i, on: on, font: font, big: big)
-            if let rp = lines[i].readingPieces, on, rp.count == lines[i].pieces.count {
-                // (日語: the reading of the word being sung lights up, on the same timing)
-                KaraokeReading(line: i, pieces: rp, letters: lines[i].letters, font: rfont, gap: big * 0.12)
-            } else if let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
+            lineText(i, on: on, font: font, big: big, ruby: ruby, rfont: rfont)
+            if ruby == nil, let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
             if let e = lines[i].english { Text(e).font(rfont).italic().foregroundStyle(T.muted.opacity(0.85)) }
         }
         .foregroundStyle(ink)
@@ -320,8 +319,18 @@ struct KaraokeView: View {
         .id(i)
     }
 
-    @ViewBuilder private func lineText(_ i: Int, on: Bool, font: Font, big: CGFloat) -> some View {
-        if (ball || swell) && on {
+    @ViewBuilder private func lineText(_ i: Int, on: Bool, font: Font, big: CGFloat, ruby: [AttributedString]?, rfont: Font) -> some View {
+        if let ruby {
+            // (日語 with readings: the words with their readings under them; the one being sung grows (字變大) and its
+            // reading lights up, on the same timing)
+            KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell && on,
+                          readings: ruby, rfont: rfont, light: on, gap: big * 0.14) { k, r in
+                if on { pieceFrames[k] = r }
+            }
+            .padding(.top, ball && on ? big * 0.6 : 0)
+            .overlay { if ball && on { KaraokeBall(line: i, letters: lines[i].letters, frames: pieceFrames, lead: ballLead, size: big) } }
+            .coordinateSpace(.named("karaokeLine"))
+        } else if (ball || swell) && on {
             // (跳跳球 / 字變大: the line in its syllables, each where the ball can find it, the one being sung growing;
             // room above for the ball)
             KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell) { k, r in
@@ -534,30 +543,6 @@ private struct KaraokeSettingsView: View {
     }
 }
 
-/// (日語) the reading of the line being sung, word by word: the word being sung lit up (not bigger)
-struct KaraokeReading: View {
-    let line: Int
-    let pieces: [AttributedString]
-    let letters: [Int]
-    let font: Font
-    let gap: CGFloat
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.05)) { _ in
-            let cur = KaraokePieces.sung(line: line, letters: letters)
-            CenterWrap(spacing: gap) {
-                ForEach(pieces.indices, id: \.self) { k in
-                    Text(pieces[k]).font(font)
-                        .foregroundStyle(k == cur ? T.glyph : T.muted)
-                        .opacity(k == cur ? 1 : 0.7)
-                        .brightness(k == cur ? 0.25 : 0)
-                        .animation(.easeInOut(duration: 0.15), value: cur)
-                }
-            }
-        }
-    }
-}
-
 /// pieces in rows, wrapping like text, each row in the middle
 struct CenterWrap: Layout {
     var spacing: CGFloat = 0
@@ -655,20 +640,39 @@ struct KaraokePieces: View {
     let letters: [Int]
     let font: Font
     let swell: Bool
+    /// (日語) each piece's reading, under it; light: the one being sung lights up
+    var readings: [AttributedString]? = nil
+    var rfont: Font = .body
+    var light = false
+    var gap: CGFloat = 0
     let frame: (Int, CGRect) -> Void
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.05)) { _ in
-            let cur = swell ? sungPiece() : -1
-            CenterWrap {
-                ForEach(pieces.indices, id: \.self) { k in
+        if swell || light {
+            TimelineView(.periodic(from: .now, by: 0.05)) { _ in row(sungPiece()) }
+        } else {
+            row(-1)
+        }
+    }
+
+    private func row(_ cur: Int) -> some View {
+        CenterWrap(spacing: readings == nil ? 0 : gap) {
+            ForEach(pieces.indices, id: \.self) { k in
+                VStack(spacing: 2) {
                     Text(pieces[k]).font(font)
-                        .scaleEffect(k == cur ? 1.3 : 1, anchor: .bottom)
-                        .brightness(k == cur ? 0.12 : 0)
-                        .zIndex(k == cur ? 1 : 0)
+                        .scaleEffect(swell && k == cur ? 1.3 : 1, anchor: .bottom)
+                        .brightness(swell && k == cur ? 0.12 : 0)
                         .animation(.spring(response: 0.22, dampingFraction: 0.62), value: cur)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("karaokeLine")) } action: { frame(k, $0) }
+                    if let r = readings, k < r.count {
+                        Text(r[k]).font(rfont)
+                            .foregroundStyle(light && k == cur ? T.glyph : T.muted)
+                            .opacity(light ? (k == cur ? 1 : 0.65) : 1)
+                            .brightness(light && k == cur ? 0.25 : 0)
+                            .animation(.easeInOut(duration: 0.15), value: cur)
+                    }
                 }
+                .zIndex(k == cur ? 1 : 0)
             }
         }
     }

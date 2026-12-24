@@ -19,7 +19,7 @@ enum JaKind: Int, CaseIterable {
 struct JaSegmenter {
     /// what one kind of word costs after another (row: the one before)
     static let follow: [[Double]] = [
-        [1.01, 3.89, 4.01, 4.65, 0.45, 4.27, 4.70, 5.63, 7.31, 1.72, 2.61, 1.75, 4.12, 4.64, 0.70, 8.08, 6.29],   // N
+        [1.01, 3.89, 4.01, 4.65, 0.45, 4.27, 4.70, 5.63, 7.31, 1.72, 2.61, 1.75, 4.12, 3.50, 0.70, 8.08, 6.29],   // N (→ VT lower: songs leave out the particle, 涙流して)
         [0.80, 2.71, 3.12, 4.31, 1.27, 1.75, 5.83, 4.52, 7.19, 0.55, 3.40, 3.86, 3.50, 3.66, 1.75, 7.19, 5.39],   // V
         [0.97, 2.22, 2.86, 4.24, 1.55, 6.13, 4.24, 5.01, 6.13, 1.51, 4.24, 2.27, 3.50, 2.72, 0.65, 6.13, 6.13],   // A
         [0.87, 1.24, 1.53, 2.54, 1.50, 2.89, 5.81, 3.68, 5.81, 1.51, 2.46, 3.68, 2.61, 1.84, 1.75, 5.81, 5.81],   // ADV
@@ -43,7 +43,7 @@ struct JaSegmenter {
     private static let unknown = 4.0, katRun = 1.0, kanRun = 3.0, numRun = 0.5, form = 0.2, stem = 0.6, kanaRead = 2.0
     private static let old = 3.0, rareKana = 1.5, prtStart = 3.0, rarePhrase = 8.0, unclassed = 1.5, spoken = 0.3
     private static let form2 = 0.5, oneKana = 2.0, kanaRead2 = 2.0, colPrt = 1.5, copForm = 1.5, okuri = 1.5, nDesu = 4.0
-    private static let mKana = 1.0, expMixed = 15.0, shorter = 1.5
+    private static let mKana = 1.0, expMixed = 15.0, shorter = 1.5, startsWord = 2.0
 
     private static let particles: Set<Character> = ["は", "が", "を", "に", "で", "と", "の", "も", "へ", "や", "か"]
     /// kana that only ends a word (after kanji: 住|んで is 住んで)
@@ -353,7 +353,9 @@ struct JaSegmenter {
                 }
             }
             // (an unknown kanji before kana that only ends words is the start of a word: 飛|んで isn't)
-            let okU = k == .kanji && i + 1 < n && Self.okurigana.contains(chars[i + 1]) ? Self.okuri : 0
+            var okU = k == .kanji && i + 1 < n && Self.okurigana.contains(chars[i + 1]) ? Self.okuri : 0
+            // (an unknown kanji that starts a word the dictionary has (逃 of 逃して): that word is likelier)
+            if k == .kanji && edges[i].contains(where: { $0.e != nil && $0.j > i + 1 }) { okU += Self.startsWord }
             add(i, i + 1, k == .other ? JaKind.x.bit : JaKind.n.bit, (k == .other ? 0.5 : Self.unknown) + okU, nil, nil)
         }
         // best[i][kind]: the least cost to reach i ending in a word of that kind, and how

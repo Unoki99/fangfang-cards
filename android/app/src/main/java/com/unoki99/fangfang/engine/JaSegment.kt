@@ -21,7 +21,7 @@ class JaSegmenter(private val dict: ZhDict) {
     companion object {
         /** what one kind of word costs after another (row: the one before) */
         val follow: Array<DoubleArray> = arrayOf(
-            doubleArrayOf(1.01, 3.89, 4.01, 4.65, 0.45, 4.27, 4.70, 5.63, 7.31, 1.72, 2.61, 1.75, 4.12, 4.64, 0.70, 8.08, 6.29),   // N
+            doubleArrayOf(1.01, 3.89, 4.01, 4.65, 0.45, 4.27, 4.70, 5.63, 7.31, 1.72, 2.61, 1.75, 4.12, 3.50, 0.70, 8.08, 6.29),   // N (→ VT lower: songs leave out the particle, 涙流して)
             doubleArrayOf(0.80, 2.71, 3.12, 4.31, 1.27, 1.75, 5.83, 4.52, 7.19, 0.55, 3.40, 3.86, 3.50, 3.66, 1.75, 7.19, 5.39),   // V
             doubleArrayOf(0.97, 2.22, 2.86, 4.24, 1.55, 6.13, 4.24, 5.01, 6.13, 1.51, 4.24, 2.27, 3.50, 2.72, 0.65, 6.13, 6.13),   // A
             doubleArrayOf(0.87, 1.24, 1.53, 2.54, 1.50, 2.89, 5.81, 3.68, 5.81, 1.51, 2.46, 3.68, 2.61, 1.84, 1.75, 5.81, 5.81),   // ADV
@@ -48,7 +48,7 @@ class JaSegmenter(private val dict: ZhDict) {
         private const val PRT_START = 3.0; private const val RARE_PHRASE = 8.0; private const val UNCLASSED = 1.5; private const val SPOKEN = 0.3
         private const val FORM2 = 0.5; private const val ONE_KANA = 2.0; private const val KANA_READ2 = 2.0; private const val COL_PRT = 1.5
         private const val COP_FORM = 1.5; private const val OKURI = 1.5; private const val N_DESU = 4.0; private const val M_KANA = 1.0
-        private const val EXP_MIXED = 15.0; private const val SHORTER = 1.5
+        private const val EXP_MIXED = 15.0; private const val SHORTER = 1.5; private const val STARTS_WORD = 2.0
 
         private val particles = setOf("は", "が", "を", "に", "で", "と", "の", "も", "へ", "や", "か")
         /** kana that only ends a word (after kanji: 住|んで is 住んで) */
@@ -344,7 +344,9 @@ class JaSegmenter(private val dict: ZhDict) {
                 }
             }
             // (an unknown kanji before kana that only ends words is the start of a word: 飛|んで isn't)
-            val okU = if (k == Run.KANJI && i + 1 < n && chars[i + 1] in okurigana) OKURI else 0.0
+            var okU = if (k == Run.KANJI && i + 1 < n && chars[i + 1] in okurigana) OKURI else 0.0
+            // (an unknown kanji that starts a word the dictionary has (逃 of 逃して): that word is likelier)
+            if (k == Run.KANJI && edges[i].any { it.e != null && it.j > i + 1 }) okU += STARTS_WORD
             add(i, i + 1, if (k == Run.OTHER) JaKind.X.bit else JaKind.N.bit, (if (k == Run.OTHER) 0.5 else UNKNOWN) + okU, null, null)
         }
         // best[i][kind]: the least cost to reach i ending in a word of that kind, and how
