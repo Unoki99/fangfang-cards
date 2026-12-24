@@ -542,6 +542,9 @@ object JaGrammar {
             // (polite, wanting, too much)
             "ましょう" to "ます", "ませんか" to "ます", "たかった" to "たい", "たくない" to "たい", "たくて" to "たい",
             "すぎる" to "る", "すぎた" to "る",
+            // (commands, must)
+            "なさい" to "る", "しなさい" to "する", "しましょう" to "する", "きましょう" to "くる", "来ましょう" to "来る", "せず" to "する",
+            "しなきゃ" to "する", "しなくちゃ" to "する", "しなくて" to "する", "しなければ" to "する",
         )
         for ((u, row) in rows) {
             r += row[1] + "ませんでした" to u; r += row[1] + "ました" to u; r += row[1] + "ません" to u
@@ -549,7 +552,7 @@ object JaGrammar {
             r += row[0] + "なかった" to u; r += row[0] + "ない" to u; r += row[0] + "れる" to u; r += row[0] + "せる" to u
             r += row[0] + "される" to u; r += row[3] + "ば" to u; r += row[3] + "る" to u; r += row[4] + "う" to u
             r += row[3] to u
-            r += row[1] + "すぎる" to u; r += row[1] + "そう" to u
+            r += row[1] + "すぎる" to u; r += row[1] + "そう" to u; r += row[1] + "なさい" to u
         }
         r.sortedByDescending { it.first.length }
     }
@@ -557,11 +560,11 @@ object JaGrammar {
     /** the endings that only an 一段 verb, or only a 五段 one, has (食べ+ない, 書か+ない): a word read back to its
      *  dictionary form has to be of a class that has the ending used (いらない is 要る, not いる) */
     private val ichidanEnds = setOf("ませんでした", "ました", "ません", "ます", "なかった", "ない", "させられる", "られる", "させる",
-        "たい", "よう", "れば", "ている", "た", "て", "ろ", "ながら", "すぎる", "すぎた")
+        "たい", "よう", "れば", "ている", "た", "て", "ろ", "ながら", "すぎる", "すぎた", "なさい")
     private val godanEnds: Set<String> = run {
         val g = HashSet<String>(listOf("いて", "いた", "いで", "いだ", "して", "した", "って", "った", "んで", "んだ"))
         for ((_, row) in rows) {
-            for (x in listOf("ませんでした", "ました", "ません", "ます", "たい", "ながら", "すぎる", "そう")) g.add(row[1] + x)
+            for (x in listOf("ませんでした", "ました", "ません", "ます", "たい", "ながら", "すぎる", "そう", "なさい")) g.add(row[1] + x)
             for (x in listOf("なかった", "ない", "れる", "せる", "される")) g.add(row[0] + x)
             g.add(row[3] + "ば"); g.add(row[3] + "る"); g.add(row[4] + "う"); g.add(row[3])
         }

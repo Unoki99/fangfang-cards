@@ -1729,105 +1729,16 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     class JaSeg(val text: String, val entry: Int?, val reading: String?, val pieces: List<JaPiece>)
 
     private fun isKanaCp(c: String): Boolean { val v = c.firstCp(); return JaKana.isHiragana(v) || JaKana.isKatakana(v) || c == "ー" }
-    private fun isJaCp(c: String): Boolean { val v = c.firstCp(); return isKanaCp(c) || JaKana.isKanji(v) }
-
-    /** the entry for a spelling: written so (the commoner first; kana written words for kana), or, for kana, a word
-     *  read so that's usually written in kana (いる → 居る) */
-    private fun jaLook(w: String, conj: Boolean): Int? = jaFind(w, conj)?.first
-
-    /** the very common kana words that have several entries: the one meant nearly always */
-    private val jaUsual = mapOf("いる" to "居る", "ある" to "有る", "なる" to "成る", "できる" to "出来る", "いう" to "言う",
-        "いく" to "行く", "ゆく" to "行く", "みる" to "見る", "くる" to "来る", "おく" to "置く", "もらう" to "貰う", "くれる" to "呉れる",
-        "あげる" to "上げる", "しまう" to "仕舞う", "あなた" to "貴方", "いい" to "良い", "よい" to "良い", "ない" to "無い", "こと" to "事",
-        "もの" to "物", "とき" to "時", "ところ" to "所", "ため" to "為", "わけ" to "訳", "ほう" to "方", "まま" to "儘", "ほしい" to "欲しい")
-
-    /** the entry for a spelling, and how sure (0: written so or usually written in kana; 1: written so in kanji
-     *  only as another spelling; 2: a kana word not usually written in kana) */
-    private fun jaFind(w: String, conj: Boolean, end: String? = null): Pair<Int, Int>? {
-        val kana = w.cps().all { isKanaCp(it) }
-        fun ok(i: Int): Boolean {
-            if (!conj) return true
-            val c = JaGrammar.classOf(entries[i])?.first ?: return false
-            return end == null || JaGrammar.fits(c, end)
-        }
-        val spelt = byHan[w]?.filter { ok(it) } ?: emptyList()
-        if (!kana) return spelt.minOrNull()?.let { it to 0 }
-        // kana: a word written so, or usually written in kana (いる → 居る); a single kana a particle first (で, に);
-        // a kana word not usually written so only for longer ones and never conjugated (いたんだ is いた + んだ, not 悼む)
-        val read = (byPlain[JaKana.hiragana(w)] ?: emptyList()).filter { ok(it) }
-        val grammar = setOf("prt", "aux-v", "aux", "aux-adj", "cop", "conj", "exp")
-        fun rank(i: Int): Int {
-            val e = entries[i]
-            return when {
-                e.h == w || "*uk" in e.jp -> 0
-                i in spelt -> 1
-                else -> 2
-            }
-        }
-        val cands = (spelt + read).distinct().filter { rank(it) < 2 || (w.cps().size >= 3 && !conj) }
-        if (cands.isEmpty()) return null
-        jaUsual[JaKana.hiragana(w)]?.let { h ->
-            (cands.firstOrNull { entries[it].h == h } ?: cands.firstOrNull { entries[it].h == w })?.let { return it to 0 }
-        }
-        val one = w.cps().size == 1
-        val best = cands.minWithOrNull(compareBy({ rank(it) }, { if (one && entries[it].jp.firstOrNull() !in grammar) 1 else 0 }, { it },
-            { if (entries[it].jp.firstOrNull() in grammar) 0 else 1 })) ?: return null
-        return best to rank(best)
-    }
 
     /** a word's reading in kana */
     private fun jaReadingOf(i: Int): String = entries[i].tw.filter { it != "-" && it != "_" }.joinToString("")
 
-    /** 日語 text split into words: fewest words, kana words and conjugated ones too (食べなかった → 食べる), the
-     *  commoner word when two fit */
-    fun jaSegments(text: String): List<JaSeg> {
-        val cs = text.cps()
-        val n = cs.size
-        if (n == 0) return emptyList()
-        class Cand(val end: Int, val entry: Int?, val base: String?, val unsure: Boolean = false)
-        val cost = DoubleArray(n + 1) { Double.MAX_VALUE }
-        val from = arrayOfNulls<Pair<Int, Cand>>(n + 1)
-        cost[0] = 0.0
-        for (i in 0 until n) {
-            if (cost[i] == Double.MAX_VALUE) continue
-            val cands = ArrayList<Cand>()
-            if (isJaCp(cs[i])) {
-                var len = minOf(16, n - i)
-                while (len >= 1) {
-                    if (!isJaCp(cs[i + len - 1])) { len--; continue }
-                    val w = cs.subList(i, i + len).joinToString("")
-                    val exact = jaFind(w, false)
-                    if (exact != null) cands.add(Cand(i + len, exact.first, null, exact.second == 2))
-                    // (conjugated: when no word is written so, or only a kana word not usually written in kana:
-                    // いれば is いる, not 入れ歯)
-                    if ((exact == null || exact.second == 2) && len >= 2 && JaKana.isHiragana(cs[i + len - 1].firstCp())) {
-                        var best: Pair<Int, String>? = null
-                        for ((b, end) in JaGrammar.deinflect(w)) {
-                            val e = jaFind(b, true, end)?.first ?: continue
-                            if (best == null || e < best.first) best = e to b
-                        }
-                        best?.let { cands.add(Cand(i + len, it.first, it.second)) }
-                    }
-                    len--
-                }
-            }
-            if (cands.none { it.end == i + 1 }) cands.add(Cand(i + 1, null, null))
-            for (c in cands) {
-                // (a word: 1; the commoner a little less; a character no word has: more, so words are taken first)
-                val add = if (c.entry != null) (if (c.unsure) 1.3 else 1.0) + c.entry * 1e-9 else if (isJaCp(cs[i])) 1.6 else 0.5
-                if (cost[i] + add < cost[c.end]) { cost[c.end] = cost[i] + add; from[c.end] = i to c }
-            }
-        }
-        val out = ArrayList<JaSeg>()
-        var j = n
-        while (j > 0) {
-            val (i, c) = from[j] ?: break
-            val t = cs.subList(i, j).joinToString("")
-            out.add(jaSeg(t, c.entry, c.base))
-            j = i
-        }
-        return out.reversed()
-    }
+    /** the words read so (日語: hiragana), for JaSegmenter */
+    fun jaReadAs(kana: String): List<Int> = byPlain[kana] ?: emptyList()
+
+    /** 日語 text split into words (JaSegmenter): the dictionary's words written in kanji or kana, and forms of them
+     *  (食べた, 書いて, 見なかった), particles on their own */
+    fun jaSegments(text: String): List<JaSeg> = JaSegmenter(this).split(text).map { jaSeg(it.text, it.e, it.base) }
 
     private fun jaSeg(t: String, e: Int?, base: String?): JaSeg {
         val tc = t.cps()

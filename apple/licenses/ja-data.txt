@@ -17,3 +17,9 @@ The example sentences in JMdict_e_examp come from the Tatoeba project
 (https://tatoeba.org), licensed CC BY 2.0 FR.
 
 The grammar notes (conjugation, particles, the 實驗室) are written for this app.
+
+How the text is split into words (JaSegment.swift, JaSegment.kt) uses a small
+table of how often one kind of word follows another, counted in UD Japanese-GSD
+(https://github.com/UniversalDependencies/UD_Japanese-GSD), licensed
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0). Only
+the counts are in the app, not the corpus.

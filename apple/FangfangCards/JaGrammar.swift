@@ -558,6 +558,24 @@ enum JaGrammar {
             ("いて", "く"), ("いた", "く"), ("いで", "ぐ"), ("いだ", "ぐ"), ("して", "す"), ("した", "す"),
             ("って", "う"), ("った", "う"), ("って", "つ"), ("った", "つ"), ("って", "る"), ("った", "る"), ("って", "く"), ("った", "く"),
             ("んで", "む"), ("んだ", "む"), ("んで", "ぶ"), ("んだ", "ぶ"), ("んで", "ぬ"), ("んだ", "ぬ"),
+            // (the て / た form with more after it: back to the て / た form first, then the step above. 書いてる →
+            // 書いて → 書く; 飲んじゃった → 飲んで → 飲む)
+            ("ている", "て"), ("てる", "て"), ("ていた", "て"), ("てた", "て"), ("ています", "て"), ("てます", "て"),
+            ("ちゃう", "て"), ("ちゃった", "て"), ("ちゃって", "て"), ("てしまう", "て"), ("てしまった", "て"),
+            ("ていく", "て"), ("てく", "て"), ("てくる", "て"), ("てきた", "て"), ("てくれる", "て"), ("てくれ", "て"),
+            ("てあげる", "て"), ("てもらう", "て"), ("てほしい", "て"), ("ても", "て"), ("てから", "て"), ("てて", "て"),
+            ("でいる", "で"), ("でる", "で"), ("でいた", "で"), ("でた", "で"), ("じゃう", "で"), ("じゃった", "で"),
+            ("でしまう", "で"), ("でしまった", "で"), ("でいく", "で"), ("でく", "で"), ("でくる", "で"), ("でも", "で"),
+            ("たら", "た"), ("たり", "た"), ("だら", "だ"), ("だり", "だ"), ("たって", "た"), ("だって", "だ"),
+            // (not: back to ない, then ない back to the word)
+            ("なくて", "ない"), ("なければ", "ない"), ("なきゃ", "ない"), ("なくちゃ", "ない"), ("ないで", "ない"),
+            ("なかったら", "ない"), ("ずに", "ない"), ("ず", "ない"),
+            // (polite, wanting, too much)
+            ("ましょう", "ます"), ("ませんか", "ます"), ("たかった", "たい"), ("たくない", "たい"), ("たくて", "たい"),
+            ("すぎる", "る"), ("すぎた", "る"),
+            // (commands, must)
+            ("なさい", "る"), ("しなさい", "する"), ("しましょう", "する"), ("きましょう", "くる"), ("来ましょう", "来る"), ("せず", "する"),
+            ("しなきゃ", "する"), ("しなくちゃ", "する"), ("しなくて", "する"), ("しなければ", "する"),
         ]
         for (u, row) in rows {
             r.append((row[1] + "ませんでした", u)); r.append((row[1] + "ました", u)); r.append((row[1] + "ません", u))
@@ -565,9 +583,32 @@ enum JaGrammar {
             r.append((row[0] + "なかった", u)); r.append((row[0] + "ない", u)); r.append((row[0] + "れる", u)); r.append((row[0] + "せる", u))
             r.append((row[0] + "される", u)); r.append((row[3] + "ば", u)); r.append((row[3] + "る", u)); r.append((row[4] + "う", u))
             r.append((row[3], u))
+            r.append((row[1] + "すぎる", u)); r.append((row[1] + "そう", u)); r.append((row[1] + "なさい", u))
         }
         return r.sorted { $0.0.count > $1.0.count }
     }()
+
+    /// the endings that only an 一段 verb, or only a 五段 one, has (食べ+ない, 書か+ない): a word read back to its
+    /// dictionary form has to be of a class that has the ending used (いらない is 要る, not いる)
+    private static let ichidanEnds: Set<String> = ["ませんでした", "ました", "ません", "ます", "なかった", "ない", "させられる", "られる", "させる",
+        "たい", "よう", "れば", "ている", "た", "て", "ろ", "ながら", "すぎる", "すぎた", "なさい"]
+    private static let godanEnds: Set<String> = {
+        var g: Set<String> = ["いて", "いた", "いで", "いだ", "して", "した", "って", "った", "んで", "んだ"]
+        for (_, row) in rows {
+            for x in ["ませんでした", "ました", "ません", "ます", "たい", "ながら", "すぎる", "そう", "なさい"] { g.insert(row[1] + x) }
+            for x in ["なかった", "ない", "れる", "せる", "される"] { g.insert(row[0] + x) }
+            g.insert(row[3] + "ば"); g.insert(row[3] + "る"); g.insert(row[4] + "う"); g.insert(row[3])
+        }
+        return g
+    }()
+    /// a word of this class can have this ending (classes other than the verbs: no check)
+    static func fits(_ c: JaClass, _ end: String) -> Bool {
+        switch c {
+        case .ichidan: return ichidanEnds.contains(end)
+        case .godan: return godanEnds.contains(end)
+        default: return true
+        }
+    }
 
     /// the dictionary forms a word can be a form of (two steps: 食べさせなかった → 食べさせる → 食べる)
     static func deinflect(_ s: String) -> [(String, String)] {

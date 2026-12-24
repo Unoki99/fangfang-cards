@@ -2559,11 +2559,6 @@ extension ZhDict {
 // MARK: - 日語 轉換
 
 extension ZhDict {
-    /// (a character of Japanese words: kanji, kana, the long-vowel mark, 々)
-    fileprivate static func jaLetter(_ c: Character) -> Bool {
-        JaKana.isKanji(c) || JaKana.isHiragana(c) || JaKana.isKatakana(c) || c == "ー" || c == "々"
-    }
-
     /// the entry for a word as it's written (kanji or kana; the more common one when there are several)
     func jaEntry(_ w: String) -> Int? {
         if let is_ = byHan[w], let i = is_.min() { return i }
@@ -2590,61 +2585,26 @@ extension ZhDict {
         return stem + JaKana.hiragana(String(sf[cut...]))
     }
 
-    /// the text split into words: the dictionary's words written in kanji or kana, and forms of them (食べた,
-    /// 書いて, 見なかった), fewest words first, then the more common ones; each with its whole reading
+    /// the words read so (日語: hiragana), for JaSegmenter
+    func jaReadAs(_ kana: String) -> [Int] { byPlain[kana] ?? [] }
+
+    /// the text split into words (JaSegmenter): the dictionary's words written in kanji or kana, and forms of them
+    /// (食べた, 書いて, 見なかった), particles on their own; each with its whole reading
     func convertJa(_ text: String) -> [ZhPiece] {
-        let chars = Array(text)
-        let n = chars.count
-        guard n > 0 else { return [] }
-        // best[i]: (words, score) to reach i; back[i]: where the word started, its entry, reading and dictionary form
-        var best = [(Int, Int)?](repeating: nil, count: n + 1)
-        var back = [(Int, Int?, String, String?)](repeating: (0, nil, "", nil), count: n + 1)
-        best[0] = (0, 0)
-        let longest = min(maxLen + 4, 14)
-        for i in 0..<n {
-            guard let cur = best[i] else { continue }
-            let (cnt, sc) = cur
-            var cands: [(Int, Int?, String, String?)] = []
-            if Self.jaLetter(chars[i]) {
-                var L = min(longest, n - i)
-                while L >= 1 {
-                    let part = chars[i..<i + L]
-                    if part.allSatisfy(Self.jaLetter) {
-                        let w = String(part)
-                        if let e = jaEntry(w) {
-                            cands.append((i + L, e, jaReading(w, e), nil))
-                        } else if L >= 2, let last = part.last, JaKana.isHiragana(last) {
-                            // a form of a word that has forms
-                            for (b, _) in JaGrammar.deinflect(w) {
-                                if let e = jaEntry(b), JaGrammar.classOf(entries[e]) != nil {
-                                    cands.append((i + L, e, jaFormReading(w, base: b, e), b)); break
-                                }
-                            }
-                        }
-                    }
-                    L -= 1
+        var out: [ZhPiece] = []
+        for p in JaSegmenter(self).split(text) {
+            let t = Array(p.text).map(String.init)
+            if let e = p.e {
+                let reading = p.base.map { jaFormReading(p.text, base: $0, e) } ?? jaReading(p.text, e)
+                if !reading.isEmpty {
+                    // the whole reading on the first character, the others "-" (the reading isn't split by character)
+                    out.append(ZhPiece(text: t, tw: [reading] + Array(repeating: "-", count: t.count - 1), lu: nil, base: p.base))
+                    continue
                 }
             }
-            if cands.isEmpty { cands.append((i + 1, nil, "", nil)) }
-            for c in cands {
-                let ns = (cnt + 1, sc + (c.1 ?? entries.count))
-                if best[c.0] == nil || ns < best[c.0]! { best[c.0] = ns; back[c.0] = (i, c.1, c.2, c.3) }
-            }
+            for ch in t { out.append(ZhPiece(text: [ch], tw: nil, lu: nil)) }
         }
-        var out: [ZhPiece] = []
-        var j = n
-        while j > 0 {
-            let (i, e, reading, base) = back[j]
-            let t = chars[i..<j].map(String.init)
-            if e != nil, !reading.isEmpty {
-                // the whole reading on the first character, the others "-" (the reading isn't split by character)
-                out.append(ZhPiece(text: t, tw: [reading] + Array(repeating: "-", count: t.count - 1), lu: nil, base: base))
-            } else {
-                for ch in t.reversed() { out.append(ZhPiece(text: [ch], tw: nil, lu: nil)) }
-            }
-            j = i
-        }
-        return out.reversed()
+        return out
     }
 }
 
