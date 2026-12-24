@@ -41,12 +41,14 @@ final class KaraokeMicMixer: @unchecked Sendable {
         let up = AVAudioMixerNode()
         let delay = AVAudioUnitDelay()
         let reverb = AVAudioUnitReverb()
+        /// (samples waiting to be played)
         var queued = 0
         var started = false
         var volume: Float = 1
         var muted = false
     }
     private let engine = AVAudioEngine()
+    private static let maxWaiting = Int(KaraokeMicLink.rate * 0.05)
     private var mics: [String: Mic] = [:]
     private let lock = NSLock()
     private var running = false
@@ -56,6 +58,8 @@ final class KaraokeMicMixer: @unchecked Sendable {
         guard !running else { return }
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        // (the speaker's own buffer as short as it goes: about 5 ms instead of about 23)
+        try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
         engine.mainMixerNode.outputVolume = 1
         _ = engine.mainMixerNode
@@ -84,7 +88,8 @@ final class KaraokeMicMixer: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         if !running { return }
         if mics[id] == nil { add(id) }
-        guard var m = mics[id], m.queued < 6, !m.muted else { return }
+        // (at most 50 ms waiting: when packets came in a bunch, the late ones are dropped so the voice doesn't lag)
+        guard var m = mics[id], m.queued + n <= Self.maxWaiting, !m.muted else { return }
         // (the singer's volume, up to 200%: a player's own volume stops at 100%, so the samples are made louder)
         let gain = min(2, max(0, m.volume)) / 32768
         let out = buf.floatChannelData![0]
@@ -94,7 +99,7 @@ final class KaraokeMicMixer: @unchecked Sendable {
                 out[i] = max(-1, min(1, Float(v) * gain))
             }
         }
-        m.queued += 1
+        m.queued += n
         let first = !m.started
         m.started = true
         mics[id] = m
@@ -102,7 +107,7 @@ final class KaraokeMicMixer: @unchecked Sendable {
         // "finished" callback takes the lock later, on the audio's own thread)
         m.player.scheduleBuffer(buf) { [weak self] in
             guard let self else { return }
-            self.lock.lock(); if var x = self.mics[id] { x.queued = max(0, x.queued - 1); self.mics[id] = x }; self.lock.unlock()
+            self.lock.lock(); if var x = self.mics[id] { x.queued = max(0, x.queued - n); self.mics[id] = x }; self.lock.unlock()
         }
         if first, engine.isRunning { m.player.play() }
     }
@@ -265,7 +270,7 @@ final class KaraokeMicClient: NSObject, ObservableObject {
     @Published private(set) var line = -1
     @Published var volume: Double = UserDefaults.standard.object(forKey: "micVolume") as? Double ?? 1 { didSet { UserDefaults.standard.set(volume, forKey: "micVolume"); sendSettings() } }
     @Published var echo: Double = UserDefaults.standard.object(forKey: "micEcho") as? Double ?? 0.3 { didSet { UserDefaults.standard.set(echo, forKey: "micEcho"); sendSettings() } }
-    @Published var muted = false { didSet { sendSettings() } }
+    @Published var muted = false { didSet { sendSettings(); if recording { sender.set(session: session, to: joined, muted: muted) } } }
     /// how loud the voice is now (0…1), for the meter
     @Published private(set) var level: Float = 0
     @Published private(set) var noMic = false
@@ -282,8 +287,9 @@ final class KaraokeMicClient: NSObject, ObservableObject {
         return b
     }()
     private let engine = AVAudioEngine()
-    private var converter: AVAudioConverter?
+    private var sink: AVAudioSinkNode?
     private var recording = false
+    nonisolated private let sender = KaraokeMicSender()
 
     func open() { browser.startBrowsingForPeers() }
 
@@ -324,50 +330,108 @@ final class KaraokeMicClient: NSObject, ObservableObject {
         }
     }
 
+    /// the voice is taken in the audio's own small pieces (about 5 ms: a tap gives 100 ms or more at a time, which
+    /// was most of the delay) and sent from its own thread, not through the main one
     private func beginEngine() {
+        guard !recording else { return }
         let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
+        // (the phone's own microphone: a Bluetooth headset's is slow and poor)
+        try? s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
         try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
         let input = engine.inputNode
-        let inFormat = input.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0,
-              let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: KaraokeMicLink.rate, channels: 1, interleaved: true),
-              let conv = AVAudioConverter(from: inFormat, to: outFormat) else { noMic = true; return }
-        converter = conv
-        let ratio = KaraokeMicLink.rate / inFormat.sampleRate
-        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(inFormat.sampleRate * 0.01), format: inFormat) { [weak self] buf, _ in
-            guard let self else { return }
-            let cap = AVAudioFrameCount(Double(buf.frameLength) * ratio + 16)
-            guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: cap) else { return }
-            var given = false
-            var err: NSError?
-            conv.convert(to: out, error: &err) { _, status in
-                if given { status.pointee = .noDataNow; return nil }
-                given = true; status.pointee = .haveData; return buf
-            }
-            guard out.frameLength > 0, let p = out.int16ChannelData?[0] else { return }
-            let n = Int(out.frameLength)
-            var peak: Int16 = 0
-            for i in 0..<n { let v = p[i] == Int16.min ? Int16.max : abs(p[i]); if v > peak { peak = v } }
-            let data = Data(bytes: p, count: n * 2)
-            Task { @MainActor in self.sendVoice(data, level: Float(peak) / 32767) }
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0 else { noMic = true; return }
+        let sender = self.sender
+        sender.start(rate: format.sampleRate) { [weak self] l in
+            Task { @MainActor in self?.level = l }
         }
-        do { try engine.start(); recording = true } catch { input.removeTap(onBus: 0); noMic = true }
-    }
-
-    private func sendVoice(_ d: Data, level l: Float) {
-        level = max(l, level * 0.85)
-        guard let j = joined, !muted else { return }
-        try? session.send(KaraokeMicLink.packet(.voice, d), toPeers: [j], with: .unreliable)
+        let node = AVAudioSinkNode { _, frames, list in
+            let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))
+            guard let first = buffers.first, let d = first.mData else { return noErr }
+            let p = d.assumingMemoryBound(to: Float.self)
+            sender.push(Array(UnsafeBufferPointer(start: p, count: Int(frames))))
+            return noErr
+        }
+        engine.attach(node)
+        engine.connect(input, to: node, format: format)
+        sink = node
+        do { try engine.start(); recording = true } catch {
+            engine.detach(node); sink = nil; noMic = true
+        }
+        sender.set(session: session, to: joined, muted: muted)
     }
 
     private func stopRecording() {
+        sender.set(session: nil, to: nil, muted: true)
         guard recording else { return }
-        engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        if let n = sink { engine.detach(n) }
+        sink = nil
         recording = false
         level = 0
+    }
+}
+
+/// the microphone's sending, on its own thread: the voice made 24 kHz, 16-bit, and sent as soon as there is 5 ms of it
+final class KaraokeMicSender: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "ff.karaoke.mic", qos: .userInteractive)
+    // (only on `queue`)
+    private var session: MCSession?
+    private var peer: MCPeerID?
+    private var muted = false
+    private var step = 2.0
+    private var carry: [Float] = []
+    private var pos = 0.0
+    private var smooth: Float = 0
+    private var pending: [Int16] = []
+    private var peak: Float = 0
+    private var lastLevel = DispatchTime.now()
+    private var onLevel: ((Float) -> Void)?
+
+    func start(rate: Double, level: @escaping (Float) -> Void) {
+        queue.async {
+            self.step = rate / KaraokeMicLink.rate
+            self.carry = []; self.pos = 0; self.smooth = 0; self.pending = []
+            self.onLevel = level
+        }
+    }
+
+    func set(session: MCSession?, to peer: MCPeerID?, muted: Bool) {
+        queue.async { self.session = session; self.peer = peer; self.muted = muted }
+    }
+
+    /// (from the audio thread: only copies, the work is done on `queue`)
+    func push(_ samples: [Float]) { queue.async { self.take(samples) } }
+
+    private func take(_ samples: [Float]) {
+        var x = carry
+        x.reserveCapacity(carry.count + samples.count)
+        let filter = step > 1.2
+        for v in samples {
+            peak = max(peak, abs(v))
+            // (a little smoothing before taking every other sample, so it doesn't sound harsh)
+            if filter { smooth += 0.55 * (v - smooth); x.append(smooth) } else { x.append(v) }
+        }
+        var t = pos
+        while t + 1 < Double(x.count) {
+            let i = Int(t), f = Float(t - Double(i))
+            let v = max(-1, min(1, x[i] * (1 - f) + x[i + 1] * f))
+            pending.append(Int16(v * 32767))
+            t += step
+        }
+        let keep = min(Int(t), x.count)
+        carry = Array(x[keep...])
+        pos = t - Double(keep)
+        let now = DispatchTime.now()
+        if now.uptimeNanoseconds - lastLevel.uptimeNanoseconds > 60_000_000 {
+            onLevel?(muted ? 0 : min(1, peak)); peak = 0; lastLevel = now
+        }
+        guard pending.count >= 120 else { return }
+        defer { pending.removeAll(keepingCapacity: true) }
+        guard let s = session, let p = peer, !muted else { return }
+        let d = pending.withUnsafeBufferPointer { b in Data(buffer: b) }
+        try? s.send(KaraokeMicLink.packet(.voice, d), toPeers: [p], with: .unreliable)
     }
 }
 
