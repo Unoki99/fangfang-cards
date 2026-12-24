@@ -859,6 +859,22 @@ private struct LyricsTimingPage: View {
         .focused($keys)
         .onKeyPress(phases: [.down, .repeat]) { key($0) }
         .onAppear { keys = true }
+        // (the keys always come back here: a tapped row or button, the list, an alert or the app going to the
+        // background took them, and the space bar went to that instead, until the arrows moved them back)
+        .onChange(of: keys) { _, on in if !on { refocus() } }
+        .onChange(of: m.cursor) { _, _ in if !keys { refocus() } }
+        .onChange(of: m.lines.count) { _, _ in if !keys { refocus() } }
+        .onChange(of: scenePhase) { _, p in if p == .active { refocus() } }
+    }
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// the page takes the keyboard again (a moment later: what took it lets go first)
+    private func refocus() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            if !confirmDelete { keys = true }
+        }
     }
 
     private func row(_ i: Int) -> some View {
