@@ -68,7 +68,7 @@ struct JaSegmenter {
     }()
 
     struct Cand { let e: Int; let kinds: Int; let cost: Double; let base: String? }
-    struct Piece { let text: String; let e: Int?; let base: String? }
+    struct Piece { let text: String; let e: Int?; let base: String?; var kind: JaKind = .n }
 
     let dict: ZhDict
     private final class Memo { var words: [String: [Cand]] = [:]; var forms: [String: [Cand]] = [:]; var phrase: [String: Bool] = [:] }
@@ -376,7 +376,7 @@ struct JaSegmenter {
         while j > 0, let b = back[j][g] {
             let (i, pg, ei) = b
             let ed = edges[i][ei]
-            out.append(Piece(text: String(chars[i..<j]), e: ed.e, base: ed.base))
+            out.append(Piece(text: String(chars[i..<j]), e: ed.e, base: ed.base, kind: JaKind(rawValue: ed.kind) ?? .n))
             j = i; g = pg
         }
         return out.reversed()

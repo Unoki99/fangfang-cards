@@ -55,8 +55,14 @@ fun SvWordExtras(z: ZhDict, e: ZhEntry) {
         if (e.eq.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(tr("變化"), T.blue, T.blueEdge, T.blueInk)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (f in e.eq) Txt(remember(f, svColorKey()) { SvColors.styledOf(SvMorpheme.forForm(f, e.h, ms), T.glyph.argbInt(), true).annotated() }, lat(16f),
-                    modifier = Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 3.dp))
+                // (tap a form to see what its ending means: -de on a verb, the past)
+                for (f in e.eq) {
+                    val fm = remember(f, e.k) { SvMorpheme.forForm(f, e.h, ms) }
+                    val last = fm.indexOfLast { it.kind == SvMorpheme.Kind.ENDING || it.kind == SvMorpheme.Kind.SUFFIX }.let { if (it < 0) fm.size - 1 else it }
+                    Txt(remember(f, svColorKey()) { SvColors.styledOf(fm, T.glyph.argbInt(), true).annotated() }, lat(16f),
+                        modifier = Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { if (last >= 0) nav.push(Route.SvPart(e.k, last, f)) }.hand()
+                            .padding(horizontal = 8.dp, vertical = 3.dp))
+                }
             }
         }
     }
@@ -70,28 +76,32 @@ private fun SvPartBox(z: ZhDict, m: SvMorpheme, ms: List<SvMorpheme>, onClick: (
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Txt(m.text, lat(20f).copy(fontWeight = FontWeight.SemiBold), T.glyph)
         Txt(tr(m.kindName), ff(FF.Caption2), T.muted)
-        remember(m, SvGuess.show) { z.svPartGloss(m) }?.let { Txt(it, ff(FF.Caption2), T.glyph.copy(alpha = 0.85f), maxLines = 1) }
+        remember(m, SvGuess.show) { z.svPartGloss(m, ms) }?.let { Txt(it, ff(FF.Caption2), T.glyph.copy(alpha = 0.85f), maxLines = 1) }
     }
 }
 
 /** one part of a word: what it is, what it means and does, and the other words with it */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SvPartPage(z: ZhDict, key: String, index: Int, onBack: () -> Unit) {
+fun SvPartPage(z: ZhDict, key: String, index: Int, onBack: () -> Unit, form: String? = null) {
     val nav = LocalNav.current
     val e = z.entry(key)
-    val all = remember(key) { e?.let { SvMorpheme.parse(z.svSyl(it)) } ?: emptyList() }
-    val m = all.getOrNull(index)
+    // (a part of the word, or of one of its forms: then what the word is says what the ending does)
+    val all = remember(key, form) { e?.let { val ms = SvMorpheme.parse(z.svSyl(it)); if (form != null) SvMorpheme.forForm(form, it.h, ms) else ms } ?: emptyList() }
+    val hint = remember(key, form) { if (form != null && e != null) z.svWordKinds(e.h.lowercase()) else emptySet() }
+    var picked by remember(key, form, index) { mutableStateOf(index) }
+    val m = all.getOrNull(picked)
     Column(Modifier.fillMaxSize()) {
         TopBar(m?.text ?: "", onBack, settings = false)
         if (e == null || m == null) return@Column
         val c = Color(SvColors.colorOf(m, all))
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // the word with this part lit up
+            // the word with this part lit up (tap another part to see it)
             Row {
-                for (o in all) Txt(o.text, lat(30f).copy(fontWeight = if (o.id == m.id) FontWeight.Bold else FontWeight.Normal),
+                for ((j, o) in all.withIndex()) Txt(o.text, lat(30f).copy(fontWeight = if (o.id == m.id) FontWeight.Bold else FontWeight.Normal),
                     if (o.id == m.id) T.glyph else T.muted.copy(alpha = 0.6f),
-                    Modifier.clip(RoundedCornerShape(6.dp)).background(if (o.id == m.id) c.copy(alpha = 0.5f) else Color.Transparent).padding(horizontal = 2.dp))
+                    Modifier.clip(RoundedCornerShape(6.dp)).background(if (o.id == m.id) c.copy(alpha = 0.5f) else Color.Transparent)
+                        .clickable { if (o.kind != SvMorpheme.Kind.SPACE) picked = j }.hand().padding(horizontal = 2.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(when (m.kind) { SvMorpheme.Kind.ROOT -> m.text; SvMorpheme.Kind.PREFIX -> m.text + "-"; SvMorpheme.Kind.LINK -> "-" + m.text + "-"; else -> "-" + m.text },
@@ -103,7 +113,7 @@ fun SvPartPage(z: ZhDict, key: String, index: Int, onBack: () -> Unit) {
                 val es = remember(m) { z.svEntries(m.word).filter { it.k != e.k }.take(3).ifEmpty { z.svEntries(m.word).take(1) } }
                 for (o in es) SvMeaningCard(z, o) { nav.push(Route.ZhEntry(o.k)) }
             } else {
-                val a = SvAffixes.of(m)
+                val a = remember(m, hint) { z.svAffix(m, all, hint) }
                 if (a != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((name, text) in (if (SvGuess.show == 2) listOf(tr("英文") to a.en, tr("例子") to a.ex) else listOf(tr("意思") to a.zh, tr("作用") to a.does, tr("英文") to a.en, tr("例子") to a.ex))) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

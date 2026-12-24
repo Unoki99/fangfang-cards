@@ -46,48 +46,121 @@ struct SvMorpheme: Hashable, Identifiable, Sendable {
         ms.enumerated().map { i, m in var m = m; m.id = i; return m }
     }
 
-    /// a form of a word (betalade of betala, samtyckliga of samtycklig): the word's morphemes for the part the form
-    /// shares with it, then the rest as an ending; the letters as the form writes them (Hittade)
-    static func forForm(_ form: String, lemma: String, _ ms0: [SvMorpheme]) -> [SvMorpheme] {
-        let orig = Array(form), low = orig.map { $0.lowercased() }
-        let ms = ms0.isEmpty ? [SvMorpheme(id: 0, text: lemma, kind: .root)] : ms0
-        func fits(_ list: [SvMorpheme]) -> Bool {
-            let t = Array(list.map(\.text).joined().lowercased())
-            return !list.isEmpty && t.count <= low.count && zip(t, low).allSatisfy { String($0.0) == $0.1 }
-        }
-        // the word without its ending (tal-a → tal + ade), else the whole word (samtycklig + a), else the part they share
-        var use = ms
-        while let l = use.last, l.kind == .ending { use.removeLast() }
-        if !fits(use) || form.lowercased() == lemma.lowercased() { use = ms }
-        if !fits(use) {
-            let t = Array(ms.map(\.text).joined().lowercased())
-            var n = 0
-            while n < t.count && n < low.count && String(t[n]) == low[n] { n += 1 }
-            var cut: [SvMorpheme] = [], at = 0
-            for m in ms where at < n {
-                let take = min(m.text.count, n - at)
-                var c = m; c.text = String(m.text.prefix(take)); cut.append(c)
-                at += take
+    /// the stem's -a before another ending is the stem's: tal|a|r → tala|r, köp|a|s → köpa|s, flick|a|n → flicka|n
+    static func mergeA(_ o: [SvMorpheme], lemma: String = "") -> [SvMorpheme] {
+        var out = o, i = 0
+        while i + 2 < out.count {
+            if out[i].kind == .root && out[i + 1].kind == .ending && out[i + 1].text.lowercased() == "a" && out[i + 2].kind == .ending {
+                var r = out[i]; r.text += out[i + 1].text; if r.lemma.isEmpty { r.lemma = lemma }
+                out.replaceSubrange(i...(i + 1), with: [r])
             }
-            use = cut
-        }
-        var out: [SvMorpheme] = [], at = 0
-        for m in use {
-            let n = m.text.count
-            guard at + n <= orig.count else { break }
-            var c = m; c.text = String(orig[at..<(at + n)]); out.append(c)
-            at += n
-        }
-        if at < orig.count {
-            let rest = String(orig[at...])
-            // (ta → tag-, dra → drag-: the stem's -g / -d stays with the root)
-            if ["g", "d"].contains(rest.lowercased()), let l = out.last, l.kind == .root, let v = l.text.last, "aeiouyåäöAEIOUYÅÄÖ".contains(v) {
-                out[out.count - 1].text += rest
-            } else {
-                out.append(SvMorpheme(id: 0, text: rest, kind: .ending))
-            }
+            i += 1
         }
         return renumbered(out)
+    }
+
+    // (endings a form can have after the whole word: tala|r, köpa|s, kunna|t, flicka|n)
+    private static let afterWhole: Set<String> = ["r", "s", "t", "d", "de", "da", "ds", "ts", "des", "n", "na", "ns", "rna", "rnas", "dd", "dde", "tt", "nde", "ndes"]
+    /// the endings of words' forms
+    static let formEndings: Set<String> = ["a", "e", "er", "ar", "or", "en", "et", "t", "tt", "d", "dd", "de", "dde", "te", "n", "na", "s", "r", "arna",
+        "erna", "orna", "ade", "ad", "at", "it", "are", "ast", "aste", "re", "st", "ens", "ets", "ns", "es", "ts", "ds", "des", "tes", "ats", "ades",
+        "ande", "ende", "ernas", "arnas", "ornas", "ers", "ars", "ors", "nas"]
+    // (endings of a strong form: giv|it, tänd|er)
+    private static let strongEndings = ["erna", "arna", "orna", "ernas", "arnas", "ornas", "it", "its", "en", "et", "na", "er", "ar", "or", "ens", "ets", "es"]
+    private static func vowel(_ c: Character?) -> Bool { c.map { "aeiouyåäöéüAEIOUYÅÄÖÉÜ".contains($0) } ?? false }
+
+    /// a form of a word (betalade of betala, kunnat of kunna, vännen of vän, skrivit of skriva): the word's morphemes,
+    /// then the rest as an ending; the letters as the form writes them (Hittade). In order: the whole word and a short
+    /// ending (tala|r, köpa|s, kunna|t, flicka|n); the word without its ending (köp|er, flick|or); the word whose last
+    /// root changed (kän|de of känna, fågl|ar of fågel, gla|tt of glad, giv|it of ge)
+    static func forForm(_ form: String, lemma: String, _ ms0: [SvMorpheme]) -> [SvMorpheme] {
+        let orig = Array(form)
+        let low = form.lowercased()
+        let ms = ms0.isEmpty ? [SvMorpheme(id: 0, text: lemma, kind: .root)] : ms0
+        func txt(_ l: [SvMorpheme]) -> String { l.map(\.text).joined().lowercased() }
+        func starts(_ l: [SvMorpheme]) -> Bool { !l.isEmpty && low.hasPrefix(txt(l)) }
+        func merge(_ o: [SvMorpheme]) -> [SvMorpheme] { mergeA(o, lemma: lemma) }
+        // the letters as the form writes them, and the rest an ending
+        func lay(_ l0: [SvMorpheme], _ rest0: Bool) -> [SvMorpheme] {
+            var list = l0, rest = rest0
+            if rest, var l = list.last {
+                let have = txt(list).count
+                let r = String(low.dropFirst(have))
+                let lt = l.text.lowercased(), c = lt.last
+                // (a doubled last letter is the root's: vän → vänn|en, man → mann|en; a short verb's g / d / v: dra →
+                // drag|it, ta → tag, bli → bliv|it)
+                if (l.kind == .root || l.kind == .suffix), let c, !vowel(c), r.count >= 2, r.first == c, !formEndings.contains(r),
+                   lt.dropLast().last != c, formEndings.contains(String(r.dropFirst())) {
+                    if l.lemma.isEmpty { l.lemma = l.text }
+                    l.text += String(r.first!); list[list.count - 1] = l
+                } else if l.kind == .root, vowel(c), let f = r.first, "gdv".contains(f), r != "d",
+                          ["", "it", "en", "et", "na", "a", "s"].contains(String(r.dropFirst())) {
+                    if l.lemma.isEmpty { l.lemma = l.text }
+                    l.text += String(f); list[list.count - 1] = l
+                }
+            }
+            if txt(list).isEmpty { rest = true }
+            var out: [SvMorpheme] = [], at = 0
+            for m in list {
+                let n = m.text.count
+                guard at + n <= orig.count else { break }
+                var c = m; c.text = String(orig[at..<(at + n)]); out.append(c)
+                at += n
+            }
+            if rest && at < orig.count { out.append(SvMorpheme(id: 0, text: String(orig[at...]), kind: .ending)) }
+            return renumbered(merge(out))
+        }
+        if low == lemma.lowercased() { return lay(ms, false) }
+        var stem = ms, ends = 0
+        while let l = stem.last, l.kind == .ending { stem.removeLast(); ends += 1 }
+        let full = txt(ms)
+        // 1. the whole word and a short ending
+        if starts(ms) && low.count > full.count {
+            let rest = String(low.dropFirst(full.count))
+            // (-ande: tal|ande, not tala|nde)
+            if rest.hasPrefix("nde"), ends == 0, var l = ms.last, l.kind == .root, l.text.lowercased().hasSuffix("a") {
+                if l.lemma.isEmpty { l.lemma = lemma }
+                l.text = String(l.text.dropLast())
+                var out = lay(Array(ms.dropLast()) + [l], true)
+                if let i = out.indices.last, out[i].kind == .ending { out[i].kind = .suffix }
+                return out
+            }
+            if ends == 0 || afterWhole.contains(rest) { return lay(ms, true) }
+        }
+        // 2. the word without its ending
+        if starts(stem) { return lay(stem, low.count > txt(stem).count) }
+        // 3. the last root changed: the parts that are there, then that root as the form has it
+        var keep: [SvMorpheme] = []
+        for m in stem { if starts(keep + [m]) { keep.append(m) } else { break } }
+        if keep.count >= stem.count { keep = Array(stem.dropLast()) }
+        let at = txt(keep).count
+        let r = keep.count < stem.count ? stem[keep.count] : nil
+        let restAll = String(low.dropFirst(at))
+        // (the word the changed root is: its own, else the rest of the word's)
+        let rootWord = r.map { !$0.lemma.isEmpty ? $0.lemma : (keep.count + 1 == stem.count ? String(lemma.dropFirst(at)) : $0.text) } ?? lemma
+        let rt = (r?.text ?? lemma).lowercased()
+        var tries: [String] = []
+        for b in (rt.count > 2 && (rt.hasSuffix("a") || rt.hasSuffix("e")) ? [rt, String(rt.dropLast())] : [rt]) {
+            guard let l = b.last else { continue }
+            tries.append(b)
+            if !vowel(l) { tries.append(b + String(l)) }                                         // vän → vänn|en
+            if b.count > 2, b.dropLast().last == l, !vowel(l) { tries.append(String(b.dropLast())) }   // känn → kän|de
+            if b.count > 3, b.dropLast().last == "e", "lnr".contains(l) { tries.append(String(b.dropLast(2)) + String(l)) }   // fågel → fågl|ar
+            if b.count > 2, l == "d" { tries.append(String(b.dropLast())) }                      // glad → gla|tt
+        }
+        for t in tries where t.count >= 2 && restAll.hasPrefix(t) {
+            let rest = String(restAll.dropFirst(t.count))
+            if !rest.isEmpty && !formEndings.contains(rest) { continue }
+            var m = r ?? SvMorpheme(id: 0, text: t, kind: .root)
+            if m.lemma.isEmpty && m.text.lowercased() != t { m.lemma = rootWord }
+            m.text = t
+            return lay(keep + [m], !rest.isEmpty)
+        }
+        // (a strong form: giv|it, tänd|er; else the form whole: skrev, gick)
+        for e in strongEndings where restAll.hasSuffix(e) && restAll.count - e.count >= 3 {
+            return lay(keep + [SvMorpheme(id: 0, text: String(restAll.dropLast(e.count)), kind: .root, lemma: rootWord)], true)
+        }
+        return lay(keep + [SvMorpheme(id: 0, text: restAll, kind: .root, lemma: rootWord)], false)
     }
 }
 
@@ -429,6 +502,42 @@ enum SvAffixes {
         "post": .init(zh: "後", does: "表示之後。", en: "post-, after", ex: "modern 現代的 → postmodern 後現代的"),
         "sub": .init(zh: "下、次", does: "表示在下面、次一級。", en: "sub-, under", ex: "kultur 文化 → subkultur 次文化"),
         "trans": .init(zh: "跨、越過", does: "表示穿過、轉到另一邊。", en: "trans-, across", ex: "atlantisk 大西洋的 → transatlantisk 跨大西洋的"),
+        "ned": .init(zh: "下、往下", does: "表示向下或減少。", en: "down", ex: "gång 走 → nedgång 下降"),
+        "ner": .init(zh: "下、往下", does: "ned- 的口語形式：向下。", en: "down (spoken form of ned-)", ex: "ladda 裝 → nerladdning 下載"),
+        "genom": .init(zh: "穿過、徹底", does: "表示穿過，或從頭到尾做完。", en: "through", ex: "gå 走 → genomgå 經歷、檢查"),
+        "hem": .init(zh: "家、回家", does: "表示家裡的，或回家。", en: "home", ex: "resa 旅行 → hemresa 回家的旅程"),
+        "bort": .init(zh: "離開、掉", does: "表示離開、去掉或消失。", en: "away, off", ex: "resa 旅行 → bortresa 出門遠行"),
+        "åt": .init(zh: "向、對", does: "表示朝向或針對某物。", en: "at, towards", ex: "gärd 作為 → åtgärd 措施"),
+        "sönder": .init(zh: "碎、壞", does: "表示弄壞、成碎片。", en: "to pieces, broken", ex: "slagen 打過的 → sönderslagen 打碎的"),
+        "de": .init(zh: "去除、反", does: "外來前綴：表示去掉或相反。", en: "de-: removing, reversing", ex: "montera 安裝 → demontera 拆卸"),
+        "dis": .init(zh: "不、分", does: "外來前綴：表示不、分開。", en: "dis-", ex: "kvalificera 使合格 → diskvalificera 取消資格"),
+        "bio": .init(zh: "生物、生命", does: "和生命、生物有關。", en: "bio-, life", ex: "kemi 化學 → biokemi 生物化學"),
+        "foto": .init(zh: "光、照片", does: "和光或照片有關。", en: "photo-", ex: "kopia 副本 → fotokopia 影印本"),
+        "mikro": .init(zh: "微", does: "表示很小。", en: "micro-", ex: "våg 波 → mikrovåg 微波"),
+        "makro": .init(zh: "宏觀、巨", does: "表示很大、整體的。", en: "macro-", ex: "ekonomi 經濟 → makroekonomi 總體經濟學"),
+        "tele": .init(zh: "遠", does: "表示遠距離。", en: "tele-, far", ex: "kommunikation 通訊 → telekommunikation 電信"),
+        "eko": .init(zh: "生態", does: "和環境、生態有關。", en: "eco-", ex: "turism 觀光 → ekoturism 生態旅遊"),
+        "geo": .init(zh: "地", does: "和地球、土地有關。", en: "geo-, earth", ex: "fysik 物理 → geofysik 地球物理學"),
+        "hyper": .init(zh: "超、過度", does: "表示太多、超過。", en: "hyper-", ex: "aktiv 活躍的 → hyperaktiv 過動的"),
+        "extra": .init(zh: "額外、特別", does: "表示額外的或特別的。", en: "extra", ex: "jobb 工作 → extrajobb 兼差"),
+        "psyko": .init(zh: "心理", does: "和心理、精神有關。", en: "psycho-", ex: "terapi 治療 → psykoterapi 心理治療"),
+        "euro": .init(zh: "歐洲", does: "和歐洲或歐元有關。", en: "Euro-", ex: "zon 區 → eurozon 歐元區"),
+        "ultra": .init(zh: "極、超", does: "表示極端、超過。", en: "ultra-", ex: "ljud 聲音 → ultraljud 超音波"),
+        "kontra": .init(zh: "反、對抗", does: "表示相反、對抗。", en: "counter-", ex: "produktiv 有成效的 → kontraproduktiv 適得其反的"),
+        "stereo": .init(zh: "立體", does: "表示立體的、兩聲道的。", en: "stereo-", ex: "ljud 聲音 → stereoljud 立體聲"),
+        "semi": .init(zh: "半", does: "表示一半、部分。", en: "semi-", ex: "final 決賽 → semifinal 準決賽"),
+        "neuro": .init(zh: "神經", does: "和神經有關。", en: "neuro-", ex: "kirurg 外科醫生 → neurokirurg 神經外科醫生"),
+        "pseudo": .init(zh: "假、偽", does: "表示假的、只是看起來像。", en: "pseudo-, false", ex: "vetenskap 科學 → pseudovetenskap 偽科學"),
+        "kvasi": .init(zh: "準、假", does: "表示看似如此，其實不完全是。", en: "quasi-", ex: "vetenskaplig 科學的 → kvasivetenskaplig 偽科學的"),
+        "auto": .init(zh: "自", does: "表示自己的、自動的。", en: "auto-, self", ex: "biografi 傳記 → autobiografi 自傳"),
+        "neo": .init(zh: "新", does: "表示新的、新派的。", en: "neo-, new", ex: "klassicism 古典主義 → neoklassicism 新古典主義"),
+        "ärke": .init(zh: "首、極", does: "表示最高的，或極端的。", en: "arch-", ex: "biskop 主教 → ärkebiskop 大主教；fiende 敵人 → ärkefiende 死敵"),
+        "mega": .init(zh: "巨", does: "表示非常大。", en: "mega-", ex: "stad 城市 → megastad 超大城市"),
+        "aero": .init(zh: "空氣、航空", does: "和空氣、飛行有關。", en: "aero-", ex: "dynamik 動力學 → aerodynamik 空氣動力學"),
+        "anglo": .init(zh: "英國", does: "和英國、英語有關。", en: "Anglo-", ex: "saxisk 撒克遜的 → anglosaxisk 盎格魯撒克遜的"),
+        "mono": .init(zh: "單", does: "表示一個、單一。", en: "mono-", ex: "kultur 文化、栽培 → monokultur 單一栽培"),
+        "poly": .init(zh: "多", does: "表示很多。", en: "poly-", ex: "teknisk 技術的 → polyteknisk 綜合技術的"),
+        "proto": .init(zh: "原、最初", does: "表示最早的、原型的。", en: "proto-", ex: "typ 類型 → prototyp 原型"),
     ]
 
     static let suffixes: [String: SvAffix] = [
@@ -465,6 +574,7 @@ enum SvAffixes {
         "ska": .init(zh: "女…；…語", does: "表示女性，或語言、學問。", en: "a woman; a language", ex: "sångare 歌手 → sångerska 女歌手"),
         "ör": .init(zh: "…者", does: "外來的名詞後綴（en-詞）：做這件事的人。", en: "-eur, -or: a person", ex: "regissera 導演 → regissör 導演"),
         "vis": .init(zh: "以…方式、按…", does: "把名詞或形容詞變成副詞：用那種方式、一個一個地。", en: "-wise, -ly: makes an adverb", ex: "steg 步 → stegvis 逐步地"),
+        "ar": .init(zh: "…的人（複合詞裡）", does: "-are（做…的人）放在複合詞前面時寫成 -ar-。", en: "-are (the one who does it) as the first part of a compound", ex: "arbetare 工人 → arbetarrörelse 勞工運動"),
     ]
 
     static let links: [String: SvAffix] = [
@@ -476,26 +586,150 @@ enum SvAffixes {
         "es": .init(zh: "（連接音）", does: "複合詞的兩個詞中間加的 -es-，本身沒有意思。", en: "a linking -es-: no meaning of its own", ex: "（很少見）"),
     ]
 
-    static let endings: [String: SvAffix] = [
-        "are": .init(zh: "更…（比較級）", does: "加在形容詞或副詞後面，變成比較級：比較兩個東西，「更…」。", en: "-er: the comparative of an adjective or adverb (more …)", ex: "sen 晚 → senare 更晚、後來；snar 不久 → snarare 寧可、倒不如"),
-        "ast": .init(zh: "最…（最高級）", does: "加在形容詞或副詞後面，變成最高級：「最…」。", en: "-est: the superlative (most …)", ex: "sen 晚 → senast 最晚、最近；snabb 快 → snabbast 最快"),
-        "aste": .init(zh: "最…（最高級，限定形）", does: "最高級的限定形，用在 den／det／de 或所有格後面。", en: "-est, the definite form (den snabbaste)", ex: "snabb 快 → den snabbaste 最快的"),
-        "a": .init(zh: "（不定式）", does: "動詞的原形（不定式）詞尾。變化時換成別的詞尾：-ar（現在）、-ade（過去）、-at（完成）。", en: "the infinitive ending of a verb (-ar now, -ade past, -at perfect)", ex: "tal-a → talar 說、talade 說了"),
+    /// the endings: each with the kinds of word it goes on (v a verb, n a noun, a an adjective, d an adverb); the
+    /// same ending means different things on different words (-t: har talat, ett stort hus, området)
+    static let endingList: [(String, String, SvAffix)] = [
+        ("a", "v", .init(zh: "（不定式）", does: "動詞的原形詞尾（第二、三、四類動詞）。變化時換成別的詞尾：-er（現在）、-de／-te（過去）、-t（完成）。", en: "the infinitive ending of a verb", ex: "köp-a 買 → köper、köpte、har köpt")),
+        ("a", "a", .init(zh: "形容詞的複數或限定形", does: "修飾複數名詞，或用在 den／det／de 和所有格後面。", en: "the plural or definite form of an adjective", ex: "stor 大 → stora bilar、den stora bilen")),
+        ("a", "n", .init(zh: "（en-詞的 -a）", does: "很多 en-詞以 -a 結尾，複數把 -a 換成 -or。", en: "the -a of many en-words (plural -or)", ex: "flicka 女孩 → flickor")),
+        ("r", "v", .init(zh: "現在式", does: "原形以母音結尾的動詞（第一、三類）加 -r 是現在式。", en: "the present tense (of verbs ending in a vowel)", ex: "tala 說 → talar；bo 住 → bor")),
+        ("r", "n", .init(zh: "複數", does: "以母音結尾的名詞，複數加 -r。", en: "the plural (of nouns ending in a vowel)", ex: "sko 鞋 → skor；studie 研究 → studier")),
+        ("er", "v", .init(zh: "現在式", does: "第二類動詞：原形的 -a 換成 -er。", en: "the present tense (verbs like köpa)", ex: "köpa 買 → köper；läsa 讀 → läser")),
+        ("er", "n", .init(zh: "複數（第三類）", does: "很多名詞（常是外來詞，或重音在最後）複數加 -er，有時母音也變。", en: "the plural (third declension)", ex: "sak 事 → saker；museum 博物館 → museer；hand 手 → händer")),
+        ("ar", "n", .init(zh: "複數（第二類）", does: "很多 en-詞（單音節，或以 -e、-el、-en、-er 結尾）複數加 -ar。", en: "the plural (second declension)", ex: "bil 車 → bilar；pojke 男孩 → pojkar")),
+        ("ar", "v", .init(zh: "現在式", does: "第一類動詞的現在式。", en: "the present tense (first group)", ex: "tala 說 → talar")),
+        ("or", "n", .init(zh: "複數（第一類）", does: "以 -a 結尾的 en-詞：複數把 -a 換成 -or。", en: "the plural (first declension: -a → -or)", ex: "flicka 女孩 → flickor；kvinna 女人 → kvinnor")),
+        ("de", "v", .init(zh: "過去式；過去分詞的複數", does: "第一類和以有聲音結尾的第二類動詞，過去式加 -de。同一個形式也是 -d 分詞的複數或限定形。", en: "the past tense; also the plural / definite past participle", ex: "tala 說 → talade 說了；höra 聽 → hörde；de målade väggarna 漆過的牆")),
+        ("te", "v", .init(zh: "過去式", does: "詞幹以無聲子音（k、p、s、t）結尾的第二類動詞，過去式加 -te。", en: "the past tense (after k, p, s, t)", ex: "köpa 買 → köpte；läsa 讀 → läste")),
+        ("dde", "v", .init(zh: "過去式", does: "以長母音結尾的動詞（第三類），過去式加 -dde。", en: "the past tense (verbs ending in a long vowel)", ex: "bo 住 → bodde；tro 相信 → trodde")),
+        ("e", "v", .init(zh: "過去式（-de 的一部分）", does: "詞幹以 -d 結尾時，過去式 -de 只寫 -e。", en: "the past tense: -de written -e after a d", ex: "vända 轉 → vände；använda 使用 → använde")),
+        ("t", "v", .init(zh: "完成式（supinum）；過去分詞的 ett-形", does: "和 har／hade 一起：已經…了。同一個形式也是修飾 ett-詞的過去分詞。", en: "the supine (har …t); also the past participle for ett-words", ex: "tala 說 → har talat；köpa 買 → har köpt、ett köpt hus")),
+        ("tt", "v", .init(zh: "完成式（supinum）", does: "以長母音結尾的動詞，完成式加 -tt。", en: "the supine (verbs ending in a long vowel)", ex: "bo 住 → har bott；gå 走 → har gått")),
+        ("it", "v", .init(zh: "完成式（supinum，強變化）", does: "強變化動詞（第四類）的完成式。", en: "the supine of strong verbs", ex: "skriva 寫 → har skrivit；dricka 喝 → har druckit")),
+        ("at", "v", .init(zh: "完成式（supinum）", does: "第一類動詞的完成式（-a + -t）。", en: "the supine (first group)", ex: "tala 說 → har talat")),
+        ("d", "v", .init(zh: "過去分詞（被…的）", does: "第一、二類動詞的過去分詞（修飾 en-詞，或用在 är／blir 後面）：被…的、已…的。", en: "the past participle (-ed)", ex: "bevisa 證明 → bevisad 被證明的；höra 聽 → hörd")),
+        ("ad", "v", .init(zh: "過去分詞（被…的）", does: "第一類動詞的過去分詞：被…的、已…的。", en: "the past participle (first group)", ex: "tala 說 → talad")),
+        ("dd", "v", .init(zh: "過去分詞（被…的）", does: "以長母音結尾的動詞的過去分詞。", en: "the past participle (verbs ending in a long vowel)", ex: "bo 住 → bebodd 有人住的；klä 穿 → klädd")),
+        ("ade", "v", .init(zh: "過去式", does: "第一類動詞的過去式（-a + -de）。", en: "the past tense (first group)", ex: "tala 說 → talade")),
+        ("da", "v", .init(zh: "過去分詞的複數或限定形", does: "-d 過去分詞修飾複數名詞，或用在 den／det／de 後面。", en: "the plural / definite past participle", ex: "höra 聽 → hörda；bygga 蓋 → byggda hus")),
+        ("ta", "v", .init(zh: "過去分詞的複數或限定形", does: "-t 過去分詞修飾複數名詞，或用在 den／det／de 後面。", en: "the plural / definite past participle", ex: "köpa 買 → köpta saker")),
+        ("dda", "v", .init(zh: "過去分詞的複數或限定形", does: "-dd 過去分詞的複數或限定形。", en: "the plural / definite past participle", ex: "klä 穿 → klädda")),
+        ("en", "v", .init(zh: "過去分詞（強變化，en-形）", does: "強變化動詞（第四類）的過去分詞：被…的。", en: "the past participle of strong verbs", ex: "skriva 寫 → skriven 寫好的；bjuda 邀請 → bjuden")),
+        ("et", "v", .init(zh: "過去分詞（強變化，ett-形）", does: "強變化動詞的過去分詞，修飾 ett-詞。", en: "the past participle of strong verbs, for ett-words", ex: "skriva 寫 → ett skrivet brev")),
+        ("na", "v", .init(zh: "過去分詞（強變化）的複數", does: "強變化動詞的過去分詞修飾複數名詞，或用在 den／det／de 後面。", en: "the plural / definite past participle of strong verbs", ex: "skriva 寫 → skrivna brev")),
+        ("s", "v", .init(zh: "被動式；相互、異態動詞", does: "動詞加 -s：被…（被動），或互相…；有些動詞本來就以 -s 結尾（hoppas 希望）。", en: "the passive (-s), or a verb that is always in -s", ex: "tala 說 → talas 被說；träffa 碰見 → träffas 見面")),
+        ("es", "v", .init(zh: "被動式（現在）", does: "第二類動詞的現在式被動（較正式）。", en: "the passive present (verbs like köpa)", ex: "köpa 買 → köpes 出售（被買）")),
+        ("ts", "v", .init(zh: "完成式的被動", does: "完成式（-t）加 -s：已經被…了。", en: "the supine of the passive (har …ts)", ex: "tala 說 → har talats 已經被說過")),
+        ("des", "v", .init(zh: "過去式的被動", does: "過去式（-de）加 -s：被…了。", en: "the past passive", ex: "tala 說 → talades 被說了")),
+        ("tes", "v", .init(zh: "過去式的被動", does: "過去式（-te）加 -s：被…了。", en: "the past passive", ex: "köpa 買 → köptes 被買了")),
+        ("its", "v", .init(zh: "完成式的被動（強變化）", does: "強變化動詞的完成式（-it）加 -s。", en: "the supine of the passive, strong verbs", ex: "skriva 寫 → har skrivits 已經被寫了")),
+        ("ande", "v", .init(zh: "現在分詞", does: "動詞的現在分詞：正在…的。", en: "the present participle (-ing)", ex: "le 笑 → leende 微笑的")),
+        ("en", "n", .init(zh: "單數限定形（en-詞），或 ett-詞複數的限定形", does: "en-詞加 -en：那個…。以子音結尾的 ett-詞，複數的限定形也加 -en。", en: "the definite (the …) of en-words; the definite plural of ett-words", ex: "bil 車 → bilen 那輛車；hus 房子 → husen 那些房子")),
+        ("n", "n", .init(zh: "限定形；ett-詞的複數", does: "以母音結尾的 en-詞加 -n 是限定形（那個…）；以母音結尾的 ett-詞加 -n 是複數。", en: "the definite of words ending in a vowel; the plural of ett-words ending in a vowel", ex: "flicka 女孩 → flickan 那個女孩；äpple 蘋果 → äpplen 蘋果（複數）")),
+        ("et", "n", .init(zh: "單數限定形（ett-詞）", does: "以子音結尾的 ett-詞加 -et：那個…。", en: "the definite (the …) of ett-words", ex: "hus 房子 → huset 那棟房子")),
+        ("t", "n", .init(zh: "單數限定形（ett-詞）", does: "以母音結尾的 ett-詞加 -t：那個…。", en: "the definite of ett-words ending in a vowel", ex: "äpple 蘋果 → äpplet；område 地區 → området")),
+        ("na", "n", .init(zh: "複數的限定形", does: "加在複數後面：那些…。", en: "the definite plural (the …s)", ex: "äpplen 蘋果 → äpplena；bilar 車 → bilarna")),
+        ("arna", "n", .init(zh: "複數的限定形", does: "複數 -ar 加限定的 -na：那些…。", en: "the definite plural (the …s)", ex: "bil 車 → bilarna 那些車")),
+        ("orna", "n", .init(zh: "複數的限定形", does: "複數 -or 加限定的 -na：那些…。", en: "the definite plural (the …s)", ex: "flicka 女孩 → flickorna")),
+        ("erna", "n", .init(zh: "複數的限定形", does: "複數 -er 加限定的 -na：那些…。", en: "the definite plural (the …s)", ex: "sak 事 → sakerna")),
+        ("rna", "n", .init(zh: "複數的限定形", does: "複數 -r 加限定的 -na：那些…。", en: "the definite plural (the …s)", ex: "sko 鞋 → skorna")),
+        ("ena", "n", .init(zh: "複數的限定形（ett-詞）", does: "以 -n 結尾的複數加 -a，或 ett-詞的複數限定形。", en: "the definite plural of ett-words", ex: "äpple 蘋果 → äpplena；huvud 頭 → huvudena")),
+        ("s", "n", .init(zh: "所有格（…的）", does: "名詞或名字加 -s：「…的」。", en: "the genitive ('s)", ex: "Anna → Annas bok 安娜的書；bilen → bilens motor")),
+        ("ens", "n", .init(zh: "限定形的所有格", does: "限定形 -en 加所有格 -s：那個…的。", en: "the definite genitive (the …'s)", ex: "bil 車 → bilens 那輛車的")),
+        ("ets", "n", .init(zh: "限定形的所有格", does: "限定形 -et 加所有格 -s：那個…的。", en: "the definite genitive (the …'s)", ex: "hus 房子 → husets 那棟房子的")),
+        ("ns", "n", .init(zh: "限定形的所有格", does: "限定形 -n 加所有格 -s：那個…的。", en: "the definite genitive (the …'s)", ex: "flicka 女孩 → flickans 那個女孩的")),
+        ("arnas", "n", .init(zh: "複數限定形的所有格", does: "那些…的。", en: "the definite plural genitive (the …s')", ex: "bil 車 → bilarnas 那些車的")),
+        ("ornas", "n", .init(zh: "複數限定形的所有格", does: "那些…的。", en: "the definite plural genitive (the …s')", ex: "flicka 女孩 → flickornas")),
+        ("ernas", "n", .init(zh: "複數限定形的所有格", does: "那些…的。", en: "the definite plural genitive (the …s')", ex: "sak 事 → sakernas")),
+        ("e", "n", .init(zh: "（詞尾 -e）", does: "很多 en-詞以 -e 結尾，複數常把 -e 換成 -ar。", en: "the -e of many en-words (plural -ar)", ex: "pojke 男孩 → pojkar")),
+        ("t", "ad", .init(zh: "中性（ett-詞），或副詞", does: "形容詞修飾 ett-詞時加 -t；同一個形式也常當副詞用（…地）。", en: "the neuter (for ett-words); also the adverb (-ly)", ex: "stor 大 → ett stort hus；snabb 快 → snabbt 很快地")),
+        ("tt", "ad", .init(zh: "中性（ett-詞），或副詞", does: "以長母音或 -d 結尾的形容詞，中性加 -tt。", en: "the neuter (adjectives ending in a long vowel or -d)", ex: "ny 新 → nytt；glad 高興 → glatt")),
+        ("e", "a", .init(zh: "限定形（男性）；-ad 分詞的複數", does: "形容詞在 den 後面指男性時用 -e；以 -ad 結尾的分詞，複數或限定形也加 -e。", en: "the definite (masculine); the plural of participles in -ad", ex: "den gamle mannen 那位老人；älskad 被愛的 → älskade")),
+        ("are", "ad", .init(zh: "更…（比較級）", does: "加在形容詞或副詞後面，變成比較級：「更…」。", en: "-er: the comparative (more …)", ex: "sen 晚 → senare 更晚；snabb 快 → snabbare")),
+        ("re", "ad", .init(zh: "更…（比較級）", does: "少數形容詞的比較級只加 -re（母音常會變）。", en: "-er: the comparative of a few adjectives", ex: "hög 高 → högre；stor 大 → större")),
+        ("ast", "ad", .init(zh: "最…（最高級）", does: "加在形容詞或副詞後面，變成最高級：「最…」。", en: "-est: the superlative (most …)", ex: "sen 晚 → senast；snabb 快 → snabbast")),
+        ("st", "ad", .init(zh: "最…（最高級）", does: "少數形容詞的最高級只加 -st。", en: "-est: the superlative of a few adjectives", ex: "hög 高 → högst；stor 大 → störst")),
+        ("aste", "a", .init(zh: "最…（最高級，限定形）", does: "最高級的限定形，用在 den／det／de 或所有格後面。", en: "-est, the definite form (den snabbaste)", ex: "snabb 快 → den snabbaste")),
+        ("ste", "a", .init(zh: "最…（最高級，限定形）", does: "-st 最高級的限定形。", en: "-est, the definite form", ex: "hög 高 → den högste")),
+        ("en", "a", .init(zh: "（形容詞的 -en）", does: "以 -en 結尾的形容詞，中性把 -en 換成 -et，複數換成 -na。", en: "the -en of adjectives like öppen", ex: "öppen 開的 → öppet、öppna")),
+        ("et", "a", .init(zh: "中性（-en 形容詞）", does: "以 -en 結尾的形容詞，中性是 -et。", en: "the neuter of adjectives in -en", ex: "öppen 開的 → öppet；liten 小 → litet")),
+        ("na", "a", .init(zh: "複數或限定形（-en 形容詞）", does: "以 -en 結尾的形容詞，複數或限定形是 -na。", en: "the plural / definite of adjectives in -en", ex: "öppen 開的 → öppna")),
+        ("s", "a", .init(zh: "所有格（…的）", does: "形容詞當名詞用時加 -s：「…的」。", en: "the genitive", ex: "de gamlas 老人們的")),
     ]
+    /// what a suffix makes of the word (n, v, a, d)
+    static let suffixTo: [String: Character] = ["het": "n", "ning": "n", "ing": "n", "are": "n", "ande": "a", "ende": "a", "lig": "a", "ig": "a", "isk": "a", "bar": "a", "sam": "a", "lös": "a", "fri": "a", "full": "a", "aktig": "a", "mässig": "a", "skap": "n", "dom": "n", "else": "n", "nad": "n", "d": "n", "eri": "n", "era": "v", "ering": "n", "tion": "n", "sion": "n", "itet": "n", "ism": "n", "ist": "n", "inna": "n", "ska": "n", "ör": "n", "vis": "d", "ar": "n"]
 
-    static func of(_ m: SvMorpheme) -> SvAffix? {
+    /// an ending's meaning on a word of the kinds `on` (empty: whichever comes first)
+    static func ending(_ t: String, on: Set<Character>) -> SvAffix? {
+        let l = endingList.filter { $0.0 == t }
+        return (l.first { e in e.1.contains { on.contains($0) } } ?? l.first)?.2
+    }
+
+    /// a suffix's meaning: as written, or with its last letter doubled before an ending (aktsamm|a)
+    static func suffix(_ t: String) -> SvAffix? {
+        if let a = suffixes[t] { return a }
+        if t.count > 2, let l = t.last, t.dropLast().last == l { return suffixes[String(t.dropLast())] }
+        return nil
+    }
+
+    static func of(_ m: SvMorpheme, on: Set<Character> = []) -> SvAffix? {
         let t = m.text.lowercased()
         switch m.kind {
         case .prefix: return prefixes[t]
-        case .suffix: return suffixes[t]
+        case .suffix: return suffix(t)
         case .link: return links[t]
-        case .ending: return endings[t]
+        case .ending: return ending(t, on: on)
         case .root, .space: return nil
         }
     }
 }
 
 extension ZhDict {
+    /// 瑞典語: the kinds of word a word is (v a verb, n a noun, a an adjective, d an adverb)
+    func svWordKinds(_ w: String) -> Set<Character> {
+        let es = svEntries(w)
+        var out: Set<Character> = []
+        for e in es.filter({ $0.h.lowercased() == w }).isEmpty ? es : es.filter({ $0.h.lowercased() == w }) {
+            for p in e.pos {
+                switch p {
+                case "動詞": out.insert("v")
+                case "名詞", "專有名詞": out.insert("n")
+                case "形容詞", "序數詞", "代名詞": out.insert("a")
+                case "副詞": out.insert("d")
+                default: break
+                }
+            }
+        }
+        return out
+    }
+
+    /// the kinds of word that what comes before the i-th part is: its root's word's, or what its last suffix makes
+    /// (läs|ning|en: a noun)
+    func svKinds(before i: Int, in ms: [SvMorpheme]) -> Set<Character> {
+        var k: Set<Character> = []
+        for m in ms.prefix(i) {
+            switch m.kind {
+            case .space, .link: k = []
+            case .root: k = svWordKinds(m.word)
+            case .suffix:
+                let t = m.text.lowercased()
+                if let to = SvAffixes.suffixTo[t] ?? SvAffixes.suffixTo[String(t.dropLast())] { k = [to] }
+            case .prefix, .ending: break
+            }
+        }
+        return k
+    }
+
+    /// what a part of a word means and does, for the word it's on (an ending: -t on a verb, an adjective, a noun);
+    /// hint: the kinds of word the whole is a form of, when that's known
+    func svAffix(_ m: SvMorpheme, in ms: [SvMorpheme], hint: Set<Character> = []) -> SvAffix? {
+        guard m.kind == .ending else { return SvAffixes.of(m) }
+        let i = ms.firstIndex { $0.id == m.id } ?? ms.count
+        var on = svKinds(before: i, in: ms)
+        if on.isEmpty { on = hint } else if !on.isDisjoint(with: hint) { on = on.intersection(hint) }
+        return SvAffixes.of(m, on: on)
+    }
+
     /// 瑞典語: the entries of a word (or one of its forms)
     func svEntries(_ word: String) -> [ZhEntry] { svIndices(word).map { entries[$0] } }
 
@@ -522,7 +756,10 @@ struct SvWordExtras: View {
     let dict: ZhDict
     let entry: ZhEntry
     @EnvironmentObject var store: Store
-    @State private var open: SvMorpheme?
+    @State private var open: SvOpen?
+
+    /// a part to show, in the word or form it's in
+    struct SvOpen: Identifiable { let id = UUID(); let m: SvMorpheme; let all: [SvMorpheme]; var hint: Set<Character> = [] }
 
     var body: some View {
         // (英語: no morphemes; its forms)
@@ -539,7 +776,7 @@ struct SvWordExtras: View {
                                 Color.clear.frame(width: 14, height: 1)
                             } else {
                                 if i > 0 && ms[i - 1].kind != .space { Text("+").ffFont(.subheadline).foregroundStyle(T.muted) }
-                                Button { open = m } label: { part(m, ms) }
+                                Button { open = SvOpen(m: m, all: ms) } label: { part(m, ms) }
                                     .buttonStyle(.fangPlain)
                             }
                         }
@@ -551,8 +788,8 @@ struct SvWordExtras: View {
             }
             if !entry.eq.isEmpty { forms(ms) }
         }
-        .sheet(item: $open) { m in
-            SvMorphemeSheet(dict: dict, entry: entry, m: m, all: ms).environmentObject(store)
+        .sheet(item: $open) { o in
+            SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store)
         }
     }
 
@@ -561,7 +798,7 @@ struct SvWordExtras: View {
         return VStack(spacing: 2) {
             Text(m.text).latFont(20).fontWeight(.semibold).foregroundStyle(T.glyph)
             Text(trs(m.kindName)).ffFont(.caption2).foregroundStyle(T.muted)
-            if let g = SvMorphemeSheet.gloss(dict, m) {
+            if let g = SvMorphemeSheet.gloss(dict, m, ms) {
                 Text(g).ffFont(.caption2).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(1)
             }
         }
@@ -577,10 +814,19 @@ struct SvWordExtras: View {
             Chip(text: tr("變化"), fill: T.blue, edge: T.blueEdge, ink: T.blueInk)
             FlowLayout(spacing: 6) {
                 ForEach(entry.eq, id: \.self) { f in
-                    Text(formText(f, ms)).latFont(16)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(T.fn.opacity(0.8)))
-                        .textSelection(.enabled)
+                    // (tap a form to see what its ending means: -de on a verb, the past)
+                    Button {
+                        let fm = SvMorpheme.forForm(f, lemma: entry.h, ms)
+                        if let m = fm.last(where: { $0.kind == .ending || $0.kind == .suffix }) ?? fm.last {
+                            open = SvOpen(m: m, all: fm, hint: dict.svWordKinds(entry.h.lowercased()))
+                        }
+                    } label: {
+                        Text(formText(f, ms)).latFont(16)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(T.fn.opacity(0.8)))
+                    }
+                    .buttonStyle(.fangPlain)
+                    .disabled(dict.isEn)
                 }
             }
         }
@@ -598,15 +844,25 @@ struct SvWordExtras: View {
 struct SvMorphemeSheet: View {
     let dict: ZhDict
     let entry: ZhEntry
-    let m: SvMorpheme
+    let start: SvMorpheme
     let all: [SvMorpheme]
+    /// the kinds of word the whole is a form of (a form of the entry's word: a verb's, a noun's)
+    let hint: Set<Character>
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    /// another part of the word, tapped at the top
+    @State private var picked: SvMorpheme?
 
-    /// a short meaning for a part: a root's word's Chinese (or English), an affix's meaning
-    static func gloss(_ dict: ZhDict, _ m: SvMorpheme) -> String? {
+    init(dict: ZhDict, entry: ZhEntry, m: SvMorpheme, all: [SvMorpheme], hint: Set<Character> = []) {
+        self.dict = dict; self.entry = entry; self.start = m; self.all = all; self.hint = hint
+    }
+
+    private var m: SvMorpheme { picked ?? start }
+
+    /// a short meaning for a part: a root's word's Chinese (or English), an affix's meaning (for the word it's on)
+    static func gloss(_ dict: ZhDict, _ m: SvMorpheme, _ ms: [SvMorpheme]) -> String? {
         if m.kind == .root { return dict.svWordGloss(m.word) }
-        return SvAffixes.of(m)?.gloss
+        return dict.svAffix(m, in: ms)?.gloss
     }
 
     var body: some View {
@@ -614,13 +870,16 @@ struct SvMorphemeSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // the word with this part lit up
+                    // the word with this part lit up (tap another part to see it)
                     HStack(spacing: 0) {
                         ForEach(all) { o in
-                            Text(o.text).latFont(30).fontWeight(o.id == m.id ? .bold : .regular)
-                                .foregroundStyle(o.id == m.id ? T.glyph : T.muted.opacity(0.6))
-                                .padding(.horizontal, 2)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(o.id == m.id ? c.opacity(0.5) : .clear))
+                            Button { if o.kind != .space { picked = o } } label: {
+                                Text(o.text).latFont(30).fontWeight(o.id == m.id ? .bold : .regular)
+                                    .foregroundStyle(o.id == m.id ? T.glyph : T.muted.opacity(0.6))
+                                    .padding(.horizontal, 2)
+                                    .background(RoundedRectangle(cornerRadius: 6).fill(o.id == m.id ? c.opacity(0.5) : .clear))
+                            }
+                            .buttonStyle(.fangPlain)
                         }
                     }
                     HStack(spacing: 8) {
@@ -677,7 +936,7 @@ struct SvMorphemeSheet: View {
 
     /// a prefix, suffix, linking letter or ending: what it means and does
     @ViewBuilder private var affix: some View {
-        if let a = SvAffixes.of(m) {
+        if let a = dict.svAffix(m, in: all, hint: hint) {
             VStack(alignment: .leading, spacing: 8) {
                 if SvGuess.show != 2 {
                     row(tr("意思"), a.zh)
@@ -1425,8 +1684,11 @@ extension ZhDict {
                 for b in cands {
                     for r in analyze(b) where rule.from.contains(r.cls) || r.cls == .any {
                         var x = r
-                        x.ms = SvMorpheme.renumbered(onto(base, b, r.ms) + [SvMorpheme(id: 0, text: rule.text, kind: rule.kind)])
-                        x.steps = r.steps + [SvStep(text: rule.text, kind: rule.kind, zh: rule.zh, en: rule.en, cls: rule.to)]
+                        // (an ending that starts with the verb's -a: bevisa + ad is bevisa|d, kunna + at is kunna|t)
+                        let keepA = rule.kind == .ending && b == base + "a" && rule.text.count >= 2 && rule.text.hasPrefix("a") && r.cls == .v
+                        let end = keepA ? String(rule.text.dropFirst()) : rule.text
+                        x.ms = SvMorpheme.mergeA(SvMorpheme.renumbered((keepA ? r.ms : onto(base, b, r.ms)) + [SvMorpheme(id: 0, text: end, kind: rule.kind)]))
+                        x.steps = r.steps + [SvStep(text: end, kind: rule.kind, zh: rule.zh, en: rule.en, cls: rule.to)]
                         x.cls = rule.to
                         x.cost = r.cost + 1 + (r.cls == .any ? 1 : 0)
                         x.adj = r.adj + (b == base ? 0 : 1)

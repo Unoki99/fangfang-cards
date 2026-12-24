@@ -648,6 +648,10 @@ struct ZhPiece {
     let lu: [String]?
     /// 日語: the dictionary form of a word written in another form (食べた → 食べる), to open its entry
     var base: String? = nil
+    /// 日語: what kind of word it is (1 a particle, 2 an ending word: です, ます, た; 0 the rest) and its entry, as the
+    /// sentence was split
+    var jaKind: UInt8 = 0
+    var jaEntry: Int? = nil
     /// (四川話: filled in by ZhDict.sentence from the dictionary's words)
     func syl(_ place: Int) -> [String]? { place >= 1 ? (lu ?? tw) : tw }
 }
@@ -1458,7 +1462,23 @@ final class ZhDict: @unchecked Sendable {
         if isJa {
             for p in ps {
                 if let blank, p.text.joined() == blank { var a = AttributedString("＿＿"); a.swiftUI.foregroundColor = base; out += a; continue }
-                out += hanText(p.text.joined(), [], base: base, colours: colours)
+                let t = p.text.joined()
+                // (a particle in its colour, an ending word (です, ます) and a form's ending (食べ|ました) in theirs)
+                if colours != 0 && p.jaKind != 0 {
+                    var a = AttributedString(t); a.swiftUI.foregroundColor = p.jaKind == 1 ? JaColors.particle : JaColors.suffix; out += a
+                } else if colours != 0, let b = p.base, t != b {
+                    let tc = Array(t), bc = Array(b)
+                    var k = 0
+                    while k < tc.count && k < bc.count && tc[k] == bc[k] { k += 1 }
+                    // (the stem stays the word's: 食べ of 食べました; a whole kana word's ending is what's after its stem)
+                    if k == tc.count || k == 0 { out += hanText(t, [], base: base, colours: colours) }
+                    else {
+                        out += hanText(String(tc[..<k]), [], base: base, colours: colours)
+                        var a = AttributedString(String(tc[k...])); a.swiftUI.foregroundColor = JaColors.suffix; out += a
+                    }
+                } else {
+                    out += hanText(t, [], base: base, colours: colours)
+                }
             }
             return out
         }
@@ -1957,7 +1977,7 @@ final class ZhDict: @unchecked Sendable {
 
     /// the entry for a word of a sentence: the one read the way the sentence reads it
     func entry(for p: ZhPiece) -> ZhEntry? {
-        if isJa { return jaEntry(p.base ?? p.text.joined()).map { entries[$0] } }
+        if isJa { return (p.jaEntry ?? jaEntry(p.base ?? p.text.joined())).map { entries[$0] } }
         let text = p.text.joined()
         let cands = (byHan[text] ?? []).filter { entries[$0].h == text || entries[$0].alt == text }
         let tw = (p.tw ?? []).filter { $0 != "_" }
@@ -2598,7 +2618,8 @@ extension ZhDict {
                 let reading = p.base.map { jaFormReading(p.text, base: $0, e) } ?? jaReading(p.text, e)
                 if !reading.isEmpty {
                     // the whole reading on the first character, the others "-" (the reading isn't split by character)
-                    out.append(ZhPiece(text: t, tw: [reading] + Array(repeating: "-", count: t.count - 1), lu: nil, base: p.base))
+                    let kind: UInt8 = p.kind == .p ? 1 : ((p.kind == .aux || p.kind == .cop) && p.text.allSatisfy(JaKana.isHiragana) ? 2 : 0)
+                    out.append(ZhPiece(text: t, tw: [reading] + Array(repeating: "-", count: t.count - 1), lu: nil, base: p.base, jaKind: kind, jaEntry: e))
                     continue
                 }
             }

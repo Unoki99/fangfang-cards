@@ -687,13 +687,55 @@ function svMorphemes(words) {
         return ms;
     }
 
+    // ---- a verb's -a where it belongs: a verb whose forms keep it (tala → talar, talade, talat: the first group) has
+    // it in its stem (tala, be|visa), and its forms' endings come after it (be|visa|d, kunna|t, relatera|de); other
+    // verbs' -a is the infinitive's ending (köp|a → köp|er, köp|te)
+    const groupOne = v => ["r", "de", "t"].some(e => (forms.get(v + e) || []).indexOf(v) >= 0);
+    const AFTER_A = new Set(["ad", "at", "ade", "ades", "ads", "ats", "as", "ar", "ande"]);
+    function tidy(ms, w, cls) {
+        ms = ms.map(m => m.slice());
+        for (let i = 0; i + 1 < ms.length; i++) {
+            const r = ms[i], e = ms[i + 1];
+            if (r[1] !== "r") continue;
+            const t = r[0].toLowerCase(), lem = (r[2] || "").toLowerCase();
+            // (a deponent verb of the first group: and|a|s → anda|s, as andades, andats)
+            const dep = cls === "vb" && i === ms.length - 3 && w.endsWith("as") && ["des", "ts"].some(x => (forms.get(w.slice(0, -1) + x) || []).indexOf(w) >= 0);
+            // (or the verb with the parts before it: för|lam|ad of förlama, ut|matt|ad of utmatta)
+            let whole = "";
+            for (let j = i - 1; j >= 0 && !whole; j--) {
+                if (ms[j][1] === "l" || ms[j][1] === "e") break;
+                const v = ms.slice(j, i + 1).map(m => m[0]).join("").toLowerCase() + "a";
+                if (isVerb(v)) whole = v;
+            }
+            const verb = dep || !!whole || (lem ? lem.endsWith(t + "a") && isVerb(lem) : isVerb(t + "a"));
+            if (!verb) continue;
+            // (two endings, the first the -a: hemlag|a|d → hemlaga|d, and|a|s → anda|s)
+            if (e[1] === "e" && e[0].toLowerCase() === "a" && i + 2 < ms.length && ms[i + 2][1] === "e") {
+                ms.splice(i, 2, [r[0] + e[0], "r", lem || (dep ? "" : t + "a")]);
+                continue;
+            }
+            // (an ending that starts with the stem's -a: visa → vis|ad is visa|d, kunna → kunn|at is kunna|t;
+            // not -ande, a suffix of every verb: tal|ande)
+            if (e[1] === "e" && e[0].length >= 2 && AFTER_A.has(e[0].toLowerCase()) && e[0].toLowerCase() !== "ande") {
+                ms.splice(i, 2, [r[0] + e[0][0], "r", lem && !whole ? lem : (whole ? (isVerb(t + "a") ? "" : lem) : t + "a")], [e[0].slice(1), "e", ""]);
+            }
+        }
+        // (a first-group verb itself: be|vis|a → be|visa, tal|a → tala)
+        if (cls === "vb" && ms.length >= 2 && groupOne(w)) {
+            const l = ms[ms.length - 1], r = ms[ms.length - 2];
+            if (l[1] === "e" && l[0].toLowerCase() === "a" && r[1] === "r") ms.splice(ms.length - 2, 2, [r[0] + l[0], "r", r[2] && !r[2].toLowerCase().endsWith(r[0].toLowerCase() + "a") ? r[2] : ""]);
+        }
+        return ms;
+    }
+    svMorphemes.tidy = tidy;
+
     svMorphemes.analyze = analyze; svMorphemes.memo = memo;
     const out = new Map();
     for (const w of words) {
         const plain = w.value.replace(/\|/g, "");
         const low = plain.toLowerCase();
         if (out.has(low + "\t" + w.cls) || /[\s\-.,]/.test(low) || w.cls === "prefix" || w.cls === "suffix") continue;
-        let s = analyze(low, new Set([w.cls])).ms;
+        let s = tidy(analyze(low, new Set([w.cls])).ms, low, w.cls);
         // (the pieces in the word's own letters: a capital stays)
         let at = 0;
         s = s.map(x => { const t = plain.substr(at, x[0].length); at += x[0].length; return [t, x[1], x[2] && x[2] !== x[0].toLowerCase() ? x[2] : ""]; });
@@ -891,7 +933,7 @@ function buildSwedish(a) {
     const GROUP = 500;
     ranked.forEach((e, i) => { e.x = e.y = Math.floor(i / GROUP) + 1; });
     const outEntries = ranked.concat(rest).map(e => { delete e._r; return e; });
-    const head = { v: 5, lang: "sv", nc: ranked.length, c: [], tags: {} };
+    const head = { v: 6, lang: "sv", nc: ranked.length, c: [], tags: {} };
     const ce = svChineseEnglish(a.cedict, essay);
     if (Object.keys(ce).length) head.ce = ce;
     host.progress(0.95, "寫入…");

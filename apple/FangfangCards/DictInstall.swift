@@ -273,8 +273,8 @@ struct DictPack: Identifiable {
         script: "swedish", function: "buildSwedish",
         from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、CC-CEDICT（由英文推測的中文解釋，CC BY-SA）；詞素依規則推算",
         download: "約 95 MB（中文解釋佔大部分）",
-        // (5: each word's morphemes weighed whole, and kept as they are)
-        dataVersion: 5)
+        // (5: each word's morphemes weighed whole, and kept as they are; 6: a verb's -a where it belongs, be|visa|d)
+        dataVersion: 6)
 
     /// 英語: ECDICT (English–Chinese with English definitions, frequencies and word lists, MIT), CMUdict for the
     /// American readings (BSD), Folkets lexikon the other way round for the Swedish words and example sentences

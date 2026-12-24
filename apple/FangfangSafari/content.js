@@ -529,8 +529,11 @@
                 for (const b of cands) {
                     for (const r of await analyze(b)) {
                         if (!from.includes(r.cls) && r.cls !== "any") continue;
-                        keep({ ms: [...onto(base, b, r.ms), { t, k, g: null }], cls: to, parts: r.parts,
-                               steps: [...r.steps, { t, k, zh, cls: to }], cost: r.cost + 1 + (r.cls === "any" ? 1 : 0), adj: r.adj + (b === base ? 0 : 1) });
+                        // (an ending that starts with the verb's -a: bevisa + ad is bevisa|d, kunna + at is kunna|t)
+                        const keepA = k === "e" && b === base + "a" && t.length >= 2 && t[0] === "a" && r.cls === "v";
+                        const end = keepA ? t.slice(1) : t;
+                        keep({ ms: svMergeA([...(keepA ? r.ms : onto(base, b, r.ms)), { t: end, k, g: null }]), cls: to, parts: r.parts,
+                               steps: [...r.steps, { t: end, k, zh, cls: to }], cost: r.cost + 1 + (r.cls === "any" ? 1 : 0), adj: r.adj + (b === base ? 0 : 1) });
                     }
                 }
             }
@@ -949,15 +952,36 @@
             till: "向、加", "över": "上方、超過", under: "下方、不足", efter: "之後", "före": "之前", fram: "向前", om: "重新、圍繞",
             mot: "相對、反", med: "一起", miss: "錯、失", sam: "共同", "sär": "分開、特別", van: "不好、錯", "åter": "再、回",
             ur: "原、最初", er: "（得到）", ge: "（從德語來）", bi: "旁、副", all: "全、非常", icke: "非", anti: "反", super: "超",
-            mini: "小", multi: "多", inter: "之間", ex: "前、出", re: "再、回", pre: "前", post: "後", sub: "下、次", trans: "跨、越過" },
+            mini: "小", multi: "多", inter: "之間", ex: "前、出", re: "再、回", pre: "前", post: "後", sub: "下、次", trans: "跨、越過",
+            "ned": "下、往下", "ner": "下、往下", "genom": "穿過、徹底", "hem": "家、回家", "bort": "離開、掉", "åt": "向、對", "sönder": "碎、壞", "de": "去除、反", "dis": "不、分", "bio": "生物、生命", "foto": "光、照片", "mikro": "微", "makro": "宏觀、巨", "tele": "遠", "eko": "生態", "geo": "地", "hyper": "超、過度", "extra": "額外、特別", "psyko": "心理", "euro": "歐洲", "ultra": "極、超", "kontra": "反、對抗", "stereo": "立體", "semi": "半", "neuro": "神經", "pseudo": "假、偽", "kvasi": "準、假", "auto": "自", "neo": "新", "ärke": "首、極", "mega": "巨", "aero": "空氣、航空", "anglo": "英國", "mono": "單", "poly": "多", "proto": "原、最初" },
         s: { het: "…性、…度（名詞）", ning: "…的行為（名詞）", ing: "…的行為（名詞）", are: "…的人、…器", ande: "…的人；…中的",
             ende: "…的人；…中的", lig: "…的（形容詞）", ig: "有…的", isk: "…的、…式的", bar: "可以…的", sam: "有…傾向的",
             "lös": "沒有…的", fri: "無…的", full: "充滿…的", aktig: "像…的", "mässig": "依…的", skap: "…關係、…身分", dom: "…狀態、…時期",
             else: "…的行為（名詞）", nad: "…的行為（名詞）", eri: "…店、…業", era: "（動詞）", ering: "…的行為", tion: "…的行為",
-            sion: "…的行為", itet: "…性", ism: "…主義", ist: "…者、…家", inna: "女…", ska: "女…；…語", "ör": "…者", vis: "以…方式（副詞）" },
+            sion: "…的行為", itet: "…性", ism: "…主義", ist: "…者、…家", inna: "女…", ska: "女…；…語", "ör": "…者", vis: "以…方式（副詞）", "ar": "…的人（複合詞裡）" },
         l: { s: "（連接，無意思）", e: "（連接，無意思）", a: "（連接，無意思）", u: "（連接，無意思）", o: "（連接，無意思）", es: "（連接，無意思）" },
-        e: { a: "動詞原形", are: "更…（比較級）", ast: "最…（最高級）", aste: "最…（最高級）" },
     };
+    // endings: what each means on the kinds of word it goes on (v a verb, n a noun, a an adjective, d an adverb)
+    const SV_END = {"a": [["v", "（不定式）"], ["a", "形容詞的複數或限定形"], ["n", "（en-詞的 -a）"]], "r": [["v", "現在式"], ["n", "複數"]], "er": [["v", "現在式"], ["n", "複數（第三類）"]], "ar": [["n", "複數（第二類）"], ["v", "現在式"]], "or": [["n", "複數（第一類）"]], "de": [["v", "過去式；過去分詞的複數"]], "te": [["v", "過去式"]], "dde": [["v", "過去式"]], "e": [["v", "過去式（-de 的一部分）"], ["n", "（詞尾 -e）"], ["a", "限定形（男性）；-ad 分詞的複數"]], "t": [["v", "完成式（supinum）；過去分詞的 ett-形"], ["n", "單數限定形（ett-詞）"], ["ad", "中性（ett-詞），或副詞"]], "tt": [["v", "完成式（supinum）"], ["ad", "中性（ett-詞），或副詞"]], "it": [["v", "完成式（supinum，強變化）"]], "at": [["v", "完成式（supinum）"]], "d": [["v", "過去分詞（被…的）"]], "ad": [["v", "過去分詞（被…的）"]], "dd": [["v", "過去分詞（被…的）"]], "ade": [["v", "過去式"]], "da": [["v", "過去分詞的複數或限定形"]], "ta": [["v", "過去分詞的複數或限定形"]], "dda": [["v", "過去分詞的複數或限定形"]], "en": [["v", "過去分詞（強變化，en-形）"], ["n", "單數限定形（en-詞），或 ett-詞複數的限定形"], ["a", "（形容詞的 -en）"]], "et": [["v", "過去分詞（強變化，ett-形）"], ["n", "單數限定形（ett-詞）"], ["a", "中性（-en 形容詞）"]], "na": [["v", "過去分詞（強變化）的複數"], ["n", "複數的限定形"], ["a", "複數或限定形（-en 形容詞）"]], "s": [["v", "被動式；相互、異態動詞"], ["n", "所有格（…的）"], ["a", "所有格（…的）"]], "es": [["v", "被動式（現在）"]], "ts": [["v", "完成式的被動"]], "des": [["v", "過去式的被動"]], "tes": [["v", "過去式的被動"]], "its": [["v", "完成式的被動（強變化）"]], "ande": [["v", "現在分詞"]], "n": [["n", "限定形；ett-詞的複數"]], "arna": [["n", "複數的限定形"]], "orna": [["n", "複數的限定形"]], "erna": [["n", "複數的限定形"]], "rna": [["n", "複數的限定形"]], "ena": [["n", "複數的限定形（ett-詞）"]], "ens": [["n", "限定形的所有格"]], "ets": [["n", "限定形的所有格"]], "ns": [["n", "限定形的所有格"]], "arnas": [["n", "複數限定形的所有格"]], "ornas": [["n", "複數限定形的所有格"]], "ernas": [["n", "複數限定形的所有格"]], "are": [["ad", "更…（比較級）"]], "re": [["ad", "更…（比較級）"]], "ast": [["ad", "最…（最高級）"]], "st": [["ad", "最…（最高級）"]], "aste": [["a", "最…（最高級，限定形）"]], "ste": [["a", "最…（最高級，限定形）"]]};
+    // what a suffix makes of the word
+    const SV_SUF_TO = { het: "n", ning: "n", ing: "n", are: "n", ande: "a", ende: "a", lig: "a", ig: "a", isk: "a", bar: "a", sam: "a",
+        "lös": "a", fri: "a", full: "a", aktig: "a", "mässig": "a", skap: "n", dom: "n", else: "n", nad: "n", d: "n", eri: "n", era: "v",
+        ering: "n", tion: "n", sion: "n", itet: "n", ism: "n", ist: "n", inna: "n", ska: "n", "ör": "n", vis: "d", ar: "n" };
+    // an affix's meaning in a word; an ending's for the kind of word before it (its last suffix's, else `cls`, the
+    // kind of word the entry is)
+    function svAffixGloss(ms, i, cls) {
+        const m = ms[i], t = m.t.toLowerCase();
+        if (m.k === "s") return SV_AFFIX.s[t] || (t.length > 2 && t[t.length - 1] === t[t.length - 2] ? SV_AFFIX.s[t.slice(0, -1)] : null) || null;
+        if (m.k !== "e") return (SV_AFFIX[m.k] || {})[t] || null;
+        let on = cls || "";
+        for (let j = i - 1; j >= 0 && ms[j].k !== "w" && ms[j].k !== "l"; j--) {
+            if (ms[j].k === "s") { const u = ms[j].t.toLowerCase(); on = SV_SUF_TO[u] || SV_SUF_TO[u.slice(0, -1)] || on; break; }
+            if (ms[j].k === "r") break;
+        }
+        const l = SV_END[t] || [];
+        const hit = l.find(x => on && x[0].includes(on)) || l[0];
+        return hit ? hit[1] : null;
+    }
     // an affix on an affix: the colour of the one next to it, a step darker for each (samtyck|lig|a: -a is -lig's
     // pink, darker; o|be|…: o- is be-'s teal, darker); roots alternate in each word of a phrase
     function darker(hex, d) {
@@ -1005,30 +1029,85 @@
         }).filter(m => m.t && (SV_KIND[m.k] || m.k === "w"));
     }
     // a form of a word (Hittade of hitta): the word's morphemes for what they share, the rest as an ending
+    // (the same as the app's SvMorpheme.forForm: a form of a word in the word's morphemes and an ending)
+    const SV_VOW = /[aeiouyåäöéü]/i;
+    const SV_AFTER_WHOLE = new Set(["r", "s", "t", "d", "de", "da", "ds", "ts", "des", "n", "na", "ns", "rna", "rnas", "dd", "dde", "tt", "nde", "ndes"]);
+    const SV_FORM_ENDS = new Set(["a", "e", "er", "ar", "or", "en", "et", "t", "tt", "d", "dd", "de", "dde", "te", "n", "na", "s", "r", "arna",
+        "erna", "orna", "ade", "ad", "at", "it", "are", "ast", "aste", "re", "st", "ens", "ets", "ns", "es", "ts", "ds", "des", "tes", "ats", "ades",
+        "ande", "ende", "ernas", "arnas", "ornas", "ers", "ars", "ors", "nas"]);
+    const SV_STRONG = ["erna", "arna", "orna", "ernas", "arnas", "ornas", "it", "its", "en", "et", "na", "er", "ar", "or", "ens", "ets", "es"];
+    // (the stem's -a before another ending is the stem's: tal|a|r → tala|r, köp|a|s → köpa|s)
+    function svMergeA(o) {
+        const out = o.slice();
+        for (let i = 0; i + 2 < out.length; i++) {
+            if (out[i].k === "r" && out[i + 1].k === "e" && out[i + 1].t.toLowerCase() === "a" && out[i + 2].k === "e") out.splice(i, 2, { ...out[i], t: out[i].t + out[i + 1].t });
+        }
+        return out;
+    }
     function svForForm(form, lemma, ms0) {
         const low = form.toLowerCase();
         const ms = ms0.length ? ms0.map(m => ({ ...m })) : [{ t: lemma, k: "r", g: null }];
-        const fits = l => l.length > 0 && low.startsWith(l.map(m => m.t).join("").toLowerCase());
-        let use = ms.slice();
-        while (use.length && use[use.length - 1].k === "e") use.pop();
-        if (!fits(use) || low === lemma.toLowerCase()) use = ms.slice();
-        if (!fits(use)) {
-            const t = ms.map(m => m.t).join("").toLowerCase();
-            let n = 0;
-            while (n < t.length && n < low.length && t[n] === low[n]) n++;
-            const cut = [];
+        const txt = l => l.map(m => m.t).join("").toLowerCase();
+        const starts = l => l.length > 0 && low.startsWith(txt(l));
+        const lay = (l0, rest) => {
+            const list = l0.map(m => ({ ...m }));
+            if (rest && list.length) {
+                const l = list[list.length - 1], r = low.slice(txt(list).length), lt = l.t.toLowerCase(), c = lt[lt.length - 1];
+                // (a doubled last letter is the root's: vänn|en; a short verb's g / d / v: drag|it, tag, bliv|it)
+                if ((l.k === "r" || l.k === "s") && c && !SV_VOW.test(c) && r.length >= 2 && r[0] === c && !SV_FORM_ENDS.has(r) && lt[lt.length - 2] !== c && SV_FORM_ENDS.has(r.slice(1))) l.t += r[0];
+                else if (l.k === "r" && c && SV_VOW.test(c) && /^[gdv](it|en|et|na|a|s)?$/.test(r) && r !== "d") l.t += r[0];
+            }
+            if (!txt(list).length) rest = true;
+            const out = [];
             let at = 0;
-            for (const m of ms) { if (at >= n) break; const take = Math.min(m.t.length, n - at); cut.push({ ...m, t: m.t.slice(0, take) }); at += take; }
-            use = cut;
+            for (const m of list) { if (at + m.t.length > form.length) break; out.push({ ...m, t: form.slice(at, at + m.t.length) }); at += m.t.length; }
+            if (rest && at < form.length) out.push({ t: form.slice(at), k: "e", g: null });
+            return svMergeA(out);
+        };
+        if (low === lemma.toLowerCase()) return lay(ms, false);
+        const stem = ms.slice();
+        let ends = 0;
+        while (stem.length && stem[stem.length - 1].k === "e") { stem.pop(); ends++; }
+        const full = txt(ms);
+        // 1. the whole word and a short ending (tala|r, köpa|s, kunna|t, flicka|n)
+        if (starts(ms) && low.length > full.length) {
+            const rest = low.slice(full.length), l = ms[ms.length - 1];
+            // (-ande: tal|ande, not tala|nde)
+            if (rest.startsWith("nde") && !ends && l.k === "r" && /a$/i.test(l.t)) {
+                const out = lay(ms.slice(0, -1).concat([{ ...l, t: l.t.slice(0, -1) }]), true);
+                if (out.length && out[out.length - 1].k === "e") out[out.length - 1].k = "s";
+                return out;
+            }
+            if (!ends || SV_AFTER_WHOLE.has(rest)) return lay(ms, true);
         }
-        const out = [];
-        let at = 0;
-        for (const m of use) { if (at + m.t.length > form.length) break; out.push({ ...m, t: form.slice(at, at + m.t.length) }); at += m.t.length; }
-        const rest = form.slice(at);
-        // (ta → tag-, dra → drag-: the stem's -g / -d stays with the root)
-        if (/^[gd]$/i.test(rest) && out.length && out[out.length - 1].k === "r" && /[aeiouyåäö]$/i.test(out[out.length - 1].t)) out[out.length - 1] = { ...out[out.length - 1], t: out[out.length - 1].t + rest };
-        else if (rest) out.push({ t: rest, k: "e", g: null });
-        return out;
+        // 2. the word without its ending (köp|er, flick|or)
+        if (starts(stem)) return lay(stem, low.length > txt(stem).length);
+        // 3. the last root changed (kän|de, fågl|ar, gla|tt, giv|it)
+        let keep = [];
+        for (const m of stem) { if (starts(keep.concat([m]))) keep.push(m); else break; }
+        if (keep.length >= stem.length) keep = stem.slice(0, -1);
+        const at = txt(keep).length;
+        const r = stem[keep.length] || null;
+        const restAll = low.slice(at);
+        const rt = (r ? r.t : lemma).toLowerCase();
+        const tries = [];
+        for (const b of (rt.length > 2 && /[ae]$/.test(rt) ? [rt, rt.slice(0, -1)] : [rt])) {
+            const l = b[b.length - 1];
+            if (!l) continue;
+            tries.push(b);
+            if (!SV_VOW.test(l)) tries.push(b + l);
+            if (b.length > 2 && b[b.length - 2] === l && !SV_VOW.test(l)) tries.push(b.slice(0, -1));
+            if (b.length > 3 && b[b.length - 2] === "e" && /[lnr]/.test(l)) tries.push(b.slice(0, -2) + l);
+            if (b.length > 2 && l === "d") tries.push(b.slice(0, -1));
+        }
+        for (const t of tries) {
+            if (t.length < 2 || !restAll.startsWith(t)) continue;
+            const rest = restAll.slice(t.length);
+            if (rest && !SV_FORM_ENDS.has(rest)) continue;
+            return lay(keep.concat([{ ...(r || { k: "r", g: null }), t }]), !!rest);
+        }
+        for (const e of SV_STRONG) if (restAll.endsWith(e) && restAll.length - e.length >= 3) return lay(keep.concat([{ t: restAll.slice(0, -e.length), k: "r", g: r ? r.g : null }]), true);
+        return lay(keep.concat([{ t: restAll, k: "r", g: r ? r.g : null }]), false);
     }
     function svParts(e, form) {
         let ms, head;
@@ -1062,7 +1141,7 @@
                 b.style.background = "#" + cols[i] + "33";
                 b.appendChild(el("span", "pt", m.k === "p" ? m.t + "-" : (m.k === "r" ? m.t : "-" + m.t)));
                 b.appendChild(el("span", "pk", SV_KIND[m.k]));
-                const g = m.k === "r" ? m.g : (SV_AFFIX[m.k] || {})[m.t.toLowerCase()];
+                const g = m.k === "r" ? m.g : svAffixGloss(ms, i, SV_CLS[e.w] || (e.est && e.est.cls) || "");
                 if (g) b.appendChild(el("span", "pg", g));
                 parts.appendChild(b);
             });

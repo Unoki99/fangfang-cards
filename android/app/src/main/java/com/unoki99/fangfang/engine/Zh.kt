@@ -1738,9 +1738,9 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
 
     /** 日語 text split into words (JaSegmenter): the dictionary's words written in kanji or kana, and forms of them
      *  (食べた, 書いて, 見なかった), particles on their own */
-    fun jaSegments(text: String): List<JaSeg> = JaSegmenter(this).split(text).map { jaSeg(it.text, it.e, it.base) }
+    fun jaSegments(text: String): List<JaSeg> = JaSegmenter(this).split(text).map { jaSeg(it.text, it.e, it.base, it.kind) }
 
-    private fun jaSeg(t: String, e: Int?, base: String?): JaSeg {
+    private fun jaSeg(t: String, e: Int?, base: String?, how: JaKind? = null): JaSeg {
         val tc = t.cps()
         if (e == null) {
             // (kana no word has: its own reading)
@@ -1749,9 +1749,13 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         val en = entries[e]
         val read = jaReadingOf(e)
         val allHira = tc.all { JaKana.isHiragana(it.firstCp()) }
+        // (an ending word as the sentence was split: です, でした, ます, た)
+        if (allHira && (how == JaKind.AUX || how == JaKind.COP)) {
+            return JaSeg(t, e, t, listOf(JaPiece(t, JaPiece.Kind.SUFFIX)))
+        }
         if (base == null) {
             val kind = when {
-                allHira && en.jp.firstOrNull() == "prt" -> JaPiece.Kind.PARTICLE
+                allHira && (how == JaKind.P || (how == null && en.jp.firstOrNull() == "prt")) -> JaPiece.Kind.PARTICLE
                 allHira && en.jp.firstOrNull().let { it == "aux-v" || it == "aux" || it == "aux-adj" || it == "cop" } -> JaPiece.Kind.SUFFIX
                 else -> JaPiece.Kind.WORD
             }

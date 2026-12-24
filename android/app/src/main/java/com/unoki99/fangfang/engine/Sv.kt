@@ -38,50 +38,124 @@ data class SvMorpheme(val id: Int, val text: String, val kind: Kind, val lemma: 
         /** numbered again from 0 (after putting pieces together) */
         fun renumbered(ms: List<SvMorpheme>): List<SvMorpheme> = ms.mapIndexed { i, m -> m.copy(id = i) }
 
-        /** a form of a word (betalade of betala, samtyckliga of samtycklig): the word's morphemes for the part the form
-         *  shares with it, then the rest as an ending; the letters as the form writes them (Hittade) */
-        fun forForm(form: String, lemma: String, ms0: List<SvMorpheme>): List<SvMorpheme> {
-            val orig = form.cps()
-            val low = orig.map { it.lowercase() }
-            val ms = ms0.ifEmpty { listOf(SvMorpheme(0, lemma, Kind.ROOT)) }
-            fun fits(list: List<SvMorpheme>): Boolean {
-                val t = list.joinToString("") { it.text }.lowercase().cps()
-                return list.isNotEmpty() && t.size <= low.size && t.indices.all { t[it] == low[it] }
-            }
-            // the word without its ending (tal-a → tal + ade), else the whole word (samtycklig + a), else the part they share
-            var use = ms.toMutableList()
-            while (use.lastOrNull()?.kind == Kind.ENDING) use.removeAt(use.size - 1)
-            if (!fits(use) || form.lowercase() == lemma.lowercase()) use = ms.toMutableList()
-            if (!fits(use)) {
-                val t = ms.joinToString("") { it.text }.lowercase().cps()
-                var n = 0
-                while (n < t.size && n < low.size && t[n] == low[n]) n++
-                val cut = ArrayList<SvMorpheme>(); var at = 0
-                for (m in ms) {
-                    if (at >= n) break
-                    val mc = m.text.cps()
-                    val take = minOf(mc.size, n - at)
-                    cut.add(m.copy(text = mc.take(take).joinToString("")))
-                    at += take
+        /** the stem's -a before another ending is the stem's: tal|a|r → tala|r, köp|a|s → köpa|s, flick|a|n → flicka|n */
+        fun mergeA(o: List<SvMorpheme>, lemma: String = ""): List<SvMorpheme> {
+            val out = o.toMutableList(); var i = 0
+            while (i + 2 < out.size) {
+                if (out[i].kind == Kind.ROOT && out[i + 1].kind == Kind.ENDING && out[i + 1].text.lowercase() == "a" && out[i + 2].kind == Kind.ENDING) {
+                    val r = out[i]
+                    out[i] = r.copy(text = r.text + out[i + 1].text, lemma = r.lemma.ifEmpty { lemma })
+                    out.removeAt(i + 1)
                 }
-                use = cut
-            }
-            val out = ArrayList<SvMorpheme>(); var at = 0
-            for (m in use) {
-                val n = m.text.cps().size
-                if (at + n > orig.size) break
-                out.add(m.copy(text = orig.subList(at, at + n).joinToString("")))
-                at += n
-            }
-            if (at < orig.size) {
-                val rest = orig.subList(at, orig.size).joinToString("")
-                // (ta → tag-, dra → drag-: the stem's -g / -d stays with the root)
-                val l = out.lastOrNull()
-                if (rest.lowercase() in setOf("g", "d") && l != null && l.kind == Kind.ROOT && l.text.lastOrNull()?.let { it in "aeiouyåäöAEIOUYÅÄÖ" } == true) {
-                    out[out.size - 1] = l.copy(text = l.text + rest)
-                } else out.add(SvMorpheme(0, rest, Kind.ENDING))
+                i++
             }
             return renumbered(out)
+        }
+
+        // (endings a form can have after the whole word: tala|r, köpa|s, kunna|t, flicka|n)
+        private val afterWhole = setOf("r", "s", "t", "d", "de", "da", "ds", "ts", "des", "n", "na", "ns", "rna", "rnas", "dd", "dde", "tt", "nde", "ndes")
+        /** the endings of words' forms */
+        val formEndings = setOf("a", "e", "er", "ar", "or", "en", "et", "t", "tt", "d", "dd", "de", "dde", "te", "n", "na", "s", "r", "arna",
+            "erna", "orna", "ade", "ad", "at", "it", "are", "ast", "aste", "re", "st", "ens", "ets", "ns", "es", "ts", "ds", "des", "tes", "ats", "ades",
+            "ande", "ende", "ernas", "arnas", "ornas", "ers", "ars", "ors", "nas")
+        // (endings of a strong form: giv|it, tänd|er)
+        private val strongEndings = listOf("erna", "arna", "orna", "ernas", "arnas", "ornas", "it", "its", "en", "et", "na", "er", "ar", "or", "ens", "ets", "es")
+        private fun vowel(c: String?): Boolean = c != null && c.isNotEmpty() && c in setOf("a", "e", "i", "o", "u", "y", "å", "ä", "ö", "é", "ü")
+
+        /** a form of a word (betalade of betala, kunnat of kunna, vännen of vän, skrivit of skriva): the word's
+         *  morphemes, then the rest as an ending; the letters as the form writes them (Hittade). In order: the whole
+         *  word and a short ending (tala|r, köpa|s, kunna|t, flicka|n); the word without its ending (köp|er, flick|or);
+         *  the word whose last root changed (kän|de of känna, fågl|ar of fågel, gla|tt of glad, giv|it of ge) */
+        fun forForm(form: String, lemma: String, ms0: List<SvMorpheme>): List<SvMorpheme> {
+            val orig = form.cps()
+            val low = orig.joinToString("") { it.lowercase() }
+            val ms = ms0.ifEmpty { listOf(SvMorpheme(0, lemma, Kind.ROOT)) }
+            fun txt(l: List<SvMorpheme>): String = l.joinToString("") { it.text }.lowercase()
+            fun len(s: String) = s.cps().size
+            fun starts(l: List<SvMorpheme>): Boolean = l.isNotEmpty() && low.startsWith(txt(l))
+            fun merge(o: List<SvMorpheme>): List<SvMorpheme> = mergeA(o, lemma)
+            // the letters as the form writes them, and the rest an ending
+            fun lay(l0: List<SvMorpheme>, rest0: Boolean): List<SvMorpheme> {
+                val list = l0.toMutableList(); var rest = rest0
+                val l = list.lastOrNull()
+                if (rest && l != null) {
+                    val r = low.cps().drop(len(txt(list))).joinToString("")
+                    val lt = l.text.lowercase().cps()
+                    val c = lt.lastOrNull()
+                    val rc = r.cps()
+                    // (a doubled last letter is the root's: vän → vänn|en, man → mann|en; a short verb's g / d / v: dra →
+                    // drag|it, ta → tag, bli → bliv|it)
+                    if ((l.kind == Kind.ROOT || l.kind == Kind.SUFFIX) && c != null && !vowel(c) && rc.size >= 2 && rc[0] == c && r !in formEndings &&
+                        lt.getOrNull(lt.size - 2) != c && rc.drop(1).joinToString("") in formEndings) {
+                        list[list.size - 1] = l.copy(text = l.text + rc[0], lemma = l.lemma.ifEmpty { l.text })
+                    } else if (l.kind == Kind.ROOT && vowel(c) && rc.isNotEmpty() && rc[0] in setOf("g", "d", "v") && r != "d" &&
+                        rc.drop(1).joinToString("") in setOf("", "it", "en", "et", "na", "a", "s")) {
+                        list[list.size - 1] = l.copy(text = l.text + rc[0], lemma = l.lemma.ifEmpty { l.text })
+                    }
+                }
+                if (txt(list).isEmpty()) rest = true
+                val out = ArrayList<SvMorpheme>(); var at = 0
+                for (m in list) {
+                    val n = len(m.text)
+                    if (at + n > orig.size) break
+                    out.add(m.copy(text = orig.subList(at, at + n).joinToString("")))
+                    at += n
+                }
+                if (rest && at < orig.size) out.add(SvMorpheme(0, orig.subList(at, orig.size).joinToString(""), Kind.ENDING))
+                return renumbered(merge(out))
+            }
+            if (low == lemma.lowercase()) return lay(ms, false)
+            val stem = ms.toMutableList(); var ends = 0
+            while (stem.lastOrNull()?.kind == Kind.ENDING) { stem.removeAt(stem.size - 1); ends++ }
+            val full = txt(ms)
+            // 1. the whole word and a short ending
+            if (starts(ms) && len(low) > len(full)) {
+                val rest = low.cps().drop(len(full)).joinToString("")
+                // (-ande: tal|ande, not tala|nde)
+                val l = ms.last()
+                if (rest.startsWith("nde") && ends == 0 && l.kind == Kind.ROOT && l.text.lowercase().endsWith("a")) {
+                    val out = lay(ms.dropLast(1) + l.copy(text = l.text.dropLast(1), lemma = l.lemma.ifEmpty { lemma }), true).toMutableList()
+                    val i = out.size - 1
+                    if (i >= 0 && out[i].kind == Kind.ENDING) out[i] = out[i].copy(kind = Kind.SUFFIX)
+                    return out
+                }
+                if (ends == 0 || rest in afterWhole) return lay(ms, true)
+            }
+            // 2. the word without its ending
+            if (starts(stem)) return lay(stem, len(low) > len(txt(stem)))
+            // 3. the last root changed: the parts that are there, then that root as the form has it
+            var keep = ArrayList<SvMorpheme>()
+            for (m in stem) { if (starts(keep + m)) keep.add(m) else break }
+            if (keep.size >= stem.size) keep = ArrayList(stem.dropLast(1))
+            val at = len(txt(keep))
+            val r = stem.getOrNull(keep.size)
+            val restAll = low.cps().drop(at).joinToString("")
+            // (the word the changed root is: its own, else the rest of the word's)
+            val rootWord = r?.let { if (it.lemma.isNotEmpty()) it.lemma else if (keep.size + 1 == stem.size) lemma.cps().drop(at).joinToString("") else it.text } ?: lemma
+            val rt = (r?.text ?: lemma).lowercase()
+            val tries = ArrayList<String>()
+            for (b in (if (len(rt) > 2 && (rt.endsWith("a") || rt.endsWith("e"))) listOf(rt, rt.dropLast(1)) else listOf(rt))) {
+                val bc = b.cps()
+                val l = bc.lastOrNull() ?: continue
+                tries.add(b)
+                if (!vowel(l)) tries.add(b + l)                                                           // vän → vänn|en
+                if (bc.size > 2 && bc[bc.size - 2] == l && !vowel(l)) tries.add(bc.dropLast(1).joinToString(""))   // känn → kän|de
+                if (bc.size > 3 && bc[bc.size - 2] == "e" && l in setOf("l", "n", "r")) tries.add(bc.dropLast(2).joinToString("") + l)   // fågel → fågl|ar
+                if (bc.size > 2 && l == "d") tries.add(bc.dropLast(1).joinToString(""))                  // glad → gla|tt
+            }
+            for (t in tries) {
+                if (len(t) < 2 || !restAll.startsWith(t)) continue
+                val rest = restAll.cps().drop(len(t)).joinToString("")
+                if (rest.isNotEmpty() && rest !in formEndings) continue
+                val m0 = r ?: SvMorpheme(0, t, Kind.ROOT)
+                val m = m0.copy(text = t, lemma = if (m0.lemma.isEmpty() && m0.text.lowercase() != t) rootWord else m0.lemma)
+                return lay(keep + m, rest.isNotEmpty())
+            }
+            // (a strong form: giv|it, tänd|er; else the form whole: skrev, gick)
+            for (e in strongEndings) {
+                if (restAll.endsWith(e) && len(restAll) - len(e) >= 3) return lay(keep + SvMorpheme(0, restAll.dropLast(e.length), Kind.ROOT, rootWord), true)
+            }
+            return lay(keep + SvMorpheme(0, restAll, Kind.ROOT, rootWord), false)
         }
     }
 }
@@ -219,6 +293,42 @@ object SvAffixes {
         "post" to SvAffix("後", "表示之後。", "post-, after", "modern 現代的 → postmodern 後現代的"),
         "sub" to SvAffix("下、次", "表示在下面、次一級。", "sub-, under", "kultur 文化 → subkultur 次文化"),
         "trans" to SvAffix("跨、越過", "表示穿過、轉到另一邊。", "trans-, across", "atlantisk 大西洋的 → transatlantisk 跨大西洋的"),
+        "ned" to SvAffix("下、往下", "表示向下或減少。", "down", "gång 走 → nedgång 下降"),
+        "ner" to SvAffix("下、往下", "ned- 的口語形式：向下。", "down (spoken form of ned-)", "ladda 裝 → nerladdning 下載"),
+        "genom" to SvAffix("穿過、徹底", "表示穿過，或從頭到尾做完。", "through", "gå 走 → genomgå 經歷、檢查"),
+        "hem" to SvAffix("家、回家", "表示家裡的，或回家。", "home", "resa 旅行 → hemresa 回家的旅程"),
+        "bort" to SvAffix("離開、掉", "表示離開、去掉或消失。", "away, off", "resa 旅行 → bortresa 出門遠行"),
+        "åt" to SvAffix("向、對", "表示朝向或針對某物。", "at, towards", "gärd 作為 → åtgärd 措施"),
+        "sönder" to SvAffix("碎、壞", "表示弄壞、成碎片。", "to pieces, broken", "slagen 打過的 → sönderslagen 打碎的"),
+        "de" to SvAffix("去除、反", "外來前綴：表示去掉或相反。", "de-: removing, reversing", "montera 安裝 → demontera 拆卸"),
+        "dis" to SvAffix("不、分", "外來前綴：表示不、分開。", "dis-", "kvalificera 使合格 → diskvalificera 取消資格"),
+        "bio" to SvAffix("生物、生命", "和生命、生物有關。", "bio-, life", "kemi 化學 → biokemi 生物化學"),
+        "foto" to SvAffix("光、照片", "和光或照片有關。", "photo-", "kopia 副本 → fotokopia 影印本"),
+        "mikro" to SvAffix("微", "表示很小。", "micro-", "våg 波 → mikrovåg 微波"),
+        "makro" to SvAffix("宏觀、巨", "表示很大、整體的。", "macro-", "ekonomi 經濟 → makroekonomi 總體經濟學"),
+        "tele" to SvAffix("遠", "表示遠距離。", "tele-, far", "kommunikation 通訊 → telekommunikation 電信"),
+        "eko" to SvAffix("生態", "和環境、生態有關。", "eco-", "turism 觀光 → ekoturism 生態旅遊"),
+        "geo" to SvAffix("地", "和地球、土地有關。", "geo-, earth", "fysik 物理 → geofysik 地球物理學"),
+        "hyper" to SvAffix("超、過度", "表示太多、超過。", "hyper-", "aktiv 活躍的 → hyperaktiv 過動的"),
+        "extra" to SvAffix("額外、特別", "表示額外的或特別的。", "extra", "jobb 工作 → extrajobb 兼差"),
+        "psyko" to SvAffix("心理", "和心理、精神有關。", "psycho-", "terapi 治療 → psykoterapi 心理治療"),
+        "euro" to SvAffix("歐洲", "和歐洲或歐元有關。", "Euro-", "zon 區 → eurozon 歐元區"),
+        "ultra" to SvAffix("極、超", "表示極端、超過。", "ultra-", "ljud 聲音 → ultraljud 超音波"),
+        "kontra" to SvAffix("反、對抗", "表示相反、對抗。", "counter-", "produktiv 有成效的 → kontraproduktiv 適得其反的"),
+        "stereo" to SvAffix("立體", "表示立體的、兩聲道的。", "stereo-", "ljud 聲音 → stereoljud 立體聲"),
+        "semi" to SvAffix("半", "表示一半、部分。", "semi-", "final 決賽 → semifinal 準決賽"),
+        "neuro" to SvAffix("神經", "和神經有關。", "neuro-", "kirurg 外科醫生 → neurokirurg 神經外科醫生"),
+        "pseudo" to SvAffix("假、偽", "表示假的、只是看起來像。", "pseudo-, false", "vetenskap 科學 → pseudovetenskap 偽科學"),
+        "kvasi" to SvAffix("準、假", "表示看似如此，其實不完全是。", "quasi-", "vetenskaplig 科學的 → kvasivetenskaplig 偽科學的"),
+        "auto" to SvAffix("自", "表示自己的、自動的。", "auto-, self", "biografi 傳記 → autobiografi 自傳"),
+        "neo" to SvAffix("新", "表示新的、新派的。", "neo-, new", "klassicism 古典主義 → neoklassicism 新古典主義"),
+        "ärke" to SvAffix("首、極", "表示最高的，或極端的。", "arch-", "biskop 主教 → ärkebiskop 大主教；fiende 敵人 → ärkefiende 死敵"),
+        "mega" to SvAffix("巨", "表示非常大。", "mega-", "stad 城市 → megastad 超大城市"),
+        "aero" to SvAffix("空氣、航空", "和空氣、飛行有關。", "aero-", "dynamik 動力學 → aerodynamik 空氣動力學"),
+        "anglo" to SvAffix("英國", "和英國、英語有關。", "Anglo-", "saxisk 撒克遜的 → anglosaxisk 盎格魯撒克遜的"),
+        "mono" to SvAffix("單", "表示一個、單一。", "mono-", "kultur 文化、栽培 → monokultur 單一栽培"),
+        "poly" to SvAffix("多", "表示很多。", "poly-", "teknisk 技術的 → polyteknisk 綜合技術的"),
+        "proto" to SvAffix("原、最初", "表示最早的、原型的。", "proto-", "typ 類型 → prototyp 原型"),
     )
 
     val suffixes: Map<String, SvAffix> = mapOf(
@@ -255,6 +365,7 @@ object SvAffixes {
         "ska" to SvAffix("女…；…語", "表示女性，或語言、學問。", "a woman; a language", "sångare 歌手 → sångerska 女歌手"),
         "ör" to SvAffix("…者", "外來的名詞後綴（en-詞）：做這件事的人。", "-eur, -or: a person", "regissera 導演 → regissör 導演"),
         "vis" to SvAffix("以…方式、按…", "把名詞或形容詞變成副詞：用那種方式、一個一個地。", "-wise, -ly: makes an adverb", "steg 步 → stegvis 逐步地"),
+        "ar" to SvAffix("…的人（複合詞裡）", "-are（做…的人）放在複合詞前面時寫成 -ar-。", "-are (the one who does it) as the first part of a compound", "arbetare 工人 → arbetarrörelse 勞工運動"),
     )
 
     val links: Map<String, SvAffix> = mapOf(
@@ -266,21 +377,130 @@ object SvAffixes {
         "es" to SvAffix("（連接音）", "複合詞的兩個詞中間加的 -es-，本身沒有意思。", "a linking -es-: no meaning of its own", "（很少見）"),
     )
 
-    val endings: Map<String, SvAffix> = mapOf(
-        "are" to SvAffix("更…（比較級）", "加在形容詞或副詞後面，變成比較級：比較兩個東西，「更…」。", "-er: the comparative of an adjective or adverb (more …)", "sen 晚 → senare 更晚、後來；snar 不久 → snarare 寧可、倒不如"),
-        "ast" to SvAffix("最…（最高級）", "加在形容詞或副詞後面，變成最高級：「最…」。", "-est: the superlative (most …)", "sen 晚 → senast 最晚、最近；snabb 快 → snabbast 最快"),
-        "aste" to SvAffix("最…（最高級，限定形）", "最高級的限定形，用在 den／det／de 或所有格後面。", "-est, the definite form (den snabbaste)", "snabb 快 → den snabbaste 最快的"),
-        "a" to SvAffix("（不定式）", "動詞的原形（不定式）詞尾。變化時換成別的詞尾：-ar（現在）、-ade（過去）、-at（完成）。", "the infinitive ending of a verb (-ar now, -ade past, -at perfect)", "tal-a → talar 說、talade 說了"),
+    /** the endings: each with the kinds of word it goes on (v a verb, n a noun, a an adjective, d an adverb); the
+     *  same ending means different things on different words (-t: har talat, ett stort hus, området) */
+    val endingList: List<Triple<String, String, SvAffix>> = listOf(
+        Triple("a", "v", SvAffix("（不定式）", "動詞的原形詞尾（第二、三、四類動詞）。變化時換成別的詞尾：-er（現在）、-de／-te（過去）、-t（完成）。", "the infinitive ending of a verb", "köp-a 買 → köper、köpte、har köpt")),
+        Triple("a", "a", SvAffix("形容詞的複數或限定形", "修飾複數名詞，或用在 den／det／de 和所有格後面。", "the plural or definite form of an adjective", "stor 大 → stora bilar、den stora bilen")),
+        Triple("a", "n", SvAffix("（en-詞的 -a）", "很多 en-詞以 -a 結尾，複數把 -a 換成 -or。", "the -a of many en-words (plural -or)", "flicka 女孩 → flickor")),
+        Triple("r", "v", SvAffix("現在式", "原形以母音結尾的動詞（第一、三類）加 -r 是現在式。", "the present tense (of verbs ending in a vowel)", "tala 說 → talar；bo 住 → bor")),
+        Triple("r", "n", SvAffix("複數", "以母音結尾的名詞，複數加 -r。", "the plural (of nouns ending in a vowel)", "sko 鞋 → skor；studie 研究 → studier")),
+        Triple("er", "v", SvAffix("現在式", "第二類動詞：原形的 -a 換成 -er。", "the present tense (verbs like köpa)", "köpa 買 → köper；läsa 讀 → läser")),
+        Triple("er", "n", SvAffix("複數（第三類）", "很多名詞（常是外來詞，或重音在最後）複數加 -er，有時母音也變。", "the plural (third declension)", "sak 事 → saker；museum 博物館 → museer；hand 手 → händer")),
+        Triple("ar", "n", SvAffix("複數（第二類）", "很多 en-詞（單音節，或以 -e、-el、-en、-er 結尾）複數加 -ar。", "the plural (second declension)", "bil 車 → bilar；pojke 男孩 → pojkar")),
+        Triple("ar", "v", SvAffix("現在式", "第一類動詞的現在式。", "the present tense (first group)", "tala 說 → talar")),
+        Triple("or", "n", SvAffix("複數（第一類）", "以 -a 結尾的 en-詞：複數把 -a 換成 -or。", "the plural (first declension: -a → -or)", "flicka 女孩 → flickor；kvinna 女人 → kvinnor")),
+        Triple("de", "v", SvAffix("過去式；過去分詞的複數", "第一類和以有聲音結尾的第二類動詞，過去式加 -de。同一個形式也是 -d 分詞的複數或限定形。", "the past tense; also the plural / definite past participle", "tala 說 → talade 說了；höra 聽 → hörde；de målade väggarna 漆過的牆")),
+        Triple("te", "v", SvAffix("過去式", "詞幹以無聲子音（k、p、s、t）結尾的第二類動詞，過去式加 -te。", "the past tense (after k, p, s, t)", "köpa 買 → köpte；läsa 讀 → läste")),
+        Triple("dde", "v", SvAffix("過去式", "以長母音結尾的動詞（第三類），過去式加 -dde。", "the past tense (verbs ending in a long vowel)", "bo 住 → bodde；tro 相信 → trodde")),
+        Triple("e", "v", SvAffix("過去式（-de 的一部分）", "詞幹以 -d 結尾時，過去式 -de 只寫 -e。", "the past tense: -de written -e after a d", "vända 轉 → vände；använda 使用 → använde")),
+        Triple("t", "v", SvAffix("完成式（supinum）；過去分詞的 ett-形", "和 har／hade 一起：已經…了。同一個形式也是修飾 ett-詞的過去分詞。", "the supine (har …t); also the past participle for ett-words", "tala 說 → har talat；köpa 買 → har köpt、ett köpt hus")),
+        Triple("tt", "v", SvAffix("完成式（supinum）", "以長母音結尾的動詞，完成式加 -tt。", "the supine (verbs ending in a long vowel)", "bo 住 → har bott；gå 走 → har gått")),
+        Triple("it", "v", SvAffix("完成式（supinum，強變化）", "強變化動詞（第四類）的完成式。", "the supine of strong verbs", "skriva 寫 → har skrivit；dricka 喝 → har druckit")),
+        Triple("at", "v", SvAffix("完成式（supinum）", "第一類動詞的完成式（-a + -t）。", "the supine (first group)", "tala 說 → har talat")),
+        Triple("d", "v", SvAffix("過去分詞（被…的）", "第一、二類動詞的過去分詞（修飾 en-詞，或用在 är／blir 後面）：被…的、已…的。", "the past participle (-ed)", "bevisa 證明 → bevisad 被證明的；höra 聽 → hörd")),
+        Triple("ad", "v", SvAffix("過去分詞（被…的）", "第一類動詞的過去分詞：被…的、已…的。", "the past participle (first group)", "tala 說 → talad")),
+        Triple("dd", "v", SvAffix("過去分詞（被…的）", "以長母音結尾的動詞的過去分詞。", "the past participle (verbs ending in a long vowel)", "bo 住 → bebodd 有人住的；klä 穿 → klädd")),
+        Triple("ade", "v", SvAffix("過去式", "第一類動詞的過去式（-a + -de）。", "the past tense (first group)", "tala 說 → talade")),
+        Triple("da", "v", SvAffix("過去分詞的複數或限定形", "-d 過去分詞修飾複數名詞，或用在 den／det／de 後面。", "the plural / definite past participle", "höra 聽 → hörda；bygga 蓋 → byggda hus")),
+        Triple("ta", "v", SvAffix("過去分詞的複數或限定形", "-t 過去分詞修飾複數名詞，或用在 den／det／de 後面。", "the plural / definite past participle", "köpa 買 → köpta saker")),
+        Triple("dda", "v", SvAffix("過去分詞的複數或限定形", "-dd 過去分詞的複數或限定形。", "the plural / definite past participle", "klä 穿 → klädda")),
+        Triple("en", "v", SvAffix("過去分詞（強變化，en-形）", "強變化動詞（第四類）的過去分詞：被…的。", "the past participle of strong verbs", "skriva 寫 → skriven 寫好的；bjuda 邀請 → bjuden")),
+        Triple("et", "v", SvAffix("過去分詞（強變化，ett-形）", "強變化動詞的過去分詞，修飾 ett-詞。", "the past participle of strong verbs, for ett-words", "skriva 寫 → ett skrivet brev")),
+        Triple("na", "v", SvAffix("過去分詞（強變化）的複數", "強變化動詞的過去分詞修飾複數名詞，或用在 den／det／de 後面。", "the plural / definite past participle of strong verbs", "skriva 寫 → skrivna brev")),
+        Triple("s", "v", SvAffix("被動式；相互、異態動詞", "動詞加 -s：被…（被動），或互相…；有些動詞本來就以 -s 結尾（hoppas 希望）。", "the passive (-s), or a verb that is always in -s", "tala 說 → talas 被說；träffa 碰見 → träffas 見面")),
+        Triple("es", "v", SvAffix("被動式（現在）", "第二類動詞的現在式被動（較正式）。", "the passive present (verbs like köpa)", "köpa 買 → köpes 出售（被買）")),
+        Triple("ts", "v", SvAffix("完成式的被動", "完成式（-t）加 -s：已經被…了。", "the supine of the passive (har …ts)", "tala 說 → har talats 已經被說過")),
+        Triple("des", "v", SvAffix("過去式的被動", "過去式（-de）加 -s：被…了。", "the past passive", "tala 說 → talades 被說了")),
+        Triple("tes", "v", SvAffix("過去式的被動", "過去式（-te）加 -s：被…了。", "the past passive", "köpa 買 → köptes 被買了")),
+        Triple("its", "v", SvAffix("完成式的被動（強變化）", "強變化動詞的完成式（-it）加 -s。", "the supine of the passive, strong verbs", "skriva 寫 → har skrivits 已經被寫了")),
+        Triple("ande", "v", SvAffix("現在分詞", "動詞的現在分詞：正在…的。", "the present participle (-ing)", "le 笑 → leende 微笑的")),
+        Triple("en", "n", SvAffix("單數限定形（en-詞），或 ett-詞複數的限定形", "en-詞加 -en：那個…。以子音結尾的 ett-詞，複數的限定形也加 -en。", "the definite (the …) of en-words; the definite plural of ett-words", "bil 車 → bilen 那輛車；hus 房子 → husen 那些房子")),
+        Triple("n", "n", SvAffix("限定形；ett-詞的複數", "以母音結尾的 en-詞加 -n 是限定形（那個…）；以母音結尾的 ett-詞加 -n 是複數。", "the definite of words ending in a vowel; the plural of ett-words ending in a vowel", "flicka 女孩 → flickan 那個女孩；äpple 蘋果 → äpplen 蘋果（複數）")),
+        Triple("et", "n", SvAffix("單數限定形（ett-詞）", "以子音結尾的 ett-詞加 -et：那個…。", "the definite (the …) of ett-words", "hus 房子 → huset 那棟房子")),
+        Triple("t", "n", SvAffix("單數限定形（ett-詞）", "以母音結尾的 ett-詞加 -t：那個…。", "the definite of ett-words ending in a vowel", "äpple 蘋果 → äpplet；område 地區 → området")),
+        Triple("na", "n", SvAffix("複數的限定形", "加在複數後面：那些…。", "the definite plural (the …s)", "äpplen 蘋果 → äpplena；bilar 車 → bilarna")),
+        Triple("arna", "n", SvAffix("複數的限定形", "複數 -ar 加限定的 -na：那些…。", "the definite plural (the …s)", "bil 車 → bilarna 那些車")),
+        Triple("orna", "n", SvAffix("複數的限定形", "複數 -or 加限定的 -na：那些…。", "the definite plural (the …s)", "flicka 女孩 → flickorna")),
+        Triple("erna", "n", SvAffix("複數的限定形", "複數 -er 加限定的 -na：那些…。", "the definite plural (the …s)", "sak 事 → sakerna")),
+        Triple("rna", "n", SvAffix("複數的限定形", "複數 -r 加限定的 -na：那些…。", "the definite plural (the …s)", "sko 鞋 → skorna")),
+        Triple("ena", "n", SvAffix("複數的限定形（ett-詞）", "以 -n 結尾的複數加 -a，或 ett-詞的複數限定形。", "the definite plural of ett-words", "äpple 蘋果 → äpplena；huvud 頭 → huvudena")),
+        Triple("s", "n", SvAffix("所有格（…的）", "名詞或名字加 -s：「…的」。", "the genitive ('s)", "Anna → Annas bok 安娜的書；bilen → bilens motor")),
+        Triple("ens", "n", SvAffix("限定形的所有格", "限定形 -en 加所有格 -s：那個…的。", "the definite genitive (the …'s)", "bil 車 → bilens 那輛車的")),
+        Triple("ets", "n", SvAffix("限定形的所有格", "限定形 -et 加所有格 -s：那個…的。", "the definite genitive (the …'s)", "hus 房子 → husets 那棟房子的")),
+        Triple("ns", "n", SvAffix("限定形的所有格", "限定形 -n 加所有格 -s：那個…的。", "the definite genitive (the …'s)", "flicka 女孩 → flickans 那個女孩的")),
+        Triple("arnas", "n", SvAffix("複數限定形的所有格", "那些…的。", "the definite plural genitive (the …s')", "bil 車 → bilarnas 那些車的")),
+        Triple("ornas", "n", SvAffix("複數限定形的所有格", "那些…的。", "the definite plural genitive (the …s')", "flicka 女孩 → flickornas")),
+        Triple("ernas", "n", SvAffix("複數限定形的所有格", "那些…的。", "the definite plural genitive (the …s')", "sak 事 → sakernas")),
+        Triple("e", "n", SvAffix("（詞尾 -e）", "很多 en-詞以 -e 結尾，複數常把 -e 換成 -ar。", "the -e of many en-words (plural -ar)", "pojke 男孩 → pojkar")),
+        Triple("t", "ad", SvAffix("中性（ett-詞），或副詞", "形容詞修飾 ett-詞時加 -t；同一個形式也常當副詞用（…地）。", "the neuter (for ett-words); also the adverb (-ly)", "stor 大 → ett stort hus；snabb 快 → snabbt 很快地")),
+        Triple("tt", "ad", SvAffix("中性（ett-詞），或副詞", "以長母音或 -d 結尾的形容詞，中性加 -tt。", "the neuter (adjectives ending in a long vowel or -d)", "ny 新 → nytt；glad 高興 → glatt")),
+        Triple("e", "a", SvAffix("限定形（男性）；-ad 分詞的複數", "形容詞在 den 後面指男性時用 -e；以 -ad 結尾的分詞，複數或限定形也加 -e。", "the definite (masculine); the plural of participles in -ad", "den gamle mannen 那位老人；älskad 被愛的 → älskade")),
+        Triple("are", "ad", SvAffix("更…（比較級）", "加在形容詞或副詞後面，變成比較級：「更…」。", "-er: the comparative (more …)", "sen 晚 → senare 更晚；snabb 快 → snabbare")),
+        Triple("re", "ad", SvAffix("更…（比較級）", "少數形容詞的比較級只加 -re（母音常會變）。", "-er: the comparative of a few adjectives", "hög 高 → högre；stor 大 → större")),
+        Triple("ast", "ad", SvAffix("最…（最高級）", "加在形容詞或副詞後面，變成最高級：「最…」。", "-est: the superlative (most …)", "sen 晚 → senast；snabb 快 → snabbast")),
+        Triple("st", "ad", SvAffix("最…（最高級）", "少數形容詞的最高級只加 -st。", "-est: the superlative of a few adjectives", "hög 高 → högst；stor 大 → störst")),
+        Triple("aste", "a", SvAffix("最…（最高級，限定形）", "最高級的限定形，用在 den／det／de 或所有格後面。", "-est, the definite form (den snabbaste)", "snabb 快 → den snabbaste")),
+        Triple("ste", "a", SvAffix("最…（最高級，限定形）", "-st 最高級的限定形。", "-est, the definite form", "hög 高 → den högste")),
+        Triple("en", "a", SvAffix("（形容詞的 -en）", "以 -en 結尾的形容詞，中性把 -en 換成 -et，複數換成 -na。", "the -en of adjectives like öppen", "öppen 開的 → öppet、öppna")),
+        Triple("et", "a", SvAffix("中性（-en 形容詞）", "以 -en 結尾的形容詞，中性是 -et。", "the neuter of adjectives in -en", "öppen 開的 → öppet；liten 小 → litet")),
+        Triple("na", "a", SvAffix("複數或限定形（-en 形容詞）", "以 -en 結尾的形容詞，複數或限定形是 -na。", "the plural / definite of adjectives in -en", "öppen 開的 → öppna")),
+        Triple("s", "a", SvAffix("所有格（…的）", "形容詞當名詞用時加 -s：「…的」。", "the genitive", "de gamlas 老人們的")),
     )
+    /** what a suffix makes of the word (n, v, a, d) */
+    val suffixTo: Map<String, Char> = mapOf("het" to 'n', "ning" to 'n', "ing" to 'n', "are" to 'n', "ande" to 'a', "ende" to 'a', "lig" to 'a', "ig" to 'a', "isk" to 'a', "bar" to 'a', "sam" to 'a', "lös" to 'a', "fri" to 'a', "full" to 'a', "aktig" to 'a', "mässig" to 'a', "skap" to 'n', "dom" to 'n', "else" to 'n', "nad" to 'n', "d" to 'n', "eri" to 'n', "era" to 'v', "ering" to 'n', "tion" to 'n', "sion" to 'n', "itet" to 'n', "ism" to 'n', "ist" to 'n', "inna" to 'n', "ska" to 'n', "ör" to 'n', "vis" to 'd', "ar" to 'n')
 
-    fun of(m: SvMorpheme): SvAffix? {
+    /** an ending's meaning on a word of the kinds `on` (empty: whichever comes first) */
+    fun ending(t: String, on: Set<Char>): SvAffix? {
+        val l = endingList.filter { it.first == t }
+        return (l.firstOrNull { e -> e.second.any { it in on } } ?: l.firstOrNull())?.third
+    }
+
+    /** a suffix's meaning: as written, or with its last letter doubled before an ending (aktsamm|a) */
+    fun suffix(t: String): SvAffix? = suffixes[t] ?: if (t.length > 2 && t[t.length - 1] == t[t.length - 2]) suffixes[t.dropLast(1)] else null
+
+    fun of(m: SvMorpheme, on: Set<Char> = emptySet()): SvAffix? {
         val t = m.text.lowercase()
         return when (m.kind) {
-            SvMorpheme.Kind.PREFIX -> prefixes[t]; SvMorpheme.Kind.SUFFIX -> suffixes[t]
-            SvMorpheme.Kind.LINK -> links[t]; SvMorpheme.Kind.ENDING -> endings[t]
+            SvMorpheme.Kind.PREFIX -> prefixes[t]; SvMorpheme.Kind.SUFFIX -> suffix(t)
+            SvMorpheme.Kind.LINK -> links[t]; SvMorpheme.Kind.ENDING -> ending(t, on)
             else -> null
         }
     }
+}
+
+/** 瑞典語: the kinds of word a word is (v a verb, n a noun, a an adjective, d an adverb) */
+fun ZhDict.svWordKinds(w: String): Set<Char> {
+    val es = svEntries(w)
+    val own = es.filter { it.h.lowercase() == w }
+    val out = HashSet<Char>()
+    for (e in own.ifEmpty { es }) for (p in e.pos) when (p) {
+        "動詞" -> out.add('v'); "名詞", "專有名詞" -> out.add('n'); "形容詞", "序數詞", "代名詞" -> out.add('a'); "副詞" -> out.add('d')
+    }
+    return out
+}
+
+/** the kinds of word that what comes before the i-th part is: its root's word's, or what its last suffix makes
+ *  (läs|ning|en: a noun) */
+fun ZhDict.svKinds(before: Int, ms: List<SvMorpheme>): Set<Char> {
+    var k: Set<Char> = emptySet()
+    for (m in ms.take(before)) when (m.kind) {
+        SvMorpheme.Kind.SPACE, SvMorpheme.Kind.LINK -> k = emptySet()
+        SvMorpheme.Kind.ROOT -> k = svWordKinds(m.word)
+        SvMorpheme.Kind.SUFFIX -> { val t = m.text.lowercase(); (SvAffixes.suffixTo[t] ?: SvAffixes.suffixTo[t.dropLast(1)])?.let { k = setOf(it) } }
+        else -> {}
+    }
+    return k
+}
+
+/** what a part of a word means and does, for the word it's on (an ending: -t on a verb, an adjective, a noun);
+ *  hint: the kinds of word the whole is a form of, when that's known */
+fun ZhDict.svAffix(m: SvMorpheme, ms: List<SvMorpheme>, hint: Set<Char> = emptySet()): SvAffix? {
+    if (m.kind != SvMorpheme.Kind.ENDING) return SvAffixes.of(m)
+    val i = ms.indexOfFirst { it.id == m.id }.let { if (it < 0) ms.size else it }
+    var on = svKinds(i, ms)
+    if (on.isEmpty()) on = hint else if (on.any { it in hint }) on = on.intersect(hint)
+    return SvAffixes.of(m, on)
 }
 
 // MARK: words the dictionary doesn't have
@@ -743,7 +963,7 @@ fun ZhDict.svWordGloss(w: String): String? {
 }
 
 /** a short meaning for a part: a root's word's, an affix's meaning */
-fun ZhDict.svPartGloss(m: SvMorpheme): String? = if (m.kind == SvMorpheme.Kind.ROOT) svWordGloss(m.word) else SvAffixes.of(m)?.gloss
+fun ZhDict.svPartGloss(m: SvMorpheme, ms: List<SvMorpheme> = listOf(m)): String? = if (m.kind == SvMorpheme.Kind.ROOT) svWordGloss(m.word) else svAffix(m, ms)?.gloss
 
 /** 瑞典語: a word the dictionary doesn't have, worked out from words it has and the rules: the base word (or a compound
  *  of words, or a prefix and a word), then the suffixes and endings each fitting the kind of word it's added to.
@@ -809,8 +1029,11 @@ fun ZhDict.svEstimate(word: String, skipSelf: Boolean = false): SvEstimate? {
             if (base.length > 3 && base[base.length - 1] == base[base.length - 2] && base.last() !in "aeiouyåäö") cands.add(base.dropLast(1))
             for (b in cands) for (r in analyze(b)) {
                 if (!(r.cls in rule.from || r.cls == SvCls.ANY)) continue
-                keep(SvEstimate(SvMorpheme.renumbered(onto(base, b, r.ms) + SvMorpheme(0, rule.text, rule.kind)), rule.to, r.parts,
-                    r.steps + SvStep(rule.text, rule.kind, rule.zh, rule.en, rule.to), r.cost + 1 + (if (r.cls == SvCls.ANY) 1 else 0),
+                // (an ending that starts with the verb's -a: bevisa + ad is bevisa|d, kunna + at is kunna|t)
+                val keepA = rule.kind == SvMorpheme.Kind.ENDING && b == base + "a" && rule.text.length >= 2 && rule.text.startsWith("a") && r.cls == SvCls.V
+                val end = if (keepA) rule.text.drop(1) else rule.text
+                keep(SvEstimate(SvMorpheme.mergeA(SvMorpheme.renumbered((if (keepA) r.ms else onto(base, b, r.ms)) + SvMorpheme(0, end, rule.kind))), rule.to, r.parts,
+                    r.steps + SvStep(end, rule.kind, rule.zh, rule.en, rule.to), r.cost + 1 + (if (r.cls == SvCls.ANY) 1 else 0),
                     r.adj + (if (b == base) 0 else 1)))
             }
         }

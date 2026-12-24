@@ -16,7 +16,7 @@ enum class JaKind { N, V, A, ADV, P, AUX, C, D, I, X, NUM, SUF, PRE, VT, COP, BO
 
 class JaSegmenter(private val dict: ZhDict) {
     class Cand(val e: Int, val kinds: Int, val cost: Double, val base: String?)
-    class Piece(val text: String, val e: Int?, val base: String?)
+    class Piece(val text: String, val e: Int?, val base: String?, val kind: JaKind = JaKind.N)
 
     companion object {
         /** what one kind of word costs after another (row: the one before) */
@@ -371,7 +371,7 @@ class JaSegmenter(private val dict: ZhDict) {
         while (j > 0 && backI[j][g] >= 0) {
             val i = backI[j][g]
             val ed = edges[i][backE[j][g]]
-            out.add(Piece(chars.subList(i, j).joinToString(""), ed.e, ed.base))
+            out.add(Piece(chars.subList(i, j).joinToString(""), ed.e, ed.base, JaKind.values()[ed.kind]))
             val pg = backK[j][g]
             j = i; g = pg
         }

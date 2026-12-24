@@ -51,7 +51,7 @@ sealed class Route {
     data class JaLab(val key: String?) : Route()
     object JaColors : Route()
     /** 瑞典語: one part of a word (its entry's key, which part), a word the dictionary doesn't have */
-    data class SvPart(val key: String, val index: Int) : Route()
+    data class SvPart(val key: String, val index: Int, val form: String? = null) : Route()
     data class SvWord(val word: String) : Route()
 }
 

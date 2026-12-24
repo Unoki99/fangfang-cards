@@ -94,7 +94,7 @@ fun RoutePage(r: Route, onBack: () -> Unit) {
         is Route.JaParticles -> { JaParticlesPage(onBack); return }
         is Route.JaLab -> { ZhGate { z -> JaLabPage(z, r.key, onBack) }; return }
         is Route.JaColors -> { JaColorSettingsPage(onBack); return }
-        is Route.SvPart -> { ZhGate { z -> SvPartPage(z, r.key, r.index, onBack) }; return }
+        is Route.SvPart -> { ZhGate { z -> SvPartPage(z, r.key, r.index, onBack, r.form) }; return }
         is Route.SvWord -> { ZhGate { z -> SvWordPage(z, r.word, onBack) }; return }
         else -> {}
     }
