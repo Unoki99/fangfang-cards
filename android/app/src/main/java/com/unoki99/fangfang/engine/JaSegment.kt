@@ -48,7 +48,7 @@ class JaSegmenter(private val dict: ZhDict) {
         private const val PRT_START = 3.0; private const val RARE_PHRASE = 8.0; private const val UNCLASSED = 1.5; private const val SPOKEN = 0.3
         private const val FORM2 = 0.5; private const val ONE_KANA = 2.0; private const val KANA_READ2 = 2.0; private const val COL_PRT = 1.5
         private const val COP_FORM = 1.5; private const val OKURI = 1.5; private const val N_DESU = 4.0; private const val M_KANA = 1.0
-        private const val EXP_MIXED = 15.0
+        private const val EXP_MIXED = 15.0; private const val SHORTER = 1.5
 
         private val particles = setOf("は", "が", "を", "に", "で", "と", "の", "も", "へ", "や", "か")
         /** kana that only ends a word (after kanji: 住|んで is 住んで) */
@@ -181,7 +181,9 @@ class JaSegmenter(private val dict: ZhDict) {
             // (particles and endings are the commonest words of all: は, が, です)
             val fn = (g and (JaKind.P.bit or JaKind.AUX.bit or JaKind.COP.bit)) != 0
             if (fn && !com && ("*col" in e.jp || "*fam" in e.jp)) c += COL_PRT
-            if (fn) c -= FUNC
+            // (a word in another spelling with fewer kana: 切 of 切り isn't 切ない's 切)
+            if (e.h != w && !kana && wc.size < e.h.cps().size) c += SHORTER
+            if (fn && wc.all { isHira(it) }) c -= FUNC
             // (one hiragana that's not a particle or an ending: こ|とも isn't こと|も)
             else if (wc.size == 1 && isHira(wc[0]) && (g and (JaKind.PRE.bit or JaKind.SUF.bit)) == 0) c += ONE_KANA
             val exp = "exp" in e.jp
@@ -215,7 +217,7 @@ class JaSegmenter(private val dict: ZhDict) {
                     w in e.eq -> take(i, UK + (if (wc.size <= 2 && noun && !veryCommon) UK_SHORT else 0.0) + (if (wc.size <= 2 && noun) M_KANA else 0.0))
                     // (a word written in kanji, in hiragana here: ふつう, われわれ, ぜひ; and the commonest two-kana ones: ぼく)
                     !uk(e) && !kataLetters && (wc.size >= 3 || (common(e) && (kinds(e.jp) and JaKind.ADV.bit) != 0)) -> take(i, KANA_READ)
-                    !uk(e) && !kataLetters && wc.size == 2 && common(e) && (e.hsk <= 20 || (kinds(e.jp) and JaKind.SUF.bit) != 0) -> take(i, KANA_READ2)
+                    !uk(e) && !kataLetters && wc.size == 2 && kinds(e.jp) != JaKind.NUM.bit && common(e) && (e.hsk <= 20 || (kinds(e.jp) and JaKind.SUF.bit) != 0) -> take(i, KANA_READ2)
                     // (a short word in hiragana that's mostly written so but isn't one of the commonest: すね of です|ね)
                     uk(e) && !kataLetters -> take(i, UK + (if (wc.size <= 2 && noun && !veryCommon) UK_SHORT else 0.0))
                 }
@@ -341,7 +343,9 @@ class JaSegmenter(private val dict: ZhDict) {
                     else -> {}
                 }
             }
-            add(i, i + 1, if (k == Run.OTHER) JaKind.X.bit else JaKind.N.bit, if (k == Run.OTHER) 0.5 else UNKNOWN, null, null)
+            // (an unknown kanji before kana that only ends words is the start of a word: 飛|んで isn't)
+            val okU = if (k == Run.KANJI && i + 1 < n && chars[i + 1] in okurigana) OKURI else 0.0
+            add(i, i + 1, if (k == Run.OTHER) JaKind.X.bit else JaKind.N.bit, (if (k == Run.OTHER) 0.5 else UNKNOWN) + okU, null, null)
         }
         // best[i][kind]: the least cost to reach i ending in a word of that kind, and how
         val kc = all.size

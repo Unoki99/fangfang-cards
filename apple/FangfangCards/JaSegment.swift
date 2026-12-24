@@ -43,7 +43,7 @@ struct JaSegmenter {
     private static let unknown = 4.0, katRun = 1.0, kanRun = 3.0, numRun = 0.5, form = 0.2, stem = 0.6, kanaRead = 2.0
     private static let old = 3.0, rareKana = 1.5, prtStart = 3.0, rarePhrase = 8.0, unclassed = 1.5, spoken = 0.3
     private static let form2 = 0.5, oneKana = 2.0, kanaRead2 = 2.0, colPrt = 1.5, copForm = 1.5, okuri = 1.5, nDesu = 4.0
-    private static let mKana = 1.0, expMixed = 15.0
+    private static let mKana = 1.0, expMixed = 15.0, shorter = 1.5
 
     private static let particles: Set<Character> = ["は", "が", "を", "に", "で", "と", "の", "も", "へ", "や", "か"]
     /// kana that only ends a word (after kanji: 住|んで is 住んで)
@@ -180,7 +180,9 @@ struct JaSegmenter {
             // (particles and endings are the commonest words of all: は, が, です)
             let fn = g & (JaKind.p.bit | JaKind.aux.bit | JaKind.cop.bit) != 0
             if fn && !com && (e.jp.contains("*col") || e.jp.contains("*fam")) { c += Self.colPrt }
-            if fn { c -= Self.funcLess }
+            // (a word in another spelling with fewer kana: 切 of 切り isn't 切ない's 切)
+            if e.h != w && !kana && wc.count < e.h.count { c += Self.shorter }
+            if fn && wc.allSatisfy(Self.isHira) { c -= Self.funcLess }
             // (one hiragana that's not a particle or an ending: こ|とも isn't こと|も)
             else if wc.count == 1 && Self.isHira(wc[0]) && g & (JaKind.pre.bit | JaKind.suf.bit) == 0 { c += Self.oneKana }
             let exp = e.jp.contains("exp")
@@ -215,7 +217,7 @@ struct JaSegmenter {
                     }
                     // (a word written in kanji, in hiragana here: ふつう, われわれ, ぜひ; and the commonest two-kana ones: ぼく)
                     else if !uk(e) && !kataLetters && (wc.count >= 3 || (common(e) && Self.kinds(e.jp) & JaKind.adv.bit != 0)) { take(i, Self.kanaRead) }
-                    else if !uk(e) && !kataLetters && wc.count == 2 && common(e) && (e.hsk <= 20 || Self.kinds(e.jp) & JaKind.suf.bit != 0) { take(i, Self.kanaRead2) }
+                    else if !uk(e) && !kataLetters && wc.count == 2 && Self.kinds(e.jp) != JaKind.num.bit && common(e) && (e.hsk <= 20 || Self.kinds(e.jp) & JaKind.suf.bit != 0) { take(i, Self.kanaRead2) }
                     // (a short word in hiragana that's mostly written so but isn't one of the commonest: すね of です|ね)
                     else if uk(e) && !kataLetters { take(i, Self.ukCost + (wc.count <= 2 && noun && !veryCommon ? Self.ukShort : 0)) }
                 }
@@ -350,7 +352,9 @@ struct JaSegmenter {
                 default: break
                 }
             }
-            add(i, i + 1, k == .other ? JaKind.x.bit : JaKind.n.bit, k == .other ? 0.5 : Self.unknown, nil, nil)
+            // (an unknown kanji before kana that only ends words is the start of a word: 飛|んで isn't)
+            let okU = k == .kanji && i + 1 < n && Self.okurigana.contains(chars[i + 1]) ? Self.okuri : 0
+            add(i, i + 1, k == .other ? JaKind.x.bit : JaKind.n.bit, (k == .other ? 0.5 : Self.unknown) + okU, nil, nil)
         }
         // best[i][kind]: the least cost to reach i ending in a word of that kind, and how
         let kc = JaKind.allCases.count
