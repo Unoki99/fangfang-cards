@@ -27,6 +27,8 @@ struct KaraokeLine {
     let pieces: [AttributedString]
     /// how many letters each piece has (0: punctuation, spaces)
     let letters: [Int]
+    /// (日語) each piece's reading, to light up under it as it's sung
+    var readingPieces: [AttributedString]? = nil
 
     /// words: (日語) how many characters each word of the line has, as the lyrics page splits it (the same pieces,
     /// one each)
@@ -152,9 +154,22 @@ enum KaraokeLines {
             return lines.map { line in
                 let ps = z.convertPieces(line)
                 let han = sys != 0 ? z.sentenceHan(ps, store.zhPlace, base: T.glyph, colours: sys) : AttributedString(line)
-                // (日語: the line's words as the lyrics page has them, each a piece)
-                return KaraokeLine(text: han, reading: readings ? z.sentence(ps, romIndex, store.zhPlace, colours: sys) : nil,
-                                   words: z.isJa ? ps.map { $0.text.joined().count } : nil)
+                guard z.isJa else {
+                    return KaraokeLine(text: han, reading: readings ? z.sentence(ps, romIndex, store.zhPlace, colours: sys) : nil)
+                }
+                // (日語: the line's words as the lyrics page has them, each a piece; a word in letters (Catch) one
+                // piece, not a letter each)
+                var groups: [[ZhPiece]] = []
+                func latin(_ p: ZhPiece) -> Bool {
+                    p.tw == nil && p.text.allSatisfy { t in t.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "'") } }
+                }
+                for p in ps {
+                    if latin(p), let l = groups.last?.last, latin(l) { groups[groups.count - 1].append(p) } else { groups.append([p]) }
+                }
+                var l = KaraokeLine(text: han, reading: readings ? z.sentence(ps, romIndex, store.zhPlace, colours: sys) : nil,
+                                    words: groups.map { $0.reduce(0) { $0 + $1.text.joined().count } })
+                if readings { l.readingPieces = groups.map { z.sentence($0, romIndex, store.zhPlace, colours: sys) } }
+                return l
             }
         }
         // (瑞典語, or the dictionary not read yet: the words as they are)
@@ -290,7 +305,10 @@ struct KaraokeView: View {
         let ink: Color = colours ? T.glyph : (on ? T.glyph : T.muted)
         VStack(spacing: 4 * size) {
             lineText(i, on: on, font: font, big: big)
-            if let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
+            if let rp = lines[i].readingPieces, on, rp.count == lines[i].pieces.count {
+                // (日語: the reading of the word being sung lights up, on the same timing)
+                KaraokeReading(line: i, pieces: rp, letters: lines[i].letters, font: rfont, gap: big * 0.12)
+            } else if let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
             if let e = lines[i].english { Text(e).font(rfont).italic().foregroundStyle(T.muted.opacity(0.85)) }
         }
         .foregroundStyle(ink)
@@ -516,6 +534,30 @@ private struct KaraokeSettingsView: View {
     }
 }
 
+/// (日語) the reading of the line being sung, word by word: the word being sung lit up (not bigger)
+struct KaraokeReading: View {
+    let line: Int
+    let pieces: [AttributedString]
+    let letters: [Int]
+    let font: Font
+    let gap: CGFloat
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.05)) { _ in
+            let cur = KaraokePieces.sung(line: line, letters: letters)
+            CenterWrap(spacing: gap) {
+                ForEach(pieces.indices, id: \.self) { k in
+                    Text(pieces[k]).font(font)
+                        .foregroundStyle(k == cur ? T.glyph : T.muted)
+                        .opacity(k == cur ? 1 : 0.7)
+                        .brightness(k == cur ? 0.25 : 0)
+                        .animation(.easeInOut(duration: 0.15), value: cur)
+                }
+            }
+        }
+    }
+}
+
 /// pieces in rows, wrapping like text, each row in the middle
 struct CenterWrap: Layout {
     var spacing: CGFloat = 0
@@ -631,8 +673,10 @@ struct KaraokePieces: View {
         }
     }
 
+    @MainActor private func sungPiece() -> Int { Self.sung(line: line, letters: letters) }
+
     /// the syllable being sung now (-1: none)
-    @MainActor private func sungPiece() -> Int {
+    @MainActor static func sung(line: Int, letters: [Int]) -> Int {
         guard let p = LyricsBridge.shared.placeAhead(0), p.line == line else { return -1 }
         let total = Double(letters.reduce(0, +))
         guard total > 0 else { return -1 }
