@@ -200,6 +200,9 @@ struct KaraokeView: View {
     @State private var controls = true
     @State private var hideJob: Task<Void, Never>?
     @State private var settings = false
+    /// 麥克風: other devices as microphones
+    @State private var micSheet = false
+    @ObservedObject private var micHost = KaraokeMicHost.shared
     /// 找別的歌詞
     @State private var picking = false
     @State private var lines: [KaraokeLine] = []
@@ -261,6 +264,12 @@ struct KaraokeView: View {
                 .tint(AppTint.accent)
                 .macSheetSize()
         }
+        .sheet(isPresented: $micSheet) {
+            KaraokeMicSheet()
+                .macSheetSize()
+                .preferredColorScheme(AppTheme.scheme)
+                .tint(AppTint.accent)
+        }
         .sheet(isPresented: $settings) {
             // (a full-size sheet, like the app's other settings: the old half-height one was cramped)
             KaraokeSettingsView()
@@ -279,6 +288,7 @@ struct KaraokeView: View {
             show()
         }
         .onDisappear {
+            KaraokeMicHost.shared.stop()
             lyrics.karaoke = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -381,6 +391,18 @@ struct KaraokeView: View {
                 }
                 .softButton()
                 .accessibilityLabel(tr("找別的歌詞"))
+                // 麥克風: other iPhones and iPads sing into this one
+                Button { micSheet = true; show() } label: {
+                    Image(systemName: micHost.on ? "music.mic.circle.fill" : "music.mic").font(.system(size: 18)).frame(width: 40, height: 40)
+                        .overlay(alignment: .topTrailing) {
+                            if !micHost.mics.isEmpty {
+                                Text("\(micHost.mics.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(T.btnInk)
+                                    .padding(3).background(Circle().fill(T.greenInk))
+                            }
+                        }
+                }
+                .softButton()
+                .accessibilityLabel(tr("麥克風"))
                 Button { settings = true; show() } label: {
                     Image(systemName: "textformat.size").font(.system(size: 18)).frame(width: 40, height: 40)
                 }
