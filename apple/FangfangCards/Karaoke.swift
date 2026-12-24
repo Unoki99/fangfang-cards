@@ -15,6 +15,8 @@ enum KaraokeSettings {
     static let ballLeadKey = "lyricsBallLead"
     /// the 字 being sung grows (as on the lyrics page)
     static let swellKey = "karaokeSwell"
+    /// the word being sung lights up instead of growing
+    static let lightKey = "karaokeLight"
 }
 
 /// one line, made once per song (and again when the colours, readings or language change)
@@ -204,6 +206,7 @@ struct KaraokeView: View {
     @AppStorage(KaraokeSettings.ballKey) private var ball = false
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
+    @AppStorage(KaraokeSettings.lightKey) private var glow = false
     /// (跳跳球) where each syllable of the line being sung is
     @State private var pieceFrames: [Int: CGRect] = [:]
 
@@ -323,17 +326,17 @@ struct KaraokeView: View {
         if let ruby {
             // (日語 with readings: the words with their readings under them; the one being sung grows (字變大) and its
             // reading lights up, on the same timing)
-            KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell && on,
-                          readings: ruby, rfont: rfont, light: on, gap: big * 0.14) { k, r in
+            KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell && !glow && on,
+                          glow: glow && on, readings: ruby, rfont: rfont, light: on, gap: big * 0.14) { k, r in
                 if on { pieceFrames[k] = r }
             }
             .padding(.top, ball && on ? big * 0.6 : 0)
             .overlay { if ball && on { KaraokeBall(line: i, letters: lines[i].letters, frames: pieceFrames, lead: ballLead, size: big) } }
             .coordinateSpace(.named("karaokeLine"))
-        } else if (ball || swell) && on {
+        } else if (ball || swell || glow) && on {
             // (跳跳球 / 字變大: the line in its syllables, each where the ball can find it, the one being sung growing;
             // room above for the ball)
-            KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell) { k, r in
+            KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell && !glow, glow: glow) { k, r in
                 pieceFrames[k] = r
             }
             .padding(.top, ball ? big * 0.6 : 0)
@@ -492,6 +495,7 @@ private struct KaraokeSettingsView: View {
     @AppStorage(KaraokeSettings.ballKey) private var ball = false
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
+    @AppStorage(KaraokeSettings.lightKey) private var glow = false
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
@@ -515,7 +519,14 @@ private struct KaraokeSettingsView: View {
                     .pickerStyle(.segmented)
                 }
                 Section {
-                    Toggle(tr("正在唱的字變大"), isOn: $swell)
+                    // (the word being sung: as it is, bigger, or lit up)
+                    Picker(tr("正在唱的字"), selection: Binding(get: { glow ? 2 : (swell ? 1 : 0) },
+                                                          set: { swell = $0 == 1; glow = $0 == 2 })) {
+                        Text(tr("不變")).tag(0)
+                        Text(tr("變大")).tag(1)
+                        Text(tr("亮起來")).tag(2)
+                    }
+                    .pickerStyle(.segmented)
                 }
                 Section {
                     Toggle(tr("跳跳球"), isOn: $ball)
@@ -640,6 +651,8 @@ struct KaraokePieces: View {
     let letters: [Int]
     let font: Font
     let swell: Bool
+    /// the piece being sung lights up (the others dimmer) instead of growing
+    var glow = false
     /// (日語) each piece's reading, under it; light: the one being sung lights up
     var readings: [AttributedString]? = nil
     var rfont: Font = .body
@@ -648,7 +661,7 @@ struct KaraokePieces: View {
     let frame: (Int, CGRect) -> Void
 
     var body: some View {
-        if swell || light {
+        if swell || light || glow {
             TimelineView(.periodic(from: .now, by: 0.05)) { _ in row(sungPiece()) }
         } else {
             row(-1)
@@ -661,7 +674,9 @@ struct KaraokePieces: View {
                 VStack(spacing: 2) {
                     Text(pieces[k]).font(font)
                         .scaleEffect(swell && k == cur ? 1.3 : 1, anchor: .bottom)
-                        .brightness(swell && k == cur ? 0.12 : 0)
+                        .brightness(swell && k == cur ? 0.12 : (glow && k == cur ? 0.35 : 0))
+                        .opacity(glow && cur >= 0 && k != cur ? 0.55 : 1)
+                        .shadow(color: glow && k == cur ? Color.white.opacity(0.55) : .clear, radius: glow && k == cur ? 10 : 0)
                         .animation(.spring(response: 0.22, dampingFraction: 0.62), value: cur)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("karaokeLine")) } action: { frame(k, $0) }
                     if let r = readings, k < r.count {
