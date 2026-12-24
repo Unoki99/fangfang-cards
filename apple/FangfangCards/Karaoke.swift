@@ -28,9 +28,25 @@ struct KaraokeLine {
     /// how many letters each piece has (0: punctuation, spaces)
     let letters: [Int]
 
-    init(text: AttributedString, reading: AttributedString?) {
+    /// words: (日語) how many characters each word of the line has, as the lyrics page splits it: a piece a word
+    init(text: AttributedString, reading: AttributedString?, words: [Int]? = nil) {
         self.text = text
         self.reading = reading
+        if let words, words.reduce(0, +) == text.characters.count {
+            var ps: [AttributedString] = []
+            var i = text.characters.startIndex
+            for n in words where n > 0 {
+                let j = text.characters.index(i, offsetBy: n)
+                let piece = AttributedString(text[i..<j])
+                let t = String(piece.characters)
+                // (spaces and punctuation go with the word before)
+                if !t.contains(where: { $0.isLetter || $0.isNumber }), !ps.isEmpty { ps[ps.count - 1] += piece } else { ps.append(piece) }
+                i = j
+            }
+            pieces = ps
+            letters = ps.map { String($0.characters).filter { $0.isLetter || $0.isNumber }.count }
+            return
+        }
         var ps: [AttributedString] = []
         let chars = text.characters
         var run: AttributedString.Index? = nil
@@ -138,7 +154,9 @@ enum KaraokeLines {
             return lines.map { line in
                 let ps = z.convertPieces(line)
                 let han = sys != 0 ? z.sentenceHan(ps, store.zhPlace, base: T.glyph, colours: sys) : AttributedString(line)
-                return KaraokeLine(text: han, reading: readings ? z.sentence(ps, romIndex, store.zhPlace, colours: sys) : nil)
+                // (日語: the line in its words, as on the lyrics page, for the ball and the word that grows)
+                return KaraokeLine(text: han, reading: readings ? z.sentence(ps, romIndex, store.zhPlace, colours: sys) : nil,
+                                   words: z.isJa ? ps.map { $0.text.joined().count } : nil)
             }
         }
         // (瑞典語, or the dictionary not read yet: the words as they are)
