@@ -13,20 +13,22 @@ Word cards, a dictionary and practice for Taiwanese, Mandarin, Cantonese, Hakka 
 
 On GitHub, click **Code → Download ZIP** and unzip it into Downloads (folder: `fangfang-cards-main`).
 
-| Version | Platform | File / command |
-|---|---|---|
-| **Desktop** | Windows | Double-click `install-windows.bat` |
-| **Desktop** | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install-mac.command` |
-| **Android** | Windows | Double-click `android-install.bat` |
-| **Android** | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh android` |
-| **iPhone / iPad** | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh apple ios` |
-| **iPad version on a Mac** | Mac (Apple silicon) | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh apple mac` |
-| **IPA (for sideloading)** | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh apple ipa` |
-| **Firefox extension** | Windows, Mac, Android | [Add-ons page](https://addons.mozilla.org/en-US/firefox/addon/%E6%96%B9%E6%96%B9%E8%A9%9E%E5%8D%A1/) → Add to Firefox |
+Every version is built on a computer: **Runs on** is where you use the app, **Build on** is the computer you run the file or command on (with the phone or tablet plugged into it).
 
-**Install first**
+| Version | Runs on | Build on | File / command |
+|---|---|---|---|
+| **Desktop** | Windows | Windows | Double-click `install-windows.bat` |
+| **Desktop** | Mac | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install-mac.command` |
+| **Android** | Android phone / tablet | Windows | Double-click `android-install.bat` |
+| **Android** | Android phone / tablet | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh android` |
+| **iPhone / iPad** | iPhone, iPad | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh apple ios` |
+| **iPad version on a Mac** | Mac (Apple silicon) | the same Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh apple mac` |
+| **IPA (for sideloading)** | iPhone, iPad (installed with SideStore, AltStore, Sideloadly…) | Mac | Terminal: `bash ~/Downloads/fangfang-cards-main/install.sh apple ipa` |
+| **Firefox extension** | Firefox on Windows, Mac, Android | nothing to build | [Add-ons page](https://addons.mozilla.org/en-US/firefox/addon/%E6%96%B9%E6%96%B9%E8%A9%9E%E5%8D%A1/) → Add to Firefox |
 
-| Version | Windows | Mac |
+**Install first** (on the computer you build on)
+
+| Version | Building on Windows | Building on a Mac |
 |---|---|---|
 | Desktop | [Python 3](https://www.python.org/downloads/) (tick "Add python.exe to PATH") | Nothing |
 | Android | Python 3, [Android Studio](https://developer.android.com/studio) | Android Studio |
@@ -96,19 +98,22 @@ The licences of the Ministry of Education's and the Chinese Language Society's d
 
 在 GitHub 按 **Code → Download ZIP**，解壓縮到「下載項目」（資料夾：`fangfang-cards-main`）。
 
-| 版本 | 平台 | 檔案／指令 |
-|---|---|---|
-| **電腦版** | Windows | 雙擊 `install-windows.bat` |
-| **電腦版** | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install-mac.command` |
-| **Android** | Windows | 雙擊 `android-install.bat` |
-| **Android** | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh android` |
-| **iPhone／iPad** | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh apple ios` |
-| **iPad 版裝在 Mac** | Mac（Apple 晶片） | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh apple mac` |
-| **Firefox 擴充功能** | Windows、Mac、Android | [附加元件頁](https://addons.mozilla.org/en-US/firefox/addon/%E6%96%B9%E6%96%B9%E8%A9%9E%E5%8D%A1/) → Add to Firefox |
+每個版本都在電腦上建置：「用在哪裡」是 App 裝好以後用的地方，「在哪台電腦建置」是執行檔案或指令的電腦（手機、平板接在這台電腦上）。
 
-**要先裝的東西**
+| 版本 | 用在哪裡 | 在哪台電腦建置 | 檔案／指令 |
+|---|---|---|---|
+| **電腦版** | Windows | Windows | 雙擊 `install-windows.bat` |
+| **電腦版** | Mac | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install-mac.command` |
+| **Android** | Android 手機／平板 | Windows | 雙擊 `android-install.bat` |
+| **Android** | Android 手機／平板 | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh android` |
+| **iPhone／iPad** | iPhone、iPad | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh apple ios` |
+| **iPad 版裝在 Mac** | Mac（Apple 晶片） | 同一台 Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh apple mac` |
+| **IPA（側載用）** | iPhone、iPad（用 SideStore、AltStore、Sideloadly…裝） | Mac | 終端機：`bash ~/Downloads/fangfang-cards-main/install.sh apple ipa` |
+| **Firefox 擴充功能** | Windows、Mac、Android 上的 Firefox | 不用建置 | [附加元件頁](https://addons.mozilla.org/en-US/firefox/addon/%E6%96%B9%E6%96%B9%E8%A9%9E%E5%8D%A1/) → Add to Firefox |
 
-| 版本 | Windows | Mac |
+**要先裝的東西**（裝在建置用的電腦上）
+
+| 版本 | 在 Windows 建置 | 在 Mac 建置 |
 |---|---|---|
 | 電腦版 | [Python 3](https://www.python.org/downloads/)（勾選「Add python.exe to PATH」） | 不用 |
 | Android | Python 3、[Android Studio](https://developer.android.com/studio) | Android Studio |
