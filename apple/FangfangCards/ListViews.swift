@@ -66,19 +66,8 @@ struct UnknownView: View {
                         .accessibilityLabel(tr("怎麼練習"))
                     }
                     .padding(.horizontal, 4)
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ShineTile(title: tr("開始練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !pool.isEmpty || !due.isEmpty) { studying = true }
-                        ShineTile(title: tr("手寫練習"), icon: "pencil.and.scribble", ink: T.blueInk, enabled: !store.isSv) { writing = true }
-                        ShineTile(title: tr("自由寫字"), icon: "square.grid.3x3", ink: T.oliveInk, enabled: !store.isSv) { freeWriting = true }
-                        // (華語: 四字格 from their meaning; 台語: the numbers, 白 and 文)
-                        if store.lang == 1 {
-                            ShineTile(title: tr("四字格手寫"), icon: "square.grid.2x2.fill", ink: T.pinkInk, enabled: store.zh != nil) { idiomWriting = true }
-                        }
-                        if store.lang == 0 {
-                            ShineTile(title: tr("數字練習"), icon: "number", ink: T.pinkInk) { numbers = true }
-                        }
-                        ShineTile(title: tr("遊戲"), icon: "gamecontroller.fill", ink: T.purpleInk) { gamesOpen = true }
-                    }
+                    // (two to a row; one left alone at the end takes the whole row)
+                    TileGrid(tiles: practiceTiles(pool: pool, due: due), spacing: 12)
                 }
                 .padding(.vertical, 6)
                 .textCase(nil)
@@ -146,6 +135,23 @@ struct UnknownView: View {
         }
         .sheet(isPresented: $statsOpen) { NavigationStack { ReviewStatsView() }.environmentObject(store).macTextSize() }
         .fullScreenCover(isPresented: $readingOrder) { ScrambleView(readingMode: true).environmentObject(store) }
+    }
+
+    private func practiceTiles(pool: [Card], due: [Card]) -> [AnyView] {
+        var t: [AnyView] = [
+            AnyView(ShineTile(title: tr("開始練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !pool.isEmpty || !due.isEmpty) { studying = true }),
+            AnyView(ShineTile(title: tr("手寫練習"), icon: "pencil.and.scribble", ink: T.blueInk, enabled: !store.isSv) { writing = true }),
+            AnyView(ShineTile(title: tr("自由寫字"), icon: "square.grid.3x3", ink: T.oliveInk, enabled: !store.isSv) { freeWriting = true }),
+        ]
+        // (華語: 四字格 from their meaning; 台語: the numbers, 白 and 文)
+        if store.lang == 1 {
+            t.append(AnyView(ShineTile(title: tr("四字格手寫"), icon: "square.grid.2x2.fill", ink: T.pinkInk, enabled: store.zh != nil) { idiomWriting = true }))
+        }
+        if store.lang == 0 {
+            t.append(AnyView(ShineTile(title: tr("數字練習"), icon: "number", ink: T.pinkInk) { numbers = true }))
+        }
+        t.append(AnyView(ShineTile(title: tr("遊戲"), icon: "gamecontroller.fill", ink: T.purpleInk) { gamesOpen = true }))
+        return t
     }
 }
 

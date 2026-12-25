@@ -5,10 +5,11 @@ import SwiftUI
 /// (國語用詞, 日語借詞, 助詞…), 依常用度列出.
 struct TileGrid: View {
     let tiles: [AnyView]
+    var spacing: CGFloat = 10
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: spacing) {
             ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { i in
-                HStack(spacing: 10) {
+                HStack(spacing: spacing) {
                     tiles[i]
                     if i + 1 < tiles.count { tiles[i + 1] }
                 }
