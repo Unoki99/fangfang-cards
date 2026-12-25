@@ -79,23 +79,63 @@ enum KaraokeMicLink {
 
 /// (not on the main thread: the voice packets come in on the connection's own thread)
 final class KaraokeMicMixer: @unchecked Sendable {
-    private struct Mic {
+    /// one microphone's way through: its player, made stereo at the speaker's rate, one echo, a little room
+    private final class Slot {
         let player = AVAudioPlayerNode()
-        /// (the voice made stereo at the output's rate, for the echo)
         let up = AVAudioMixerNode()
         let delay = AVAudioUnitDelay()
         let reverb = AVAudioUnitReverb()
-        /// (samples waiting to be played)
-        var queued = 0
+        /// the microphone using it (nil: free)
+        var id: String?
         var started = false
+        /// (samples scheduled since it started, on the player's own clock)
+        var scheduledEnd: AVAudioFramePosition = 0
         var volume: Float = 1
         var muted = false
     }
     private let engine = AVAudioEngine()
-    private static let maxWaiting = Int(KaraokeMicLink.rate * 0.05)
-    private var mics: [String: Mic] = [:]
+    private static let maxWaiting = AVAudioFramePosition(KaraokeMicLink.rate * 0.05)
+    /// (as many as can sing at once; all made before the audio starts: adding to it while it played could stop it
+    /// for everyone, which is what happened when a second microphone joined)
+    private static let slotCount = 8
+    private var slots: [Slot] = []
     private let lock = NSLock()
     private var running = false
+    private var built = false
+    private var observer: NSObjectProtocol?
+
+    private func build() {
+        guard !built else { return }
+        built = true
+        let f = KaraokeMicLink.voiceFormat
+        let out = engine.outputNode.outputFormat(forBus: 0)
+        let stereo = AVAudioFormat(standardFormatWithSampleRate: out.sampleRate > 0 ? out.sampleRate : 48_000, channels: 2)
+        for _ in 0..<Self.slotCount {
+            let m = Slot()
+            for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.attach(n) }
+            engine.connect(m.player, to: m.up, format: f)
+            engine.connect(m.up, to: m.delay, format: stereo)
+            engine.connect(m.delay, to: m.reverb, format: stereo)
+            engine.connect(m.reverb, to: engine.mainMixerNode, format: stereo)
+            // (one echo that doesn't come back again: with feedback it went round and round)
+            m.delay.feedback = 0
+            m.delay.delayTime = 0.11
+            m.delay.lowPassCutoff = 5000
+            m.reverb.loadFactoryPreset(.mediumRoom)
+            Self.echo(m, 0.3)
+            slots.append(m)
+        }
+        // (the speaker changed, a call…: iOS stops the audio; it's started again, and the players with it)
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            self?.restart()
+        }
+    }
+
+    private static func echo(_ m: Slot, _ e: Float) {
+        let e = min(1, max(0, e))
+        m.delay.wetDryMix = 30 * e
+        m.reverb.wetDryMix = 4 + 22 * e
+    }
 
     func start() {
         lock.lock(); defer { lock.unlock() }
@@ -105,37 +145,68 @@ final class KaraokeMicMixer: @unchecked Sendable {
         // (the speaker's own buffer as short as it goes: about 5 ms instead of about 23)
         try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
-        engine.mainMixerNode.outputVolume = 1
-        _ = engine.mainMixerNode
+        build()
+        for m in slots { m.id = nil; m.started = false; m.scheduledEnd = 0 }
         do { try engine.start(); running = true } catch { running = false }
     }
 
-    /// (the players are stopped after the lock is let go: stopping one calls its buffers' "finished" callbacks,
-    /// which take the lock; holding it there froze the app)
+    private func restart() {
+        lock.lock()
+        let was = running
+        for m in slots { m.started = false; m.scheduledEnd = 0 }
+        lock.unlock()
+        guard was else { return }
+        for m in slots { m.player.stop() }
+        try? engine.start()
+    }
+
     func stop() {
         lock.lock()
-        let all = Array(mics.values)
-        mics = [:]
         running = false
+        for m in slots { m.id = nil; m.started = false; m.scheduledEnd = 0 }
         lock.unlock()
-        for m in all { m.player.stop() }
+        for m in slots { m.player.stop() }
         engine.stop()
-        for m in all { for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.detach(n) } }
+    }
+
+    /// (with the lock held) the microphone's slot; a free one for a new microphone
+    private func slot(_ id: String) -> Slot? {
+        if let m = slots.first(where: { $0.id == id }) { return m }
+        guard let m = slots.first(where: { $0.id == nil }) else { return nil }
+        m.id = id; m.started = false; m.scheduledEnd = 0; m.volume = 1; m.muted = false
+        Self.echo(m, 0.3)
+        return m
     }
 
     /// a microphone's voice: played as it comes; when too much is waiting (the connection caught up after a pause),
-    /// the newest is dropped, so the voice stays close to the song
+    /// the newest is dropped, so the voice stays close to the song. (No "finished" callbacks and no lock held while
+    /// the player is called: those could wait on each other, and then every microphone went quiet.)
     func feed(_ id: String, _ data: Data) {
         let n = data.count / 2
-        guard n > 0, let buf = AVAudioPCMBuffer(pcmFormat: KaraokeMicLink.voiceFormat, frameCapacity: AVAudioFrameCount(n)) else { return }
-        buf.frameLength = AVAudioFrameCount(n)
-        lock.lock(); defer { lock.unlock() }
-        if !running { return }
-        if mics[id] == nil { add(id) }
-        // (at most 50 ms waiting: when packets came in a bunch, the late ones are dropped so the voice doesn't lag)
-        guard var m = mics[id], m.queued + n <= Self.maxWaiting, !m.muted else { return }
-        // (the singer's volume, up to 200%: a player's own volume stops at 100%, so the samples are made louder)
+        guard n > 0 else { return }
+        lock.lock()
+        guard running, engine.isRunning, let m = slot(id), !m.muted else { lock.unlock(); return }
         let gain = min(2, max(0, m.volume)) / 32768
+        let first = !m.started
+        lock.unlock()
+
+        let player = m.player
+        if first {
+            player.play()
+            lock.lock(); m.started = true; m.scheduledEnd = 0; lock.unlock()
+        }
+        // how much is still waiting: what was scheduled, less what the player has played
+        let played = player.lastRenderTime.flatMap { player.playerTime(forNodeTime: $0) }?.sampleTime ?? 0
+        lock.lock()
+        if m.scheduledEnd < played { m.scheduledEnd = played }
+        let waiting = m.scheduledEnd - played
+        if waiting + AVAudioFramePosition(n) > Self.maxWaiting { lock.unlock(); return }
+        m.scheduledEnd += AVAudioFramePosition(n)
+        lock.unlock()
+
+        guard let buf = AVAudioPCMBuffer(pcmFormat: KaraokeMicLink.voiceFormat, frameCapacity: AVAudioFrameCount(n)) else { return }
+        buf.frameLength = AVAudioFrameCount(n)
+        // (the singer's volume, up to 200%: a player's own volume stops at 100%, so the samples are made louder)
         let out = buf.floatChannelData![0]
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             for i in 0..<n {
@@ -143,59 +214,24 @@ final class KaraokeMicMixer: @unchecked Sendable {
                 out[i] = max(-1, min(1, Float(v) * gain))
             }
         }
-        m.queued += n
-        let first = !m.started
-        m.started = true
-        mics[id] = m
-        // (scheduled and started with the lock held, so a microphone being removed can't be started half-way; its
-        // "finished" callback takes the lock later, on the audio's own thread)
-        m.player.scheduleBuffer(buf) { [weak self] in
-            guard let self else { return }
-            self.lock.lock(); if var x = self.mics[id] { x.queued = max(0, x.queued - n); self.mics[id] = x }; self.lock.unlock()
-        }
-        if first, engine.isRunning { m.player.play() }
-    }
-
-    /// (with the lock held)
-    private func add(_ id: String) {
-        let m = Mic()
-        let f = KaraokeMicLink.voiceFormat
-        let out = engine.mainMixerNode.outputFormat(forBus: 0)
-        let stereo = AVAudioFormat(standardFormatWithSampleRate: out.sampleRate > 0 ? out.sampleRate : 48_000, channels: 2)
-        for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.attach(n) }
-        engine.connect(m.player, to: m.up, format: f)
-        engine.connect(m.up, to: m.delay, format: stereo)
-        engine.connect(m.delay, to: m.reverb, format: stereo)
-        engine.connect(m.reverb, to: engine.mainMixerNode, format: stereo)
-        m.delay.delayTime = 0.14
-        m.delay.feedback = 30
-        m.delay.lowPassCutoff = 6000
-        m.delay.wetDryMix = 15
-        m.reverb.loadFactoryPreset(.mediumHall)
-        m.reverb.wetDryMix = 12
-        mics[id] = m
+        player.scheduleBuffer(buf, completionHandler: nil)
     }
 
     /// the singer's settings from the microphone: volume (0…2), echo (0…1), muted
     func set(_ id: String, volume: Float, echo: Float, muted: Bool) {
         lock.lock(); defer { lock.unlock() }
-        if mics[id] == nil, running { add(id) }
-        guard var m = mics[id] else { return }
+        guard running, let m = slot(id) else { return }
         m.volume = volume; m.muted = muted
         m.player.volume = muted ? 0 : 1
-        let e = min(1, max(0, echo))
-        m.delay.wetDryMix = 45 * e
-        m.reverb.wetDryMix = 8 + 30 * e
-        mics[id] = m
+        Self.echo(m, echo)
     }
 
     func remove(_ id: String) {
         lock.lock()
-        let m = mics.removeValue(forKey: id)
+        let m = slots.first(where: { $0.id == id })
+        m?.id = nil; m?.started = false; m?.scheduledEnd = 0
         lock.unlock()
-        guard let m else { return }
-        m.player.stop()
-        for n in [m.player, m.up, m.delay, m.reverb] as [AVAudioNode] { engine.detach(n) }
+        m?.player.stop()
     }
 }
 
@@ -487,6 +523,16 @@ final class KaraokeMicClient: NSObject, ObservableObject {
         try? s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
         try? s.setPreferredIOBufferDuration(0.005)
         try? s.setActive(true)
+        // (the phone's bottom microphone, hearing mostly what's in front of it where the phone can: less of the
+        // karaoke speaker, so the voice doesn't come round again)
+        if let mic = s.availableInputs?.first(where: { $0.portType == .builtInMic }) {
+            try? s.setPreferredInput(mic)
+            let pointed = { (d: AVAudioSessionDataSourceDescription) in d.supportedPolarPatterns?.contains(.cardioid) ?? false }
+            if let src = mic.dataSources?.first(where: { $0.orientation == .bottom && pointed($0) }) ?? mic.dataSources?.first(where: pointed) {
+                try? src.setPreferredPolarPattern(.cardioid)
+                try? mic.setPreferredDataSource(src)
+            }
+        }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { noMic = true; return }
@@ -533,6 +579,9 @@ final class KaraokeMicSender: @unchecked Sendable {
     private var pos = 0.0
     private var smooth: Float = 0
     private var pending: [Int16] = []
+    // (the low hum cut; quiet sound let through only while singing)
+    private var hpIn: Float = 0, hpOut: Float = 0
+    private var env: Float = 0, gate: Float = 0
     private var peak: Float = 0
     private var lastLevel = DispatchTime.now()
     private var onLevel: ((Float) -> Void)?
@@ -541,6 +590,7 @@ final class KaraokeMicSender: @unchecked Sendable {
         queue.async {
             self.step = rate / KaraokeMicLink.rate
             self.carry = []; self.pos = 0; self.smooth = 0; self.pending = []
+            self.hpIn = 0; self.hpOut = 0; self.env = 0; self.gate = 0
             self.onLevel = level
         }
     }
@@ -564,7 +614,16 @@ final class KaraokeMicSender: @unchecked Sendable {
         var t = pos
         while t + 1 < Double(x.count) {
             let i = Int(t), f = Float(t - Double(i))
-            let v = max(-1, min(1, x[i] * (1 - f) + x[i + 1] * f))
+            var v = x[i] * (1 - f) + x[i + 1] * f
+            // (below about 120 Hz: hum and the boom that starts a howl)
+            hpOut = 0.9695 * (hpOut + v - hpIn); hpIn = v; v = hpOut
+            // (a gate: the karaoke speaker heard faintly from across the room isn't sent back to it, which made the
+            // sound go round; it opens at once when someone sings, and closes slowly)
+            let a = abs(v)
+            env = a > env ? a : env * 0.9995
+            let target: Float = env > 0.035 ? 1 : (env < 0.018 ? 0 : gate)
+            gate += (target - gate) * (target > gate ? 0.02 : 0.0006)
+            v = max(-1, min(1, v * gate))
             pending.append(Int16(v * 32767))
             t += step
         }
