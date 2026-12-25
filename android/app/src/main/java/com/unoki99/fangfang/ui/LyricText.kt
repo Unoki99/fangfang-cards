@@ -210,7 +210,8 @@ internal fun lyricReading(line: String, note: String? = null): AnnotatedString? 
     val n = note != null
     val z = lyricZh(n); val d = Store.dict
     if (readAsZh(z, n) && z!!.isEn) (if (Prefs.enRom.value == 3) null else enIpaLine(z, line))
-    else if (readAsZh(z, n) && z!!.isSv) (if (Prefs.zhRom.value == 0) z.svSentence(line, true, T.greenInk.argbInt()).annotated() else null)
+    // (瑞典語: no second side with the words split into morphemes)
+    else if (readAsZh(z, n) && z!!.isSv) null
     else if (readAsZh(z, n)) z!!.sentence(z.convertPieces(line), Prefs.zhRom.value, Prefs.zhPlace.value).annotated()
     else if (d != null && (n || !waitingForSongDict())) {
         val e = twEngine(d)

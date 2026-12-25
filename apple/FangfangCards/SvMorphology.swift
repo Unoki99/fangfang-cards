@@ -1099,7 +1099,8 @@ struct SvConvertPane: View {
                 if lyrics {
                     if !words.isEmpty {
                         // (letters only: no glow here, it got slow)
-                        LyricsColumns { coloured; if lyricsReadings && !(dict.isEn && UserDefaults.standard.integer(forKey: Lang.enRomKey) == 3) { split } }.environment(\.noToneGlow, true)
+                        // (瑞典語: the lyrics only, without the words split into morphemes beside them; 英語: its readings beside)
+                        LyricsColumns { coloured; if dict.isEn && lyricsReadings && UserDefaults.standard.integer(forKey: Lang.enRomKey) != 3 { split } }.environment(\.noToneGlow, true)
                     }
                 } else {
                 ZStack(alignment: .topLeading) {

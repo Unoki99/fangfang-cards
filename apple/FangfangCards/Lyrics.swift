@@ -732,13 +732,15 @@ struct LyricsWindow: View {
                 .buttonStyle(.fangPlain)
                 .accessibilityLabel(tr("簡體或繁體"))
             }
-            // (the readings side: off makes a long song lighter on memory)
+            // (the readings side: off makes a long song lighter on memory; 瑞典語 has none)
+            if !(store.isSv && !store.isEn) {
             Button { readings.toggle() } label: {
                 Text(tr("讀音")).ffFont(.caption, .semibold).opacity(readings ? 1 : 0.4)
                     .padding(.horizontal, 8).frame(minHeight: 34).contentShape(Rectangle())
             }
             .buttonStyle(.fangPlain)
             .accessibilityLabel(readings ? tr("關掉讀音那一邊") : tr("打開讀音那一邊"))
+            }
             LyricsGlowToggle(circle: true).buttonStyle(.fangPlain)
             // (歌的語言: the lyrics read in the language the song is sung in)
             SongLanguageMenu(song: h)
