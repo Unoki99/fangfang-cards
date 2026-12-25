@@ -15,47 +15,47 @@ struct WeekPanel: View {
     var body: some View {
         let words = store.weekCards
         let left = store.weekDaysLeft
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(tr("本週學習"), systemImage: "calendar").ffFont(.headline).foregroundStyle(T.glyph)
-                Spacer()
+        // (the week's words aren't all listed here: 改詞 shows them)
+        ShineCard(glow: !words.isEmpty && left == 0 ? T.rustInk : T.blueInk) {
+            HStack(spacing: 12) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(T.blueInk)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(T.blueInk.opacity(0.16)))
+                    .shadow(color: T.blueInk.opacity(0.5), radius: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("本週學習")).ffFont(.headline).foregroundStyle(T.glyph)
+                    if !words.isEmpty {
+                        let known = words.filter { store.status($0) == 1 }.count
+                        Text(tr("\(words.count) 個詞・已經學會 \(known) 個")).ffFont(.caption).foregroundStyle(T.muted)
+                    }
+                }
+                Spacer(minLength: 4)
                 if !words.isEmpty {
                     Text(left == 0 ? trs("該考試了！") : tr("還有 \(left) 天"))
-                        .ffFont(.subheadline, .semibold).foregroundStyle(left == 0 ? T.rustInk : T.muted)
+                        .ffFont(.caption, .bold)
+                        .foregroundStyle(left == 0 ? T.rustInk : T.blueInk)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill((left == 0 ? T.rustInk : T.blueInk).opacity(0.15)))
+                        .shadow(color: left == 0 ? T.rustInk.opacity(0.5) : .clear, radius: 6)
                 }
             }
-            if words.isEmpty {
-                Text(tr("從「不熟」選這個星期要學的詞（例如 10–20 個），每天練習，一週後做期末測驗。"))
-                    .ffFont(.footnote).foregroundStyle(T.muted)
-            } else {
+            if !words.isEmpty {
                 let known = words.filter { store.status($0) == 1 }.count
-                Text(tr("\(words.count) 個詞・已經學會 \(known) 個")).ffFont(.footnote).foregroundStyle(T.muted)
-                // how many of the week's words are learned (熟悉); the days left are at the top right
-                PotionBar(value: Double(known) / Double(max(1, words.count)), height: 16, showMarks: false, label: trs("已經學會"), palette: .blue)
-                FlowLayout(spacing: 6) {
-                    ForEach(words.prefix(24)) { c in
-                        Text(c.h).ffFont(.subheadline)
-                            .foregroundStyle(store.status(c) == 1 ? T.greenInk : T.glyph)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill(store.status(c) == 1 ? T.green.opacity(0.7) : T.fn.opacity(0.8)))
-                    }
-                    if words.count > 24 { Text("…").foregroundStyle(T.muted) }
-                }
+                PotionBar(value: Double(known) / Double(max(1, words.count)), height: 14, showMarks: false, label: trs("已經學會"), palette: .blue)
             }
-            HStack(spacing: 10) {
-                PracticeTile(title: words.isEmpty ? trs("選詞") : trs("改詞"), icon: "checklist", enabled: true) { picking = true }
-                PracticeTile(title: tr("練習"), icon: "graduationcap.fill", enabled: !words.isEmpty) { practising = true }
-                PracticeTile(title: tr("寫字"), icon: "pencil.line", enabled: words.contains { Store.canWrite($0.h) }) { writing = true }
-                PracticeTile(title: tr("期末測驗"), icon: "rosette", enabled: !words.isEmpty) { testing = true }
+            HStack(spacing: 4) {
+                RoundAction(title: words.isEmpty ? trs("選詞") : trs("改詞"), icon: "checklist", ink: T.blueInk) { picking = true }
+                RoundAction(title: trs("練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !words.isEmpty) { practising = true }
+                RoundAction(title: trs("寫字"), icon: "pencil.line", ink: T.oliveInk, enabled: words.contains { Store.canWrite($0.h) }) { writing = true }
+                RoundAction(title: trs("期末測驗"), icon: "rosette", ink: T.rustInk, enabled: !words.isEmpty) { testing = true }
                 // (造句, corrected by Gemini: only with it turned on)
                 if geminiOn {
-                    PracticeTile(title: tr("造句"), icon: "text.bubble", enabled: !words.isEmpty) { usage = true }
+                    RoundAction(title: trs("造句"), icon: "text.bubble", ink: T.pinkInk, enabled: !words.isEmpty) { usage = true }
                 }
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(words.isEmpty || left > 0 ? T.fnEdge : T.rustEdge, lineWidth: 1.5))
         .sheet(isPresented: $picking) { WeekPicker().environmentObject(store) }
         .fullScreenCover(isPresented: $practising) { StudyView(words: store.weekCards).environmentObject(store) }
         .fullScreenCover(isPresented: $writing) { StudyView(words: store.weekCards, writeOnly: true).environmentObject(store) }

@@ -274,24 +274,9 @@ struct ReviewStatsView: View {
     /// a bar for each value (a: green / the language's colour, b: red on top of it)
     /// (colors: the bottom part and the part on top; nil: answers, green and red)
     private func bars(_ values: [(Double, Double)], labels: [String], showNumbers: Bool, colors: (Color, Color)? = nil) -> some View {
-        let top = max(1, values.map { $0.0 + $0.1 }.max() ?? 1)
-        return HStack(alignment: .bottom, spacing: values.count > 10 ? 3 : 8) {
-            ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-                VStack(spacing: 4) {
-                    if showNumbers { Text(v.0 > 0 ? "\(Int(v.0))" : "").ffFont(.caption2, mono: true).foregroundStyle(T.muted) }
-                    VStack(spacing: 0) {
-                        if v.1 > 0 { Rectangle().fill(colors?.1 ?? T.rustInk).frame(height: 110 * v.1 / top) }
-                        Rectangle().fill(colors?.0 ?? (showNumbers ? T.btnInk : T.greenInk)).frame(height: max(v.0 > 0 ? 2 : 0, 110 * v.0 / top))
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    .frame(maxWidth: .infinity)
-                    Text(labels[i]).ffFont(.caption2).foregroundStyle(T.muted).lineLimit(1).fixedSize()
-                        .frame(height: 14)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .frame(height: showNumbers ? 150 : 135, alignment: .bottom)
+        // (every bar the same width; the dates under them don't widen theirs)
+        EqualBars(values: values, labels: labels, numbers: showNumbers,
+                  colors: colors ?? (showNumbers ? T.btnInk : T.greenInk, T.rustInk), height: 110)
     }
 }
 

@@ -48,29 +48,37 @@ struct UnknownView: View {
                 // the ways to practise, two to a row, all in the same soft green.
                 // In the header, not a row: a row's rounded corners would cut the tiles' corners off
                 let pool = store.practiceCards
-                VStack(spacing: 12) {
-                WeekPanel()
-                PracticeScopeMenu()
-                ReviewBar(due: store.allDueCards.count, stats: { statsOpen = true }) { hand in
-                    review = ReviewRun(words: store.allDueCards, hand: hand)
-                }
-                // 開始練習 and the handwriting ones here; every game behind one button (遊戲), chosen from a grid with
-                // what each does; 怎麼練習 across the whole width
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    PracticeTile(title: tr("開始練習"), icon: "graduationcap.fill", enabled: !pool.isEmpty || !due.isEmpty) { studying = true }
-                    PracticeTile(title: tr("手寫練習"), icon: "pencil.and.scribble", enabled: !store.isSv) { writing = true }
-                    PracticeTile(title: tr("自由寫字"), icon: "square.grid.3x3", enabled: !store.isSv) { freeWriting = true }
-                    // (華語: 四字格 from their meaning)
-                    if store.lang == 1 {
-                        PracticeTile(title: tr("四字格手寫"), icon: "square.grid.2x2.fill", enabled: store.zh != nil) { idiomWriting = true }
+                VStack(spacing: 14) {
+                    // how it's going: today, the last 7 days, where the words are; 要複習
+                    PracticeStatsCard(due: store.allDueCards.count, openStats: { statsOpen = true }) { hand in
+                        review = ReviewRun(words: store.allDueCards, hand: hand)
                     }
-                    // (台語: the numbers, 白 and 文)
-                    if store.lang == 0 {
-                        PracticeTile(title: tr("數字練習"), icon: "number", enabled: true) { numbers = true }
+                    WeekPanel()
+                    PracticeScopeMenu()
+                    // the ways to practise, each its own colour; 怎麼練習 the small ? beside them
+                    HStack {
+                        Text(tr("練習")).ffFont(.headline).foregroundStyle(T.glyph)
+                        Spacer()
+                        Button { helping = true } label: {
+                            Image(systemName: "questionmark").font(.system(size: 14, weight: .bold)).frame(width: 26, height: 26)
+                        }
+                        .softButton().buttonBorderShape(.circle)
+                        .accessibilityLabel(tr("怎麼練習"))
                     }
-                }
-                PracticeTile(title: tr("遊戲"), icon: "gamecontroller", enabled: true) { gamesOpen = true }
-                PracticeTile(title: tr("怎麼練習"), icon: "questionmark.circle", enabled: true, quiet: true) { helping = true }
+                    .padding(.horizontal, 4)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        ShineTile(title: tr("開始練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !pool.isEmpty || !due.isEmpty) { studying = true }
+                        ShineTile(title: tr("手寫練習"), icon: "pencil.and.scribble", ink: T.blueInk, enabled: !store.isSv) { writing = true }
+                        ShineTile(title: tr("自由寫字"), icon: "square.grid.3x3", ink: T.oliveInk, enabled: !store.isSv) { freeWriting = true }
+                        // (華語: 四字格 from their meaning; 台語: the numbers, 白 and 文)
+                        if store.lang == 1 {
+                            ShineTile(title: tr("四字格手寫"), icon: "square.grid.2x2.fill", ink: T.pinkInk, enabled: store.zh != nil) { idiomWriting = true }
+                        }
+                        if store.lang == 0 {
+                            ShineTile(title: tr("數字練習"), icon: "number", ink: T.pinkInk) { numbers = true }
+                        }
+                        ShineTile(title: tr("遊戲"), icon: "gamecontroller.fill", ink: T.purpleInk) { gamesOpen = true }
+                    }
                 }
                 .padding(.vertical, 6)
                 .textCase(nil)
