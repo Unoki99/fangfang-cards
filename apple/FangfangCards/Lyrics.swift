@@ -1366,11 +1366,13 @@ struct BeatSwell: ViewModifier {
     var glow = false
     /// 設定: the word being sung also grows brighter (gently, as it swells)
     @AppStorage(LyricsBridge.brightKey) private var bright = false
+    /// 歌詞條正在唱的詞 發光: the bar's words (line -2), whatever language draws them
+    @AppStorage(LyricsBridge.barLightKey) private var barLight = true
     func body(content: Content) -> some View {
         let mine = line == -2 ? beat.line : line
         let inLine = beat.line >= 0 && beat.line == mine
         let on = inLine && f1 > f0 && beat.frac >= f0 && (beat.frac < f1 || f1 >= 0.999)
-        if glow {
+        if glow || (line == -2 && barLight) {
             content
                 .brightness(on ? 0.35 : 0)
                 .opacity(beat === LyricsBeat.idle || beat.line < 0 ? 1 : (on ? 1 : 0.55))
