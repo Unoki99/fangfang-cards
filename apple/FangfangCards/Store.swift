@@ -83,6 +83,8 @@ final class Store: ObservableObject {
     }
     /// (another language's list put in place: nothing is saved or made again)
     private var quietList = false
+    /// (the dictionary in use being read again in the background, without the 載入 note)
+    private var refreshing = false
     /// changes when the deck is made again (pages showing it start over)
     @Published private(set) var listVersion = 0
     /// 華語 reading of: 0 臺灣, 1 大陸
@@ -582,8 +584,12 @@ final class Store: ObservableObject {
         if zh?.lang == kind && lang != kind { zh = nil }
         if lang == kind {
             if kind == 3 && !missingDict { hakAccentChanged() }
-            else if !switching {
-                switching = true
+            else if !switching && !refreshing {
+                // (read again in the background: with the dictionary already open it stays in use meanwhile, and
+                // nothing says it's loading. That happened by itself, e.g. after a sync brought words of your own
+                // (自訂) from another device or from Safari 查詞, which are read into the dictionary)
+                let quiet = zh?.lang == kind
+                if quiet { refreshing = true } else { switching = true }
                 Task {
                     let result = await zhLoadTask(priority: .userInitiated, kind: kind, fresh: true).value
                     zhLoad = nil
@@ -597,7 +603,7 @@ final class Store: ObservableObject {
                         recount()
                         listVersion += 1
                     }
-                    switching = false
+                    if quiet { refreshing = false } else { switching = false }
                     objectWillChange.send()
                 }
             }
