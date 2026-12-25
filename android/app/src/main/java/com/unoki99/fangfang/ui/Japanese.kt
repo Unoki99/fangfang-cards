@@ -12,8 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,7 +53,7 @@ fun JaWordExtras(z: ZhDict, e: ZhEntry) {
         val cls = remember(e.k) { JaGrammar.classOf(e) }
         if (cls != null) {
             JaConjugationBlock(e, cls.first, cls.second)
-            TileButton(Icons.Filled.Tune, tr("在實驗室組合這個詞"), Modifier.fillMaxWidth()) { nav.push(Route.JaLab(e.k)) }
+            TileButton(Icons.Rounded.Tune, tr("在實驗室組合這個詞"), Modifier.fillMaxWidth()) { nav.push(Route.JaLab(e.k)) }
         }
     }
 }
@@ -78,11 +78,11 @@ fun JaKanjiRow(z: ZhDict, ch: String) {
             c.strokes?.let { Txt(tr("{0} 畫", it), ff(FF.Caption), T.muted) }
         }
         when (Store.cardStatus(Lang.charKey(ch))) {
-            1 -> Icon(Icons.Filled.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(18.dp))
-            2 -> Icon(Icons.Filled.Star, null, tint = T.rustInk, modifier = Modifier.size(18.dp))
+            1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(18.dp))
+            2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(18.dp))
             else -> {}
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -164,7 +164,7 @@ fun JaParticlesPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("助詞"), onBack, settings = false)
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TileButton(Icons.Filled.Extension, tr("助詞練習"), Modifier.fillMaxWidth()) { UI.practice = Practice.JA_PARTICLES }
+            TileButton(Icons.Rounded.Extension, tr("助詞練習"), Modifier.fillMaxWidth()) { UI.practice = Practice.JA_PARTICLES }
             // 用法地圖: one sentence, each particle under it with what it does; then the order of a sentence
             Column(Modifier.jaPanel().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Txt(tr("用法地圖"), ff(FF.Caption, FontWeight.Bold), T.muted)
@@ -213,7 +213,7 @@ fun JaParticlesPage(onBack: () -> Unit) {
                             Txt(tr(p.zh), ff(FF.Subheadline), T.glyph)
                             p.ex.firstOrNull()?.let { Txt(JaInk.styled(JaInk.marked(it.first)).annotated(), sz(17f)) }
                         }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -573,7 +573,7 @@ private fun LabPane(z: ZhDict, w: JaLabWord, c: JaGrammar.Chain, rom: Int) {
             }
         }
         val e = w.key?.let { z.entry(it) }
-        if (e != null) TileButton(Icons.Filled.MenuBook, tr("在詞典看「{0}」", e.h), Modifier.fillMaxWidth()) { nav.push(Route.ZhEntry(e.k)) }
+        if (e != null) TileButton(Icons.Rounded.MenuBook, tr("在詞典看「{0}」", e.h), Modifier.fillMaxWidth()) { nav.push(Route.ZhEntry(e.k)) }
     }
 }
 

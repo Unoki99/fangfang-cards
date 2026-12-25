@@ -16,9 +16,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -92,7 +92,7 @@ fun DictEntryBody(d: Dict, key: String) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val on = Store.isSaved(key)
-                CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, on,
+                CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, on,
                     T.saveFill, T.saveEdge, T.saveInk) { Store.toggleSaved(key) }
                 MarkButtons(key)
             }
@@ -470,7 +470,7 @@ private fun SwapControl(d: Dict, han0: String, tpl0: String, zh: String?, place:
             Row(Modifier.clip(CircleShape).background(T.pink).border(1.5.dp, T.pinkEdge, CircleShape).clickable { menu = true }
                 .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(tr("選詞"), ff(FF.Caption, FontWeight.SemiBold), T.pinkInk)
-                Icon(Icons.Filled.KeyboardArrowDown, null, tint = T.pinkInk, modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = T.pinkInk, modifier = Modifier.size(14.dp))
             }
             DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
                 for (w in words) {
@@ -478,11 +478,11 @@ private fun SwapControl(d: Dict, han0: String, tpl0: String, zh: String?, place:
                     Txt("$w →", ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                     for ((h, c) in d.vocabOptions(w, place, zh)) {
                         DropdownMenuItem(text = { Text(h + "　" + d.codes(c.joinToString(" "), TwRom.lat(rom), place), color = T.glyph) },
-                            leadingIcon = { if (cur == h) Icon(Icons.Filled.Check, null, tint = T.greenInk) },
+                            leadingIcon = { if (cur == h) Icon(Icons.Rounded.Check, null, tint = T.greenInk) },
                             onClick = { chooseSwap(place, w, h); menu = false })
                     }
                     DropdownMenuItem(text = { Text(tr("{0}（原本的詞）", w), color = T.glyph) },
-                        leadingIcon = { if (cur == w) Icon(Icons.Filled.Check, null, tint = T.greenInk) },
+                        leadingIcon = { if (cur == w) Icon(Icons.Rounded.Check, null, tint = T.greenInk) },
                         onClick = { chooseSwap(place, w, w); menu = false })
                 }
             }
@@ -643,10 +643,10 @@ fun DictRow(d: Dict, key: String, modifier: Modifier = Modifier, englishQuery: S
             Spacer(Modifier.weight(0.01f))
             d.placeLabel(key)?.let { PlaceChip(it) }
             if (d.isUser(key)) OwnChip()
-            if (Store.isSaved(key)) Icon(Icons.Filled.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
+            if (Store.isSaved(key)) Icon(Icons.Rounded.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
             when (Store.cardStatus(key)) {
-                2 -> Icon(Icons.Filled.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
-                1 -> Icon(Icons.Filled.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
+                2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
+                1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
                 else -> {}
             }
             FrequencyBars(key)
@@ -736,7 +736,7 @@ fun SentencesPage(d: Dict, title: String, hits: List<SentenceHit>, onBack: () ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Txt(tr("出自"), ff(FF.Caption), T.muted)
                         Txt(Dict.hanOf(h.entry), ff(FF.Caption), T.blueInk)
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(14.dp))
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -793,7 +793,7 @@ fun WordClassesPage(d: Dict, onBack: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clickable { nav.push(Route.WordClass(c)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Txt(c, ff(FF.Body), if (c == "離合詞") T.pinkInk else T.glyph, Modifier.weight(1f))
                             Txt("${d.wordsOfClass(c).size}", ff(FF.Footnote), T.muted)
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                         }
                     }
                 }
@@ -829,7 +829,7 @@ fun CategoryWordsPage(d: Dict, cat: Int, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
             item {
                 SoftButton(onClick = { Store.addUnknown(keys) }, enabled = newOnes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                    IconLabel(if (newOnes.isEmpty()) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    IconLabel(if (newOnes.isEmpty()) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         if (newOnes.isEmpty()) tr("這個分類的新詞都在卡片裡了") else tr("新詞全部加到「不熟」（{0}）", newOnes.size), ff(FF.Subheadline))
                 }
                 Txt(tr("最常用的在前面。往右滑一個詞加到「不熟」，往左滑收藏。"), ff(FF.Footnote), T.muted, Modifier.padding(4.dp))
@@ -993,13 +993,13 @@ private fun LookupList(d: Dict) {
             Box(tilesAt) { TileGrid((if (hasPlace) 6 else 5) + (if (screen != null) 1 else 0)) { i, m ->
                 when (if (!hasPlace && i >= 4) i + 1 else i) {
                     // (the computer: 螢幕讀字, the words on the screen read and shown to click)
-                    6 -> TileButton(Icons.Filled.CenterFocusWeak, tr("螢幕讀字"), m) { screen?.invoke() }
-                    0 -> TileButton(Icons.Filled.GridView, tr("部首查字"), m) { nav.push(Route.Radicals(false)) }
-                    1 -> TileButton(Icons.AutoMirrored.Filled.List, tr("依詞類列出"), m) { nav.push(Route.WordClasses) }
-                    2 -> TileButton(Icons.Filled.VerticalSplit, tr("單詞比較"), m) { nav.push(Route.Compare) }
-                    3 -> TileButton(Icons.Filled.Translate, tr("日語借詞"), m) { nav.push(Route.Japanese) }
-                    4 -> TileButton(Icons.Filled.Place, PlaceWords.title(d, place), m) { nav.push(Route.PlaceWords(place)) }
-                    else -> TileButton(Icons.Filled.BarChart, tr("依常用度列出"), m, ring = true) { nav.push(Route.FreqBands(false)) }
+                    6 -> TileButton(Icons.Rounded.CenterFocusWeak, tr("螢幕讀字"), m) { screen?.invoke() }
+                    0 -> TileButton(Icons.Rounded.GridView, tr("部首查字"), m) { nav.push(Route.Radicals(false)) }
+                    1 -> TileButton(Icons.AutoMirrored.Rounded.List, tr("依詞類列出"), m) { nav.push(Route.WordClasses) }
+                    2 -> TileButton(Icons.Rounded.VerticalSplit, tr("單詞比較"), m) { nav.push(Route.Compare) }
+                    3 -> TileButton(Icons.Rounded.Translate, tr("日語借詞"), m) { nav.push(Route.Japanese) }
+                    4 -> TileButton(Icons.Rounded.Place, PlaceWords.title(d, place), m) { nav.push(Route.PlaceWords(place)) }
+                    else -> TileButton(Icons.Rounded.BarChart, tr("依常用度列出"), m, ring = true) { nav.push(Route.FreqBands(false)) }
                 }
             } }
         }
@@ -1049,11 +1049,11 @@ private fun LazyListScope.moreItems(r: LookupResult, query: String, nav: NavStac
         SectionTitle(tr("更多"))
         class MoreRow(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val n: Int, val cap: Int, val route: Route)
         val rows = ArrayList<MoreRow>()
-        if (r.sentences.isNotEmpty()) rows.add(MoreRow(Icons.Filled.FormatQuote, tr("句子裡有「{0}」", words), r.sentences.size, 300, Route.Sentences(tr("台語句子裡有「{0}」", words), r.sentences)))
-        if (r.contains.isNotEmpty()) rows.add(MoreRow(Icons.Filled.TextFields, tr("詞裡有「{0}」", query), r.contains.size, 80, Route.Keys(tr("台語詞裡有「{0}」", query), r.contains)))
-        if (r.places.isNotEmpty()) rows.add(MoreRow(Icons.Filled.Map, tr("各地講法"), r.places.size, 6, Route.Places(r.places)))
-        if (r.gloss.isNotEmpty()) rows.add(MoreRow(Icons.Filled.Search, tr("華語意思有「{0}」", query), r.gloss.size, 60, Route.Keys(tr("華語意思有「{0}」", query), r.gloss)))
-        if (r.defs.isNotEmpty()) rows.add(MoreRow(Icons.Filled.Book, tr("解釋裡有「{0}」", query), r.defs.size, 60, Route.Keys(tr("解釋裡有「{0}」", query), r.defs)))
+        if (r.sentences.isNotEmpty()) rows.add(MoreRow(Icons.Rounded.FormatQuote, tr("句子裡有「{0}」", words), r.sentences.size, 300, Route.Sentences(tr("台語句子裡有「{0}」", words), r.sentences)))
+        if (r.contains.isNotEmpty()) rows.add(MoreRow(Icons.Rounded.TextFields, tr("詞裡有「{0}」", query), r.contains.size, 80, Route.Keys(tr("台語詞裡有「{0}」", query), r.contains)))
+        if (r.places.isNotEmpty()) rows.add(MoreRow(Icons.Rounded.Map, tr("各地講法"), r.places.size, 6, Route.Places(r.places)))
+        if (r.gloss.isNotEmpty()) rows.add(MoreRow(Icons.Rounded.Search, tr("華語意思有「{0}」", query), r.gloss.size, 60, Route.Keys(tr("華語意思有「{0}」", query), r.gloss)))
+        if (r.defs.isNotEmpty()) rows.add(MoreRow(Icons.Rounded.Book, tr("解釋裡有「{0}」", query), r.defs.size, 60, Route.Keys(tr("解釋裡有「{0}」", query), r.defs)))
         TileGrid(rows.size) { i, m -> val row = rows[i]; TileButton(row.icon, row.title, m, row.n, row.cap) { nav.push(row.route) } }
     }
 }
@@ -1082,7 +1082,7 @@ private fun PronunciationPane(d: Dict) {
                     Txt(tr("通行"), ff(FF.Caption), T.muted)
                     Txt(d.word(k, TwRom.lat(rom), -1), lat(16f), T.readingInk)
                     if (TwRom.line) Txt(d.word(k, 3, -1), ff(FF.Footnote), T.purpleInk, Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                 }
                 PlacesTable(d, k, always = true)
             }
@@ -1133,7 +1133,7 @@ private fun SavedPane(d: Dict) {
         } else {
             item {
                 Box {
-                    SoftButton(onClick = { menu = true }) { IconLabel(Icons.Filled.IosShare, tr("匯出收藏"), ff(FF.Subheadline), T.oliveInk) }
+                    SoftButton(onClick = { menu = true }) { IconLabel(Icons.Rounded.IosShare, tr("匯出收藏"), ff(FF.Subheadline), T.oliveInk) }
                     DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
                         DropdownMenuItem(text = { Text(tr("匯出 CSV（Anki）"), color = T.glyph) }, onClick = {
                             menu = false; pending = Store.savedCSV(d); saveCsv.launch("方方-收藏.csv")
@@ -1168,7 +1168,7 @@ private fun SavedPane(d: Dict) {
                                 CopyIconButton {
                                     SenseCopy.text(d, s.key, s.sense, rom, Prefs.place.value, Prefs.copyTpl.value, Prefs.copyEx.value, Prefs.copySep.value)
                                 }
-                                Icon(Icons.Filled.Bookmark, null, tint = T.blueInk, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Rounded.Bookmark, null, tint = T.blueInk, modifier = Modifier.size(14.dp))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Txt("${m.n}.", ff(FF.Footnote, FontWeight.Bold), T.muted)
@@ -1222,16 +1222,16 @@ private fun OwnPane(d: Dict) {
     val keys = Store.ownKeys
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Filled.AddCircle, tr("加一個詞"), ff(FF.Headline), T.ownInk) }
+            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.AddCircle, tr("加一個詞"), ff(FF.Headline), T.ownInk) }
             Spacer(Modifier.height(8.dp))
             SoftButton(onClick = { pick.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
-                IconLabel(Icons.Filled.TableChart, tr("從 CSV 檔加入"), ff(FF.Headline), T.ownInk)
+                IconLabel(Icons.Rounded.TableChart, tr("從 CSV 檔加入"), ff(FF.Headline), T.ownInk)
             }
             if (keys.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Box {
                     SoftButton(onClick = { exportMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        IconLabel(Icons.Filled.IosShare, tr("匯出 CSV"), ff(FF.Headline), T.ownInk)
+                        IconLabel(Icons.Rounded.IosShare, tr("匯出 CSV"), ff(FF.Headline), T.ownInk)
                     }
                     DropdownMenu(exportMenu, { exportMenu = false }, containerColor = T.fn) {
                         Text(tr("讀音用哪一種寫法？"), color = T.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))

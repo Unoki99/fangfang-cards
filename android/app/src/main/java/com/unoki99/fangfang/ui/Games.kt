@@ -7,8 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -188,10 +188,10 @@ fun FallingGameScreen(onClose: () -> Unit) {
                     val left = game.halves - i * 2
                     val red = if (hurt) Color(0xFFFF2020) else Color(ToneColors.red)
                     Box(Modifier.size(24.dp)) {
-                        Icon(Icons.Filled.FavoriteBorder, null, tint = red, modifier = Modifier.fillMaxSize())
-                        if (left >= 2) Icon(Icons.Filled.Favorite, null, tint = red, modifier = Modifier.fillMaxSize())
+                        Icon(Icons.Rounded.FavoriteBorder, null, tint = red, modifier = Modifier.fillMaxSize())
+                        if (left >= 2) Icon(Icons.Rounded.Favorite, null, tint = red, modifier = Modifier.fillMaxSize())
                         else if (left == 1) Box(Modifier.fillMaxHeight().width(12.dp).clip(RoundedCornerShape(0.dp))) {
-                            Icon(Icons.Filled.Favorite, null, tint = red, modifier = Modifier.requiredSize(24.dp).offset(x = 6.dp))
+                            Icon(Icons.Rounded.Favorite, null, tint = red, modifier = Modifier.requiredSize(24.dp).offset(x = 6.dp))
                         }
                     }
                 }

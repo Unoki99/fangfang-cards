@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -65,7 +65,7 @@ fun ProfileSwitcher() {
                     Box(Modifier.border(2.5.dp, if (on) Profiles.colour(u.color) else Color.Transparent, CircleShape).padding(3.dp)) { ProfileCircle(u, 44) }
                     if (on) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(T.fn).border(1.dp, T.fnEdge, CircleShape),
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Edit, null, tint = T.glyph, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Rounded.Edit, null, tint = T.glyph, modifier = Modifier.size(12.dp))
                     }
                 }
                 Text(u.name, style = ff(FF.Caption, if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) T.glyph else T.muted, maxLines = 1)

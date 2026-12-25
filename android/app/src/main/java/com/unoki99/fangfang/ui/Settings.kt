@@ -14,12 +14,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -34,8 +36,8 @@ import com.unoki99.fangfang.engine.SavedSense
 import com.unoki99.fangfang.engine.SenseCopy
 import com.unoki99.fangfang.engine.ToneColors
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import java.text.DateFormat
 import java.util.Date
 
@@ -83,11 +85,11 @@ fun SettingsScreen() {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val p = page
-                if (p != null) IconButton(onClick = { page = if (p == 9) 3 else if (p == 10 || p == 11 || p == 12) 0 else null }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("返回"), tint = T.glyph)
+                if (p != null) GlassCircle(Icons.Rounded.ArrowBackIosNew, tr("返回"), Modifier.padding(start = 8.dp, end = 6.dp)) {
+                    page = if (p == 9) 3 else if (p == 10 || p == 11 || p == 12) 0 else null
                 } else Spacer(Modifier.width(12.dp))
                 Txt(if (p == null) tr("設定") else if (p == 9) tr(if (copyZh) "複製意思的格式（華語）" else "複製意思的格式（台語）") else if (p == 10) tr("選聲調顏色") else if (p == 11) tr("日語的顏色") else if (p == 12) tr("按鈕與標示的顏色") else titles[p], ff(FF.Headline), T.glyph, Modifier.weight(1f))
-                TextButton(onClick = { UI.settingsOpen = false }) { Text(tr("完成"), color = T.btnInk) }
+                GlassPill(tr("完成"), Modifier.padding(end = 8.dp)) { UI.settingsOpen = false }
             }
             Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 700.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -139,13 +141,13 @@ fun SettingsScreen() {
                             Row(Modifier.fillMaxWidth().clickable { copyZh = false; page = 9 }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(tr("複製意思的格式（台語）"), ff(FF.Body), modifier = Modifier.weight(1f))
                                 Txt(copyStyleName(false), ff(FF.Body), T.muted)
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                             }
                             RowDivider()
                             Row(Modifier.fillMaxWidth().clickable { copyZh = true; page = 9 }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(tr("複製意思的格式（華語）"), ff(FF.Body), modifier = Modifier.weight(1f))
                                 Txt(copyStyleName(true), ff(FF.Body), T.muted)
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                             }
                         }
                         Txt(tr("台語和華語各有自己的複製格式。華語可以加英文解釋：{英文} 或 {英文列表}。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
@@ -183,17 +185,17 @@ fun SettingsScreen() {
                             RowDivider()
                             if (Prefs.autoPlay.value) { StepRow(tr("播放 {0} 次", Prefs.autoPlayTimes.value), Prefs.autoPlayTimes, 1, 5, 1); RowDivider() }
                             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.VolumeMute, null, tint = T.muted)
+                                Icon(Icons.Rounded.VolumeMute, null, tint = T.muted)
                                 Slider(Prefs.volume.value, { Prefs.volume.value = it }, Modifier.weight(1f), colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
-                                Icon(Icons.Filled.VolumeUp, null, tint = T.muted)
+                                Icon(Icons.Rounded.VolumeUp, null, tint = T.muted)
                             }
                             RowDivider()
                             // 電台 音量 (the same as in the 電台 page)
                             Txt(tr("電台音量"), ff(FF.Footnote), T.muted, Modifier.padding(start = 14.dp, top = 8.dp))
                             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.VolumeMute, null, tint = T.muted)
+                                Icon(Icons.Rounded.VolumeMute, null, tint = T.muted)
                                 Slider(Prefs.radioVolume.value, { Prefs.radioVolume.value = it }, Modifier.weight(1f), colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
-                                Icon(Icons.Filled.VolumeUp, null, tint = T.muted)
+                                Icon(Icons.Rounded.VolumeUp, null, tint = T.muted)
                                 Txt("${Math.round(Prefs.radioVolume.value * 100)}%", ff(FF.Footnote), T.muted, Modifier.widthIn(min = 40.dp))
                             }
                             RowDivider()
@@ -312,8 +314,8 @@ private fun SettingsGrid(titles: List<String>, open: (Int) -> Unit) {
         tr("每個部分能做什麼・資料、授權"),
         tr("安裝、移除詞典"),
     )
-    val icons = listOf(Icons.Filled.Palette, Icons.Filled.Translate, Icons.Filled.Layers, Icons.Filled.MenuBook,
-        Icons.Filled.VolumeUp, Icons.Filled.Sync, Icons.Filled.IosShare, Icons.Filled.Info, Icons.Filled.Download)
+    val icons = listOf(Icons.Rounded.Palette, Icons.Rounded.Translate, Icons.Rounded.Layers, Icons.Rounded.MenuBook,
+        Icons.Rounded.VolumeUp, Icons.Rounded.Sync, Icons.Rounded.IosShare, Icons.Rounded.Info, Icons.Rounded.Download)
     // (詞典資料 comes before 匯出與匯入, as on the iPhone)
     val order = listOf(0, 1, 2, 3, 4, 5, 8, 6, 7)
     TileGrid(order.size, spacing = 12.dp) { n, m ->
@@ -323,10 +325,14 @@ private fun SettingsGrid(titles: List<String>, open: (Int) -> Unit) {
             8 -> Color(0xFFFFE066); 6 -> Color(0xFFFF8CC6); 7 -> Color(0xFFA3A3A8)
             else -> ToneColors.color(listOf(1, 2, 3, 4, 5, 6, 7, 8)[i % 8], 7)?.let { Color(it) }
         }
-        Column(m.heightIn(min = 104.dp).clip(RoundedCornerShape(18.dp)).background(c?.copy(alpha = 0.16f) ?: T.fn.copy(alpha = 0.7f))
-            .border(1.5.dp, c?.copy(alpha = 0.7f) ?: T.fnEdge, RoundedCornerShape(18.dp)).clickable { open(i) }.padding(14.dp),
+        // (glass, as on the iPhone; with tone colours on, the glass and the icon in the topic's colour)
+        val ink = c ?: T.btnInk
+        Column(m.heightIn(min = 112.dp).glass(RoundedCornerShape(24.dp), c, strong = true).clickable { open(i) }.hand().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icons[i], null, tint = c ?: T.oliveInk, modifier = Modifier.size(24.dp))
+            Box(Modifier.size(40.dp).shadow(10.dp, CircleShape, ambientColor = ink, spotColor = ink).background(ink.copy(alpha = 0.18f), CircleShape)
+                .border(1.dp, ink.copy(alpha = 0.45f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icons[i], null, tint = ink, modifier = Modifier.size(21.dp))
+            }
             Txt(titles[i], ff(FF.Headline), c ?: T.glyph, maxLines = 1)
             Txt(summaries[i], ff(FF.Caption), T.muted, maxLines = 2)
         }
@@ -358,7 +364,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
                 for (c in listOf(T.twEdge, T.zhEdge, T.greenEdge, T.rustEdge, T.oliveEdge, T.ownEdge))
                     Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
         }
         RowDivider()
         val iconNames = com.unoki99.fangfang.AppIcon.names
@@ -416,7 +422,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 for (t in ToneColors.twTones) Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(ToneColors.twColor(t))))
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
         }
         RowDivider()
         // 日語: kanji, hiragana, katakana, particles and suffixes each in a colour
@@ -426,7 +432,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
                 Prefs.jaColors.forEach { it.value }
                 for (i in 0 until 5) Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(com.unoki99.fangfang.engine.JaColors.color(i))))
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
         }
         RowDivider(); SwitchRow(tr("指到的字放大"), Prefs.swellAnim)
         RowDivider()
@@ -666,7 +672,7 @@ private fun SenseCopyEditor(zh: Boolean = false) {
             if (i > 0) RowDivider()
             Row(Modifier.fillMaxWidth().clickable { tpl = p.tpl; ex = p.ex; sep = p.sep }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(tr(p.name), ff(FF.Body), modifier = Modifier.weight(1f))
-                if (tpl == p.tpl && ex == p.ex && sep == p.sep) Icon(Icons.Filled.Check, null, tint = T.greenInk)
+                if (tpl == p.tpl && ex == p.ex && sep == p.sep) Icon(Icons.Rounded.Check, null, tint = T.greenInk)
             }
         }
     }
@@ -746,7 +752,7 @@ fun <V> MenuRow(title: String, current: String, options: List<Pair<V, String>>, 
         Row(Modifier.fillMaxWidth().clickable { open = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(title, ff(FF.Body), modifier = Modifier.weight(1f))
             Txt(current, ff(FF.Body), T.greenInk)
-            Icon(Icons.Filled.UnfoldMore, null, tint = T.muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.UnfoldMore, null, tint = T.muted, modifier = Modifier.size(18.dp))
         }
         DropdownMenu(open, { open = false }, containerColor = T.fn) {
             for ((v, name) in options) DropdownMenuItem(text = { Text(name, color = if (name == current) T.greenInk else T.glyph) }, onClick = { onPick(v); open = false })
@@ -758,8 +764,8 @@ fun <V> MenuRow(title: String, current: String, options: List<Pair<V, String>>, 
 private fun StepRow(title: String, pref: Pref<Int>, min: Int, max: Int, step: Int) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Txt(title, ff(FF.Body), modifier = Modifier.weight(1f))
-        IconButton(onClick = { pref.value = maxOf(min, pref.value - step) }, enabled = pref.value > min) { Icon(Icons.Filled.Remove, tr("少"), tint = T.glyph) }
-        IconButton(onClick = { pref.value = minOf(max, pref.value + step) }, enabled = pref.value < max) { Icon(Icons.Filled.Add, tr("多"), tint = T.glyph) }
+        IconButton(onClick = { pref.value = maxOf(min, pref.value - step) }, enabled = pref.value > min) { Icon(Icons.Rounded.Remove, tr("少"), tint = T.glyph) }
+        IconButton(onClick = { pref.value = minOf(max, pref.value + step) }, enabled = pref.value < max) { Icon(Icons.Rounded.Add, tr("多"), tint = T.glyph) }
     }
 }
 

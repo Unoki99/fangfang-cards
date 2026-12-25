@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -261,7 +261,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
 
     Column(Modifier.fillMaxSize()) {
         TopBar(if (test) tr("期末測驗") else if (pool0 != null) tr("本週學習") else "", { close() }, close = true, settings = false) {
-            if (idx > 0 && idx < queue.size) IconButton(onClick = { start() }) { Icon(Icons.Filled.Refresh, tr("重新開始"), tint = T.glyph) }
+            if (idx > 0 && idx < queue.size) IconButton(onClick = { start() }) { Icon(Icons.Rounded.Refresh, tr("重新開始"), tint = T.glyph) }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
         if (queue.isNotEmpty() && idx < queue.size) Row(Modifier.fillMaxWidth().widthIn(max = 700.dp).padding(horizontal = 16.dp),
@@ -581,7 +581,7 @@ private fun ToneScreen(stars: StarField) {
     LaunchedEffect(idx) { if (queue.isNotEmpty()) saveNow() }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("聲調練習"), { close() }, close = true, settings = false) {
-            if (idx > 0 && idx < queue.size) IconButton(onClick = { start() }) { Icon(Icons.Filled.Refresh, tr("重新開始"), tint = T.glyph) }
+            if (idx > 0 && idx < queue.size) IconButton(onClick = { start() }) { Icon(Icons.Rounded.Refresh, tr("重新開始"), tint = T.glyph) }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
         Box(Modifier.fillMaxSize()) {
@@ -801,16 +801,16 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
     Column(Modifier.fillMaxSize()) {
         TopBar(if (ps != null && idx < ps.size) tr("{0}　{1}／{2}", if (reading) tr("看字排讀音") else tr("排句子"), idx + 1, ps.size) else if (reading) tr("看字排讀音") else tr("排句子"),
             { close() }, close = true, settings = false) {
-            if (ps != null && idx > 0 && idx < ps.size) IconButton(onClick = { puzzles = emptyList(); build() }) { Icon(Icons.Filled.Refresh, tr("重新開始"), tint = T.glyph) }
+            if (ps != null && idx > 0 && idx < ps.size) IconButton(onClick = { puzzles = emptyList(); build() }) { Icon(Icons.Rounded.Refresh, tr("重新開始"), tint = T.glyph) }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
         Box(Modifier.fillMaxSize()) {
             if (ps == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = T.greenInk)
             else if (ps.isEmpty()) Txt(tr("不熟的詞裡沒有可以排的例句。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
             else if (idx >= ps.size) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Icon(Icons.Filled.AutoAwesome, null, tint = Color(ToneColors.yellow), modifier = Modifier.size(44.dp))
+                Icon(Icons.Rounded.AutoAwesome, null, tint = Color(ToneColors.yellow), modifier = Modifier.size(44.dp))
                 Txt(tr("排好了 {0}／{1} 句", solved, ps.size), ff(FF.Title2, FontWeight.Bold), T.glyph)
-                ProminentButton(onClick = { puzzles = null; build() }, Modifier.widthIn(min = 220.dp)) { IconLabel(Icons.Filled.Refresh, tr("再來一輪")) }
+                ProminentButton(onClick = { puzzles = null; build() }, Modifier.widthIn(min = 220.dp)) { IconLabel(Icons.Rounded.Refresh, tr("再來一輪")) }
                 TextButton(onClick = { close() }) { Text(tr("結束"), color = T.muted) }
             } else {
                 val p = ps[idx]
@@ -870,13 +870,13 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (!done) {
                             SoftButton(onClick = { val all = (pool + placed).shuffled(); pool.clear(); pool.addAll(all); placed.clear() }, Modifier.weight(1f), enabled = placed.isNotEmpty()) {
-                                IconLabel(Icons.Filled.Refresh, tr("重來"), ff(FF.Subheadline))
+                                IconLabel(Icons.Rounded.Refresh, tr("重來"), ff(FF.Subheadline))
                             }
                             SoftButton(onClick = { revealed = true; placed.clear(); placed.addAll(p.tiles); pool.clear() }, Modifier.weight(1f)) {
-                                IconLabel(Icons.Filled.Visibility, tr("看答案"), ff(FF.Subheadline))
+                                IconLabel(Icons.Rounded.Visibility, tr("看答案"), ff(FF.Subheadline))
                             }
                         } else ProminentButton(onClick = { idx++; ps.getOrNull(idx)?.let { setUp(it) } }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            IconLabel(Icons.AutoMirrored.Filled.ArrowForward, if (idx + 1 < ps.size) tr("下一句") else tr("完成"))
+                            IconLabel(Icons.AutoMirrored.Rounded.ArrowForward, if (idx + 1 < ps.size) tr("下一句") else tr("完成"))
                         }
                     }
                     if (done) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

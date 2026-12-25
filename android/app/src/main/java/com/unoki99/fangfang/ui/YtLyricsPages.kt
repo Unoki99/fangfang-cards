@@ -13,7 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -83,6 +83,12 @@ object YtLyricsState {
 
     fun follow() {
         val s = YtLink.song ?: return
+        // (a microphone joined to a karaoke device: its song's lyrics, as it sent them)
+        if (s.id == com.unoki99.fangfang.KaraokeMic.REMOTE) {
+            val r = com.unoki99.fangfang.KaraokeMic.remoteLyrics ?: return
+            if (pick !== r) { forKey = keyOf(s); offset = 0.0; useQueued(r) }
+            return
+        }
         if (s.title.isEmpty() || keyOf(s) == forKey) return
         forKey = keyOf(s)
         query = s.title + if (s.artist.isNotEmpty()) " " + s.artist else ""
@@ -94,6 +100,10 @@ object YtLyricsState {
     fun lookFor(title: String, artist: String, d: Double, music: Boolean, own: String? = null) {
         busy = true; pick = null; hits = null
         val n = ++asked
+        // (卡拉 OK's 點歌: lyrics a microphone chose for this video)
+        own?.takeIf { it.startsWith("yt-") }?.let { com.unoki99.fangfang.KaraokeHost.lyricsFor(it.removePrefix("yt-")) }?.let { q ->
+            useQueued(q.timedLyrics()); return
+        }
         scope.launch {
             val mine = (own?.let { OwnLyrics.get(it) } ?: OwnLyrics.byName(title, artist))?.let { YtLyrics.ofOwn(it) }
             val found = YtLyrics.find(title, artist, d, music)
@@ -113,6 +123,15 @@ object YtLyricsState {
             pick = hits?.firstOrNull()
             busy = false
         }
+    }
+
+    /** (卡拉 OK's 點歌) lyrics chosen for the video playing: shown now */
+    fun useQueued(t: TimedLyrics) {
+        asked++
+        hits = listOf(t) + (hits ?: emptyList()).filter { it.id != t.id }
+        pick = t
+        busy = false
+        repeatAt = null
     }
 
     /** your own lyrics saved (or deleted): shown at once */
@@ -236,15 +255,15 @@ fun YtLyricsScreen() {
                 Text(if (LyricsScript.keepSimplified) "簡" else "繁", color = T.btnInk, fontWeight = FontWeight.Bold)
             }
             // 卡拉 OK: the whole window, big
-            if (lines.any { it.t != null }) IconButton(onClick = { UI.karaokeOpen = true }) { Icon(Icons.Filled.Mic, tr("卡拉 OK"), tint = T.glyph) }
+            if (lines.any { it.t != null }) IconButton(onClick = { UI.karaokeOpen = true }) { Icon(Icons.Rounded.Mic, tr("卡拉 OK"), tint = T.glyph) }
             // 浮動歌詞: the line being sung in a small window over everything
             IconButton(onClick = { UI.lyricsFloat = !UI.lyricsFloat }) {
-                Icon(Icons.Filled.PictureInPicture, tr("浮動歌詞"), tint = if (UI.lyricsFloat) T.btnInk else T.glyph)
+                Icon(Icons.Rounded.PictureInPicture, tr("浮動歌詞"), tint = if (UI.lyricsFloat) T.btnInk else T.glyph)
             }
             // 分享: 從檔案匯入 and 匯出成 .lrc 檔
             if (live && song?.id?.isNotEmpty() == true) LyricsShareMenu()
             if (live && song?.id?.isNotEmpty() == true) IconButton(onClick = { UI.ytEditOpen = true }) {
-                Icon(Icons.Filled.Edit, tr("編輯歌詞"), tint = T.glyph)
+                Icon(Icons.Rounded.Edit, tr("編輯歌詞"), tint = T.glyph)
             }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
@@ -260,7 +279,7 @@ fun YtLyricsScreen() {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(T.fn.copy(alpha = 0.6f))
                 .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) { Txt(n, ff(FF.Footnote), T.glyph) }
-                IconButton(onClick = { st.savedNote = null }, Modifier.size(28.dp)) { Icon(Icons.Filled.Close, tr("關"), tint = T.muted) }
+                IconButton(onClick = { st.savedNote = null }, Modifier.size(28.dp)) { Icon(Icons.Rounded.Close, tr("關"), tint = T.muted) }
             }
         }
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -350,7 +369,7 @@ private fun FloatSettings() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
         .background(T.fn.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.PictureInPicture, null, tint = T.muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.PictureInPicture, null, tint = T.muted, modifier = Modifier.size(18.dp))
             Txt(tr("浮動歌詞的字"), ff(FF.Subheadline), T.glyph)
             Slider(Prefs.lyricsFloatSize.value, { Prefs.lyricsFloatSize.value = Math.round(it).toFloat() }, Modifier.weight(1f), valueRange = 14f..48f,
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge, inactiveTrackColor = T.fnEdge))
@@ -380,26 +399,26 @@ private fun SongControls(cur: Int, pos: Double, playing: Boolean) {
     fun timed(from: Int, step: Int): Int? { var j = from; while (j in lines.indices) { if (lines[j].t != null) return j; j += step }; return null }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Ctl(Icons.Filled.SkipPrevious, tr("上一句"), Modifier.weight(1f)) {
+            Ctl(Icons.Rounded.SkipPrevious, tr("上一句"), Modifier.weight(1f)) {
                 val here = lines.getOrNull(cur)?.t
                 val to = if (cur > 0 && here != null && pos - here < 1.5) timed(cur - 1, -1) else if (cur >= 0) cur else timed(0, 1)
                 if (to != null) { if (st.repeatAt != null) st.repeatAt = to; st.seekLine(to) }
             }
-            Ctl(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) tr("暫停") else tr("播放"), Modifier.weight(1f)) {
+            Ctl(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) tr("暫停") else tr("播放"), Modifier.weight(1f)) {
                 if (playing) YtLink.pause() else YtLink.play()
             }
-            Ctl(Icons.Filled.SkipNext, tr("下一句"), Modifier.weight(1f)) {
+            Ctl(Icons.Rounded.SkipNext, tr("下一句"), Modifier.weight(1f)) {
                 timed(cur + 1, 1)?.let { to -> if (st.repeatAt != null) st.repeatAt = to; st.seekLine(to) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Ctl(Icons.Filled.Repeat, tr("重複"), Modifier.weight(1f), on = st.repeatAt != null) {
+            Ctl(Icons.Rounded.Repeat, tr("重複"), Modifier.weight(1f), on = st.repeatAt != null) {
                 st.repeatAt = if (st.repeatAt != null) null else maxOf(cur, 0)
             }
-            Ctl(Icons.Filled.SlowMotionVideo, tr("慢速"), Modifier.weight(1f), on = st.slow) {
+            Ctl(Icons.Rounded.SlowMotionVideo, tr("慢速"), Modifier.weight(1f), on = st.slow) {
                 st.slow = !st.slow; YtLink.rate(if (st.slow) 0.75 else 1.0)
             }
-            Ctl(Icons.Filled.PauseCircle, tr("一句一停"), Modifier.weight(1f), on = st.stopEach) { st.stopEach = !st.stopEach }
+            Ctl(Icons.Rounded.PauseCircle, tr("一句一停"), Modifier.weight(1f), on = st.stopEach) { st.stopEach = !st.stopEach }
         }
         OffsetRow()
     }
@@ -424,7 +443,8 @@ private fun OffsetRow() {
  *  time: from the lyrics' own word times (歌詞對時 on the iPad, or here) when they have them, else the line's time spread
  *  over its words by their length */
 @Composable
-internal fun SungLine(line: TimedLine, end: Double, pos: Double, size: Float, center: Boolean = false, ball: Boolean = true) {
+internal fun SungLine(line: TimedLine, end: Double, pos: Double, size: Float, center: Boolean = false, ball: Boolean = true,
+                      readings: List<AnnotatedString>? = null, mode: Int = 1) {
     val zk = listOf(Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
     val words = remember(line.text, zk, Store.isZh, Store.lang, LyricPicks.songKey, LyricPicks.lang, LyricPicks.version) { lyricWords(line.text.trim()) }
     var menu by remember { mutableIntStateOf(-1) }
@@ -464,21 +484,49 @@ internal fun SungLine(line: TimedLine, end: Double, pos: Double, size: Float, ce
     ) { i, hot ->
         val sung = pos >= starts[i]
         val now = sung && (i == words.size - 1 || pos < starts[i + 1])
-        val scale by animateFloatAsState(if (now || hot) 1.14f else 1f, label = "sung")
-        val alpha by animateFloatAsState(if (sung) 1f else 0.42f, label = "lit")
+        // (the word being sung: 0 as it is, 1 grows, 2 lights up while the others stay a little dim)
+        val scale by animateFloatAsState(if ((now && mode == 1) || hot) 1.14f else 1f, label = "sung")
+        val alpha by animateFloatAsState(if (mode == 2) (if (now) 1f else if (sung) 0.62f else 0.4f) else if (sung) 1f else 0.42f, label = "lit")
+        val glowOn = mode == 2 && now
+        val wordStyle = sz(size, FontWeight.SemiBold).let { st ->
+            if (glowOn) st.copy(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f), blurRadius = 18f)) else st
+        }
         // (where the word is, for the ball)
         Box(if (ballOn) Modifier.onGloballyPositioned { rects[i] = it.boundsInRoot() } else Modifier) {
-            Text(words[i].text, style = sz(size, FontWeight.SemiBold), color = T.glyph,
-                modifier = Modifier.graphicsLayer {
-                    // (the first word swells to the right, not out past the left edge)
-                    transformOrigin = if (i == 0) androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) else androidx.compose.ui.graphics.TransformOrigin.Center
-                    scaleX = scale; scaleY = scale; this.alpha = alpha
-                }.padding(vertical = 2.dp)
-                    .then(if (words[i].pick != null) Modifier.dottedUnder() else Modifier))
+            val wordView = @Composable {
+                Text(words[i].text, style = wordStyle, color = T.glyph,
+                    modifier = Modifier.graphicsLayer {
+                        // (the first word swells to the right, not out past the left edge)
+                        transformOrigin = if (i == 0) androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) else androidx.compose.ui.graphics.TransformOrigin.Center
+                        scaleX = scale; scaleY = scale; this.alpha = alpha
+                    }.padding(vertical = 2.dp)
+                        .then(if (words[i].pick != null) Modifier.dottedUnder() else Modifier))
+            }
+            val rd = readings?.getOrNull(i)
+            if (rd == null) wordView()
+            else RubyWord(wordView) {
+                // (its reading lights up with it)
+                Text(rd, style = lat(size * 0.42f), color = T.readingInk, maxLines = 1, softWrap = false,
+                    modifier = Modifier.graphicsLayer { this.alpha = if (now) 1f else if (sung) 0.75f else 0.5f })
+            }
             if (menu == i) ReadingMenu(words[i]) { menu = -1 }
         }
     }
     if (ballOn) LyricBall(syls, rects, origin, size, Modifier.matchParentSize())
+    }
+}
+
+/** a word with its reading under it, centred: the reading doesn't make the word wider (the line stays written
+ *  together; a longer reading reaches past its word) */
+@Composable
+private fun RubyWord(word: @Composable () -> Unit, reading: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content = { word(); reading() }) { ms, c ->
+        val w = ms[0].measure(c.copy(minWidth = 0))
+        val r = ms[1].measure(androidx.compose.ui.unit.Constraints())
+        layout(w.width, w.height + r.height) {
+            w.place(0, 0)
+            r.place((w.width - r.width) / 2, w.height)
+        }
     }
 }
 
@@ -598,13 +646,13 @@ internal fun ReadingMenu(w: LyricWord, onClose: () -> Unit) {
                         Txt(reading, lat(15f), T.readingInk)
                     }
                 },
-                leadingIcon = { Icon(if (j == w.chosen) Icons.Filled.RadioButtonChecked else Icons.Filled.RadioButtonUnchecked, null,
+                leadingIcon = { Icon(if (j == w.chosen) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked, null,
                     tint = if (j == w.chosen) T.greenInk else T.muted) },
                 onClick = { w.pick?.invoke(j); onClose() })
         }
         w.open?.let { o ->
             HorizontalDivider(color = T.fnEdge)
-            DropdownMenuItem(text = { Text(tr("看詞典"), color = T.btnInk) }, leadingIcon = { Icon(Icons.Filled.MenuBook, null, tint = T.btnInk) },
+            DropdownMenuItem(text = { Text(tr("看詞典"), color = T.btnInk) }, leadingIcon = { Icon(Icons.Rounded.MenuBook, null, tint = T.btnInk) },
                 onClick = { onClose(); if (openHere != null) openHere(w) else o() })
         }
     }
@@ -666,10 +714,10 @@ fun FloatingLyrics(onClose: () -> Unit) {
             Row(Modifier.align(Alignment.TopEnd)) {
                 val playing = song?.playing == true
                 IconButton(onClick = { if (playing) YtLink.pause() else YtLink.play() }, Modifier.size(30.dp)) {
-                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) tr("暫停") else tr("播放"), tint = T.glyph)
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) tr("暫停") else tr("播放"), tint = T.glyph)
                 }
-                IconButton(onClick = { gear = !gear }, Modifier.size(30.dp)) { Icon(Icons.Filled.Settings, tr("設定"), tint = if (gear) T.btnInk else T.muted) }
-                IconButton(onClick = { FloatWord.key = null; onClose() }, Modifier.size(30.dp)) { Icon(Icons.Filled.Close, tr("關"), tint = T.muted) }
+                IconButton(onClick = { gear = !gear }, Modifier.size(30.dp)) { Icon(Icons.Rounded.Settings, tr("設定"), tint = if (gear) T.btnInk else T.muted) }
+                IconButton(onClick = { FloatWord.key = null; onClose() }, Modifier.size(30.dp)) { Icon(Icons.Rounded.Close, tr("關"), tint = T.muted) }
             }
         }
         // the song's language (the lyrics read in it, whatever language the app is on)
@@ -740,7 +788,7 @@ internal fun FloatDict(key: String, zh: Boolean, height: Float = FLOAT_DICT_HEIG
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             extra()
             TextButton(onClick = { close() }) {
-                Icon(Icons.Filled.KeyboardArrowUp, null, tint = T.btnInk); Text(tr("收起"), color = T.btnInk)
+                Icon(Icons.Rounded.KeyboardArrowUp, null, tint = T.btnInk); Text(tr("收起"), color = T.btnInk)
             }
             Spacer(Modifier.weight(1f))
             // (the same entry in the program's own window, with everything)
@@ -920,17 +968,17 @@ private fun YtLyricsEditor() {
                 Txt(song?.title ?: "", ff(FF.Headline), T.glyph, maxLines = 1)
                 Txt(LRC.shown(YtLink.position()) + (song?.d?.takeIf { it > 0 }?.let { " / " + LRC.shown(it) } ?: ""), lat(13f), T.muted)
             }
-            IconButton(onClick = { YtLink.seek(YtLink.position() - 5) }) { Icon(Icons.Filled.Replay5, tr("退 5 秒"), tint = T.glyph) }
+            IconButton(onClick = { YtLink.seek(YtLink.position() - 5) }) { Icon(Icons.Rounded.Replay5, tr("退 5 秒"), tint = T.glyph) }
             val playing = song?.playing == true
             IconButton(onClick = { if (playing) YtLink.pause() else YtLink.play() }) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) tr("暫停") else tr("播放"), tint = T.glyph)
+                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) tr("暫停") else tr("播放"), tint = T.glyph)
             }
-            IconButton(onClick = { YtLink.seek(YtLink.position() + 5) }) { Icon(Icons.Filled.Forward5, tr("前進 5 秒"), tint = T.glyph) }
+            IconButton(onClick = { YtLink.seek(YtLink.position() + 5) }) { Icon(Icons.Rounded.Forward5, tr("前進 5 秒"), tint = T.glyph) }
         }
         SongBar(song)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Ctl(Icons.Filled.Notes, tr("① 歌詞"), Modifier.weight(1f), on = page == 0) { if (page != 0) toText() }
-            Ctl(Icons.Filled.Timer, tr("② 對時間"), Modifier.weight(1f), on = page == 1) { if (page != 1) toTiming() }
+            Ctl(Icons.Rounded.Notes, tr("① 歌詞"), Modifier.weight(1f), on = page == 0) { if (page != 0) toText() }
+            Ctl(Icons.Rounded.Timer, tr("② 對時間"), Modifier.weight(1f), on = page == 1) { if (page != 1) toTiming() }
         }
         if (page == 0) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -980,11 +1028,11 @@ private fun YtLyricsEditor() {
             // the taps: undo, this line (or character) starts now, an empty line after this one, line by line or 逐字
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(onClick = { doUndo() }, Modifier.weight(1f).heightIn(min = 42.dp), enabled = canUndo) {
-                    IconLabel(Icons.Filled.Undo, tr("復原"), ff(FF.Subheadline), if (canUndo) T.glyph else T.muted)
+                    IconLabel(Icons.Rounded.Undo, tr("復原"), ff(FF.Subheadline), if (canUndo) T.glyph else T.muted)
                 }
-                Ctl(Icons.Filled.TouchApp, if (byChar) tr("這個字（空白鍵）") else tr("這一句開始（空白鍵）"), Modifier.weight(2f), on = true) { stamp() }
-                Ctl(Icons.Filled.MoreHoriz, tr("後面加空行（Enter）"), Modifier.weight(1.4f)) { addBreak() }
-                Ctl(Icons.Filled.TextFields, tr("逐字"), Modifier.weight(1f), on = byChar) { byChar = !byChar; ci = 0 }
+                Ctl(Icons.Rounded.TouchApp, if (byChar) tr("這個字（空白鍵）") else tr("這一句開始（空白鍵）"), Modifier.weight(2f), on = true) { stamp() }
+                Ctl(Icons.Rounded.MoreHoriz, tr("後面加空行（Enter）"), Modifier.weight(1.4f)) { addBreak() }
+                Ctl(Icons.Rounded.TextFields, tr("逐字"), Modifier.weight(1f), on = byChar) { byChar = !byChar; ci = 0 }
             }
         }
         // (your own lyrics for this song: delete them, back to LRCLIB's)
@@ -1036,12 +1084,12 @@ private fun LyricsShareMenu() {
         if (uri != null) exportLyrics(ctx, uri)
     }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.Share, tr("分享"), tint = T.glyph) }
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.Share, tr("分享"), tint = T.glyph) }
         DropdownMenu(open, { open = false }, containerColor = T.fn) {
-            DropdownMenuItem(text = { Text(tr("從檔案匯入"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.FileOpen, null, tint = T.btnInk) },
+            DropdownMenuItem(text = { Text(tr("從檔案匯入"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.FileOpen, null, tint = T.btnInk) },
                 onClick = { open = false; pickFile.launch(arrayOf("*/*")) })
             DropdownMenuItem(text = { Text(tr("匯出成 .lrc 檔"), color = if (st.lines.isNotEmpty()) T.glyph else T.muted) },
-                leadingIcon = { Icon(Icons.Filled.Save, null, tint = T.btnInk) }, enabled = st.lines.isNotEmpty(),
+                leadingIcon = { Icon(Icons.Rounded.Save, null, tint = T.btnInk) }, enabled = st.lines.isNotEmpty(),
                 onClick = { open = false; saveFile.launch(lrcName()) })
         }
     }
@@ -1186,6 +1234,51 @@ private fun litPieces(l: TimedLine, end: Double?, pos: Double, mark: Int): Annot
 private fun YtKaraoke() {
     val st = YtLyricsState
     val song = YtLink.song
+    val size = Prefs.karaokeSize.value
+    val showRd = Prefs.karaokeReadings.value
+    Column(Modifier.fillMaxSize().background(T.bg)) {
+        TopBar(tr("卡拉 OK"), { UI.karaokeOpen = false }, close = true, settings = false) {
+            TextButton(onClick = { Prefs.karaokeSize.value = (size - 4f).coerceAtLeast(24f) }) { Text("A−", color = T.btnInk) }
+            TextButton(onClick = { Prefs.karaokeSize.value = (size + 4f).coerceAtMost(96f) }) { Text("A+", color = T.btnInk) }
+            TextButton(onClick = { Prefs.karaokeReadings.value = !showRd }) { Text(tr("讀音"), color = if (showRd) T.btnInk else T.muted) }
+            // 麥克風: phones, tablets and computers sing into this one
+            Box {
+                GlassCircle(Icons.Rounded.SettingsVoice, tr("麥克風"), size = 34.dp, iconTint = if (KaraokeHost.on) T.greenInk else T.glyph) { KaraokeUI.hostOpen = true }
+                if (KaraokeHost.mics.isNotEmpty()) Txt("${KaraokeHost.mics.size}", ff(FF.Caption2, FontWeight.Bold), T.btnInk,
+                    Modifier.align(Alignment.TopEnd).background(T.greenInk, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 4.dp))
+            }
+        }
+        // (歌的語言 here too, 跳跳球, the word being sung, 讀音 under each word or the line)
+        SongLangRow(st.picksKey(song))
+        BallSettings()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
+            Segmented(listOf(0 to tr("不變"), 1 to tr("變大"), 2 to tr("亮起來")), Prefs.karaokeWord.value, { Prefs.karaokeWord.value = it }, Modifier.weight(1f))
+        }
+        if (showRd) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt(tr("讀音"), ff(FF.Subheadline), T.glyph)
+            Segmented(listOf(true to tr("每個詞下面"), false to tr("整句下面")), Prefs.karaokeSpaced.value, { Prefs.karaokeSpaced.value = it }, Modifier.weight(1f))
+        }
+        KaraokeLines(Modifier.weight(1f).fillMaxWidth())
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { YtLink.seek(YtLink.position() - 5) }) { Icon(Icons.Rounded.Replay5, tr("退 5 秒"), tint = T.glyph) }
+            val playing = song?.playing == true
+            IconButton(onClick = { if (playing) YtLink.pause() else YtLink.play() }, Modifier.size(56.dp)) {
+                Icon(if (playing) Icons.Rounded.PauseCircle else Icons.Rounded.PlayCircle, if (playing) tr("暫停") else tr("播放"), tint = T.btnInk, modifier = Modifier.size(48.dp))
+            }
+            IconButton(onClick = { YtLink.seek(YtLink.position() + 5) }) { Icon(Icons.Rounded.Forward5, tr("前進 5 秒"), tint = T.glyph) }
+        }
+        // (對時: the lyrics sooner or later, here too)
+        Box(Modifier.padding(bottom = 10.dp)) { OffsetRow() }
+    }
+}
+
+/** 卡拉 OK's lines: the one being sung big, lighting up word by word, the one before and the two after it dim (here,
+ *  and on a phone or computer joined as a microphone, following the karaoke device's song) */
+@Composable
+internal fun KaraokeLines(modifier: Modifier) {
+    val st = YtLyricsState
+    val song = YtLink.song
     LaunchedEffect(song?.id, song?.title) { st.follow() }
     PicksFor(song)
     val pos = rememberSongPos()
@@ -1194,54 +1287,41 @@ private fun YtKaraoke() {
     val cur = st.lineAt(pos + 0.3)
     val size = Prefs.karaokeSize.value
     val showRd = Prefs.karaokeReadings.value
-    Column(Modifier.fillMaxSize().background(T.bg)) {
-        TopBar(tr("卡拉 OK"), { UI.karaokeOpen = false }, close = true, settings = false) {
-            TextButton(onClick = { Prefs.karaokeSize.value = (size - 4f).coerceAtLeast(24f) }) { Text("A−", color = T.btnInk) }
-            TextButton(onClick = { Prefs.karaokeSize.value = (size + 4f).coerceAtMost(96f) }) { Text("A+", color = T.btnInk) }
-            TextButton(onClick = { Prefs.karaokeReadings.value = !showRd }) { Text(tr("讀音"), color = if (showRd) T.btnInk else T.muted) }
-        }
-        // (歌的語言 here too, and 跳跳球)
-        SongLangRow(st.picksKey(song))
-        BallSettings()
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) {
-            AnimatedContent(targetState = cur, label = "karaoke",
-                transitionSpec = {
-                    val down = targetState >= initialState
-                    (slideInVertically(tween(450)) { h -> if (down) h / 3 else -h / 3 } + fadeIn(tween(450))) togetherWith
-                        (slideOutVertically(tween(350)) { h -> if (down) -h / 3 else h / 3 } + fadeOut(tween(300))) using SizeTransform(clip = false)
-                }) { at ->
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((size * 0.3f).dp)) {
-                    // (the line before, dim; the line being sung, big, lighting up; the two after it; all in the middle)
-                    lines.getOrNull(at - 1)?.takeIf { it.text.isNotBlank() }?.let { Box(Modifier.graphicsLayer { alpha = 0.3f }) { LyricWords(it.text.trim(), size * 0.55f, T.glyph, center = true) } }
-                    val l = lines.getOrNull(at)
-                    if (l == null || l.text.isBlank()) Txt("♪", sz(size), T.muted)
-                    else {
-                        SungLine(l, st.endOf(at), pos, size, center = true)
-                        if (showRd) {
-                            val zk = listOf(Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
-                            val rd = remember(l.text, zk, Store.lang, LyricPicks.lang, LyricPicks.version) { lyricReading(l.text.trim()) }
-                            rd?.let { Text(it, style = lat(size * 0.5f), color = T.readingInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-                        }
+    Box(modifier.clipToBounds().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) {
+        AnimatedContent(targetState = cur, label = "karaoke",
+            transitionSpec = {
+                val down = targetState >= initialState
+                (slideInVertically(tween(450)) { h -> if (down) h / 3 else -h / 3 } + fadeIn(tween(450))) togetherWith
+                    (slideOutVertically(tween(350)) { h -> if (down) -h / 3 else h / 3 } + fadeOut(tween(300))) using SizeTransform(clip = false)
+            }) { at ->
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((size * 0.3f).dp)) {
+                // (the line before, dim; the line being sung, big, lighting up; the two after it; all in the middle)
+                lines.getOrNull(at - 1)?.takeIf { it.text.isNotBlank() }?.let { Box(Modifier.graphicsLayer { alpha = 0.3f }) { LyricWords(it.text.trim(), size * 0.55f, T.glyph, center = true) } }
+                val l = lines.getOrNull(at)
+                if (l == null || l.text.isBlank()) Txt("♪", sz(size), T.muted)
+                else {
+                    val zk2 = listOf(Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
+                    // (讀音 under each word: the words' own readings, when they line up with the words)
+                    val perWord = if (showRd && Prefs.karaokeSpaced.value) remember(l.text, zk2, Store.lang, LyricPicks.lang, LyricPicks.version) {
+                        val r = lyricWordReadings(l.text.trim())
+                        val n = lyricWords(l.text.trim()).size
+                        r?.takeIf { it.size == n && n > 0 }
+                    } else null
+                    SungLine(l, st.endOf(at), pos, size, center = true, readings = perWord, mode = Prefs.karaokeWord.value)
+                    if (showRd && perWord == null) {
+                        val zk = listOf(Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.rom.value, Prefs.place.value, Prefs.toneSys.value, Prefs.toneGlow.value)
+                        val rd = remember(l.text, zk, Store.lang, LyricPicks.lang, LyricPicks.version) { lyricReading(l.text.trim()) }
+                        rd?.let { Text(it, style = lat(size * 0.5f), color = T.readingInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     }
-                    var shown = 0
-                    for (j in at + 1 until lines.size) {
-                        if (shown >= 2) break
-                        val n = lines[j]; if (n.text.isBlank()) continue
-                        shown++
-                        Box(Modifier.graphicsLayer { alpha = if (shown == 1) 0.55f else 0.3f }) { LyricWords(n.text.trim(), size * 0.6f, T.glyph, center = true) }
-                    }
+                }
+                var shown = 0
+                for (j in at + 1 until lines.size) {
+                    if (shown >= 2) break
+                    val n = lines[j]; if (n.text.isBlank()) continue
+                    shown++
+                    Box(Modifier.graphicsLayer { alpha = if (shown == 1) 0.55f else 0.3f }) { LyricWords(n.text.trim(), size * 0.6f, T.glyph, center = true) }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { YtLink.seek(YtLink.position() - 5) }) { Icon(Icons.Filled.Replay5, tr("退 5 秒"), tint = T.glyph) }
-            val playing = song?.playing == true
-            IconButton(onClick = { if (playing) YtLink.pause() else YtLink.play() }, Modifier.size(56.dp)) {
-                Icon(if (playing) Icons.Filled.PauseCircle else Icons.Filled.PlayCircle, if (playing) tr("暫停") else tr("播放"), tint = T.btnInk, modifier = Modifier.size(48.dp))
-            }
-            IconButton(onClick = { YtLink.seek(YtLink.position() + 5) }) { Icon(Icons.Filled.Forward5, tr("前進 5 秒"), tint = T.glyph) }
-        }
-        // (對時: the lyrics sooner or later, here too)
-        Box(Modifier.padding(bottom = 10.dp)) { OffsetRow() }
     }
 }

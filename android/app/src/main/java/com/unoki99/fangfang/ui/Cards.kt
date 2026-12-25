@@ -28,8 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,7 +73,7 @@ fun NewDeckTab() {
         TopBar(tr("新詞"), extra = {
             Box {
                 TextButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.Layers, null, tint = T.btnInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Rounded.Layers, null, tint = T.btnInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
                     Text((if (topic in -105..-101) FreqLevels.name(-100 - topic) else null)
                         ?: (Store.topics + Store.freqTopics).firstOrNull { it.id == topic }?.name?.take(if (zh) 12 else 10)
                         ?: (if (Store.lang == 1 || Store.isEn) Lang.listNames[Prefs.listNow.coerceIn(0, Lang.listNames.size - 1)] + "・" + tr("全部") else tr("全部")),
@@ -138,7 +138,7 @@ fun NewDeckTab() {
                     // a tablet: write the whole word on the card
                     val top = queue.first()
                     if (tablet && Store.canWrite(top.h)) SoftButton(onClick = { UI.writeCard = top; UI.practice = Practice.WORD_WRITE },
-                        Modifier.fillMaxWidth().heightIn(min = 44.dp)) { IconLabel(Icons.Filled.Draw, tr("寫整個詞"), ff(FF.Subheadline)) }
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.Draw, tr("寫整個詞"), ff(FF.Subheadline)) }
                 }
                 // (zIndex: the big card goes over the side cards when it's swiped)
                 Column(Modifier.weight(1f).fillMaxHeight().zIndex(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -159,7 +159,7 @@ fun NewDeckTab() {
                         if (sideways) Box(Modifier.align(Alignment.BottomEnd).offset(x = 14.dp).size(32.dp).clip(CircleShape)
                             .background(T.bg.copy(alpha = 0.35f)).border(1.dp, T.fnEdge.copy(alpha = 0.6f), CircleShape)
                             .clickable { sideButtons = !sideButtons }, contentAlignment = Alignment.Center) {
-                            Icon(if (sideButtons) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                            Icon(if (sideButtons) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                                 if (sideButtons) tr("收起按鈕") else tr("顯示按鈕"), tint = T.muted, modifier = Modifier.size(20.dp))
                         }
                     }
@@ -321,14 +321,14 @@ private fun BoxScope.CardLight(swipe: Float) {
 @Composable
 fun SwipeButtons(leftLabel: String, rightLabel: String, canUndo: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onUndo: (() -> Unit)?) {
     Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(Icons.Filled.Close, leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
+        RoundAction(Icons.Rounded.Close, leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
         if (onUndo != null) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(T.fn).border(2.dp, T.fnEdge, CircleShape).clickable(enabled = canUndo, onClick = onUndo),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.Undo, tr("復原"), tint = if (canUndo) T.oliveInk else T.fnEdge)
+                Icon(Icons.AutoMirrored.Rounded.Undo, tr("復原"), tint = if (canUndo) T.oliveInk else T.fnEdge)
             }
         }
-        RoundAction(Icons.Filled.Check, rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
+        RoundAction(Icons.Rounded.Check, rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
     }
 }
 
@@ -421,7 +421,7 @@ fun WordCard(card: Card, isTop: Boolean) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                 .clickable { UI.open(Sheet.CardSheet(card)) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.MenuBook, null, tint = T.greenInk, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp))
+                Icon(Icons.Rounded.MenuBook, null, tint = T.greenInk, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp))
                 Txt(tr("詳細"), ff(FF.Footnote, FontWeight.SemiBold), T.greenInk)
             }
         }
@@ -494,8 +494,8 @@ private fun CardDetail(card: Card) {
             }
             if (card.t == "臺華共同") Txt(tr("臺華共同詞：意思跟華語一樣。"), ff(FF.Footnote), T.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProminentButton(onClick = { Store.mark(card, false, false); UI.closeSheet() }, Modifier.weight(1f), T.rustEdge) { IconLabel(Icons.Filled.Close, tr("不熟")) }
-                ProminentButton(onClick = { Store.mark(card, true, false); UI.closeSheet() }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Check, tr("熟悉")) }
+                ProminentButton(onClick = { Store.mark(card, false, false); UI.closeSheet() }, Modifier.weight(1f), T.rustEdge) { IconLabel(Icons.Rounded.Close, tr("不熟")) }
+                ProminentButton(onClick = { Store.mark(card, true, false); UI.closeSheet() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Check, tr("熟悉")) }
             }
             Spacer(Modifier.height(40.dp))
         }
@@ -545,51 +545,59 @@ fun UnknownTab() {
         TopBar(tr("不熟"))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // how it's going: today, the last 7 days, where the words are; 要複習
+                    PracticeStatsCard(due.size, onStats = { UI.practice = Practice.STATS }, onReview = { UI.practice = Practice.STUDY })
                     WeekPanel()
-                    class PT(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice)
+                    class PT(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice, val ink: androidx.compose.ui.graphics.Color)
                     PracticeScopeMenu()
-                    ReviewBar(due.size) { UI.practice = Practice.STATS }
                     // 開始練習 and the handwriting ones here; every game behind one button (遊戲), chosen from a grid with
                     // what each does; 遊戲 and 怎麼練習 across the whole width
                     val tiles = listOfNotNull(
-                        PT(tr("開始練習"), Icons.Filled.School, all.isNotEmpty() || due.isNotEmpty(), Practice.STUDY),
+                        PT(tr("開始練習"), Icons.Rounded.School, all.isNotEmpty() || due.isNotEmpty(), Practice.STUDY, T.greenInk),
                         // (瑞典語: no characters to write)
-                        PT(tr("手寫練習"), Icons.Filled.Edit, !Store.isSv, Practice.HANDWRITING),
-                        PT(tr("自由寫字"), Icons.Filled.GridOn, !Store.isSv, Practice.FREE_WRITING),
+                        PT(tr("手寫練習"), Icons.Rounded.Gesture, !Store.isSv, Practice.HANDWRITING, T.blueInk),
+                        PT(tr("自由寫字"), Icons.Rounded.GridOn, !Store.isSv, Practice.FREE_WRITING, T.oliveInk),
                         // (華語: 四字格 from their meaning)
-                        if (Store.lang == 1) PT(tr("四字格手寫"), Icons.Filled.Apps, Store.zh != null, Practice.IDIOM_WRITE)
+                        if (Store.lang == 1) PT(tr("四字格手寫"), Icons.Rounded.GridView, Store.zh != null, Practice.IDIOM_WRITE, T.pinkInk)
                         // (台語: 數字練習 in the tile 華語 has 四字格 in: 白 / 文 and sums in spelling)
-                        else if (Store.lang == 0) PT(tr("數字練習"), Icons.Filled.Pin, Store.dict != null, Practice.NUMBERS) else null,
+                        else if (Store.lang == 0) PT(tr("數字練習"), Icons.Rounded.Pin, Store.dict != null, Practice.NUMBERS, T.pinkInk) else null,
                     )
                     class G(val title: String, val text: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice)
                     val games = listOfNotNull(
-                        G(tr("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會，往左是不會。"), Icons.Filled.Swipe, all.isNotEmpty() || due.isNotEmpty(), Practice.SWIPE),
-                        G(tr("例句填空"), tr("看例句，把空著的詞選回去。"), Icons.Filled.Rule, (all + due).any { Store.blanks(it).isNotEmpty() }, Practice.BLANKS),
-                        G(tr("排句子"), tr("例句被打亂了，照意思把詞排回去。"), Icons.Filled.ViewModule, all.isNotEmpty(), Practice.SCRAMBLE),
-                        G(tr("看字排讀音"), tr("只看漢字，把讀音照順序排。"), Icons.Filled.MenuBook, all.isNotEmpty() && !Store.isSv, Practice.READING),
-                        if (Store.isJa) G(tr("助詞練習"), tr("選句子裡缺的助詞。"), Icons.Filled.Extension, true, Practice.JA_PARTICLES)
-                        else G(tr("聲調練習"), tr("聽發音，選聲調對的拼法。"), Icons.Filled.GraphicEq, !Store.isHak && !Store.isSv, Practice.TONES),
-                        if (Store.isJa) null else G(tr("聲調色球"), tr("聽一個詞，照每個字的聲調點顏色球。"), Icons.Filled.BubbleChart, !Store.isSv, Practice.TONE_GAME),
-                        G(tr("翻牌配對"), tr("一次翻兩張牌，把漢字和它的讀音配起來。"), Icons.Filled.GridView, all.size > 1, Practice.MEMORY),
-                        G(tr("掉下來的字"), tr("詞從上面掉下來：在它掉到底以前點對的那一個，越來越快。"), Icons.Filled.SportsEsports, Store.practiceCards.size > 3, Practice.FALLING),
-                        G(tr("詞龍"), if (Store.isSv) tr("接龍：用上一個詞最後一個字母開頭接下去，一直玩到你接不下去；也可以和別人一起玩。") else tr("接龍：用上一個詞最後一個字開頭接下去，一直玩到你接不下去；也可以和別人一起玩。"), Icons.Filled.Link, true, Practice.DRAGON),
-                        G(tr("一起玩"), tr("兩個人以上輪流答題（用房間代碼連線）：輪到你的時候，詞只出現在別人的畫面上，他們給你提示、看你答得對不對。"), Icons.Filled.Groups, all.isNotEmpty() || due.isNotEmpty(), Practice.COOP),
+                        G(tr("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會，往左是不會。"), Icons.Rounded.Swipe, all.isNotEmpty() || due.isNotEmpty(), Practice.SWIPE),
+                        G(tr("例句填空"), tr("看例句，把空著的詞選回去。"), Icons.Rounded.Rule, (all + due).any { Store.blanks(it).isNotEmpty() }, Practice.BLANKS),
+                        G(tr("排句子"), tr("例句被打亂了，照意思把詞排回去。"), Icons.Rounded.ViewModule, all.isNotEmpty(), Practice.SCRAMBLE),
+                        G(tr("看字排讀音"), tr("只看漢字，把讀音照順序排。"), Icons.Rounded.MenuBook, all.isNotEmpty() && !Store.isSv, Practice.READING),
+                        if (Store.isJa) G(tr("助詞練習"), tr("選句子裡缺的助詞。"), Icons.Rounded.Extension, true, Practice.JA_PARTICLES)
+                        else G(tr("聲調練習"), tr("聽發音，選聲調對的拼法。"), Icons.Rounded.GraphicEq, !Store.isHak && !Store.isSv, Practice.TONES),
+                        if (Store.isJa) null else G(tr("聲調色球"), tr("聽一個詞，照每個字的聲調點顏色球。"), Icons.Rounded.BubbleChart, !Store.isSv, Practice.TONE_GAME),
+                        G(tr("翻牌配對"), tr("一次翻兩張牌，把漢字和它的讀音配起來。"), Icons.Rounded.GridView, all.size > 1, Practice.MEMORY),
+                        G(tr("掉下來的字"), tr("詞從上面掉下來：在它掉到底以前點對的那一個，越來越快。"), Icons.Rounded.SportsEsports, Store.practiceCards.size > 3, Practice.FALLING),
+                        G(tr("詞龍"), if (Store.isSv) tr("接龍：用上一個詞最後一個字母開頭接下去，一直玩到你接不下去；也可以和別人一起玩。") else tr("接龍：用上一個詞最後一個字開頭接下去，一直玩到你接不下去；也可以和別人一起玩。"), Icons.Rounded.Link, true, Practice.DRAGON),
+                        G(tr("一起玩"), tr("兩個人以上輪流答題（用房間代碼連線）：輪到你的時候，詞只出現在別人的畫面上，他們給你提示、看你答得對不對。"), Icons.Rounded.Groups, all.isNotEmpty() || due.isNotEmpty(), Practice.COOP),
                     )
                     var help by remember { mutableStateOf(false) }
                     var gamesOpen by remember { mutableStateOf(false) }
-                    TileGrid(tiles.size) { i, m -> val t = tiles[i]; PracticeTile(t.title, t.icon, t.enabled, m) { UI.practice = t.p } }
-                    PracticeTile(tr("遊戲"), Icons.Filled.SportsEsports, true, Modifier.fillMaxWidth()) { gamesOpen = true }
-                    PracticeTile(tr("怎麼練習"), Icons.Filled.HelpOutline, true, Modifier.fillMaxWidth()) { help = true }
+                    // the ways to practise, each in its own colour (two to a row; one left alone takes the whole row);
+                    // 怎麼練習 the small ? beside the heading
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Txt(tr("練習"), ff(FF.Headline, FontWeight.Bold), T.glyph, Modifier.weight(1f).padding(start = 4.dp))
+                        GlassCircle(Icons.Rounded.QuestionMark, tr("怎麼練習"), size = 30.dp) { help = true }
+                    }
+                    val all5 = tiles + PT(tr("遊戲"), Icons.Rounded.SportsEsports, true, Practice.STUDY, T.purpleInk)
+                    TileRows(all5.size, 2) { i, m ->
+                        val t = all5[i]
+                        ShineTile(t.title, t.icon, t.ink, m, enabled = t.enabled) { if (i == all5.size - 1) gamesOpen = true else UI.practice = t.p }
+                    }
                     if (gamesOpen) AlertDialog(onDismissRequest = { gamesOpen = false }, containerColor = T.bg,
                         confirmButton = { TextButton(onClick = { gamesOpen = false }) { Text(tr("完成"), color = T.btnInk) } },
                         title = { Txt(tr("遊戲"), ff(FF.Headline, FontWeight.SemiBold), T.glyph) },
                         text = {
                             Column(Modifier.dragScrollY(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 for (row in games.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
-                                    for (g in row) Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp))
-                                        .background(if (g.enabled) T.btn else T.fn.copy(alpha = 0.6f))
-                                        .border(1.5.dp, if (g.enabled) T.btnEdge else T.fnEdge, RoundedCornerShape(14.dp))
+                                    for (g in row) Column(Modifier.weight(1f).fillMaxHeight()
+                                        .glass(RoundedCornerShape(20.dp), if (g.enabled) T.btnEdge else null)
                                         .clickable(enabled = g.enabled) { gamesOpen = false; UI.practice = g.p }.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(g.icon, null, tint = if (g.enabled) T.btnInk else T.muted)
@@ -614,7 +622,7 @@ fun UnknownTab() {
                         Box(Modifier.weight(1f)) { WordRow(c, Store.streak(c), goal) }
                         val inWeek = Store.isInWeek(c.k)
                         IconButton(onClick = { Store.toggleWeek(c.k) }) {
-                            Icon(if (inWeek) Icons.Filled.CalendarMonth else Icons.Filled.CalendarToday, if (inWeek) tr("移出本週") else tr("本週學習"),
+                            Icon(if (inWeek) Icons.Rounded.CalendarMonth else Icons.Rounded.CalendarToday, if (inWeek) tr("移出本週") else tr("本週學習"),
                                 tint = if (inWeek) T.blueInk else T.fnEdge, modifier = Modifier.size(20.dp))
                         }
                     }
@@ -787,7 +795,7 @@ private fun CharSideSwipe(card: Card, small: Boolean, modifier: Modifier) {
                 handwritingGiven = if (card.isZh) emptyMap() else mapOf(card.h to card)
                 UI.handwritingOnly = listOf(ch); UI.practice = Practice.HANDWRITING
             }, contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Draw, tr("寫這個字"), tint = T.muted, modifier = Modifier.size(if (small) 16.dp else 20.dp))
+            Icon(Icons.Rounded.Draw, tr("寫這個字"), tint = T.muted, modifier = Modifier.size(if (small) 16.dp else 20.dp))
         }
     }
 }

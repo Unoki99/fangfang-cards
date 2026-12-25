@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -110,7 +110,7 @@ fun ButtonColorsBody() {
                         Txt(tr(f.name), ff(FF.Body, FontWeight.SemiBold), T.glyph)
                         Txt(tr(f.uses), ff(FF.Caption), T.muted)
                     }
-                    if (f.slots.any { "${f.id}.$it" in chosen }) Icon(Icons.Filled.Brush, null, tint = T.muted, modifier = Modifier.size(16.dp))
+                    if (f.slots.any { "${f.id}.$it" in chosen }) Icon(Icons.Rounded.Brush, null, tint = T.muted, modifier = Modifier.size(16.dp))
                     Box(Modifier.size(24.dp).clip(CircleShape).background(col(f, mainSlot(f))).border(1.5.dp, T.keyEdge, CircleShape))
                 }
             }

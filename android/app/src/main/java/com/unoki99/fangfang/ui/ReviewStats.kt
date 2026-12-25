@@ -11,8 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -39,13 +39,13 @@ fun ReviewBar(due: Int, onStats: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f))
         .border(1.dp, T.fnEdge, RoundedCornerShape(12.dp)).clickable(onClick = onStats).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Filled.History, null, tint = T.btnInk, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.History, null, tint = T.btnInk, modifier = Modifier.size(20.dp))
         if (due > 0) {
             Txt(tr("要複習的詞"), ff(FF.Subheadline), T.glyph)
             Txt("$due", ff(FF.Subheadline, FontWeight.Bold), T.btnInk)
         } else Txt(tr("現在沒有要複習的詞"), ff(FF.Subheadline), T.muted)
         Spacer(Modifier.weight(1f))
-        Icon(Icons.Filled.BarChart, null, tint = T.btnInk, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.BarChart, null, tint = T.btnInk, modifier = Modifier.size(20.dp))
         Txt(tr("統計"), ff(FF.Subheadline), T.glyph)
     }
 }
@@ -173,20 +173,8 @@ private fun Legend(c: Color, t: String) {
 /** a bar for each value (first: the language's colour / green, second: red on top of it) */
 @Composable
 private fun Bars(values: List<Pair<Double, Double>>, labels: List<String>, showNumbers: Boolean) {
-    val top = maxOf(1.0, values.maxOfOrNull { it.first + it.second } ?: 1.0)
-    Row(Modifier.fillMaxWidth().height(if (showNumbers) 150.dp else 135.dp), verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(if (values.size > 10) 3.dp else 8.dp)) {
-        for ((i, v) in values.withIndex()) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (showNumbers) Txt(if (v.first > 0) "${v.first.toInt()}" else "", ff(FF.Caption2), T.muted)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))) {
-                if (v.second > 0) Box(Modifier.fillMaxWidth().height((110 * v.second / top).dp).background(T.rustInk))
-                val h = 110 * v.first / top
-                if (v.first > 0) Box(Modifier.fillMaxWidth().height(maxOf(2.0, h).dp).background(if (showNumbers) T.btnInk else T.greenInk))
-            }
-            Box(Modifier.height(14.dp).wrapContentWidth(unbounded = true)) { Txt(labels[i], ff(FF.Caption2), T.muted, maxLines = 1) }
-        }
-    }
+    // (every bar the same width; the dates under them don't widen theirs)
+    EqualBars(values, labels, numbers = showNumbers, colors = (if (showNumbers) T.btnInk else T.greenInk) to T.rustInk, height = 110.dp)
 }
 
 // MARK: - 我的進度 (the profile page, from the button at the top left of the main pages), the same as the iPhone / iPad's

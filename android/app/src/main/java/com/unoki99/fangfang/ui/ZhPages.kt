@@ -20,10 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -148,19 +148,19 @@ private fun ZhLookupList(z: ZhDict) {
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own, 依常用度列出
             // (日語: no 部首查字, the radicals are the 華語 data's)
             val tiles = buildList<@Composable (Modifier) -> Unit> {
-                if (!z.isJa && !z.isSv) add { m -> TileButton(Icons.Filled.GridView, tr("部首查字"), m) { nav.push(Route.Radicals(true)) } }
-                add { m -> TileButton(Icons.AutoMirrored.Filled.List, tr("依詞類列出"), m) { nav.push(Route.ZhClasses) } }
-                add { m -> TileButton(Icons.Filled.VerticalSplit, tr("單詞比較"), m) { nav.push(Route.ZhCompare) } }
+                if (!z.isJa && !z.isSv) add { m -> TileButton(Icons.Rounded.GridView, tr("部首查字"), m) { nav.push(Route.Radicals(true)) } }
+                add { m -> TileButton(Icons.AutoMirrored.Rounded.List, tr("依詞類列出"), m) { nav.push(Route.ZhClasses) } }
+                add { m -> TileButton(Icons.Rounded.VerticalSplit, tr("單詞比較"), m) { nav.push(Route.ZhCompare) } }
                 if (z.isJa) {
-                    add { m -> TileButton(Icons.Filled.Hub, tr("助詞"), m) { nav.push(Route.JaParticles) } }
-                    add { m -> TileButton(Icons.Filled.Tune, tr("實驗室"), m) { nav.push(Route.JaLab(null)) } }
+                    add { m -> TileButton(Icons.Rounded.Hub, tr("助詞"), m) { nav.push(Route.JaParticles) } }
+                    add { m -> TileButton(Icons.Rounded.Tune, tr("實驗室"), m) { nav.push(Route.JaLab(null)) } }
                 }
-                add { m -> TileButton(Icons.Filled.BarChart, tr("依常用度列出"), m, ring = true) { nav.push(Route.FreqBands(true)) } }
+                add { m -> TileButton(Icons.Rounded.BarChart, tr("依常用度列出"), m, ring = true) { nav.push(Route.FreqBands(true)) } }
                 // 四川話's own words (耍朋友, 日白 …), when 讀音 is 四川話
                 if (z.lang == 1 && place == 2 && z.sichuanWords.isNotEmpty())
-                    add { m -> TileButton(Icons.Filled.Landscape, tr("四川話的詞"), m) { nav.push(Route.ZhClass(SICHUAN_WORDS)) } }
+                    add { m -> TileButton(Icons.Rounded.Landscape, tr("四川話的詞"), m) { nav.push(Route.ZhClass(SICHUAN_WORDS)) } }
                 // (the computer: 螢幕讀字, the words on the screen read and shown to click)
-                DesktopHooks.screenRead?.let { go -> add { m -> TileButton(Icons.Filled.CenterFocusWeak, tr("螢幕讀字"), m) { go() } } }
+                DesktopHooks.screenRead?.let { go -> add { m -> TileButton(Icons.Rounded.CenterFocusWeak, tr("螢幕讀字"), m) { go() } } }
             }
             Box(tilesAt) { TileGrid(tiles.size) { i, m -> tiles[i](m) } }
         }
@@ -240,10 +240,10 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
             if (z.lang == 1 && place == 2) sichuanKind(e)?.let { SichuanChip(it, small = true) }
             if (e.level(list) > 0) Txt(UILang.label(Lang.levelName(list, e.level(list))), ff(FF.Caption2, FontWeight.Bold), T.greenInk)
             Spacer(Modifier.weight(0.01f))
-            if (Store.isSaved(e.k)) Icon(Icons.Filled.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
+            if (Store.isSaved(e.k)) Icon(Icons.Rounded.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
             when (Store.wordStatus(e.k)) {
-                2 -> Icon(Icons.Filled.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
-                1 -> Icon(Icons.Filled.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
+                2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
+                1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
                 else -> {}
             }
             FrequencyBars(e.k)
@@ -378,7 +378,7 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val on = Store.isSaved(e.k)
-                CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, on,
+                CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, on,
                     T.saveFill, T.saveEdge, T.saveInk) { Store.toggleSaved(e.k) }
                 MarkButtons(e.k)
             }
@@ -552,7 +552,7 @@ private fun ZhSavedPane(z: ZhDict) {
             Txt(tr("在詞典裡按「收藏」或意思旁邊的書籤，詞和意思會出現在這裡。"), ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
         } else item {
             SoftButton(onClick = { pending = Store.zhSavedCSV(z); saveCsv.launch("方方-華語收藏.csv") }) {
-                IconLabel(Icons.Filled.IosShare, tr("匯出 CSV"), ff(FF.Subheadline), T.oliveInk)
+                IconLabel(Icons.Rounded.IosShare, tr("匯出 CSV"), ff(FF.Subheadline), T.oliveInk)
             }
             Txt(tr("詞、拼音（聲調用數字，音節中間空一格）、意思（有英文的話用英文）、例句（例句中間空一行）。"), ff(FF.Caption), T.muted, Modifier.padding(6.dp))
         }
@@ -579,7 +579,7 @@ private fun ZhSavedPane(z: ZhDict) {
                             CopyIconButton {
                                 SenseCopy.zhText(z, s.key, s.sense, Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.zhCopyTpl.value, Prefs.zhCopyEx.value, Prefs.zhCopySep.value)
                             }
-                            Icon(Icons.Filled.Bookmark, null, tint = T.blueInk, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Bookmark, null, tint = T.blueInk, modifier = Modifier.size(14.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Txt("${m.n}.", ff(FF.Footnote, FontWeight.Bold), T.muted)
@@ -634,7 +634,7 @@ fun ZhConvertPane(z: ZhDict) {
                 textStyle = TextStyle(fontSize = 18.sp, color = T.glyph),
                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = T.greenInk))
-            if (text.isNotEmpty()) IconButton(onClick = { text = "" }, Modifier.align(Alignment.BottomEnd)) { Icon(Icons.Filled.Cancel, tr("清除"), tint = T.muted) }
+            if (text.isNotEmpty()) IconButton(onClick = { text = "" }, Modifier.align(Alignment.BottomEnd)) { Icon(Icons.Rounded.Cancel, tr("清除"), tint = T.muted) }
         }
         if (pieces.isNotEmpty()) {
             for ((i, title) in listOf(0 to tr("漢字"), 1 to tr("拼音"), 2 to tr("注音"))) {
@@ -644,7 +644,7 @@ fun ZhConvertPane(z: ZhDict) {
                         Txt(title, ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.weight(1f))
                         if (i == 0) PlayButton("tts:$text", 28.dp)
                         IconButton(onClick = { copyToClipboard(ctx, plain(i)); copied = i }) {
-                            Icon(if (copied == i) Icons.Filled.Check else Icons.Filled.ContentCopy, tr("複製"), tint = T.muted, modifier = Modifier.size(18.dp))
+                            Icon(if (copied == i) Icons.Rounded.Check else Icons.Rounded.ContentCopy, tr("複製"), tint = T.muted, modifier = Modifier.size(18.dp))
                         }
                     }
                     if (i == 0) {
@@ -672,9 +672,9 @@ fun ZhConvertPane(z: ZhDict) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton(onClick = { focus.clearFocus(); copyToClipboard(ctx, listOf(plain(0), plain(1), plain(2)).joinToString("\n")); copied = 9 }, Modifier.weight(1f)) {
-                    IconLabel(if (copied == 9) Icons.Filled.Check else Icons.Filled.ContentCopy, if (copied == 9) tr("已複製") else tr("全部複製"), ff(FF.Subheadline))
+                    IconLabel(if (copied == 9) Icons.Rounded.Check else Icons.Rounded.ContentCopy, if (copied == 9) tr("已複製") else tr("全部複製"), ff(FF.Subheadline))
                 }
-                SoftButton(onClick = { focus.clearFocus(); copySheet = true }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Tune, tr("選擇複製…"), ff(FF.Subheadline)) }
+                SoftButton(onClick = { focus.clearFocus(); copySheet = true }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Tune, tr("選擇複製…"), ff(FF.Subheadline)) }
             }
             Txt(tr("讀音照詞典裡最常見的唸法，一字多音的地方可能會錯。上面可以切換臺灣／大陸讀音。"), ff(FF.Caption), T.muted)
         }
@@ -830,7 +830,7 @@ fun HSKProgressList() {
                         .border(2.dp, if (on) levelColor(t.id) else T.muted, CircleShape), contentAlignment = Alignment.Center) {
                         if (on) Txt("✓", ff(FF.Caption2, FontWeight.Bold), T.fn)
                     }
-                    else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
+                    else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
                     Txt(t.name, ff(FF.Headline), T.glyph)
                     Txt("${p.total} ${if (isChar) tr("字") else tr("詞")}", ff(FF.Caption), T.muted, Modifier.weight(1f))
                     Txt(tr("熟悉 {0}", pct(k)), ff(FF.Subheadline, FontWeight.SemiBold), levelColor(t.id))
@@ -899,13 +899,13 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(name, onBack, settings = false) {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Checklist, tr("整個等級"), tint = T.glyph) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.Checklist, tr("整個等級"), tint = T.glyph) }
                 DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
-                    DropdownMenuItem(text = { Text(tr("全部標成熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.CheckCircle, null, tint = T.greenInk) },
+                    DropdownMenuItem(text = { Text(tr("全部標成熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk) },
                         onClick = { confirm = 1; menu = false })
-                    DropdownMenuItem(text = { Text(tr("沒看過的標成熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.CheckCircleOutline, null, tint = T.greenInk) },
+                    DropdownMenuItem(text = { Text(tr("沒看過的標成熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, null, tint = T.greenInk) },
                         onClick = { confirm = 2; menu = false })
-                    DropdownMenuItem(text = { Text(tr("全部移回新詞"), color = T.rustInk) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null, tint = T.rustInk) },
+                    DropdownMenuItem(text = { Text(tr("全部移回新詞"), color = T.rustInk) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = T.rustInk) },
                         onClick = { confirm = 3; menu = false })
                 }
             }
@@ -925,9 +925,9 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
                     onStart = { Store.mark(c, true, false) }, onEnd = { Store.mark(c, false, false) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
                     Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         when (Store.status(c)) {
-                            1 -> Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF6EAAFF), modifier = Modifier.size(20.dp))
-                            2 -> Icon(Icons.Filled.Help, null, tint = Color(0xFFFFA94D), modifier = Modifier.size(20.dp))
-                            else -> Icon(Icons.Filled.RadioButtonUnchecked, null, tint = T.muted, modifier = Modifier.size(20.dp))
+                            1 -> Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF6EAAFF), modifier = Modifier.size(20.dp))
+                            2 -> Icon(Icons.Rounded.Help, null, tint = Color(0xFFFFA94D), modifier = Modifier.size(20.dp))
+                            else -> Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = T.muted, modifier = Modifier.size(20.dp))
                         }
                         Box(Modifier.weight(1f)) { WordRow(c) }
                     }
@@ -1066,7 +1066,7 @@ private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry) {
                     Box(Modifier.padding(vertical = 12.dp).width(3.dp).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(T.muted.copy(alpha = 0.4f)))
                     Column(Modifier.weight(1f).padding(start = 11.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Filled.FormatQuote, null, tint = T.muted, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.FormatQuote, null, tint = T.muted, modifier = Modifier.size(16.dp))
                             Txt(tr("引文"), ff(FF.Caption, FontWeight.Bold), T.muted)
                         }
                         for (x in quotes) ZhExampleBlock(z, x)

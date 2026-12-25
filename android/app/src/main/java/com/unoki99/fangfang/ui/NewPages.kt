@@ -17,9 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -270,7 +270,7 @@ private fun RadicalCombine(z: ZhDict, picked: MutableList<String>, has: (String)
                         .clickable { picked.remove(r) }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Txt(r, ff(FF.Headline), Rainbow.ink(i))
-                        Icon(Icons.Filled.Close, tr("拿掉 {0}", r), tint = Rainbow.ink(i), modifier = Modifier.size(12.dp))
+                        Icon(Icons.Rounded.Close, tr("拿掉 {0}", r), tint = Rainbow.ink(i), modifier = Modifier.size(12.dp))
                     }
                 }
                 if (picked.isNotEmpty()) Txt(tr("{0} 個字", found.size), ff(FF.Footnote), T.muted)
@@ -417,7 +417,7 @@ fun ZhWordClassListPage(z: ZhDict, onBack: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clickable { nav.push(Route.ZhClass(c.first)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Txt(c.first, ff(FF.Body), modifier = Modifier.weight(1f))
                             Txt("${c.second}", ff(FF.Footnote), T.muted)
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                         }
                     }
                 }
@@ -468,7 +468,7 @@ fun CharMeter(onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.55f)).clickable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
             Txt(tr("認識的漢字"), ff(FF.Headline), T.glyph)
             Txt(tr("{0} 字", total), ff(FF.Caption), T.muted, Modifier.weight(1f))
             Txt(tr("熟悉 {0}", p.known.size), ff(FF.Subheadline, FontWeight.SemiBold), Color(0xFF6EAAFF))
@@ -560,11 +560,11 @@ fun PracticeScopeMenu() {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f))
             .border(1.dp, T.fnEdge, RoundedCornerShape(12.dp)).clickable { open = true }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(if (pg == Store.SAVED_SCOPE) Icons.Filled.Bookmark else if (pg?.startsWith("folder:") == true) Icons.Filled.Layers else if (pg != null) Icons.Filled.Movie else Icons.Filled.Tune, null, tint = T.greenInk, modifier = Modifier.size(20.dp))
+            Icon(if (pg == Store.SAVED_SCOPE) Icons.Rounded.Bookmark else if (pg?.startsWith("folder:") == true) Icons.Rounded.Layers else if (pg != null) Icons.Rounded.Movie else Icons.Rounded.Tune, null, tint = T.greenInk, modifier = Modifier.size(20.dp))
             Txt(tr("練習範圍"), ff(FF.Subheadline), T.muted)
             Txt(Store.practiceName, ff(FF.Subheadline), T.glyph, Modifier.weight(1f), maxLines = 1)
             Txt("${Store.practiceCards.size}", ff(FF.Footnote), T.muted)
-            Icon(Icons.Filled.UnfoldMore, null, tint = T.muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.UnfoldMore, null, tint = T.muted, modifier = Modifier.size(18.dp))
         }
         // (folders, like the iPhone's submenus: the menu shows one folder's choices, with 返回 at the top)
         var folder by remember { mutableStateOf<String?>(null) }
@@ -574,8 +574,8 @@ fun PracticeScopeMenu() {
         val charsName = if (zh) tr("漢字（等級）") else tr("常用字")
         @Composable fun FolderItem(id: String, name: String, on: Boolean) = DropdownMenuItem(
             text = { Text(name, color = if (on) T.greenInk else T.glyph) },
-            leadingIcon = { Icon(Icons.Filled.Folder, null, tint = if (on) T.greenInk else T.muted, modifier = Modifier.size(18.dp)) },
-            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted) },
+            leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = if (on) T.greenInk else T.muted, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted) },
             onClick = { folder = id })
         @Composable fun TopicItem(t: com.unoki99.fangfang.engine.Topic) = DropdownMenuItem(
             text = { Text(tr("{0}（不熟 {1}）", t.name, all[t.id]?.unknown ?: 0), color = if (pg == null && Store.practiceTopic == t.id) T.greenInk else T.glyph) },
@@ -584,7 +584,7 @@ fun PracticeScopeMenu() {
             val f = folder
             if (f != null) {
                 DropdownMenuItem(text = { Text(tr("返回"), color = T.btnInk) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = T.btnInk) }, onClick = { folder = null })
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, tint = T.btnInk) }, onClick = { folder = null })
                 HorizontalDivider(color = T.fnEdge)
                 when (f) {
                     "words" -> for (t in words) TopicItem(t)
@@ -593,12 +593,12 @@ fun PracticeScopeMenu() {
                         for (g in groups) {
                             val n = Store.groupKeys(g).count { it in unknown }
                             DropdownMenuItem(text = { Text(tr("{0}（不熟 {1}）", Store.groupName(g), n), color = if (pg == g) T.greenInk else T.glyph, maxLines = 2) },
-                                leadingIcon = { Icon(Icons.Filled.Movie, null, tint = T.muted, modifier = Modifier.size(18.dp)) },
+                                leadingIcon = { Icon(Icons.Rounded.Movie, null, tint = T.muted, modifier = Modifier.size(18.dp)) },
                                 onClick = { Store.practiceGroup = g; open = false; folder = null })
                         }
                         HorizontalDivider(color = T.fnEdge)
                         DropdownMenuItem(text = { Text(tr("看全部影片詞組"), color = T.btnInk) },
-                            leadingIcon = { Icon(Icons.Filled.ViewList, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(Icons.Rounded.ViewList, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
                             onClick = { open = false; folder = null; nav.push(Route.VideoGroups) })
                     }
                 }
@@ -608,7 +608,7 @@ fun PracticeScopeMenu() {
                 // 收藏: the words saved in the dictionary, whatever they are (不熟, 熟悉 or not swiped yet)
                 val nSaved = Store.savedKeys.size
                 if (nSaved > 0) DropdownMenuItem(text = { Text(tr("收藏的詞（{0}）", nSaved), color = if (pg == Store.SAVED_SCOPE) T.greenInk else T.glyph) },
-                    leadingIcon = { Icon(Icons.Filled.Bookmark, null, tint = if (pg == Store.SAVED_SCOPE) T.greenInk else T.muted, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(Icons.Rounded.Bookmark, null, tint = if (pg == Store.SAVED_SCOPE) T.greenInk else T.muted, modifier = Modifier.size(18.dp)) },
                     onClick = { Store.practiceGroup = Store.SAVED_SCOPE; open = false })
                 // 自己的範圍 (made with 創作範圍: some 影片詞組 together)
                 val scopes = Store.groupFolders
@@ -618,7 +618,7 @@ fun PracticeScopeMenu() {
                     for (s in scopes) {
                         val n = Store.folderGroups(s).flatMap { Store.groupKeys(it) }.distinct().count { it in unknown }
                         DropdownMenuItem(text = { Text(tr("{0}（不熟 {1}）", s, n), color = if (pg == "folder:$s") T.greenInk else T.glyph) },
-                            leadingIcon = { Icon(Icons.Filled.Layers, null, tint = T.muted, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(Icons.Rounded.Layers, null, tint = T.muted, modifier = Modifier.size(18.dp)) },
                             onClick = { Store.practiceGroup = "folder:$s"; open = false })
                     }
                 }
@@ -631,18 +631,18 @@ fun PracticeScopeMenu() {
                 if (groups.isNotEmpty()) {
                     HorizontalDivider(color = T.fnEdge)
                     DropdownMenuItem(text = { Text(tr("創作範圍"), color = T.btnInk) },
-                        leadingIcon = { Icon(Icons.Filled.Add, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.Add, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
                         onClick = { open = false; nav.push(Route.ScopeEditor(null)) })
                     if (pg != null && pg.startsWith("folder:") && Store.isFolderRef(pg)) DropdownMenuItem(
                         text = { Text(tr("編輯「{0}」", pg.removePrefix("folder:")), color = T.btnInk) },
-                        leadingIcon = { Icon(Icons.Filled.Edit, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
                         onClick = { open = false; nav.push(Route.ScopeEditor(pg.removePrefix("folder:"))) })
                 }
                 // 匯出這個範圍（CSV）
                 if (Store.practiceCards.isNotEmpty()) {
                     HorizontalDivider(color = T.fnEdge)
                     DropdownMenuItem(text = { Text(tr("匯出這個範圍（CSV）"), color = T.btnInk) },
-                        leadingIcon = { Icon(Icons.Filled.IosShare, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.IosShare, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             open = false
                             pending = Store.csv(Store.practiceCards)

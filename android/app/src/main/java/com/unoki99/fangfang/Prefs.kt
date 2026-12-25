@@ -187,6 +187,13 @@ object Prefs : KeyValue {
     /** 卡拉 OK: the letters' size, and the reading under the line */
     val karaokeSize = Pref("karaokeSize", 48f)
     val karaokeReadings = Pref("karaokeReadings", false)
+    /** 卡拉 OK: the word being sung 0 as it is, 1 grows, 2 lights up */
+    val karaokeWord = Pref("karaokeWord", 1)
+    /** 卡拉 OK (日語 with readings): each word's reading under it (true), or under the whole line */
+    val karaokeSpaced = Pref("karaokeSpaced", true)
+    /** 卡拉 OK's microphone (this device as one): its volume (0…2) and echo (0…1) */
+    val micVolume = Pref("micVolume", 1f)
+    val micEcho = Pref("micEcho", 0.3f)
     /** 跳跳球: a ball hopping onto each syllable of the line being sung, lead seconds ahead of it */
     val lyricsBall = Pref("lyricsBall", false)
     val lyricsBallLead = Pref("lyricsBallLead", 0.3f)
@@ -309,7 +316,7 @@ object Prefs : KeyValue {
         swaps, swapOff, compareA, compareB, backupFolder, lastBackup, deviceId,
         lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, imeOn, imeCJ, imeWB, imeLiu,
         copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, hideReading, practiceWrite, themeMotion, motionSaver,
-        zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, weekPickTopic, dictFont, lyricsReadings, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings)
+        zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, weekPickTopic, dictFont, lyricsReadings, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings)
 
     /** 使用者 (Profiles): the settings that are a user's (all but the device's own: the backup folder, its id) */
     fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== syncDevices }

@@ -1,11 +1,13 @@
 import SwiftUI
 import AVFoundation
 import MultipeerConnectivity
+import Network
 
 // MARK: - 卡拉 OK: other iPhones and iPads as microphones
 //
 // The device showing karaoke (the host) can be found nearby (MultipeerConnectivity: Bluetooth or Wi-Fi directly,
-// encrypted; its own service, ff-karaoke). Another device running the app joins it as a microphone: it records,
+// encrypted; its own service, ff-karaoke), and on the local Wi-Fi, where Android phones and the computer version
+// join it too (KaraokeLan.swift: the same packets). Another device running the app joins it as a microphone: it records,
 // and sends its voice in small packets (24 kHz, 16-bit, about 10 ms each, "unreliable": a late packet is dropped
 // rather than waited for, so the voice stays close to the song). The host plays each microphone through its own
 // player, with an echo, at the volume the singer chose on the microphone, mixed with the song. Several can sing at
@@ -14,9 +16,12 @@ import MultipeerConnectivity
 // A packet is one byte saying what it is, then its contents:
 //   1 voice (Int16 samples) · 2 the microphone's settings (JSON: vol, echo, mute) · 3 the song (JSON: title, lines)
 //   4 where the song is (JSON: line, frac) · 5 a song asked for (KaraokeQueueItem) · 6 the queue (KaraokeQueueState)
-//   7 lyrics for a queued song (KaraokeLyricsMessage)
+//   7 lyrics for a queued song (KaraokeLyricsMessage) · 8 the song's clock (JSON: pos, seconds into it the lyrics are at;
+//   playing) · 9 a microphone's control (JSON: op = next, toggle, remove (item))
+// The song (3) also has its lyrics with their times (lyrics: as LRCLIB writes them), so a microphone shows them as
+// karaoke does, following the clock.
 
-enum KaraokeMicPacket: UInt8 { case voice = 1, settings = 2, song = 3, place = 4, add = 5, queue = 6, lyrics = 7 }
+enum KaraokeMicPacket: UInt8 { case voice = 1, settings = 2, song = 3, place = 4, add = 5, queue = 6, lyrics = 7, clock = 8, control = 9 }
 
 /// a song's lyrics chosen for a queued song (on a microphone or on the karaoke device)
 struct KaraokeLyrics: Codable, Equatable {
@@ -256,6 +261,8 @@ final class KaraokeMicHost: NSObject, ObservableObject {
         return a
     }()
     nonisolated let mixer = KaraokeMicMixer()
+    /// (the microphones on the local Wi-Fi: Android, the computer version, and Apple devices that find it that way)
+    nonisolated let lan = KaraokeLanHost()
     /// 點歌: the songs asked for, in turn, and the one of them playing
     @Published private(set) var upcoming: [KaraokeQueueItem] = []
     @Published private(set) var playingItem: KaraokeQueueItem?
@@ -270,6 +277,20 @@ final class KaraokeMicHost: NSObject, ObservableObject {
         on = true
         mixer.start()
         advertiser.startAdvertisingPeer()
+        let mixer = self.mixer
+        lan.onVoice = { id, d in mixer.feed(id, d) }
+        lan.onJoin = { id, name in
+            Task { @MainActor in
+                let h = KaraokeMicHost.shared
+                h.mics[id] = name; h.sendSong(.lan([id])); h.sendQueue(.lan([id]))
+            }
+        }
+        lan.onLeave = { id in
+            mixer.remove(id)
+            Task { @MainActor in KaraokeMicHost.shared.mics[id] = nil }
+        }
+        lan.onPacket = { [weak self] id, name, d in self?.handle(id: id, name: name, data: d) }
+        lan.start(name: KaraokeMicLink.myName, appleMusic: true)
         // (where the song is, ten times a second; the song itself when it changes)
         let t = Timer(timeInterval: 0.1, repeats: true) { _ in Task { @MainActor in KaraokeMicHost.shared.tick() } }
         RunLoop.main.add(t, forMode: .common)
@@ -282,6 +303,7 @@ final class KaraokeMicHost: NSObject, ObservableObject {
         timer?.invalidate(); timer = nil
         advertiser.stopAdvertisingPeer()
         session.disconnect()
+        lan.stop()
         mixer.stop()
         mics = [:]
         lastSong = ""
@@ -356,32 +378,97 @@ final class KaraokeMicHost: NSObject, ObservableObject {
         }
     }
 
-    private func sendQueue(to peers: [MCPeerID]? = nil) {
-        let to = peers ?? session.connectedPeers
-        guard !to.isEmpty, let d = try? JSONEncoder().encode(KaraokeQueueState(now: playingItem, items: upcoming)) else { return }
-        try? session.send(KaraokeMicLink.packet(.queue, d), toPeers: to, with: .reliable)
+    /// who a packet goes to: every microphone, or some, by how they're connected
+    enum Target { case all, mc([MCPeerID]), lan([String]) }
+
+    private func out(_ d: Data, _ to: Target, reliable: Bool = true) {
+        let mc: [MCPeerID], lanIds: [String]?
+        switch to {
+        case .all: mc = session.connectedPeers; lanIds = nil
+        case .mc(let p): mc = p; lanIds = []
+        case .lan(let l): mc = []; lanIds = l
+        }
+        if !mc.isEmpty { try? session.send(d, toPeers: mc, with: reliable ? .reliable : .unreliable) }
+        if lanIds?.isEmpty != true { lan.send(lanIds, d) }
+    }
+
+    private func sendQueue(_ to: Target = .all) {
+        guard let d = try? JSONEncoder().encode(KaraokeQueueState(now: playingItem, items: upcoming)) else { return }
+        out(KaraokeMicLink.packet(.queue, d), to)
     }
 
     private func tick() {
-        guard !session.connectedPeers.isEmpty else { return }
+        guard !session.connectedPeers.isEmpty || lan.hasClients else { return }
         let lb = LyricsBridge.shared
         let title = lb.song.map { $0.trackName + " · " + $0.artistName } ?? ""
         let key = title + "|" + String(lb.lineTexts.count) + "|" + (lb.lineTexts.first ?? "")
         if key != lastSong { lastSong = key; sendSong() }
         if let p = lb.placeAhead(0), let d = KaraokeMicLink.json(.place, ["line": p.line, "frac": p.frac]) {
-            try? session.send(d, toPeers: session.connectedPeers, with: .unreliable)
+            out(d, .all, reliable: false)
+        }
+        // (the song's clock: the microphones' lyrics follow it)
+        if let pos = lb.position, let d = KaraokeMicLink.json(.clock, ["pos": pos, "playing": somethingPlaying || RadioPlayer.shared.isOn]) {
+            out(d, .all, reliable: false)
         }
     }
 
-    private func sendSong(to peers: [MCPeerID]? = nil) {
+    private func sendSong(_ to: Target = .all) {
         let lb = LyricsBridge.shared
         let title = lb.song.map { $0.trackName } ?? ""
-        guard let d = KaraokeMicLink.json(.song, ["title": title, "lines": lb.lineTexts]) else { return }
-        let to = peers ?? session.connectedPeers
-        if !to.isEmpty { try? session.send(d, toPeers: to, with: .reliable) }
+        var o: [String: Any] = ["title": title, "lines": lb.lineTexts]
+        if let h = lb.song {
+            var l: [String: Any] = ["id": h.id, "trackName": h.trackName, "artistName": h.artistName]
+            if let x = h.duration { l["duration"] = x }
+            if let x = h.plainLyrics { l["plainLyrics"] = x }
+            if let x = h.syncedLyrics { l["syncedLyrics"] = x }
+            o["lyrics"] = l
+        }
+        guard let d = KaraokeMicLink.json(.song, o) else { return }
+        out(d, to)
     }
 
     nonisolated private static func id(_ p: MCPeerID) -> String { "mc\(p.hash)" }
+
+    /// a packet from a microphone (Multipeer or the local network): its settings, a song asked for, lyrics
+    nonisolated func handle(id: String, name: String, data: Data) {
+        guard let k = data.first.flatMap(KaraokeMicPacket.init(rawValue:)) else { return }
+        let body = Data(data.dropFirst())
+        switch k {
+        case .voice: mixer.feed(id, body)
+        case .settings:
+            if let o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
+                mixer.set(id, volume: Float((o["vol"] as? NSNumber)?.doubleValue ?? 1), echo: Float((o["echo"] as? NSNumber)?.doubleValue ?? 0.3),
+                          muted: (o["mute"] as? Bool) ?? false)
+            }
+        case .add:
+            if var item = try? JSONDecoder().decode(KaraokeQueueItem.self, from: body) {
+                item.by = name
+                Task { @MainActor in self.add(item) }
+            }
+        case .lyrics:
+            if let m = try? JSONDecoder().decode(KaraokeLyricsMessage.self, from: body) {
+                Task { @MainActor in self.setLyrics(m.item, m.lyrics) }
+            }
+        case .control:
+            guard let o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return }
+            let op = o["op"] as? String ?? "", item = (o["item"] as? String).flatMap(UUID.init(uuidString:))
+            Task { @MainActor in
+                switch op {
+                case "next": self.playNext()
+                case "toggle": self.togglePlay()
+                case "remove": if let item, let k = self.upcoming.firstIndex(where: { $0.id == item }) { self.remove(at: IndexSet(integer: k)) }
+                default: break
+                }
+            }
+        default: break
+        }
+    }
+
+    /// (a microphone's 播放 / 暫停) the song playing here
+    func togglePlay() {
+        if SongPlayer.shared.active { SongPlayer.shared.togglePause() }
+        else if YtPlayer.shared.open { YtPlayer.shared.togglePause() }
+    }
 }
 
 extension KaraokeMicHost: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate {
@@ -389,30 +476,12 @@ extension KaraokeMicHost: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate {
         let id = Self.id(p), name = p.displayName
         if state == .notConnected { mixer.remove(id) }
         Task { @MainActor in
-            if state == .connected { self.mics[id] = name; self.sendSong(to: [p]); self.sendQueue(to: [p]) }
+            if state == .connected { self.mics[id] = name; self.sendSong(.mc([p])); self.sendQueue(.mc([p])) }
             else if state == .notConnected { self.mics[id] = nil }
         }
     }
     nonisolated func session(_ s: MCSession, didReceive data: Data, fromPeer p: MCPeerID) {
-        guard let k = data.first.flatMap(KaraokeMicPacket.init(rawValue:)) else { return }
-        let id = Self.id(p), body = data.dropFirst()
-        switch k {
-        case .voice: mixer.feed(id, Data(body))
-        case .settings:
-            if let o = (try? JSONSerialization.jsonObject(with: Data(body))) as? [String: Any] {
-                mixer.set(id, volume: Float(o["vol"] as? Double ?? 1), echo: Float(o["echo"] as? Double ?? 0.3), muted: (o["mute"] as? Bool) ?? false)
-            }
-        case .add:
-            if var item = try? JSONDecoder().decode(KaraokeQueueItem.self, from: Data(body)) {
-                item.by = p.displayName
-                Task { @MainActor in self.add(item) }
-            }
-        case .lyrics:
-            if let m = try? JSONDecoder().decode(KaraokeLyricsMessage.self, from: Data(body)) {
-                Task { @MainActor in self.setLyrics(m.item, m.lyrics) }
-            }
-        default: break
-        }
+        handle(id: Self.id(p), name: p.displayName, data: data)
     }
     nonisolated func session(_ s: MCSession, didReceive stream: InputStream, withName n: String, fromPeer p: MCPeerID) {}
     nonisolated func session(_ s: MCSession, didStartReceivingResourceWithName n: String, fromPeer p: MCPeerID, with progress: Foundation.Progress) {}
@@ -427,24 +496,74 @@ extension KaraokeMicHost: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate {
 
 // MARK: the microphone: finds a host, records and sends the voice, shows the lyrics
 
+/// a karaoke device to join: found directly (Apple devices) or on the local Wi-Fi
+struct KaraokeHostRef: Identifiable, Hashable {
+    let name: String
+    var mc: MCPeerID? = nil
+    var lan: NWEndpoint? = nil
+    /// it plays Apple Music songs
+    var am: Bool
+    var id: String { (mc != nil ? "mc:" : "lan:") + name }
+}
+
 @MainActor
 final class KaraokeMicClient: NSObject, ObservableObject {
     /// the karaoke devices nearby
-    @Published private(set) var hosts: [MCPeerID] = []
+    @Published private(set) var hosts: [KaraokeHostRef] = []
     /// the one joined (nil: none)
-    @Published private(set) var joined: MCPeerID?
+    @Published private(set) var joined: KaraokeHostRef?
     @Published private(set) var connecting = false
     @Published private(set) var title = ""
     @Published private(set) var lines: [String] = []
     @Published private(set) var line = -1
     @Published var volume: Double = UserDefaults.standard.object(forKey: "micVolume") as? Double ?? 1 { didSet { UserDefaults.standard.set(volume, forKey: "micVolume"); sendSettings() } }
     @Published var echo: Double = UserDefaults.standard.object(forKey: "micEcho") as? Double ?? 0.3 { didSet { UserDefaults.standard.set(echo, forKey: "micEcho"); sendSettings() } }
-    @Published var muted = false { didSet { sendSettings(); if recording { sender.set(session: session, to: joined, muted: muted) } } }
+    @Published var muted = false { didSet { sendSettings(); if recording { sender.set(send: voiceOut(), muted: muted) } } }
     /// how loud the voice is now (0…1), for the meter
     @Published private(set) var level: Float = 0
     @Published private(set) var noMic = false
     /// 點歌: the karaoke device's queue
     @Published private(set) var queue = KaraokeQueueState(now: nil, items: [])
+    /// the karaoke device sent its song's lyrics: shown here as karaoke shows them, following its clock
+    @Published private(set) var hasLyrics = false
+    /// the karaoke device's song is playing
+    @Published private(set) var hostPlaying = false
+    private var clockPos = 0.0
+    private var clockAt = Date()
+    private var lyricsId: Int?
+    private var lyricsKey = ""
+    /// (the app's lyrics follow the karaoke device's clock while joined)
+    private var ownsClock = false
+
+    /// where the karaoke device's song is now (from its last clock, moved on by the time since)
+    private func remoteNow() -> Double {
+        clockPos + (hostPlaying ? min(3, Date().timeIntervalSince(clockAt)) : 0)
+    }
+
+    private func showLyrics(_ l: [String: Any]?) {
+        guard let l, let id = (l["id"] as? NSNumber)?.intValue else { return }
+        let synced = l["syncedLyrics"] as? String, plain = l["plainLyrics"] as? String
+        let key = "\(id)|\(synced?.count ?? 0)|\(plain?.count ?? 0)"
+        guard key != lyricsKey else { return }
+        lyricsKey = key
+        let h = LyricHit(id: id, trackName: l["trackName"] as? String ?? title, artistName: l["artistName"] as? String ?? "",
+                         duration: (l["duration"] as? NSNumber)?.doubleValue, plain: plain, synced: synced)
+        let lb = LyricsBridge.shared
+        lb.clock = { [weak self] in self?.remoteNow() }
+        ownsClock = true
+        lb.put(h)
+        hasLyrics = true
+    }
+
+    private func dropLyrics() {
+        if ownsClock { LyricsBridge.shared.clock = nil; ownsClock = false }
+        hasLyrics = false; hostPlaying = false; lyricsKey = ""
+    }
+
+    /// the karaoke device: the next song in the queue now, 播放 / 暫停, a song out of the queue
+    func next() { if let d = KaraokeMicLink.json(.control, ["op": "next"]) { toHost(d) } }
+    func togglePlay() { if let d = KaraokeMicLink.json(.control, ["op": "toggle"]) { toHost(d) } }
+    func removeQueued(_ i: KaraokeQueueItem) { if let d = KaraokeMicLink.json(.control, ["op": "remove", "item": i.id.uuidString]) { toHost(d) } }
 
     private let me = MCPeerID(displayName: KaraokeMicLink.myName)
     private lazy var session: MCSession = {
@@ -461,45 +580,98 @@ final class KaraokeMicClient: NSObject, ObservableObject {
     private var sink: AVAudioSinkNode?
     private var recording = false
     nonisolated private let sender = KaraokeMicSender()
+    /// (the karaoke devices on the local Wi-Fi)
+    nonisolated private let lan = KaraokeLanClient()
+    private var mcHosts: [MCPeerID] = []
+    private var lanHosts: [KaraokeLanHostInfo] = []
 
-    func open() { browser.startBrowsingForPeers() }
+    func open() {
+        browser.startBrowsingForPeers()
+        lan.onHosts = { [weak self] hs in Task { @MainActor in self?.lanHosts = hs; self?.listHosts() } }
+        lan.onJoined = { [weak self] ok in Task { @MainActor in self?.lanJoined(ok) } }
+        lan.onPacket = { [weak self] d in self?.receive(d) }
+        lan.browse()
+    }
 
     func close() {
         browser.stopBrowsingForPeers()
+        lan.stopBrowsing()
+        dropLyrics()
         stopRecording()
         session.disconnect()
+        lan.leave()
         joined = nil; connecting = false
-        hosts = []
+        hosts = []; mcHosts = []; lanHosts = []
     }
 
-    func join(_ p: MCPeerID) {
+    /// (one list: found directly first; one also on the Wi-Fi under the same name is shown once)
+    private func listHosts() {
+        let direct = mcHosts.map { KaraokeHostRef(name: $0.displayName, mc: $0, am: true) }
+        let names = Set(direct.map(\.name))
+        hosts = direct + lanHosts.filter { !names.contains($0.name) }.map { KaraokeHostRef(name: $0.name, lan: $0.endpoint, am: $0.am) }
+    }
+
+    private var pending: KaraokeHostRef?
+
+    func join(_ h: KaraokeHostRef) {
         connecting = true
-        browser.invitePeer(p, to: session, withContext: nil, timeout: 20)
+        pending = h
+        if let p = h.mc { browser.invitePeer(p, to: session, withContext: nil, timeout: 20) }
+        else if let e = h.lan { lan.connect(e, name: KaraokeMicLink.myName) }
+    }
+
+    private func lanJoined(_ ok: Bool) {
+        if ok, let h = pending, h.lan != nil {
+            joined = h; connecting = false
+            sendSettings()
+            startRecording()
+        } else if !ok, joined?.lan != nil || (connecting && pending?.lan != nil) {
+            stopRecording(); joined = nil; connecting = false
+        }
     }
 
     func leave() {
         stopRecording()
         session.disconnect()
+        lan.leave()
+        dropLyrics()
         joined = nil; connecting = false
         lines = []; title = ""; line = -1
         queue = KaraokeQueueState(now: nil, items: [])
     }
 
+    /// a packet to the karaoke device joined
+    private func toHost(_ d: Data) {
+        guard let j = joined else { return }
+        if let p = j.mc { try? session.send(d, toPeers: [p], with: .reliable) } else { lan.send(d) }
+    }
+
+    /// how the voice goes to the karaoke device joined
+    private func voiceOut() -> ((Data) -> Void)? {
+        guard let j = joined else { return nil }
+        if let p = j.mc {
+            let s = session
+            return { d in try? s.send(KaraokeMicLink.packet(.voice, d), toPeers: [p], with: .unreliable) }
+        }
+        let l = lan
+        return { d in l.sendVoice(d) }
+    }
+
     /// 點歌: a song to the karaoke device's queue
     func add(_ item: KaraokeQueueItem) {
-        guard let j = joined, let d = try? JSONEncoder().encode(item) else { return }
-        try? session.send(KaraokeMicLink.packet(.add, d), toPeers: [j], with: .reliable)
+        guard let d = try? JSONEncoder().encode(item) else { return }
+        toHost(KaraokeMicLink.packet(.add, d))
     }
 
     /// lyrics for a queued song, to the karaoke device
     func setLyrics(_ item: UUID, _ l: KaraokeLyrics) {
-        guard let j = joined, let d = try? JSONEncoder().encode(KaraokeLyricsMessage(item: item, lyrics: l)) else { return }
-        try? session.send(KaraokeMicLink.packet(.lyrics, d), toPeers: [j], with: .reliable)
+        guard let d = try? JSONEncoder().encode(KaraokeLyricsMessage(item: item, lyrics: l)) else { return }
+        toHost(KaraokeMicLink.packet(.lyrics, d))
     }
 
     private func sendSettings() {
-        guard let j = joined, let d = KaraokeMicLink.json(.settings, ["vol": volume, "echo": echo, "mute": muted]) else { return }
-        try? session.send(d, toPeers: [j], with: .reliable)
+        guard let d = KaraokeMicLink.json(.settings, ["vol": volume, "echo": echo, "mute": muted]) else { return }
+        toHost(d)
     }
 
     // MARK: recording
@@ -553,11 +725,11 @@ final class KaraokeMicClient: NSObject, ObservableObject {
         do { try engine.start(); recording = true } catch {
             engine.detach(node); sink = nil; noMic = true
         }
-        sender.set(session: session, to: joined, muted: muted)
+        sender.set(send: voiceOut(), muted: muted)
     }
 
     private func stopRecording() {
-        sender.set(session: nil, to: nil, muted: true)
+        sender.set(send: nil, muted: true)
         guard recording else { return }
         engine.stop()
         if let n = sink { engine.detach(n) }
@@ -571,8 +743,7 @@ final class KaraokeMicClient: NSObject, ObservableObject {
 final class KaraokeMicSender: @unchecked Sendable {
     private let queue = DispatchQueue(label: "ff.karaoke.mic", qos: .userInteractive)
     // (only on `queue`)
-    private var session: MCSession?
-    private var peer: MCPeerID?
+    private var send: ((Data) -> Void)?
     private var muted = false
     private var step = 2.0
     private var carry: [Float] = []
@@ -595,8 +766,8 @@ final class KaraokeMicSender: @unchecked Sendable {
         }
     }
 
-    func set(session: MCSession?, to peer: MCPeerID?, muted: Bool) {
-        queue.async { self.session = session; self.peer = peer; self.muted = muted }
+    func set(send: ((Data) -> Void)?, muted: Bool) {
+        queue.async { self.send = send; self.muted = muted }
     }
 
     /// (from the audio thread: only copies, the work is done on `queue`)
@@ -636,9 +807,8 @@ final class KaraokeMicSender: @unchecked Sendable {
         }
         guard pending.count >= 120 else { return }
         defer { pending.removeAll(keepingCapacity: true) }
-        guard let s = session, let p = peer, !muted else { return }
-        let d = pending.withUnsafeBufferPointer { b in Data(buffer: b) }
-        try? s.send(KaraokeMicLink.packet(.voice, d), toPeers: [p], with: .unreliable)
+        guard let send, !muted else { return }
+        send(pending.withUnsafeBufferPointer { b in Data(buffer: b) })
     }
 }
 
@@ -647,16 +817,19 @@ extension KaraokeMicClient: MCSessionDelegate, MCNearbyServiceBrowserDelegate {
         Task { @MainActor in
             switch state {
             case .connected:
-                self.joined = p; self.connecting = false
+                self.joined = KaraokeHostRef(name: p.displayName, mc: p, am: true); self.connecting = false
                 self.sendSettings()
                 self.startRecording()
             case .notConnected:
-                if self.joined == p || self.connecting { self.stopRecording(); self.joined = nil; self.connecting = false }
+                if self.joined?.mc == p || (self.connecting && self.pending?.mc == p) { self.stopRecording(); self.joined = nil; self.connecting = false }
             default: break
             }
         }
     }
-    nonisolated func session(_ s: MCSession, didReceive data: Data, fromPeer p: MCPeerID) {
+    nonisolated func session(_ s: MCSession, didReceive data: Data, fromPeer p: MCPeerID) { receive(data) }
+
+    /// a packet from the karaoke device (Multipeer or the local network)
+    nonisolated func receive(_ data: Data) {
         if data.first == KaraokeMicPacket.queue.rawValue {
             if let q = try? JSONDecoder().decode(KaraokeQueueState.self, from: Data(data.dropFirst())) {
                 Task { @MainActor in self.queue = q }
@@ -670,6 +843,11 @@ extension KaraokeMicClient: MCSessionDelegate, MCNearbyServiceBrowserDelegate {
             case .song:
                 self.title = o["title"] as? String ?? ""
                 self.lines = o["lines"] as? [String] ?? []
+                self.showLyrics(o["lyrics"] as? [String: Any])
+            case .clock:
+                self.clockPos = (o["pos"] as? NSNumber)?.doubleValue ?? 0
+                self.clockAt = Date()
+                self.hostPlaying = o["playing"] as? Bool ?? false
             case .place:
                 let l = o["line"] as? Int ?? -1
                 if l != self.line { self.line = l }
@@ -682,10 +860,10 @@ extension KaraokeMicClient: MCSessionDelegate, MCNearbyServiceBrowserDelegate {
     nonisolated func session(_ s: MCSession, didFinishReceivingResourceWithName n: String, fromPeer p: MCPeerID, at u: URL?, withError e: Error?) {}
 
     nonisolated func browser(_ b: MCNearbyServiceBrowser, foundPeer p: MCPeerID, withDiscoveryInfo info: [String: String]?) {
-        Task { @MainActor in if !self.hosts.contains(p) { self.hosts.append(p) } }
+        Task { @MainActor in if !self.mcHosts.contains(p) { self.mcHosts.append(p); self.listHosts() } }
     }
     nonisolated func browser(_ b: MCNearbyServiceBrowser, lostPeer p: MCPeerID) {
-        Task { @MainActor in self.hosts.removeAll { $0 == p } }
+        Task { @MainActor in self.mcHosts.removeAll { $0 == p }; self.listHosts() }
     }
 }
 
@@ -701,7 +879,7 @@ struct KaraokeMicSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle(tr("讓其他 iPhone、iPad 當麥克風"), isOn: Binding(get: { host.on }, set: { $0 ? host.start() : host.stop() }))
+                    Toggle(tr("讓其他手機、平板、電腦當麥克風"), isOn: Binding(get: { host.on }, set: { $0 ? host.start() : host.stop() }))
                     if host.on {
                         if host.mics.isEmpty {
                             HStack(spacing: 10) { ProgressView(); Text(tr("等麥克風連上…")).foregroundStyle(T.muted) }
@@ -747,6 +925,59 @@ struct KaraokeMicView: View {
     @State private var adding = false
 
     var body: some View {
+        if mic.joined != nil && mic.hasLyrics {
+            // the lyrics as karaoke shows them (word by word, readings, colours), the microphone's controls under them
+            KaraokeView(micMode: true, footer: AnyView(micFooter))
+                .environmentObject(Store.shared)
+                .sheet(isPresented: $adding) {
+                    KaraokeAddSongView(mic: mic)
+                        .environmentObject(Store.shared)
+                        .preferredColorScheme(AppTheme.scheme)
+                        .tint(AppTint.accent)
+                }
+                // (closed with its ×: done being a microphone; 離開 goes back to the list instead)
+                .onDisappear { if mic.joined != nil && mic.hasLyrics { mic.close() } }
+        } else {
+            plain
+        }
+    }
+
+    /// (under the karaoke lyrics) mute with the voice's level, 播放 / 暫停 and 下一首 of the karaoke device's song,
+    /// 點歌, 離開; volume and echo
+    private var micFooter: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                Button { mic.togglePlay() } label: { Image(systemName: mic.hostPlaying ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                    .softButton().buttonBorderShape(.circle)
+                    .accessibilityLabel(mic.hostPlaying ? tr("暫停") : tr("播放"))
+                Button { mic.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                    .softButton().buttonBorderShape(.circle)
+                    .accessibilityLabel(tr("下一首"))
+                Button { mic.muted.toggle() } label: {
+                    Image(systemName: mic.muted ? "mic.slash.fill" : "mic.fill").font(.system(size: 24, weight: .semibold))
+                        .frame(width: 56, height: 56)
+                        .overlay(Circle().stroke(T.greenInk.opacity(mic.muted ? 0 : Double(min(1, mic.level * 2.5))), lineWidth: 3))
+                }
+                .prominentButton(mic.muted ? T.rustInk : T.btnEdge)
+                .buttonBorderShape(.circle)
+                Button { adding = true } label: { Image(systemName: "text.badge.plus").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                    .softButton().buttonBorderShape(.circle)
+                    .accessibilityLabel(tr("點歌"))
+                Button { mic.leave() } label: { Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                    .softButton().buttonBorderShape(.circle)
+                    .accessibilityLabel(tr("離開"))
+            }
+            HStack(spacing: 16) {
+                slider(tr("音量"), "speaker.wave.2.fill", $mic.volume, 0...2)
+                slider(tr("回音"), "dot.radiowaves.left.and.right", $mic.echo, 0...1)
+            }
+            .frame(maxWidth: 640)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.bottom, 6)
+    }
+
+    private var plain: some View {
         VStack(spacing: 18) {
             HStack {
                 Button { mic.close(); dismiss() } label: {
@@ -787,7 +1018,7 @@ struct KaraokeMicView: View {
                 .tint(AppTint.accent)
         }
         .onAppear { mic.open(); UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { mic.close(); UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear { if !mic.hasLyrics { mic.close() }; UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     /// the karaoke devices nearby
@@ -797,9 +1028,9 @@ struct KaraokeMicView: View {
             if mic.hosts.isEmpty {
                 HStack(spacing: 10) { ProgressView(); Text(tr("找附近的卡拉 OK…")).foregroundStyle(T.muted) }
             }
-            ForEach(mic.hosts, id: \.self) { h in
+            ForEach(mic.hosts) { h in
                 Button { mic.join(h) } label: {
-                    Label(h.displayName, systemImage: "music.mic").frame(maxWidth: 360, minHeight: 44)
+                    Label(h.name, systemImage: "music.mic").frame(maxWidth: 360, minHeight: 44)
                 }
                 .prominentButton()
                 .disabled(mic.connecting)
@@ -809,10 +1040,10 @@ struct KaraokeMicView: View {
         }
     }
 
-    private func joined(_ h: MCPeerID) -> some View {
+    private func joined(_ h: KaraokeHostRef) -> some View {
         let big: CGFloat = hSize == .regular ? 40 : 28
         return VStack(spacing: 16) {
-            Text(mic.title.isEmpty ? h.displayName : mic.title).ffFont(.subheadline, .semibold).foregroundStyle(T.muted).lineLimit(1)
+            Text(mic.title.isEmpty ? h.name : mic.title).ffFont(.subheadline, .semibold).foregroundStyle(T.muted).lineLimit(1)
             Spacer(minLength: 0)
             // the line being sung, and the next
             VStack(spacing: 14) {
@@ -895,19 +1126,25 @@ struct KaraokeAddSongView: View {
                 if mic.queue.now != nil || !mic.queue.items.isEmpty {
                     Section {
                         if let n = mic.queue.now { lyricsLink(n, now: true) }
-                        ForEach(mic.queue.items) { lyricsLink($0) }
+                        ForEach(mic.queue.items) { i in
+                            lyricsLink(i)
+                                .swipeActions { Button(role: .destructive) { mic.removeQueued(i) } label: { Label(tr("移除"), systemImage: "trash") } }
+                        }
                     }
                 }
                 Section {
-                    Picker("", selection: $source) {
-                        Text("Apple Music").tag(0)
-                        Text("YouTube").tag(1)
+                    // (a karaoke device that can't play Apple Music: YouTube only)
+                    if mic.joined?.am != false {
+                        Picker("", selection: $source) {
+                            Text("Apple Music").tag(0)
+                            Text("YouTube").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
                     }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    if source == 0 { amField } else { ytField }
+                    if source == 0 && mic.joined?.am != false { amField } else { ytField }
                 }
-                if source == 0 {
+                if source == 0 && mic.joined?.am != false {
                     ForEach(hits) { h in
                         HStack(spacing: 12) {
                             SongArt(url: h.art, size: 44)

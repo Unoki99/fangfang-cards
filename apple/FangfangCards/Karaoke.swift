@@ -182,6 +182,10 @@ enum KaraokeLines {
 }
 
 struct KaraokeView: View {
+    /// (a microphone joined to a karaoke device: its song, following its clock; no lyrics of its own to pick here, no
+    /// microphones of its own; the microphone's controls at the bottom)
+    var micMode = false
+    var footer: AnyView? = nil
     @ObservedObject private var lyrics = LyricsBridge.shared
     @ObservedObject private var songs = SongPlayer.shared
     @ObservedObject private var yt = YtPlayer.shared
@@ -255,6 +259,9 @@ struct KaraokeView: View {
             .onTapGesture { show() }
 
             if controls { controlsView.transition(.opacity) }
+            if let footer {
+                VStack { Spacer(); footer }
+            }
         }
         .appBackground()
         .statusBarHidden(true)
@@ -419,6 +426,7 @@ struct KaraokeView: View {
                 .foregroundStyle(T.btnInk)
                 .simultaneousGesture(TapGesture().onEnded { show() })
         }
+        if !micMode {
         // 找別的歌詞
         Button { picking = true; show() } label: { Image(systemName: "text.magnifyingglass").karaokeTool() }
             .softButton().buttonBorderShape(.circle)
@@ -435,13 +443,16 @@ struct KaraokeView: View {
         }
         .softButton().buttonBorderShape(.circle)
         .accessibilityLabel(tr("麥克風"))
+        }
         Button { settings = true; show() } label: { Image(systemName: "textformat.size").karaokeTool() }
             .softButton().buttonBorderShape(.circle)
             .accessibilityLabel(tr("字的大小、字體"))
     }
 
     @ViewBuilder private var playButton: some View {
-        if songs.active {
+        if micMode {
+            // (the karaoke device's song is played and paused from its microphone too)
+        } else if songs.active {
             Button { songs.togglePause(); show() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill").karaokeTool() }
                 .softButton().buttonBorderShape(.circle)
                 .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))

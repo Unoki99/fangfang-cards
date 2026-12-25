@@ -185,6 +185,26 @@ internal fun lyricWords(line: String, note: String? = null): List<LyricWord> = t
     } else emptyList()
 } catch (_: Exception) { emptyList() }
 
+/** (卡拉 OK) each word's reading, one for each of lyricWords's words (null: not for this language, or they don't line up) */
+internal fun lyricWordReadings(line: String): List<AnnotatedString>? = try {
+    val z = lyricZh(false); val d = Store.dict
+    if (readAsZh(z, false) && (z!!.isEn || z.isSv)) null
+    else if (readAsZh(z, false)) z!!.convertPieces(line).map { p -> z.sentence(listOf(p), Prefs.zhRom.value, Prefs.zhPlace.value).annotated() }
+    else if (d != null && !waitingForSongDict()) {
+        val e = twEngine(d)
+        e.songKey = LyricPicks.songKey
+        val items = e.convert(line).items
+        val toneSys = Prefs.toneSys.value; val place = Prefs.place.value; val rom = Prefs.rom.value; val glow = Prefs.toneGlow.value
+        val tones = if (toneSys != 0) itemTones(d, items, place) else emptyMap()
+        e.pieces(items, 1, rom, place).filter { it.text != "\n" }.map { p ->
+            val i = p.item
+            val tt = if (i != null && i >= 0) tones[i] else null
+            val t = p.text.trim()
+            if (tt != null) d.toneText(tt.first, rom, place, tt.second, toneSys).annotated(T.greenInk, glow) else AnnotatedString(t)
+        }
+    } else null
+} catch (_: Exception) { null }
+
 /** the line's reading (華語: 拼音／注音; 台語: in the spelling chosen), in tone colours when they're on */
 internal fun lyricReading(line: String, note: String? = null): AnnotatedString? = try {
     val n = note != null

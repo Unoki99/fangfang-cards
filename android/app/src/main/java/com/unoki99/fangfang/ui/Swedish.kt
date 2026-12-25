@@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -151,7 +151,7 @@ private fun SvMeaningCard(z: ZhDict, e: ZhEntry, onClick: () -> Unit) {
             Txt(z.hanText(e.h, e.tw, T.glyph.argbInt()).annotated(), lat(20f).copy(fontWeight = FontWeight.SemiBold))
             e.pos.firstOrNull()?.let { Chip(it, T.fn, T.fnEdge, T.muted) }
             Spacer(Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
         }
         if (e.svZh.isNotEmpty()) Txt(e.svZh.joinToString("、"), ff(FF.Body), T.glyph)
         e.en?.takeIf { it.isNotEmpty() }?.let { Txt(it, ff(FF.Subheadline), T.muted, maxLines = 3) }
@@ -219,7 +219,7 @@ fun SvEstimateBlock(z: ZhDict, est: SvEstimate) {
                     if (p.text.lowercase() != e.h.lowercase()) Txt(p.text, lat(13f), T.muted)
                     e.pos.firstOrNull()?.let { Chip(it, T.fn, T.fnEdge, T.muted) }
                     Txt(z.svGloss(e), ff(FF.Subheadline), T.glyph.copy(alpha = 0.85f), Modifier.weight(1f), maxLines = 1)
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
                 }
             }
         }

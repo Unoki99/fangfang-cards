@@ -11,11 +11,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -419,10 +419,10 @@ private fun WindowScope.LinesView() {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(T.bg.copy(alpha = 0.92f)).border(1.dp, T.fnEdge, RoundedCornerShape(16.dp))) {
         Row(Modifier.fillMaxWidth().padding(end = 4.dp, top = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             for ((icon, act) in listOf(
-                (if (ScreenRead.running) Icons.Filled.Pause else Icons.Filled.PlayArrow) to { ScreenRead.running = !ScreenRead.running },
-                Icons.Filled.DeleteSweep to { ScreenRead.lines.clear() },
-                Icons.Filled.Settings to { gear = !gear },
-                Icons.Filled.Close to { ScreenRead.toggle() })) {
+                (if (ScreenRead.running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) to { ScreenRead.running = !ScreenRead.running },
+                Icons.Rounded.DeleteSweep to { ScreenRead.lines.clear() },
+                Icons.Rounded.Settings to { gear = !gear },
+                Icons.Rounded.Close to { ScreenRead.toggle() })) {
                 IconButton(onClick = act, Modifier.size(22.dp)) { Icon(icon, null, tint = T.muted.copy(alpha = 0.7f), modifier = Modifier.size(15.dp)) }
             }
         }

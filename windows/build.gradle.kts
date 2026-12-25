@@ -20,7 +20,7 @@ sourceSets {
             // (Android's own: each has its Windows version in src/main/kotlin, with the same name, or isn't needed on
             // Windows; only the Android folder's copies are left out)
             val androidOnly = setOf("MainActivity.kt", "LookupActivity.kt", "LockWord.kt", "Radio.kt", "Backup.kt",
-                "BrowserLink.kt", "WidgetBridge.kt", "JsRunner.kt", "ZhSpeech.kt", "AppIcon.kt", "BgPhoto.kt")
+                "BrowserLink.kt", "WidgetBridge.kt", "JsRunner.kt", "ZhSpeech.kt", "AppIcon.kt", "BgPhoto.kt", "KaraokePlatform.kt")
             exclude { e ->
                 val path = e.file.path.replace('\\', '/')
                 path.contains("/android/app/src/main/java/") && (e.name in androidOnly || path.contains("/fangfang/widget/"))
@@ -55,6 +55,8 @@ dependencies {
     implementation("de.sfuhrm:jaad:0.8.7")
     // (the Mac: 螢幕讀字's and 浮動歌詞's windows over full-screen games too, through the Objective-C runtime: MacFloat.kt)
     implementation("net.java.dev.jna:jna:5.14.0")
+    // (卡拉 OK's microphones: finding each other on the Wi-Fi, Bonjour / DNS-SD, the same as the phones)
+    implementation("org.jmdns:jmdns:3.5.9")
 }
 
 // (made with the Java install-windows.bat found, 17–23; the program runs on Java 17 or newer)
@@ -103,6 +105,9 @@ compose.desktop {
                             <key>CFBundleURLSchemes</key><array><string>fangfangcards</string></array>
                         </dict></array>
                         <key>NSHighResolutionCapable</key><true/>
+                        <key>NSMicrophoneUsageDescription</key><string>卡拉 OK：把這台當麥克風。Karaoke: this computer as a microphone.</string>
+                        <key>NSLocalNetworkUsageDescription</key><string>卡拉 OK：找同一個 Wi-Fi 上的麥克風和卡拉 OK。Karaoke: finds microphones and karaoke on the same Wi-Fi.</string>
+                        <key>NSBonjourServices</key><array><string>_ffkaraoke._tcp</string></array>
                     """
                 }
             }

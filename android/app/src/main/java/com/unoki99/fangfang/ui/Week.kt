@@ -9,12 +9,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unoki99.fangfang.Store
@@ -30,39 +31,30 @@ fun WeekPanel() {
     var picking by remember { mutableStateOf(false) }
     val words = Store.weekCards
     val left = Store.weekDaysLeft
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.55f))
-        .border(1.5.dp, if (words.isEmpty() || left > 0) T.fnEdge else T.rustEdge, RoundedCornerShape(16.dp)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.CalendarMonth, null, tint = T.glyph, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-            Txt(tr("本週學習"), ff(FF.Headline), T.glyph, Modifier.weight(1f))
-            if (words.isNotEmpty()) Txt(if (left == 0) tr("該考試了！") else tr("還有 {0} 天", left), ff(FF.Subheadline, FontWeight.SemiBold), if (left == 0) T.rustInk else T.muted)
-        }
-        if (words.isEmpty()) {
-            Txt(tr("從「不熟」選這個星期要學的詞（例如 10–20 個），每天練習，一週後做期末測驗。"), ff(FF.Footnote), T.muted)
-        } else {
-            val known = words.count { Store.status(it) == 1 }
-            Txt(tr("{0} 個詞・已經學會 {1} 個", words.size, known), ff(FF.Footnote), T.muted)
-            // how many of the week's words are learned (熟悉); the days left are at the top right
-            PotionBar(known.toDouble() / maxOf(1, words.size), 16.dp, showMarks = false, label = tr("已經學會"), palette = PotionPalette.BLUE)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (c in words.take(24)) {
-                    val k = Store.status(c) == 1
-                    Txt(c.h, ff(FF.Subheadline), if (k) T.greenInk else T.glyph,
-                        Modifier.clip(CircleShape).background(if (k) T.green.copy(alpha = 0.7f) else T.fn.copy(alpha = 0.8f)).padding(horizontal = 8.dp, vertical = 3.dp))
-                }
-                if (words.size > 24) Txt("…", ff(FF.Subheadline), T.muted)
+    // (the week's words aren't all listed here: 改詞 shows them)
+    val known = words.count { Store.status(it) == 1 }
+    ShineCard(glow = if (words.isNotEmpty() && left == 0) T.rustInk else T.blueInk) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).shadow(10.dp, CircleShape, ambientColor = T.blueInk, spotColor = T.blueInk).background(T.blueInk.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center) { Icon(Icons.Rounded.CalendarMonth, null, tint = T.blueInk, modifier = Modifier.size(20.dp)) }
+            Column(Modifier.weight(1f)) {
+                Txt(tr("本週學習"), ff(FF.Headline), T.glyph)
+                if (words.isNotEmpty()) Txt(tr("{0} 個詞・已經學會 {1} 個", words.size, known), ff(FF.Caption), T.muted)
+            }
+            if (words.isNotEmpty()) {
+                val ink = if (left == 0) T.rustInk else T.blueInk
+                Txt(if (left == 0) tr("該考試了！") else tr("還有 {0} 天", left), ff(FF.Caption, FontWeight.Bold), ink,
+                    Modifier.clip(CircleShape).background(ink.copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp))
             }
         }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PracticeTile(if (words.isEmpty()) tr("選詞") else tr("改詞"), Icons.Filled.Checklist, true, Modifier.weight(1f).fillMaxHeight()) { picking = true }
-            PracticeTile(tr("練習"), Icons.Filled.School, words.isNotEmpty(), Modifier.weight(1f).fillMaxHeight()) { UI.practice = Practice.WEEK }
-            PracticeTile(tr("寫字"), Icons.Filled.Draw, words.any { Store.canWrite(it.h) }, Modifier.weight(1f).fillMaxHeight()) { UI.practice = Practice.WEEK_WRITE }
-            PracticeTile(tr("期末測驗"), Icons.Filled.WorkspacePremium, words.isNotEmpty(), Modifier.weight(1f).fillMaxHeight()) { UI.practice = Practice.WEEK_TEST }
-        }
-        // (造句, corrected by Gemini: only with it turned on)
-        if (Gemini.on) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PracticeTile(tr("造句"), Icons.Filled.EditNote, words.isNotEmpty(), Modifier.weight(1f).fillMaxHeight()) { UI.practice = Practice.USAGE }
+        if (words.isNotEmpty()) PotionBar(known.toDouble() / maxOf(1, words.size), 14.dp, showMarks = false, label = tr("已經學會"), palette = PotionPalette.BLUE)
+        Row(Modifier.fillMaxWidth()) {
+            RoundLabelButton(if (words.isEmpty()) tr("選詞") else tr("改詞"), Icons.Rounded.Checklist, T.blueInk, Modifier.weight(1f)) { picking = true }
+            RoundLabelButton(tr("練習"), Icons.Rounded.School, T.greenInk, Modifier.weight(1f), enabled = words.isNotEmpty()) { UI.practice = Practice.WEEK }
+            RoundLabelButton(tr("寫字"), Icons.Rounded.Draw, T.oliveInk, Modifier.weight(1f), enabled = words.any { Store.canWrite(it.h) }) { UI.practice = Practice.WEEK_WRITE }
+            RoundLabelButton(tr("期末測驗"), Icons.Rounded.WorkspacePremium, T.rustInk, Modifier.weight(1f), enabled = words.isNotEmpty()) { UI.practice = Practice.WEEK_TEST }
+            // (造句, corrected by Gemini: only with it turned on)
+            if (Gemini.on) RoundLabelButton(tr("造句"), Icons.Rounded.EditNote, T.pinkInk, Modifier.weight(1f), enabled = words.isNotEmpty()) { UI.practice = Practice.USAGE }
         }
     }
     if (picking) WeekPicker { picking = false }
@@ -114,7 +106,7 @@ fun WeekPicker(onDone: () -> Unit) {
                     val on = Store.isInWeek(c.k)
                     Row(Modifier.fillMaxWidth().background(T.fn.copy(alpha = 0.7f)).clickable { Store.toggleWeek(c.k) }.padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (on) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null, tint = if (on) T.greenInk else T.muted)
+                        Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = if (on) T.greenInk else T.muted)
                         Box(Modifier.weight(1f)) { WordRow(c) }
                     }
                     RowDivider()

@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,13 +46,13 @@ fun ZhOwnPane(z: ZhDict) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Filled.AddCircle, tr("加一個詞"), ff(FF.Headline), T.ownInk) }
+            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.AddCircle, tr("加一個詞"), ff(FF.Headline), T.ownInk) }
             if (keys.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 SoftButton(onClick = {
                     pending = csv()
                     saveCsv.launch("方方-自訂詞-" + listOf("", "華語", "粵語", "客語", "日語", "瑞典語", "英語")[z.lang.coerceIn(0, 6)] + ".csv")
-                }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Filled.IosShare, tr("匯出 CSV"), ff(FF.Headline), T.ownInk) }
+                }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.IosShare, tr("匯出 CSV"), ff(FF.Headline), T.ownInk) }
             }
             message?.let { Txt(it, ff(FF.Footnote), T.muted, Modifier.padding(6.dp)) }
             Txt(tr("自己加的詞不是詞典的內容，用紫色和「自訂」標示。查詞找得到，也可以加到「不熟」練習。"), ff(FF.Footnote), T.muted, Modifier.padding(6.dp))

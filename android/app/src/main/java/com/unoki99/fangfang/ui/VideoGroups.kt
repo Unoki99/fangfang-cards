@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +38,7 @@ fun VideoGroupsPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("影片詞組"), onBack, settings = false) {
             if (groups.isNotEmpty()) TextButton(onClick = { nav.push(Route.ScopeEditor(null)) }) {
-                Icon(Icons.Filled.Add, null, tint = T.btnInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+                Icon(Icons.Rounded.Add, null, tint = T.btnInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
                 Text(tr("創作範圍"), color = T.btnInk, style = ff(FF.Subheadline, FontWeight.SemiBold))
             }
         }
@@ -79,19 +79,19 @@ private fun ScopeHeader(f: String) {
     val n = gs.flatMap { Store.groupKeys(it) }.distinct().count { Lang.kind(it) == Store.lang }
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Filled.Layers, null, tint = T.oliveInk)
+        Icon(Icons.Rounded.Layers, null, tint = T.oliveInk)
         Column(Modifier.weight(1f)) {
             Txt(f, ff(FF.Title3, FontWeight.Bold), T.glyph)
             Txt(tr("{0} 個影片詞組・{1} 個詞", gs.size, n), ff(FF.Caption), T.muted)
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreHoriz, null, tint = T.oliveInk) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, null, tint = T.oliveInk) }
             DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
-                DropdownMenuItem(text = { Text(tr("練習這個範圍"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.School, null, tint = T.glyph) },
+                DropdownMenuItem(text = { Text(tr("練習這個範圍"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.School, null, tint = T.glyph) },
                     onClick = { Store.practiceGroup = "folder:$f"; menu = false; nav.pop() })
-                DropdownMenuItem(text = { Text(tr("編輯（名字、詞組）"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.Edit, null, tint = T.glyph) },
+                DropdownMenuItem(text = { Text(tr("編輯（名字、詞組）"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.glyph) },
                     onClick = { menu = false; nav.push(Route.ScopeEditor(f)) })
-                DropdownMenuItem(text = { Text(tr("刪掉範圍（詞組留著）"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = T.rustInk) },
+                DropdownMenuItem(text = { Text(tr("刪掉範圍（詞組留著）"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
                     onClick = { Store.deleteFolder(f); menu = false })
             }
         }
@@ -109,7 +109,7 @@ private fun GroupCard(g: String, inScope: Boolean, rename: () -> Unit, delete: (
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = if (inScope) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.Movie, null, tint = T.btnInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Movie, null, tint = T.btnInk, modifier = Modifier.size(18.dp))
             Column(Modifier.weight(1f)) {
                 Txt(Store.groupName(g), ff(FF.Headline), T.glyph, maxLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -119,17 +119,17 @@ private fun GroupCard(g: String, inScope: Boolean, rename: () -> Unit, delete: (
                 }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreHoriz, null, tint = T.btnInk) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, null, tint = T.btnInk) }
                 DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
-                    DropdownMenuItem(text = { Text(tr("練習這一組"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.School, null, tint = T.glyph) },
+                    DropdownMenuItem(text = { Text(tr("練習這一組"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.School, null, tint = T.glyph) },
                         onClick = { Store.practiceGroup = g; menu = false; nav.pop() })
                     Store.groupURL(g)?.let { u ->
-                        DropdownMenuItem(text = { Text(tr("打開影片"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.PlayCircle, null, tint = T.glyph) },
+                        DropdownMenuItem(text = { Text(tr("打開影片"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.PlayCircle, null, tint = T.glyph) },
                             onClick = { menu = false; try { uri.openUri(u) } catch (_: Exception) {} })
                     }
-                    DropdownMenuItem(text = { Text(tr("改名"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.Edit, null, tint = T.glyph) },
+                    DropdownMenuItem(text = { Text(tr("改名"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.glyph) },
                         onClick = { menu = false; rename() })
-                    DropdownMenuItem(text = { Text(tr("刪掉詞組"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = T.rustInk) },
+                    DropdownMenuItem(text = { Text(tr("刪掉詞組"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
                         onClick = { menu = false; delete() })
                 }
             }
@@ -187,7 +187,7 @@ fun ScopeEditorPage(editing: String?, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) T.green.copy(alpha = 0.35f) else T.fn.copy(alpha = 0.7f))
                     .clickable { if (on) picked.remove(g) else picked.add(g) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(if (on) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null, tint = if (on) T.greenInk else T.muted)
+                    Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = if (on) T.greenInk else T.muted)
                     Column(Modifier.weight(1f)) {
                         Txt(Store.groupName(g), ff(FF.Body), T.glyph, maxLines = 2)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

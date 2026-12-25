@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,7 +27,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.unoki99.fangfang.ui.*
+// (the app's own switch, like the iPhone's, not Material's)
+import com.unoki99.fangfang.ui.Switch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App() {
     // (a dictionary made by an older version of the app: made again, with what's new)
@@ -37,14 +40,23 @@ fun App() {
     key(theme) {
         T.syncEngine()
         val scheme = darkColorScheme(primary = T.btnInk, onPrimary = T.bg, background = T.bg, surface = T.fn, onSurface = T.glyph,
-            onBackground = T.glyph, surfaceVariant = T.fn, onSurfaceVariant = T.muted, secondary = T.oliveInk, outline = T.fnEdge)
+            onBackground = T.glyph, surfaceVariant = T.fn, onSurfaceVariant = T.muted, secondary = T.oliveInk, outline = T.fnEdge,
+            // (menus, dialogs and sheets: the theme's own panel colour, not Material's purple-grey)
+            surfaceContainerLowest = T.bg, surfaceContainerLow = T.fn, surfaceContainer = T.fn, surfaceContainerHigh = T.fn,
+            surfaceContainerHighest = T.fn, surfaceBright = T.key, surfaceDim = T.bg, outlineVariant = T.fnEdge)
+        // (rounder corners everywhere, as on the iPhone: menus, text fields, dialogs)
+        val shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
         val base = LocalDensity.current
         val factor = TextSize.factor(Prefs.textSize.value)
         CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * factor)) {
-            MaterialTheme(colorScheme = scheme) {
-                ProvideTextStyle(TextStyle(fontFamily = AppTheme.of(theme).fontFamily, color = T.glyph)) {
-                    // (the loading screen over it while it opens: Launch.kt)
-                    LaunchCover { Root() }
+            MaterialTheme(colorScheme = scheme, shapes = shapes) {
+                // (a press dims a little instead of Android's ripple)
+                CompositionLocalProvider(LocalRippleConfiguration provides null, androidx.compose.foundation.LocalIndication provides PressDim) {
+                    ProvideTextStyle(TextStyle(fontFamily = AppTheme.of(theme).fontFamily, color = T.glyph)) {
+                        // (the loading screen over it while it opens: Launch.kt)
+                        LaunchCover { Root() }
+                    }
                 }
             }
         }
@@ -97,6 +109,8 @@ private fun Root() {
     UI.practice?.let { PracticeHost(it) }
     if (UI.radioOpen) RadioScreen()
     if (UI.settingsOpen) SettingsScreen()
+    // 卡拉 OK's microphones (收麥克風, 當麥克風, 點歌)
+    KaraokePages()
     if (UI.profileOpen) { BackHandler { UI.profileOpen = false }; ProfileScreen { UI.profileOpen = false } }
     Sheets()
     // the very first time: which language to learn (later: 設定 → 語言). Not asked of someone who used the app
@@ -115,11 +129,11 @@ private class TabItem(val value: Int, val title: String, val icon: ImageVector, 
 private fun Tabs() {
     // order: 新詞 不熟 詞典 熟悉 轉換
     val items = listOf(
-        TabItem(0, "新詞", Icons.Outlined.Layers, Icons.Filled.Layers),
-        TabItem(1, "不熟", Icons.Outlined.HelpOutline, Icons.Filled.Help),
-        TabItem(4, "詞典", Icons.Outlined.MenuBook, Icons.Filled.MenuBook),
-        TabItem(2, "熟悉", Icons.Outlined.CheckCircle, Icons.Filled.CheckCircle),
-        TabItem(3, "轉換", Icons.Outlined.SwapHoriz, Icons.Filled.SwapHoriz),
+        TabItem(0, "新詞", Icons.Outlined.Layers, Icons.Rounded.Layers),
+        TabItem(1, "不熟", Icons.Outlined.HelpOutline, Icons.Rounded.Help),
+        TabItem(4, "詞典", Icons.Outlined.MenuBook, Icons.Rounded.MenuBook),
+        TabItem(2, "熟悉", Icons.Outlined.CheckCircle, Icons.Rounded.CheckCircle),
+        TabItem(3, "轉換", Icons.Outlined.SwapHoriz, Icons.Rounded.SwapHoriz),
     )
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f)) {
@@ -140,18 +154,12 @@ private fun Tabs() {
                 }
             } }
         }
-        if (!(UI.hideTabs && UI.tab == 0)) NavigationBar(containerColor = T.fn.copy(alpha = 0.96f), tonalElevation = 0.dp) {
-            for (it in items) {
+        // (the tabs on a glass capsule, as on the iPhone)
+        if (!(UI.hideTabs && UI.tab == 0)) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            GlassTabBar(items.map { it ->
                 val on = UI.tab == it.value
-                NavigationBarItem(
-                    selected = on,
-                    onClick = { if (on) UI.tabs[it.value].stack.clear() else UI.tab = it.value },
-                    icon = { Icon(if (on) it.on else it.icon, tr(it.title)) },
-                    label = { Text(tr(it.title)) },
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = T.greenInk, selectedTextColor = T.greenInk,
-                        indicatorColor = T.green, unselectedIconColor = T.muted, unselectedTextColor = T.muted),
-                )
-            }
+                GlassTab(tr(it.title), if (on) it.on else it.icon, on) { if (on) UI.tabs[it.value].stack.clear() else UI.tab = it.value }
+            })
         }
     }
 }
@@ -272,7 +280,7 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                                     "CC-Canto、CC-CEDICT 和 rime-cantonese 的詞，粵拼或耶魯拼音", "教育部《臺灣客語辭典》的詞，六個腔，拼音或注音",
                                     "JMdict 和 KANJIDIC2 的詞和漢字，假名或羅馬字")[n]), ff(FF.Footnote), T.glyph.copy(alpha = 0.85f))
                             }
-                            Icon(Icons.Filled.ChevronRight, null, tint = ink.copy(alpha = 0.7f))
+                            Icon(Icons.Rounded.ChevronRight, null, tint = ink.copy(alpha = 0.7f))
                         }
                     }
                 }

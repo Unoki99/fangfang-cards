@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -144,7 +144,7 @@ fun WrittenSquares(squares: List<List<InkLine>>, size: Dp = 120.dp) {
 @Composable
 fun PenButton() {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Icon(Icons.Filled.Brush, tr("筆"), tint = T.glyph) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.Brush, tr("筆"), tint = T.glyph) }
     if (open) AlertDialog(onDismissRequest = { open = false }, containerColor = T.bg,
         confirmButton = { TextButton(onClick = { open = false }) { Text(tr("完成"), color = T.btnInk) } },
         title = { Txt(tr("筆"), ff(FF.Headline, FontWeight.SemiBold), T.glyph) },

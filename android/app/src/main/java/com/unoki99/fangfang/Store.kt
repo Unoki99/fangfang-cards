@@ -423,20 +423,26 @@ object Store {
     }
 
     /** a dictionary was installed or removed (設定 → 詞典資料): read again if it's the one in use */
+    /** (the dictionary in use being read again in the background) */
+    private var refreshing = false
+
     fun dictionaryChanged(kind: Int) {
         if (kind == 1) inputCodesMade = null
         if (kind == 0) { if (DataFiles.has("cards")) reloadTaigi(); return }
         if (kind < 0) return
         if (zh?.lang == kind && lang != kind) zh = null
-        if (lang == kind && !switching) {
-            switching = true
+        if (lang == kind && !switching && !refreshing) {
+            // (the dictionary in use read again in the background (a sync brought words of your own, …): it stays in
+            // use meanwhile, and nothing says it's loading)
+            val quiet = zh?.lang == kind
+            if (quiet) refreshing = true else switching = true
             scope.launch {
                 try {
                     val (d, deck) = zhLoad(kind, fresh = true).await()
                     zhJob = null
                     if (lang == kind) { deck.kind = kind; zh = d; use(deck); undoStack.clear(); canUndo = false; listVersion++; changed() }
                 } catch (e: Throwable) { zhJob = null }
-                switching = false
+                if (quiet) refreshing = false else switching = false
             }
         }
     }

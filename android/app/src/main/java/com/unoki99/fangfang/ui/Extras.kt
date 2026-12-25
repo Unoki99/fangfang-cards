@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,7 +51,7 @@ fun CopyIconButton(label: String = tr("複製這個意思"), text: () -> String)
     Box(Modifier.size(30.dp).clip(CircleShape).background(if (done) T.green else T.fn.copy(alpha = 0.8f))
         .border(1.5.dp, if (done) T.greenEdge else T.fnEdge, CircleShape)
         .clickable { copyToClipboard(ctx, text()); done = true }, contentAlignment = Alignment.Center) {
-        Icon(if (done) Icons.Filled.Check else Icons.Filled.ContentCopy, if (done) tr("已複製") else label,
+        Icon(if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy, if (done) tr("已複製") else label,
             tint = if (done) T.greenInk else T.muted, modifier = Modifier.size(16.dp))
     }
 }
@@ -64,7 +64,7 @@ fun SenseSaveButton(item: SavedSense) {
     Box(Modifier.size(30.dp).clip(CircleShape).background(if (on) T.blue else T.fn.copy(alpha = 0.8f))
         .border(1.5.dp, if (on) T.blueEdge else T.fnEdge, CircleShape)
         .clickable { Store.toggleSaved(item) }, contentAlignment = Alignment.Center) {
-        Icon(if (on) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, if (on) tr("取消收藏這個意思") else tr("收藏這個意思"),
+        Icon(if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (on) tr("取消收藏這個意思") else tr("收藏這個意思"),
             tint = if (on) T.blueInk else T.muted, modifier = Modifier.size(16.dp))
     }
 }
@@ -75,8 +75,8 @@ private val toneRainbow: List<Color> get() = listOf(ToneColors.red, ToneColors.o
 /** a little star in all the tone colours: under a word in 轉換 that's saved or in 不熟 (blue: only meanings saved) */
 @Composable
 fun ToneStar(size: Dp = 9.dp, blue: Boolean = false) {
-    if (blue) Icon(Icons.Filled.Star, null, tint = Color(ToneColors.blue), modifier = Modifier.size(size))
-    else Icon(Icons.Filled.Star, null, tint = Color.White, modifier = Modifier.size(size)
+    if (blue) Icon(Icons.Rounded.Star, null, tint = Color(ToneColors.blue), modifier = Modifier.size(size))
+    else Icon(Icons.Rounded.Star, null, tint = Color.White, modifier = Modifier.size(size)
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithContent { drawContent(); drawRect(Brush.sweepGradient(toneRainbow), blendMode = BlendMode.SrcAtop) })
 }

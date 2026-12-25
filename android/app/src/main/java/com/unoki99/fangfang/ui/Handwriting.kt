@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -237,7 +237,7 @@ fun HandwritingScreen(only: List<String>? = null, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("手寫練習"), onClose, close = true, settings = false) {
             if (list != null && only == null) TextButton(onClick = { PracticeSave.clear("handwriting", Store.isZh); list = null }) {
-                Icon(Icons.Filled.GridView, null, tint = T.btnInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(tr("選字"), color = T.btnInk)
+                Icon(Icons.Rounded.GridView, null, tint = T.btnInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(tr("選字"), color = T.btnInk)
             }
             // 中 / 英 (華語's meanings), standing up next to the spelling / 腔口 buttons
             if (list != null && Store.isZh) { Spacer(Modifier.width(4.dp)); MeaningSwitch(vertical = true) }
@@ -284,7 +284,7 @@ private fun HandwritingSetup(start: (List<String>) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // start first, at the top (the list of characters can be long)
                 ProminentButton(onClick = { start(if (shuffle) picked.shuffled() else picked) }, Modifier.fillMaxWidth(), enabled = picked.isNotEmpty()) {
-                    IconLabel(Icons.Filled.Edit, tr("開始寫（{0} 個字）", picked.size))
+                    IconLabel(Icons.Rounded.Edit, tr("開始寫（{0} 個字）", picked.size))
                 }
                 Row(Modifier.fillMaxWidth().clickable { shuffle = !shuffle }, verticalAlignment = Alignment.CenterVertically) {
                     Txt(tr("打亂順序"), ff(FF.Body), modifier = Modifier.weight(1f))
@@ -295,7 +295,7 @@ private fun HandwritingSetup(start: (List<String>) -> Unit) {
                         .clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Txt(tr("要寫的字"), ff(FF.Body), T.muted, Modifier.weight(1f))
                         Txt(if (src.id == "own") src.name else "${src.name}（${src.chars.size}）", ff(FF.Body), T.greenInk)
-                        Icon(Icons.Filled.UnfoldMore, null, tint = T.muted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.UnfoldMore, null, tint = T.muted, modifier = Modifier.size(18.dp))
                     }
                     DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
                         for (s in sources) DropdownMenuItem(text = { Text(if (s.id == "own") s.name else "${s.name}（${s.chars.size}）", color = if (s.id == src.id) T.greenInk else T.glyph) },
@@ -372,7 +372,7 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
             Txt(tr("{0}／{1}", idx + 1, chars.size), lat(14f), T.muted)
             Row(Modifier.clip(RoundedCornerShape(50)).background(if (trace) T.btn else T.fn).border(1.5.dp, if (trace) T.btnEdge else T.fnEdge, RoundedCornerShape(50))
                 .clickable { trace = !trace }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.TextFields, null, tint = if (trace) T.btnInk else T.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                Icon(Icons.Rounded.TextFields, null, tint = if (trace) T.btnInk else T.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
                 Txt(tr("描字"), ff(FF.Footnote, FontWeight.SemiBold), if (trace) T.btnInk else T.muted)
             }
             // 字體: 文楷 or 芫荽 (the character at the top and the one to trace)
@@ -381,12 +381,12 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
                 Row(Modifier.clip(RoundedCornerShape(50)).background(T.fn).border(1.5.dp, T.fnEdge, RoundedCornerShape(50))
                     .clickable { fontMenu = true }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt(Kai.names[Kai.style], ff(FF.Footnote, FontWeight.SemiBold), T.muted)
-                    Icon(Icons.Filled.ArrowDropDown, null, tint = T.muted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.ArrowDropDown, null, tint = T.muted, modifier = Modifier.size(16.dp))
                 }
                 DropdownMenu(fontMenu, { fontMenu = false }, containerColor = T.fn) {
                     for ((i, n) in Kai.names.withIndex()) DropdownMenuItem(
                         text = { Txt(n, ff(FF.Body), if (i == fontStyle) T.greenInk else T.glyph) },
-                        leadingIcon = { if (i == fontStyle) Icon(Icons.Filled.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
+                        leadingIcon = { if (i == fontStyle) Icon(Icons.Rounded.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
                         onClick = { Prefs.handFont.value = i; fontMenu = false })
                 }
             }
@@ -395,7 +395,7 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
                 var penMenu by remember { mutableStateOf(false) }
                 Row(Modifier.clip(RoundedCornerShape(50)).background(T.fn).border(1.5.dp, T.fnEdge, RoundedCornerShape(50))
                     .clickable { penMenu = true }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Edit, null, tint = T.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Rounded.Edit, null, tint = T.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
                     Txt(tr("筆"), ff(FF.Footnote, FontWeight.SemiBold), T.muted)
                 }
                 DropdownMenu(penMenu, { penMenu = false }, containerColor = T.fn) {
@@ -419,7 +419,7 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(ch, style = sz(64f, FontWeight.Medium).copy(fontFamily = Kai.family), color = T.blueInk)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Search, null, tint = T.muted, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(2.dp))
+                    Icon(Icons.Rounded.Search, null, tint = T.muted, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(2.dp))
                     Txt(tr("看詞"), ff(FF.Caption2, FontWeight.SemiBold), T.muted)
                 }
             }
@@ -500,18 +500,18 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
             Txt(if (strokes.isEmpty()) "—" else "${Math.round(score * 100)}%", lat(15f), T.glyph)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SoftButton(onClick = { setIdx(maxOf(0, idx - 1)) }, Modifier.weight(1f), enabled = idx > 0) { IconLabel(Icons.Filled.ChevronLeft, tr("上一個"), ff(FF.Subheadline)) }
-            SoftButton(onClick = { strokes.clear() }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Clear, tr("清掉"), ff(FF.Subheadline)) }
+            SoftButton(onClick = { setIdx(maxOf(0, idx - 1)) }, Modifier.weight(1f), enabled = idx > 0) { IconLabel(Icons.Rounded.ChevronLeft, tr("上一個"), ff(FF.Subheadline)) }
+            SoftButton(onClick = { strokes.clear() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Clear, tr("清掉"), ff(FF.Subheadline)) }
             ProminentButton(onClick = { if (idx + 1 >= chars.size) finished() else setIdx(idx + 1) }, Modifier.weight(1f)) {
-                IconLabel(Icons.Filled.ChevronRight, if (idx + 1 >= chars.size) tr("完成") else tr("下一個"), ff(FF.Subheadline))
+                IconLabel(Icons.Rounded.ChevronRight, if (idx + 1 >= chars.size) tr("完成") else tr("下一個"), ff(FF.Subheadline))
             }
         }
         // 格子大小: the writing square, bigger or smaller (the shadow follows)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.ZoomOut, tr("小一點"), tint = T.muted, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.ZoomOut, tr("小一點"), tint = T.muted, modifier = Modifier.size(20.dp))
             Slider(padSide, { padSize = it }, Modifier.weight(1f), valueRange = 180f..maxOf(181f, maxPad),
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
-            Icon(Icons.Filled.ZoomIn, tr("大一點"), tint = T.muted, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.ZoomIn, tr("大一點"), tint = T.muted, modifier = Modifier.size(20.dp))
         }
     }
     }
@@ -586,9 +586,9 @@ private fun CharWordsList(ch: String, modifier: Modifier) {
                 ListCard(Modifier.padding(top = 8.dp)) {
                     Row(Modifier.fillMaxWidth().clickable { UI.open(Sheet.ZhWord(ce.k)) }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.MenuBook, null, tint = T.oliveInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Rounded.MenuBook, null, tint = T.oliveInk, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                         Txt(tr("「{0}」這個字", ch), ff(FF.Body), T.glyph, Modifier.weight(1f))
-                        Icon(Icons.Filled.ChevronRight, null, tint = T.muted)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = T.muted)
                     }
                 }
             }
@@ -721,7 +721,7 @@ private fun KnowCharButton(c: Card) {
         }
         Box(Modifier.size(40.dp).clip(CircleShape).background(if (known) yellow else T.fn)
             .border(1.5.dp, if (known) yellow.copy(alpha = 0.6f) else T.fnEdge, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Check, if (known) tr("我會了（再點一下：不熟）") else tr("我會這個字"), tint = if (known) Color(0xFF3A2A00) else T.muted,
+            Icon(Icons.Rounded.Check, if (known) tr("我會了（再點一下：不熟）") else tr("我會這個字"), tint = if (known) Color(0xFF3A2A00) else T.muted,
                 modifier = Modifier.size(20.dp))
         }
     }
@@ -899,13 +899,13 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
     val ink = HandInk.solid
     val period = with(androidx.compose.ui.platform.LocalDensity.current) { 420.dp.toPx() }
     @Composable fun sizeSlider() = Row(Modifier.widthIn(max = 420.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Filled.ZoomOut, null, tint = T.muted, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.ZoomOut, null, tint = T.muted, modifier = Modifier.size(18.dp))
         Slider(fixed, { fixed = it }, Modifier.weight(1f), valueRange = 140f..640f,
             colors = SliderDefaults.colors(thumbColor = T.btnEdge, activeTrackColor = T.btnEdge))
-        Icon(Icons.Filled.ZoomIn, null, tint = T.muted, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.ZoomIn, null, tint = T.muted, modifier = Modifier.size(18.dp))
     }
     @Composable fun RowScope.dontKnowButton(action: () -> Unit) = SoftButton(onClick = { checked = true; action() }, Modifier.weight(1f)) {
-        IconLabel(Icons.Filled.QuestionMark, tr("不會寫"), ff(FF.Subheadline))
+        IconLabel(Icons.Rounded.QuestionMark, tr("不會寫"), ff(FF.Subheadline))
     }
     @Composable fun pad(i: Int, s: androidx.compose.ui.unit.Dp) = Box(Modifier.size(s)) {
         WordPad(drawings[i], Modifier.fillMaxSize()) { side = it }
@@ -952,7 +952,7 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
                     pad(i, s)
                     Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Txt(tr("第 {0} 個字", i + 1), ff(FF.Caption), T.muted)
-                        if (drawings[i].isNotEmpty()) Icon(Icons.Filled.Clear, tr("清掉"), tint = T.btnInk,
+                        if (drawings[i].isNotEmpty()) Icon(Icons.Rounded.Clear, tr("清掉"), tint = T.btnInk,
                             modifier = Modifier.size(18.dp).clickable { drawings[i].clear() })
                     }
                 }
@@ -960,24 +960,24 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
             sizeSlider()
             Row(Modifier.widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton(onClick = { drawings.forEach { it.clear() } }, Modifier.weight(1f)) {
-                    IconLabel(Icons.Filled.Clear, if (n > 1) tr("全部清掉") else tr("清掉"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.Clear, if (n > 1) tr("全部清掉") else tr("清掉"), ff(FF.Subheadline))
                 }
                 if (!show && dontKnow != null) dontKnowButton(dontKnow)
-                if (!show) ProminentButton(onClick = { checked = true }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Check, tr("確認答案"), ff(FF.Subheadline)) }
+                if (!show) ProminentButton(onClick = { checked = true }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Check, tr("確認答案"), ff(FF.Subheadline)) }
             }
         } else {
             if (!show) slots()
             // the big square for the character being written
             key(cur) { pad(cur, sideFor(1)) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SoftButton(onClick = { drawings[cur].clear() }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Clear, tr("清掉"), ff(FF.Subheadline)) }
+                SoftButton(onClick = { drawings[cur].clear() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Clear, tr("清掉"), ff(FF.Subheadline)) }
                 if (!show && cur + 1 >= chars.size && dontKnow != null) dontKnowButton(dontKnow)
                 if (cur + 1 < chars.size) ProminentButton(onClick = { cur++ }, Modifier.weight(1f)) {
-                    IconLabel(Icons.Filled.ChevronRight, tr("下一個字"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.ChevronRight, tr("下一個字"), ff(FF.Subheadline))
                 } else if (!show) ProminentButton(onClick = { checked = true }, Modifier.weight(1f)) {
-                    IconLabel(Icons.Filled.Check, tr("確認答案"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.Check, tr("確認答案"), ff(FF.Subheadline))
                 } else if (chars.size > 1) SoftButton(onClick = { cur = 0 }, Modifier.weight(1f)) {
-                    IconLabel(Icons.Filled.Undo, tr("第一個字"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.Undo, tr("第一個字"), ff(FF.Subheadline))
                 }
             }
             sizeSlider()
@@ -987,10 +987,10 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
             Txt(tr("淡淡的字是正確的寫法，和你寫的比一比；也可以在格子裡照著多寫幾次。"), ff(FF.Footnote), T.muted)
             Row(Modifier.widthIn(max = if (wide) 560.dp else 2000.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton(onClick = { grade(false) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                    if (practiceOnly) IconLabel(Icons.Filled.Refresh, tr("再寫一次"), ff(FF.Subheadline)) else IconLabel(Icons.Filled.Close, tr("寫錯了"), ff(FF.Subheadline))
+                    if (practiceOnly) IconLabel(Icons.Rounded.Refresh, tr("再寫一次"), ff(FF.Subheadline)) else IconLabel(Icons.Rounded.Close, tr("寫錯了"), ff(FF.Subheadline))
                 }
                 ProminentButton(onClick = { grade(true) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                    IconLabel(Icons.Filled.Check, if (practiceOnly) tr("完成") else tr("寫對了"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.Check, if (practiceOnly) tr("完成") else tr("寫對了"), ff(FF.Subheadline))
                 }
             }
         }
@@ -1007,7 +1007,7 @@ fun WordWriteScreen(card: Card, onClose: () -> Unit) {
         TopBar(tr("寫整個詞"), onClose, close = true, settings = false) {
             // 藏字: write it from memory
             TextButton(onClick = { hidden = !hidden }) {
-                IconLabel(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, if (hidden) tr("顯示字") else tr("藏字"), ff(FF.Subheadline), T.btnInk)
+                IconLabel(if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, if (hidden) tr("顯示字") else tr("藏字"), ff(FF.Subheadline), T.btnInk)
             }
         }
         Column(Modifier.fillMaxSize().widthIn(max = 1100.dp).align(Alignment.CenterHorizontally).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1057,24 +1057,24 @@ fun FreeWritingScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("自由寫字"), onClose, close = true, settings = false) {
             IconButton(onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }, enabled = strokes.isNotEmpty()) {
-                Icon(Icons.Filled.Undo, tr("上一筆"), tint = if (strokes.isNotEmpty()) T.glyph else T.muted)
+                Icon(Icons.Rounded.Undo, tr("上一筆"), tint = if (strokes.isNotEmpty()) T.glyph else T.muted)
             }
             IconButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty()) {
-                Icon(Icons.Filled.CleaningServices, tr("清掉"), tint = if (strokes.isNotEmpty()) T.glyph else T.muted)
+                Icon(Icons.Rounded.CleaningServices, tr("清掉"), tint = if (strokes.isNotEmpty()) T.glyph else T.muted)
             }
             IconButton(onClick = { trace = !trace }) {
-                Icon(Icons.Filled.TextFields, tr("描字"), tint = if (trace) T.btnInk else T.muted)
+                Icon(Icons.Rounded.TextFields, tr("描字"), tint = if (trace) T.btnInk else T.muted)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.GridOn, null, tint = T.muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.GridOn, null, tint = T.muted, modifier = Modifier.size(18.dp))
             Slider(cell, { cell = (it / 2f).toInt() * 2f }, valueRange = 28f..200f, modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge, inactiveTrackColor = T.fnEdge))
             Txt("${cell.toInt()}", ff(FF.Footnote), T.muted)
         }
         OutlinedTextField(text, { text = it; page = 0 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             placeholder = { Text(tr("打一句話，字會出現在格子裡（可以照著寫）"), color = T.muted) }, singleLine = true,
-            trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Filled.Close, null, tint = T.muted) } })
+            trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Rounded.Close, null, tint = T.muted) } })
         Spacer(Modifier.height(10.dp))
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 28.dp).noStarBursts()) {
             val s = cell.dp
@@ -1121,9 +1121,9 @@ fun FreeWritingScreen(onClose: () -> Unit) {
             }
             if (pages > 1) Row(Modifier.align(Alignment.BottomCenter).offset(y = 20.dp).clip(CircleShape).background(T.fn.copy(alpha = 0.95f))
                 .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { page = maxOf(0, pg - 1); strokes.clear() }, enabled = pg > 0) { Icon(Icons.Filled.ChevronLeft, null, tint = T.glyph) }
+                IconButton(onClick = { page = maxOf(0, pg - 1); strokes.clear() }, enabled = pg > 0) { Icon(Icons.Rounded.ChevronLeft, null, tint = T.glyph) }
                 Txt("${pg + 1}／$pages", lat(14f), T.glyph)
-                IconButton(onClick = { page = minOf(pages - 1, pg + 1); strokes.clear() }, enabled = pg < pages - 1) { Icon(Icons.Filled.ChevronRight, null, tint = T.glyph) }
+                IconButton(onClick = { page = minOf(pages - 1, pg + 1); strokes.clear() }, enabled = pg < pages - 1) { Icon(Icons.Rounded.ChevronRight, null, tint = T.glyph) }
             }
         }
     }
@@ -1204,7 +1204,7 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                     Switch(showReading, { showReading = it }, colors = SwitchDefaults.colors(checkedTrackColor = T.btnEdge, checkedThumbColor = T.btnInk))
                 }
                 ProminentButton({ start() }, Modifier.fillMaxWidth().heightIn(min = 44.dp), enabled = poolSize > 0) {
-                    IconLabel(Icons.Filled.Draw, tr("開始寫"), ff(FF.Headline), Color.White)
+                    IconLabel(Icons.Rounded.Draw, tr("開始寫"), ff(FF.Headline), Color.White)
                 }
                 if (poolSize == 0) Txt(if (source == "mine") tr("「{0}」裡還沒有四個字的詞（在「不熟」頁換範圍）。", Store.practiceName) else tr("華語詞典還沒有安裝，或沒有成語。"), ff(FF.Footnote), T.muted)
             } else if (idx < q.size) {
@@ -1249,10 +1249,10 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                 if (answered) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val st = Store.cardStatus(c.k)
                     if (!wasRight && (st == null || st == 0)) SoftButton({ Store.addUnknown(listOf(c.k)) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                        IconLabel(Icons.Filled.StarBorder, tr("加到不熟"), ff(FF.Headline), T.glyph)
+                        IconLabel(Icons.Rounded.StarBorder, tr("加到不熟"), ff(FF.Headline), T.glyph)
                     }
                     ProminentButton({ answered = false; idx++ }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                        IconLabel(Icons.Filled.ChevronRight, tr("下一個"), ff(FF.Headline), Color.White)
+                        IconLabel(Icons.Rounded.ChevronRight, tr("下一個"), ff(FF.Headline), Color.White)
                     }
                 }
             } else {
@@ -1266,15 +1266,15 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                         Txt(Store.cardRom(c, rom, place).annotated(), lat(15f), T.readingInk)
                     }
                     SoftButton({ Store.addUnknown(missed.map { it.k }); added = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp), enabled = !added) {
-                        IconLabel(if (added) Icons.Filled.Check else Icons.Filled.StarBorder, if (added) tr("加好了") else tr("全部加到不熟"), ff(FF.Headline), T.glyph)
+                        IconLabel(if (added) Icons.Rounded.Check else Icons.Rounded.StarBorder, if (added) tr("加好了") else tr("全部加到不熟"), ff(FF.Headline), T.glyph)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SoftButton({ queue = null }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                        IconLabel(Icons.Filled.GridView, tr("換一組"), ff(FF.Headline), T.glyph)
+                        IconLabel(Icons.Rounded.GridView, tr("換一組"), ff(FF.Headline), T.glyph)
                     }
                     ProminentButton({ start() }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                        IconLabel(Icons.Filled.Refresh, tr("再寫一輪"), ff(FF.Headline), Color.White)
+                        IconLabel(Icons.Rounded.Refresh, tr("再寫一輪"), ff(FF.Headline), Color.White)
                     }
                 }
             }

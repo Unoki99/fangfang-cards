@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -126,10 +126,10 @@ fun MemoryScreen(stars: StarField) {
         TopBar(if (tiles.isNotEmpty() && !done) tr("翻牌配對　{0}／{1}　翻了 {2} 次", matched.size, cards.size, moves) else tr("翻牌配對"),
             { UI.practice = null; Player.stop() }, close = true, settings = false) {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.GridView, tr("幾對"), tint = T.glyph) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.GridView, tr("幾對"), tint = T.glyph) }
                 DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
                     for (n in listOf(4, 6, 8, 10)) DropdownMenuItem(text = { Text(tr("{0} 對", n), color = T.glyph) },
-                        leadingIcon = { if (n == pairCount) Icon(Icons.Filled.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
+                        leadingIcon = { if (n == pairCount) Icon(Icons.Rounded.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
                         onClick = { pairCount = n; menu = false })
                 }
             }
@@ -140,7 +140,7 @@ fun MemoryScreen(stars: StarField) {
                 tiles.isEmpty() -> Txt(tr("「不熟」裡至少要有兩個詞才能玩。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
                 done -> Column(Modifier.align(Alignment.Center).widthIn(max = 520.dp).dragScrollY(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Filled.AutoAwesome, null, tint = T.greenInk, modifier = Modifier.size(44.dp))
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = T.greenInk, modifier = Modifier.size(44.dp))
                     Txt(tr("全部配對了！"), ff(FF.Title2, FontWeight.Bold), T.glyph)
                     Txt(tr("{0} 對，翻了 {1} 次", cards.size, moves), ff(FF.Body), T.muted)
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.7f)).padding(14.dp),
@@ -152,8 +152,8 @@ fun MemoryScreen(stars: StarField) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SoftButton(onClick = { build() }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Refresh, tr("再玩一次"), ff(FF.Subheadline)) }
-                        SoftButton(onClick = { UI.practice = null; Player.stop() }, Modifier.weight(1f)) { IconLabel(Icons.Filled.Check, tr("結束"), ff(FF.Subheadline)) }
+                        SoftButton(onClick = { build() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Refresh, tr("再玩一次"), ff(FF.Subheadline)) }
+                        SoftButton(onClick = { UI.practice = null; Player.stop() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Check, tr("結束"), ff(FF.Subheadline)) }
                     }
                 }
                 else -> BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -191,7 +191,7 @@ private fun MemTileView(t: MemTile, open: Boolean, isMatched: Boolean, isWrong: 
             if (t.isHan) Txt(t.text, sz(26f, FontWeight.SemiBold), T.glyph, Modifier.padding(6.dp).graphicsLayer { alpha = if (isMatched) 0.75f else 1f })
             else Text(t.text, style = lat(17f), color = T.readingInk, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(6.dp).graphicsLayer { alpha = if (isMatched) 0.75f else 1f })
-        } else Icon(if (t.isHan) Icons.Filled.Translate else Icons.Filled.TextFields, null, tint = T.blueInk.copy(alpha = 0.7f),
+        } else Icon(if (t.isHan) Icons.Rounded.Translate else Icons.Rounded.TextFields, null, tint = T.blueInk.copy(alpha = 0.7f),
             modifier = Modifier.size(24.dp).graphicsLayer { rotationY = 180f })
     }
 }

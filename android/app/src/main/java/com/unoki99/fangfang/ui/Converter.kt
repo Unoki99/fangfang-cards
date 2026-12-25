@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -229,8 +229,8 @@ private fun ConvertPane(d: Dict) {
                     IconButton(onClick = {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.let { text = it }
-                    }) { Icon(Icons.Filled.ContentPaste, tr("貼上"), tint = T.muted) }
-                    if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Filled.Cancel, tr("清除"), tint = T.muted) }
+                    }) { Icon(Icons.Rounded.ContentPaste, tr("貼上"), tint = T.muted) }
+                    if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Rounded.Cancel, tr("清除"), tint = T.muted) }
                 }
             }
             if (res.anyLatin) {
@@ -256,22 +256,22 @@ private fun ConvertPane(d: Dict) {
         @Composable fun actions() {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton(onClick = { copyText(ctx, listOf(plain(0), plain(1), plain(2)).joinToString("\n")); copied = 9 }, modifier = Modifier.weight(1f)) {
-                    IconLabel(if (copied == 9) Icons.Filled.Check else Icons.Filled.ContentCopy, if (copied == 9) tr("已複製") else tr("全部複製"), ff(FF.Subheadline))
+                    IconLabel(if (copied == 9) Icons.Rounded.Check else Icons.Rounded.ContentCopy, if (copied == 9) tr("已複製") else tr("全部複製"), ff(FF.Subheadline))
                 }
                 SoftButton(onClick = { copySheet = true }, modifier = Modifier.weight(1f)) {
-                    IconLabel(Icons.Filled.Tune, tr("選擇複製…"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.Tune, tr("選擇複製…"), ff(FF.Subheadline))
                 }
             }
             val keys = textKeys(d)
             if (keys.isNotEmpty()) {
                 val newOnes = keys.filter { Store.cardStatus(it) == 0 }
                 SoftButton(onClick = { Store.addUnknown(keys) }, enabled = newOnes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                    IconLabel(if (newOnes.isEmpty()) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    IconLabel(if (newOnes.isEmpty()) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         if (newOnes.isEmpty()) tr("這段的新詞都在卡片裡了") else tr("這段的新詞加到「不熟」（{0}）", newOnes.size), ff(FF.Subheadline))
                 }
                 val all = keys.all { Store.isSaved(it) }
                 SoftButton(onClick = { Store.saveAll(keys) }, enabled = !all, modifier = Modifier.fillMaxWidth()) {
-                    IconLabel(if (all) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    IconLabel(if (all) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                         if (all) tr("這段的詞都收藏了") else tr("收藏這段所有的詞（{0}）", keys.count { !Store.isSaved(it) }), ff(FF.Subheadline))
                 }
             }
@@ -381,7 +381,7 @@ private fun OutPanel(d: Dict, mode: Int, title: String, copied: Boolean, onCopy:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Txt(title, ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.weight(1f))
             SpeakButton(speechText())
-            IconButton(onClick = onCopy) { Icon(if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy, tr("複製"), tint = T.muted, modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = onCopy) { Icon(if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy, tr("複製"), tint = T.muted, modifier = Modifier.size(18.dp)) }
         }
         val style = if (mode == 1) lat(19f) else sz(if (mode == 0) 22f else 20f)
         TapWords(
@@ -468,9 +468,9 @@ fun SpeakButton(text: String) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         when (ph) {
             TaigiSpeech.Phase.LOADING -> CircularProgressIndicator(Modifier.size(12.dp), color = T.purpleInk, strokeWidth = 2.dp)
-            TaigiSpeech.Phase.PLAYING -> Icon(Icons.Filled.Stop, null, tint = T.purpleInk, modifier = Modifier.size(14.dp))
-            TaigiSpeech.Phase.FAILED -> Icon(Icons.Filled.Warning, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
-            TaigiSpeech.Phase.IDLE -> Icon(Icons.Filled.VolumeUp, null, tint = T.purpleInk, modifier = Modifier.size(14.dp))
+            TaigiSpeech.Phase.PLAYING -> Icon(Icons.Rounded.Stop, null, tint = T.purpleInk, modifier = Modifier.size(14.dp))
+            TaigiSpeech.Phase.FAILED -> Icon(Icons.Rounded.Warning, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
+            TaigiSpeech.Phase.IDLE -> Icon(Icons.Rounded.VolumeUp, null, tint = T.purpleInk, modifier = Modifier.size(14.dp))
         }
         Txt(if (failed) tr("連不上鬥拍字") else if (ph == TaigiSpeech.Phase.IDLE) tr("唸出來") else tr("停"), ff(FF.Footnote, FontWeight.SemiBold), if (failed) T.rustInk else T.purpleInk)
     }
@@ -619,7 +619,7 @@ fun ConvWordSheet(d: Dict, index: Int) {
             if (Prefs.convAnyPlace.value && pk != null && it.current.codes != null && d.raw.places.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Txt(pinText(d, it, pk), ff(FF.Footnote), T.muted)
-                CapsuleButton(tr("選腔口的讀音"), Icons.Filled.Place, false, T.twFill, T.twEdge, T.twInk) { placePick = true }
+                CapsuleButton(tr("選腔口的讀音"), Icons.Rounded.Place, false, T.twFill, T.twEdge, T.twInk) { placePick = true }
                 if (it.pinned != null) TextButton(onClick = { ConvModel.unpin(index) }) { Text(tr("用設定的腔口"), color = T.btnInk) }
             }
             it.current.han?.let { h -> Sayings(d, h, if (it.src == "han") index else -1) }
@@ -636,7 +636,7 @@ fun ConvWordSheet(d: Dict, index: Int) {
                 } else {
                     Txt(tr("字典裡沒有這個詞。"), ff(FF.Footnote), T.muted)
                     val h = it.current.han
-                    if (!h.isNullOrEmpty()) CapsuleButton(tr("加到「自訂」"), Icons.Filled.AddCircleOutline, true, T.own, T.ownEdge, T.ownInk) { addingOwn = true }
+                    if (!h.isNullOrEmpty()) CapsuleButton(tr("加到「自訂」"), Icons.Rounded.AddCircleOutline, true, T.own, T.ownEdge, T.ownInk) { addingOwn = true }
                 }
             }
             Spacer(Modifier.height(60.dp))
@@ -685,7 +685,7 @@ private fun Sayings(d: Dict, han: String, swapItem: Int) {
                     glossKey(d, k, plain = d.raw.loc?.get(k) != null)?.let { t -> Txt(t, ff(FF.Footnote), T.glyph.copy(alpha = 0.75f), maxLines = 2) }
                     if (swap) Txt(tr("點一下換成這個講法"), ff(FF.Caption), T.muted)
                 }
-                if (swap) IconButton(onClick = { UI.openWord(k) }) { Icon(Icons.Filled.ChevronRight, tr("詞典"), tint = T.muted) }
+                if (swap) IconButton(onClick = { UI.openWord(k) }) { Icon(Icons.Rounded.ChevronRight, tr("詞典"), tint = T.muted) }
                 }
             }
         }
@@ -775,7 +775,7 @@ fun CopyOptionsSheet(texts: List<String>, names: List<String>, onDone: () -> Uni
                                 DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
                                     COPY_STYLES.forEachIndexed { j, st ->
                                         DropdownMenuItem(text = { Text(tr(st.name), color = T.glyph) },
-                                            leadingIcon = { if (j == style) Icon(Icons.Filled.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
+                                            leadingIcon = { if (j == style) Icon(Icons.Rounded.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
                                             onClick = { style = j; menu = false })
                                     }
                                 }
@@ -798,7 +798,7 @@ fun CopyOptionsSheet(texts: List<String>, names: List<String>, onDone: () -> Uni
             Txt(if (out.isEmpty()) tr("（沒有選任何一段）") else out, ff(FF.Footnote).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                 if (out.isEmpty()) T.muted else T.glyph, Modifier.fillMaxWidth().surface(RoundedCornerShape(12.dp), width = 1.dp).padding(10.dp))
             ProminentButton(onClick = { copyText(ctx, out); done = true }, enabled = out.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                IconLabel(if (done) Icons.Filled.Check else Icons.Filled.ContentCopy, if (done) tr("已複製") else tr("複製"), ff(FF.Headline))
+                IconLabel(if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy, if (done) tr("已複製") else tr("複製"), ff(FF.Headline))
             }
             Spacer(Modifier.height(30.dp))
         }

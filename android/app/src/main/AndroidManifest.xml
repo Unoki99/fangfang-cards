@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 卡拉 OK: this phone as a microphone; finding the karaoke device on the Wi-Fi -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- 鎖定畫面的詞: the word in a quiet notification when the app is left -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 電台: playing on when the app is left -->

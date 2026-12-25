@@ -2,8 +2,8 @@ package com.unoki99.fangfang.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,12 +46,12 @@ fun PracticeSwipeScreen(onClose: () -> Unit) {
             }
             queue.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
-                Icon(Icons.Filled.Verified, null, tint = T.doneInk, modifier = Modifier.size(54.dp))
+                Icon(Icons.Rounded.Verified, null, tint = T.doneInk, modifier = Modifier.size(54.dp))
                 Txt(tr("這一輪練完了"), ff(FF.Title2, FontWeight.Bold), T.glyph)
                 Txt(tr("會 {0}・不會 {1}", right, wrong), ff(FF.Body), T.muted)
                 if (learned > 0) Txt(tr("{0} 個詞學會了，放到「熟悉」，過幾天會再出來複習。", learned), ff(FF.Subheadline), T.doneInk)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SoftButton(onClick = { build() }, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { IconLabel(Icons.Filled.Refresh, tr("再來一輪"), ff(FF.Subheadline)) }
+                    SoftButton(onClick = { build() }, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.Refresh, tr("再來一輪"), ff(FF.Subheadline)) }
                     SoftButton(onClick = onClose, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { Txt(tr("結束"), ff(FF.Subheadline), T.glyph) }
                 }
             }

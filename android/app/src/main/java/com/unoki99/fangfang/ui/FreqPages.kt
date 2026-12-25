@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CheckCircleOutline
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -117,9 +117,9 @@ fun FrequencyBars(key: String) {
 fun MarkButtons(key: String) {
     Store.rev
     val st = Store.wordStatus(key)
-    CapsuleButton(if (st == 2) tr("在「不熟」") else tr("加到「不熟」"), if (st == 2) Icons.Filled.Star else Icons.Filled.StarBorder,
+    CapsuleButton(if (st == 2) tr("在「不熟」") else tr("加到「不熟」"), if (st == 2) Icons.Rounded.Star else Icons.Rounded.StarBorder,
         st == 2, T.rust, T.rustEdge, T.rustInk) { Store.toggleUnknownWord(key) }
-    CapsuleButton(if (st == 1) tr("熟悉") else tr("認識"), if (st == 1) Icons.Filled.CheckCircle else Icons.Filled.CheckCircleOutline,
+    CapsuleButton(if (st == 1) tr("熟悉") else tr("認識"), if (st == 1) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
         st == 1, T.green, T.greenEdge, T.greenInk) { Store.toggleKnown(key) }
 }
 
@@ -169,7 +169,7 @@ fun FreqBandsPage(zh: Boolean, onBack: () -> Unit) {
                                 Txt(FreqLevels.name(l), ff(FF.Body, FontWeight.SemiBold), T.glyph)
                                 Txt(FreqLevels.range(l), ff(FF.Caption), T.muted, Modifier.weight(1f))
                                 if (a != null) Txt(tr("{0} 個詞", a[0]), ff(FF.Caption), T.muted)
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = T.muted)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                             }
                             if (a != null) {
                                 val n = maxOf(a[0], 1).toFloat()

@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -100,7 +100,7 @@ private fun cjk(cp: Int) = cp in 0x3000..0x30FF || cp in 0x31F0..0x31FF || cp in
 @Composable
 fun Chip(text: String, fill: Color = T.olive, edge: Color = T.oliveEdge, ink: Color = T.oliveInk) {
     Text(text, style = ff(FF.Caption, FontWeight.Bold), color = ink,
-        modifier = Modifier.background(fill, RoundedCornerShape(6.dp)).border(1.5.dp, edge, RoundedCornerShape(6.dp))
+        modifier = Modifier.background(fill.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).border(1.dp, edge.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
@@ -128,11 +128,7 @@ fun NumBadge(n: Int) {
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().background(T.fn.copy(alpha = 0.85f), RoundedCornerShape(22.dp))
-            .border(2.dp, T.fnEdge, RoundedCornerShape(22.dp)).padding(16.dp),
-        content = content,
-    )
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(16.dp), content = content)
 }
 
 /** a surface in the app's plain style */
@@ -141,21 +137,33 @@ fun Modifier.surface(shape: Shape = RoundedCornerShape(18.dp), fill: Color = T.f
 
 // MARK: buttons
 
+/** a glass button (as on the iPhone: Liquid Glass), round-ended */
 @Composable
 fun SoftButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.hand(), enabled = enabled, shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = T.fn.copy(alpha = 0.85f), contentColor = T.glyph,
-            disabledContainerColor = T.fn.copy(alpha = 0.5f), disabledContentColor = T.muted),
-        border = BorderStroke(1.dp, T.fnEdge), content = content)
+    GlassButton(onClick, modifier, null, enabled, T.glyph, content)
 }
 
+/** a glass button in a colour (the language's, unless one is given) */
 @Composable
 fun ProminentButton(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = T.btnEdge, enabled: Boolean = true,
                     content: @Composable RowScope.() -> Unit) {
-    Button(onClick = onClick, modifier = modifier.hand(), enabled = enabled, shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Color.White,
-            disabledContainerColor = tint.copy(alpha = 0.35f), disabledContentColor = Color.White.copy(alpha = 0.6f)),
-        content = content)
+    GlassButton(onClick, modifier, tint, enabled, Color.White, content)
+}
+
+@Composable
+private fun GlassButton(onClick: () -> Unit, modifier: Modifier, tint: Color?, enabled: Boolean, ink: Color, content: @Composable RowScope.() -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    Row(
+        modifier.heightIn(min = 40.dp).pressShrink(src).glass(RoundedCornerShape(50), tint, strong = tint != null)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .clickable(src, PressDim, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).hand()
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides ink) {
+            ProvideTextStyle(ff(FF.Subheadline, FontWeight.SemiBold).copy(color = ink)) { content() }
+        }
+    }
 }
 
 @Composable
@@ -169,7 +177,7 @@ fun IconLabel(icon: ImageVector, text: String, style: TextStyle = ff(FF.Headline
 @Composable
 fun CapsuleButton(text: String, icon: ImageVector?, on: Boolean, fill: Color, edge: Color, ink: Color, onClick: () -> Unit) {
     Row(
-        Modifier.clip(CircleShape).background(if (on) fill else T.fn.copy(alpha = 0.8f)).border(1.5.dp, if (on) edge else T.fnEdge, CircleShape)
+        Modifier.glass(CircleShape, if (on) edge else null, strong = on)
             .hand().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -188,10 +196,11 @@ fun PlayButton(path: String, size: Dp = 34.dp) {
     val fill = if (bad) T.rust else if (on) T.btnEdge else T.btn.copy(alpha = 0.6f)
     val edge = if (bad) T.rustEdge else T.btnEdge
     Box(
-        Modifier.size(size).clip(CircleShape).background(fill).border(2.dp, edge, CircleShape).hand().clickable { Player.play(path) },
+        Modifier.size(size).glass(CircleShape, if (bad) T.rustEdge else if (on) T.btnEdge else T.btn, strong = on || bad)
+            .border(1.5.dp, edge.copy(alpha = 0.7f), CircleShape).hand().clickable { Player.play(path) },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.PlayArrow, tr("播放"), tint = T.glyph, modifier = Modifier.size(size * 0.55f))
+        Icon(Icons.Rounded.PlayArrow, tr("播放"), tint = T.glyph, modifier = Modifier.size(size * 0.55f))
     }
 }
 
@@ -225,7 +234,7 @@ fun RomButton() {
     // 華語: 拼音 ⇄ 注音; 台語: 皓羅 → 台羅 → 白話字 → 方音
     Text(tr(if (zh) com.unoki99.fangfang.engine.Lang.romNames.let { n -> n[zhRom.coerceIn(0, n.size - 1)] } else ROM_NAMES[TwRom.lat(rom)]),
         style = ff(FF.Subheadline, FontWeight.Bold), color = T.btnInk,
-        modifier = Modifier.clip(CircleShape).background(T.btn).border(2.dp, T.btnEdge, CircleShape)
+        modifier = Modifier.clip(CircleShape).background(T.btn.copy(alpha = 0.75f)).border(1.dp, T.btnEdge.copy(alpha = 0.8f), CircleShape)
             .clickable {
                 // (英語: 英式＋美式 → 美式 → 英式 → 不顯示; the cards are made again with it)
                 if (com.unoki99.fangfang.Store.isEn) {
@@ -255,16 +264,16 @@ fun PlaceMenu() {
     val name = if (en) "英語" else if (sv) "瑞典語" else if (ja) "日語" else if (hak) "客・" + hakNames[accent.coerceIn(0, hakNames.size - 1)] else if (yue) "粵語" else if (zh) "華・" + com.unoki99.fangfang.engine.Lang.placeNames.getOrElse(zhPlace) { "臺灣" }
         else "台・" + (if (place in PLACE_NAMES.indices) PLACE_NAMES[place].take(2) else "通行")
     Box {
-        Row(Modifier.clip(CircleShape).background(fill).border(2.dp, edge, CircleShape).clickable { open = true }
+        Row(Modifier.clip(CircleShape).background(fill.copy(alpha = 0.8f)).border(1.dp, edge.copy(alpha = 0.85f), CircleShape).clickable { open = true }
             .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (store.switching) { CircularProgressIndicator(Modifier.size(12.dp), color = ink, strokeWidth = 2.dp); Spacer(Modifier.width(4.dp)) }
             Text(name, style = ff(FF.Subheadline, FontWeight.Bold), color = ink)
-            Icon(Icons.Filled.KeyboardArrowDown, null, tint = ink, modifier = Modifier.size(14.dp))
+            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = ink, modifier = Modifier.size(14.dp))
         }
         DropdownMenu(open, { open = false }, containerColor = T.fn) {
             @Composable fun item(text: String, on: Boolean, onClick: () -> Unit) =
                 DropdownMenuItem(text = { Text(text, color = T.glyph) },
-                    leadingIcon = { if (on) Icon(Icons.Filled.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
+                    leadingIcon = { if (on) Icon(Icons.Rounded.Check, null, tint = T.greenInk) else Spacer(Modifier.size(24.dp)) },
                     onClick = onClick)
             Text(tr("語言"), style = ff(FF.Caption, FontWeight.Bold), color = T.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             item(tr("台語"), store.lang == 0) { store.setLanguage(0); open = false }
@@ -303,7 +312,7 @@ fun ToneMenu() {
     var glow by Prefs.toneGlow
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clip(CircleShape).background(T.fn).border(2.dp, T.fnEdge, CircleShape).clickable { open = true }
+        Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.06f)).clickable { open = true }
             .padding(horizontal = 9.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (system == 0) Text(if (com.unoki99.fangfang.Store.isJa || com.unoki99.fangfang.Store.isSv) tr("色") else tr("調"), style = ff(FF.Subheadline, FontWeight.Bold), color = T.muted)
             else if (com.unoki99.fangfang.Store.isSv) {
@@ -332,7 +341,7 @@ fun ToneMenu() {
                 else listOf(0 to tr("關"), 7 to tr("七聲（1 2 3 4 5 7 8）"), 5 to tr("五聲（1=8、3=4）"))
             for ((v, name) in choices) {
                 DropdownMenuItem(text = { Text(name, color = if (system == v) T.greenInk else T.glyph) },
-                    leadingIcon = { if (system == v) Icon(Icons.Filled.Check, null, tint = T.greenInk) }, onClick = { system = v; open = false })
+                    leadingIcon = { if (system == v) Icon(Icons.Rounded.Check, null, tint = T.greenInk) }, onClick = { system = v; open = false })
             }
             if (system != 0) {
                 HorizontalDivider(color = T.fnEdge)
@@ -345,12 +354,13 @@ fun ToneMenu() {
     }
 }
 
+/** the spelling / 腔口 / 聲調 buttons, 電台 and 設定: together on one glass capsule, as on the iPhone */
 @Composable
 fun BarButtons(settings: Boolean = true) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.glass(CircleShape).padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         RomButton(); PlaceMenu(); ToneMenu()
         if (settings) RadioBarButton()
-        if (settings) IconButton(onClick = { UI.settingsOpen = true }) { Icon(Icons.Filled.Settings, tr("設定"), tint = T.glyph) }
+        if (settings) IconButton(onClick = { UI.settingsOpen = true }, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Settings, tr("設定"), tint = T.glyph) }
     }
 }
 
@@ -358,22 +368,19 @@ fun BarButtons(settings: Boolean = true) {
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)? = null, close: Boolean = false, settings: Boolean = true,
            extra: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(if (close) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, if (close) tr("結束") else tr("返回"), tint = T.glyph)
-            }
+            GlassCircle(if (close) Icons.Rounded.Close else Icons.Rounded.ArrowBackIosNew, if (close) tr("結束") else tr("返回"), onClick = onBack)
             // (使用者: their circle at the top left of every page with ⚙︎, beside the back button)
             if (settings) ProfileBarButton()
         } else {
             // (the main pages: 我的進度 at the top left, as on the iPhone / iPad: the user's circle, in their colour)
             ProfileBarButton()
         }
-        Text(title, style = ff(FF.Headline), color = T.glyph, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, style = ff(FF.Headline, FontWeight.Bold), color = T.glyph, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         extra()
-        Spacer(Modifier.width(4.dp))
         BarButtons(settings)
-        Spacer(Modifier.width(4.dp))
     }
 }
 
@@ -386,11 +393,11 @@ fun SectionTitle(text: String) {
 /** rows of a list on a dark panel */
 @Composable
 fun ListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.7f)), content = content)
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp), strong = true), content = content)
 }
 
 @Composable
-fun RowDivider() = HorizontalDivider(color = T.fnEdge.copy(alpha = 0.6f), thickness = 0.5.dp, modifier = Modifier.padding(start = 14.dp))
+fun RowDivider() = HorizontalDivider(color = Color.White.copy(alpha = 0.08f), thickness = 0.5.dp, modifier = Modifier.padding(start = 16.dp))
 
 /** a search field in the app's style */
 @Composable
@@ -400,17 +407,17 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
     // (with a keyboard: ⌘F / Ctrl+F puts the cursor in the search field on screen)
     DisposableEffect(focus) { SearchFocus.add(focus); onDispose { SearchFocus.remove(focus) } }
     TextField(
-        value, onChange, modifier = modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+        value, onChange, modifier = modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)).focusRequester(focus), singleLine = true,
         // (Enter searches, where there's a button to search with)
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = if (onSubmit != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Default),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit?.invoke() }, onDone = { onSubmit?.invoke() }),
         placeholder = { Text(hint, color = T.muted, style = TextStyle(fontSize = 15.sp)) },
         textStyle = TextStyle(fontSize = fontSize, color = T.glyph, fontFamily = family),
-        leadingIcon = { Icon(Icons.Filled.Search, null, tint = T.muted) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = T.muted) },
         trailingIcon = { ClearIcon(value, onChange, focus) },
-        shape = RoundedCornerShape(14.dp),
-        colors = TextFieldDefaults.colors(focusedContainerColor = T.fn.copy(alpha = 0.85f), unfocusedContainerColor = T.fn.copy(alpha = 0.7f),
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = T.greenInk),
+        shape = RoundedCornerShape(50),
+        colors = TextFieldDefaults.colors(focusedContainerColor = T.fn.copy(alpha = 0.78f), unfocusedContainerColor = T.fn.copy(alpha = 0.55f),
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = T.btnInk),
     )
 }
 
@@ -434,6 +441,6 @@ fun Modifier.hand(): Modifier = this.pointerHoverIcon(androidx.compose.ui.input.
 @Composable
 fun ClearIcon(value: String, onChange: (String) -> Unit, focus: FocusRequester) {
     if (value.isNotEmpty()) IconButton(onClick = { onChange(""); try { focus.requestFocus() } catch (_: Exception) {} }) {
-        Icon(Icons.Filled.Cancel, tr("清除"), tint = T.muted)
+        Icon(Icons.Rounded.Cancel, tr("清除"), tint = T.muted)
     }
 }

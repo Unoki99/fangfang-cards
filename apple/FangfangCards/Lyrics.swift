@@ -235,6 +235,8 @@ final class LyricsBridge: ObservableObject {
         let base = clock.map { $0() ?? 0 } ?? Date().timeIntervalSince(s)
         return base + offset
     }
+    /// seconds into the song the lyrics are at now (with 對時), for 卡拉 OK's microphones
+    var position: Double? { songPos }
     /// 對時: seconds the lyrics are moved (+: sooner)
     @Published private(set) var offset: Double = 0
     /// the lyrics follow the song (it has a timed version)

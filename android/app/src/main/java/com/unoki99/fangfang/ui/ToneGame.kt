@@ -10,9 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -148,7 +148,7 @@ fun ToneGameScreen(stars: StarField, onClose: () -> Unit) {
                                                 .background(if (has) color(picked[i]) else Color.Transparent)
                                                 .border(2.dp, if (has) Color.Transparent else T.muted.copy(alpha = 0.6f), CircleShape),
                                                 contentAlignment = Alignment.Center) {
-                                                if (done) Icon(if (right) Icons.Filled.Check else Icons.Filled.Close, null, tint = Color.Black.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
+                                                if (done) Icon(if (right) Icons.Rounded.Check else Icons.Rounded.Close, null, tint = Color.Black.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
                                             }
                                             // (wrong: the right colour under it)
                                             if (done) Box(Modifier.size(16.dp).clip(CircleShape).background(if (right) Color.Transparent else color(q.tones[i])))
@@ -185,7 +185,7 @@ fun ToneGameScreen(stars: StarField, onClose: () -> Unit) {
                                 }
                             }
                             if (picked.isNotEmpty()) TextButton(onClick = { picked.removeAt(picked.lastIndex) }) {
-                                Icon(Icons.AutoMirrored.Filled.Backspace, null, tint = T.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                                Icon(Icons.AutoMirrored.Rounded.Backspace, null, tint = T.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                                 Text(tr("退一格"), color = T.muted, style = ff(FF.Footnote))
                             }
                         }

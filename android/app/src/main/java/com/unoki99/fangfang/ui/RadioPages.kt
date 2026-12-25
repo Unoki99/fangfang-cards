@@ -11,7 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RadioBarButton() {
     val on = Radio.state == Radio.State.PLAYING || Radio.state == Radio.State.CONNECTING
-    IconButton(onClick = { UI.radioOpen = true }) { Icon(Icons.Filled.Radio, tr("電台"), tint = if (on) T.greenInk else T.glyph) }
+    IconButton(onClick = { UI.radioOpen = true }) { Icon(Icons.Rounded.Radio, tr("電台"), tint = if (on) T.greenInk else T.glyph) }
 }
 
 @Composable
@@ -48,70 +48,78 @@ fun RadioScreen() {
     var songsOpen by remember { mutableStateOf(false) }
     var metaOpen by remember { mutableStateOf(false) }
     if (songsOpen) { AppBackground { SavedSongsScreen { songsOpen = false } }; return }
+    var alarmOpen by remember { mutableStateOf(false) }
+    if (alarmOpen) {
+        BackHandler { alarmOpen = false }
+        AppBackground { Column(Modifier.fillMaxSize()) {
+            TopBar(tr("電台鬧鐘"), { alarmOpen = false }, settings = false)
+            Column(Modifier.padding(16.dp)) { AlarmPanel() }
+        } }
+        return
+    }
     AppBackground {
         Column(Modifier.fillMaxSize()) {
-            TopBar(tr("電台"), { UI.radioOpen = false }, close = true, settings = false) {
-                IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, tr("找電台"), tint = T.glyph) }
-                IconButton(onClick = { adding = true }) { Icon(Icons.Filled.Add, tr("自己加網址"), tint = T.glyph) }
+            TopBar(tr("電台與音樂"), { if (searching) searching = false else UI.radioOpen = false }, close = !searching, settings = false)
+            if (searching) {
+                Column(Modifier.padding(horizontal = 12.dp)) { Segmented((0 until RadioLang.languages.size).map { it to tr(Lang.names[it]) }, lang, { lang = it }) }
+                RadioSearch(lang) { searching = false }
+                return@Column
             }
-            if (searching) { RadioSearch(lang) { searching = false }; return@Column }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val cols = if (maxWidth > 900.dp) 4 else if (maxWidth > 560.dp) 3 else 2
+            val stationCols = if (maxWidth > 900.dp) 6 else if (maxWidth > 560.dp) 4 else 3
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item { NowPlayingPanel { metaOpen = true } }
-                // (Windows: the song playing on YouTube in the browser, its lyrics following it)
-                if (YtLink.available) item {
-                    SoftButton(onClick = { UI.ytLyricsOpen = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                        IconLabel(Icons.Filled.MusicNote, tr("YouTube 歌詞") + if (YtLink.live()) "：" + (YtLink.song?.title ?: "") else "", ff(FF.Subheadline))
+                // the main tiles: the lyrics, karaoke and its microphones, 我的歌, the alarm
+                item {
+                    class Tile(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val ink: androidx.compose.ui.graphics.Color,
+                               val sub: String? = null, val on: Boolean = false, val go: () -> Unit)
+                    val live = YtLink.available && YtLink.live()
+                    SongList.version
+                    val tiles = buildList {
+                        // (the computer: the song playing on YouTube in the browser)
+                        if (YtLink.available) add(Tile("YouTube", Icons.Rounded.SmartDisplay, androidx.compose.ui.graphics.Color(0xFFFF6B6B),
+                            sub = YtLink.song?.title?.takeIf { live }) { UI.ytLyricsOpen = true })
+                        add(Tile(tr("歌詞"), Icons.Rounded.LibraryMusic, T.btnInk) { if (live) UI.ytLyricsOpen = true else UI.lyricsOpen = true })
+                        if (YtLink.available) add(Tile(tr("卡拉 OK"), Icons.Rounded.Mic, T.pinkInk) { UI.ytLyricsOpen = true; UI.karaokeOpen = true })
+                        add(Tile(tr("收麥克風"), Icons.Rounded.SettingsVoice, T.greenInk, on = KaraokeHost.on,
+                            sub = if (KaraokeHost.on) tr("{0} 支麥克風", KaraokeHost.mics.size) + (if (KaraokeHost.upcoming.isEmpty()) "" else " · " + tr("{0} 首", KaraokeHost.upcoming.size)) else null) {
+                            KaraokeUI.hostOpen = true })
+                        add(Tile(tr("當麥克風"), Icons.Rounded.KeyboardVoice, T.blueInk) { KaraokeUI.micOpen = true })
+                        add(Tile(tr("我的歌"), Icons.Rounded.Bookmark, T.oliveInk, sub = SongList.songs.size.takeIf { it > 0 }?.toString()) { songsOpen = true })
+                        add(Tile(tr("電台鬧鐘"), Icons.Rounded.Alarm, T.purpleInk, on = Prefs.radioAlarmOn.value,
+                            sub = if (Prefs.radioAlarmOn.value) RadioExtras.alarmText() else null) { alarmOpen = true })
+                    }
+                    TileRows(tiles.size, cols) { i, m -> val t = tiles[i]; ShineTile(t.title, t.icon, t.ink, m, sub = t.sub, on = t.on, onClick = t.go) }
+                }
+                // the stations: tiles, the language shown first; 找電台 and 加 beside the heading
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Txt(tr("電台"), ff(FF.Title3, FontWeight.Bold), T.glyph, Modifier.weight(1f).padding(start = 4.dp))
+                        GlassCircle(Icons.Rounded.Search, tr("找電台")) { searching = true }
+                        GlassCircle(Icons.Rounded.Add, tr("自己加網址")) { adding = true }
+                        GlassCircle(Icons.Rounded.Restore, tr("加回原本的電台")) { Radio.restoreStarters() }
                     }
                 }
-                // (the radios by language, the language shown first; the 放大鏡 and + find and add them for the
-                // language chosen here)
-                item {
-                    Segmented((0 until RadioLang.languages.size).map { it to tr(Lang.names[it]) }, lang, { lang = it })
-                }
-                if (Radio.stations.isEmpty()) item { Txt(tr("還沒有電台。按上面的放大鏡找。"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
                 val langs = listOf(Store.lang.coerceIn(0, RadioLang.languages.size - 1)) + (0 until RadioLang.languages.size).filter { it != Store.lang }
-                for (l in langs) {
-                val inGroup = Radio.stations.filter { it.lang == l }
-                if (inGroup.isEmpty()) continue
-                item(key = "lang-$l") {
-                    Txt(tr(Lang.names[l]), ff(FF.Footnote, FontWeight.SemiBold), T.muted, Modifier.padding(start = 4.dp, top = 6.dp))
-                }
-                items(inGroup, key = { it.id }) { s ->
-                    val playing = Radio.current?.id == s.id && Radio.state != Radio.State.IDLE
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (playing) T.green.copy(alpha = 0.35f) else T.fn.copy(alpha = 0.7f))
-                        .clickable { Radio.toggle(s) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(if (playing && Radio.state == Radio.State.PLAYING) Icons.Filled.StopCircle else Icons.Filled.PlayCircle, null,
-                            tint = if (playing) T.greenInk else T.btnInk, modifier = Modifier.size(30.dp))
-                        Column(Modifier.weight(1f)) {
-                            Txt(s.name, ff(FF.Body, FontWeight.SemiBold), T.glyph, maxLines = 1)
-                            if (playing) Txt(when (Radio.state) {
-                                Radio.State.CONNECTING -> tr("連線中…"); Radio.State.FAILED -> tr("連不上這個電台"); else -> Radio.nowPlaying ?: tr("播放中")
-                            }, ff(FF.Caption), if (Radio.state == Radio.State.FAILED) T.rustInk else T.muted, maxLines = 1)
+                val shownLangs = langs.filter { l -> Radio.stations.any { it.lang == l } }
+                for (l in shownLangs) {
+                    val inGroup = Radio.stations.filter { it.lang == l }
+                    item(key = "lang-$l") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (shownLangs.size > 1) Txt(tr(Lang.names[l]), ff(FF.Subheadline, FontWeight.SemiBold), T.muted, Modifier.padding(start = 4.dp))
+                            TileRows(inGroup.size, stationCols, spacing = 10.dp) { i, m ->
+                                val st = inGroup[i]
+                                val playing = Radio.current?.id == st.id && Radio.state != Radio.State.IDLE
+                                ShineTile(st.name, if (playing) Icons.Rounded.GraphicEq else Icons.Rounded.Radio, if (playing) T.greenInk else T.btnInk, m,
+                                    sub = if (playing && Radio.state == Radio.State.CONNECTING) tr("連線中…") else null, on = playing, height = 86.dp,
+                                    onLong = { removing = st }) { Radio.toggle(st) }
+                            }
                         }
-                        IconButton(onClick = { removing = s }) { Icon(Icons.Filled.Delete, tr("移除"), tint = T.muted) }
                     }
                 }
-                }
-                // 我的歌 and 電台鬧鐘
-                item {
-                    SoftButton(onClick = { songsOpen = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                        SongList.version
-                        IconLabel(Icons.Filled.Bookmark, tr("我的歌") + if (SongList.songs.isNotEmpty()) "（${SongList.songs.size}）" else "", ff(FF.Subheadline))
-                    }
-                }
-                item { AlarmPanel() }
-                item {
-                    TextButton(onClick = { Radio.restoreStarters() }) { Text(tr("加回原本的電台"), color = T.btnInk) }
-                    Txt(tr("電台來自 Radio Browser（radio-browser.info）。離開 App 也會繼續播，通知裡可以停。電台有送歌名的話，按「歌詞」可以看歌詞（LRCLIB）。"),
-                        ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
-                    Spacer(Modifier.height(40.dp))
-                }
+                item { Spacer(Modifier.height(30.dp)) }
             }
-            // 歌詞: at the bottom of the window (the song playing: the radio's, or YouTube's on the computer)
-            Box(Modifier.fillMaxWidth().background(T.fn.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                ProminentButton({ if (YtLink.available && YtLink.live()) UI.ytLyricsOpen = true else UI.lyricsOpen = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                    IconLabel(Icons.Filled.MusicNote, tr("歌詞"), ff(FF.Headline))
-                }
             }
         }
     }
@@ -158,7 +166,7 @@ private fun NowPlayingPanel(onMeta: () -> Unit) {
     if (Radio.state == Radio.State.IDLE) return
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.GraphicEq, null, tint = T.greenInk, modifier = Modifier.size(28.dp))
+            Icon(Icons.Rounded.GraphicEq, null, tint = T.greenInk, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f)) {
                 Txt(s.name, ff(FF.Headline), T.glyph, maxLines = 1)
                 Txt(Radio.nowPlaying ?: if (Radio.state == Radio.State.CONNECTING) tr("連線中…") else tr("電台沒有送歌名"), ff(FF.Footnote), T.muted, maxLines = 2)
@@ -168,29 +176,29 @@ private fun NowPlayingPanel(onMeta: () -> Unit) {
             val cur = SongList.current()
             val saved = cur != null && SongList.has(cur.first, cur.second)
             IconButton(onClick = { SongList.toggle() }, enabled = cur != null) {
-                Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, if (saved) tr("從我的歌拿掉") else tr("存到我的歌"),
+                Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (saved) tr("從我的歌拿掉") else tr("存到我的歌"),
                     tint = if (saved) T.btnInk else if (cur != null) T.glyph else T.muted)
             }
-            IconButton(onClick = onMeta) { Icon(Icons.Filled.Info, tr("電台送來的資料"), tint = T.muted) }
+            IconButton(onClick = onMeta) { Icon(Icons.Rounded.Info, tr("電台送來的資料"), tint = T.muted) }
         }
         // 音量: the radio's own, on top of the device's
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.VolumeDown, tr("電台音量"), tint = T.muted, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.VolumeDown, tr("電台音量"), tint = T.muted, modifier = Modifier.size(20.dp))
             Slider(Prefs.radioVolume.value, { Prefs.radioVolume.value = it }, Modifier.weight(1f),
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
-            Icon(Icons.Filled.VolumeUp, null, tint = T.muted, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.VolumeUp, null, tint = T.muted, modifier = Modifier.size(20.dp))
             Txt("${Math.round(Prefs.radioVolume.value * 100)}%", ff(FF.Footnote), T.muted, Modifier.widthIn(min = 40.dp))
         }
         // 睡眠計時: stops by itself after a while
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Filled.Bedtime, null, tint = T.muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Bedtime, null, tint = T.muted, modifier = Modifier.size(18.dp))
             Txt(Radio.sleepAt?.let { tr("{0} 分鐘後停", maxOf(1, ((it - System.currentTimeMillis()) / 60000).toInt())) } ?: tr("睡眠計時"), ff(FF.Footnote), T.muted, Modifier.weight(1f))
             for (m in listOf(15, 30, 60)) TextButton(onClick = { Radio.sleep(m) }) { Text("$m", color = T.btnInk) }
             if (Radio.sleepAt != null) TextButton(onClick = { Radio.sleep(null) }) { Text(tr("關"), color = T.muted) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SoftButton(onClick = { Radio.stop() }, Modifier.weight(1f).heightIn(min = 44.dp)) { IconLabel(Icons.Filled.Stop, tr("停"), ff(FF.Subheadline)) }
-            SoftButton(onClick = { UI.lyricsOpen = true }, Modifier.weight(1f).heightIn(min = 44.dp)) { IconLabel(Icons.Filled.MusicNote, tr("歌詞"), ff(FF.Subheadline)) }
+            SoftButton(onClick = { Radio.stop() }, Modifier.weight(1f).heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.Stop, tr("停"), ff(FF.Subheadline)) }
+            SoftButton(onClick = { UI.lyricsOpen = true }, Modifier.weight(1f).heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.MusicNote, tr("歌詞"), ff(FF.Subheadline)) }
         }
     }
 }
@@ -237,7 +245,7 @@ private fun RadioSearch(lang: Int, onDone: () -> Unit) {
                         Txt(listOf(r.country, r.language, (if (r.hls) "HLS " else "") + r.codec + (if (r.bitrate > 0) " ${r.bitrate}k" else "")).filter { it.isNotBlank() }.joinToString("・"),
                             ff(FF.Caption), T.muted, maxLines = 1)
                     }
-                    if (have) Icon(Icons.Filled.Check, null, tint = T.greenInk)
+                    if (have) Icon(Icons.Rounded.Check, null, tint = T.greenInk)
                     else TextButton(onClick = { Radio.add(r, lang) }) { Text(tr("加入"), color = T.btnInk) }
                 }
             }
@@ -362,9 +370,9 @@ private fun AlarmPanel() {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.Alarm, null, tint = if (on) T.btnInk else T.muted, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Alarm, null, tint = if (on) T.btnInk else T.muted, modifier = Modifier.size(20.dp))
             Txt(tr("電台鬧鐘"), ff(FF.Body, FontWeight.SemiBold), T.glyph, Modifier.weight(1f))
-            androidx.compose.material3.Switch(on, { Prefs.radioAlarmOn.value = it },
+            Switch(on, { Prefs.radioAlarmOn.value = it },
                 colors = SwitchDefaults.colors(checkedTrackColor = T.btnEdge, checkedThumbColor = T.btnInk))
         }
         if (on) {
@@ -414,19 +422,19 @@ private fun SavedSongsScreen(onClose: () -> Unit) {
                         Txt(d, ff(FF.Caption), T.muted, maxLines = 1)
                     }
                     Box {
-                        Icon(Icons.Filled.MoreVert, null, tint = T.muted)
+                        Icon(Icons.Rounded.MoreVert, null, tint = T.muted)
                         DropdownMenu(menu == s.id, { menu = null }, containerColor = T.fn) {
-                            DropdownMenuItem(text = { Text(tr("只看歌詞"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.MusicNote, null, tint = T.btnInk) },
+                            DropdownMenuItem(text = { Text(tr("只看歌詞"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.MusicNote, null, tint = T.btnInk) },
                                 onClick = { menu = null; LyricsLookup.query = s.query; UI.lyricsOpen = true; onClose() })
-                            DropdownMenuItem(text = { Text(tr("在 YouTube 找"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.PlayCircle, null, tint = T.btnInk) },
+                            DropdownMenuItem(text = { Text(tr("在 YouTube 找"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.PlayCircle, null, tint = T.btnInk) },
                                 onClick = {
                                     menu = null
                                     // (in the browser: Firefox when it's there, where the add-on is)
                                     try { BrowserKnown.open(ctx, "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(s.query, "UTF-8")) } catch (_: Throwable) {}
                                 })
-                            DropdownMenuItem(text = { Text(tr("複製歌名"), color = T.glyph) }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null, tint = T.btnInk) },
+                            DropdownMenuItem(text = { Text(tr("複製歌名"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = T.btnInk) },
                                 onClick = { menu = null; clip.setText(androidx.compose.ui.text.AnnotatedString(if (s.artist.isEmpty()) s.title else s.artist + " - " + s.title)) })
-                            DropdownMenuItem(text = { Text(tr("刪除"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = T.rustInk) },
+                            DropdownMenuItem(text = { Text(tr("刪除"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
                                 onClick = { menu = null; SongList.remove(s) })
                         }
                     }
