@@ -1605,6 +1605,10 @@ struct WordWriteArea: View {
                     if !showAnswer { checkButton }
                 }
                 .frame(maxWidth: 560)
+            } else if answered {
+                // (done: no square to write in any more; what you wrote, character by character, side by side and as big
+                // as they fit, so the rest of the page has room) (the slots above)
+                EmptyView()
             } else {
                 if !showAnswer { slots }
                 pad(cur).id(cur)
@@ -1722,7 +1726,9 @@ struct WordWriteArea: View {
 
     /// the small squares: what's been written of each character (and, after 對答案, the character)
     private var slots: some View {
-        let s: CGFloat = showAnswer ? (wide ? 130 : 86) : 58
+        // (answered on a phone: the characters share the width, as big as they fit)
+        let shared = max(86, min(side(1), (avail - 10 * CGFloat(max(chars.count, 1) - 1)) / CGFloat(max(chars.count, 1))))
+        let s: CGFloat = showAnswer ? (wide ? 130 : (answered ? shared : 86)) : 58
         return HStack(spacing: 10) {
             ForEach(chars.indices, id: \.self) { i in
                 ZStack {
