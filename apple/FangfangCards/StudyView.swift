@@ -234,8 +234,7 @@ struct StudyView: View {
             // (no scrolling: the finger writes in the square)
             VStack(alignment: .leading, spacing: 14) {
                 prompt(q)
-                WordWriteArea(chars: q.card.h.map(String.init), answered: chosen != nil, dontKnow: { answer(q, ok: false, again: true) },
-                              next: { goNext() }, nextTitle: idx + 1 >= queue.count ? trs("看結果") : trs("下一題")) { ok in answer(q, ok: ok) }
+                WordWriteArea(chars: q.card.h.map(String.init), answered: chosen != nil, dontKnow: { answer(q, ok: false, again: true) }) { ok in answer(q, ok: ok) }
                     .id(q.id)
                 if let c = chosen { feedback(q, picked: c) }
             }
@@ -518,21 +517,15 @@ struct StudyView: View {
                     }
                 }
             }
-            // (寫字題: 下一題 is right under the square instead)
-            if q.kind != .write {
-                Button { goNext() } label: {
-                    Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .prominentButton(T.btnEdge)
+            Button {
+                chosen = nil
+                wroteRight = nil
+                idx += 1
+            } label: {
+                Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
+            .prominentButton(T.btnEdge)
         }
-    }
-
-    /// 下一題 (or 看結果)
-    private func goNext() {
-        chosen = nil
-        wroteRight = nil
-        idx += 1
     }
 
     // MARK: end
