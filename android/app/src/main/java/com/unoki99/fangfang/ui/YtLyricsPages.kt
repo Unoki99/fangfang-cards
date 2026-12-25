@@ -363,7 +363,7 @@ private fun SongLangRow(key: String?) {
     }
 }
 
-/** 浮動歌詞's settings: 字的大小 (a slider) and 讀音 (on / off) */
+/** 浮動歌詞's settings: 字的大小 and 寬度 (sliders), 正在唱的字 (變大 / 亮起來) and 讀音 (on / off) */
 @Composable
 private fun FloatSettings() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
@@ -381,6 +381,11 @@ private fun FloatSettings() {
             Slider(Prefs.lyricsFloatWidth.value, { Prefs.lyricsFloatWidth.value = (Math.round(it / 10f) * 10).toFloat() }, Modifier.weight(1f), valueRange = 320f..1600f,
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge, inactiveTrackColor = T.fnEdge))
             Txt("${Prefs.lyricsFloatWidth.value.toInt()}", lat(13f), T.muted, Modifier.widthIn(min = 36.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.width(18.dp))
+            Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
+            Segmented(listOf(1 to tr("變大"), 2 to tr("亮起來")), Prefs.lyricsFloatWord.value, { Prefs.lyricsFloatWord.value = it }, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().clickable { Prefs.lyricsFloatReadings.value = !Prefs.lyricsFloatReadings.value },
             verticalAlignment = Alignment.CenterVertically) {
@@ -820,7 +825,7 @@ private fun FloatLines(at: Int, pos: Double, size: Float, showRd: Boolean) {
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         if (l == null || text.isEmpty()) Txt("♪", sz(size), T.muted)
-        else SungLine(l, st.endOf(at), pos, size, ball = false)
+        else SungLine(l, st.endOf(at), pos, size, ball = false, mode = Prefs.lyricsFloatWord.value)
         // (everything wraps onto the next line at the window's edge, never cut off)
         if (rd != null) Txt(rd, lat(size * 0.6f), T.readingInk)
         next?.let { Box(Modifier.graphicsLayer { alpha = 0.5f }) { LyricWords(lines[it].text.trim(), size * 0.68f, T.glyph) } }

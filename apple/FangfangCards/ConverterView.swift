@@ -488,11 +488,13 @@ struct ConvertPane: View {
         if bar { barBody } else { mainBody.onAppear { onScreen = true }.onDisappear { onScreen = false } }
     }
 
+    /// 歌詞條: the word being sung lights up (on) or grows
+    @AppStorage(LyricsBridge.barLightKey) private var barLight = true
     /// (the lyrics bar: the line's 漢字, the word being sung swelling; a word tapped opens its meaning)
     private var barBody: some View {
         let pieces = model.engine?.pieces(model.result.items, mode: 0, rom: min(max(rom, 0), 2), place: place) ?? []
         let sp = swellPieces(pieces, ink: T.glyph, mode: 0)
-        return SwellWords(pieces: sp.pieces, lineSpacing: 2, vPad: 2, beat: LyricsBeat.shared, beatWhole: true,
+        return SwellWords(pieces: sp.pieces, lineSpacing: 2, vPad: 2, beat: LyricsBeat.shared, beatWhole: true, beatGlow: barLight,
                           ruby: lyricsReadings ? rubies(sp.items) : nil, rubyFont: rubyFont(12)) { n in
             if let i = sp.items[n], i >= 0 { openItem = ConvSelection(index: i) }
         }
@@ -1823,6 +1825,8 @@ struct SwellWords: View {
     /// 歌詞 that follow the song: the word being sung swells (beatWhole: all of it is the line being sung, the bar's)
     var beat: LyricsBeat? = nil
     var beatWhole = false
+    /// (the bar, set to 發光) the word being sung lights up instead of growing
+    var beatGlow = false
     /// (歌詞: each word's reading right under it, smaller; nil where a piece has none)
     var ruby: [AttributedString?]? = nil
     var rubyFont: Font = .system(size: 12)
@@ -1916,7 +1920,7 @@ struct SwellWords: View {
                     }
                 }
                 .modifier(BeatSwell(beat: beat ?? LyricsBeat.idle, line: bm.isEmpty ? -1 : bm[i].line,
-                                    f0: bm.isEmpty ? 0 : bm[i].f0, f1: bm.isEmpty ? 0 : bm[i].f1))
+                                    f0: bm.isEmpty ? 0 : bm[i].f0, f1: bm.isEmpty ? 0 : bm[i].f1, glow: beatGlow))
                 .layoutValue(key: FlowBreak.self, value: p.newLine)
                 // (英文翻譯: the line's English on a line of its own under it, plain, whatever the lyrics are read in)
                 if let l = after[i], let en = englishLines, l < en.count, !en[l].isEmpty {

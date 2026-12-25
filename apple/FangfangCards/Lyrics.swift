@@ -212,6 +212,8 @@ final class LyricsBridge: ObservableObject {
     static let glowKey = "lyricsGlow"
     /// the word being sung also brighter; off by default
     static let brightKey = "lyricsBright"
+    /// 歌詞條: the word being sung lights up (the rest of the line dimmer), as 卡拉 OK's 發光, instead of growing; on by default
+    static let barLightKey = "lyricsBarLight"
 
     // ── following the song (timed lyrics): the song started when the station said so (or when it was chosen),
     // and the lines come at their times from then on; 對時 moves them earlier or later ──
@@ -797,6 +799,7 @@ struct LyricsPage: View {
     @AppStorage(LyricsBridge.autoKey) private var auto = true
     @AppStorage(LyricsBridge.floatKey) private var float = true
     @AppStorage(LyricsBridge.brightKey) private var bright = false
+    @AppStorage(LyricsBridge.barLightKey) private var barLight = true
     @State private var query = ""
     @State private var hits: [LyricHit] = []
     @State private var busy = false
@@ -869,6 +872,12 @@ struct LyricsPage: View {
                 }
                 Toggle(tr("換歌的時候自己找歌詞"), isOn: $auto)
                 Toggle(tr("在其他頁面顯示歌詞條"), isOn: $float)
+                if float {
+                    Picker(tr("歌詞條正在唱的詞"), selection: $barLight) {
+                        Text(tr("變大")).tag(false)
+                        Text(tr("發光")).tag(true)
+                    }
+                }
                 Toggle(tr("正在唱的詞變亮"), isOn: $bright)
             } footer: {
                 Text(tr("電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大；跟電台對不上的話，用「對時」的按鈕往前或往後調。"))
@@ -1353,19 +1362,30 @@ struct BeatSwell: ViewModifier {
     /// the word's line (-2: always the line being sung, the bar's)
     let line: Int
     let f0: Double, f1: Double
+    /// (歌詞條 set to 發光) the word being sung lights up, the rest of its line dimmer, as 卡拉 OK's 發光: it doesn't grow
+    var glow = false
     /// 設定: the word being sung also grows brighter (gently, as it swells)
     @AppStorage(LyricsBridge.brightKey) private var bright = false
     func body(content: Content) -> some View {
         let mine = line == -2 ? beat.line : line
         let inLine = beat.line >= 0 && beat.line == mine
         let on = inLine && f1 > f0 && beat.frac >= f0 && (beat.frac < f1 || f1 >= 0.999)
-        content
-            .brightness(bright && on ? 0.3 : 0)
-            .animation(.easeInOut(duration: 0.28), value: on)
-            .scaleEffect(on ? 1.3 : 1, anchor: .bottom)
-            .opacity(beat === LyricsBeat.idle || beat.line < 0 || inLine ? 1 : 0.6)
-            .zIndex(on ? 1 : 0)
-            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: on)
+        if glow {
+            content
+                .brightness(on ? 0.35 : 0)
+                .opacity(beat === LyricsBeat.idle || beat.line < 0 ? 1 : (on ? 1 : 0.55))
+                .shadow(color: on ? Color.white.opacity(0.55) : .clear, radius: on ? 10 : 0)
+                .zIndex(on ? 1 : 0)
+                .animation(.easeInOut(duration: 0.18), value: on)
+        } else {
+            content
+                .brightness(bright && on ? 0.3 : 0)
+                .animation(.easeInOut(duration: 0.28), value: on)
+                .scaleEffect(on ? 1.3 : 1, anchor: .bottom)
+                .opacity(beat === LyricsBeat.idle || beat.line < 0 || inLine ? 1 : 0.6)
+                .zIndex(on ? 1 : 0)
+                .animation(.spring(response: 0.22, dampingFraction: 0.62), value: on)
+        }
     }
 }
 
