@@ -1559,6 +1559,9 @@ struct WordWriteArea: View {
     var practiceOnly = false
     /// 不會寫: shows the answer, and the word is written again a little later (only then)
     var dontKnow: (() -> Void)? = nil
+    /// (answered) 下一題, right under the square instead of far down the page
+    var next: (() -> Void)? = nil
+    var nextTitle = ""
     @State private var drawings: [PKDrawing]
     /// 格子大小: the squares stay this size (only the slider changes it; smaller only when they don't fit)
     @AppStorage("handwritingTestPadSize") private var fixedSize = 300.0
@@ -1572,8 +1575,10 @@ struct WordWriteArea: View {
     @AppStorage(Kaiti.styleKey) private var fontStyle = 0
     @Environment(\.horizontalSizeClass) private var hSize
 
-    init(chars: [String], answered: Bool, practiceOnly: Bool = false, dontKnow: (() -> Void)? = nil, grade: @escaping (Bool) -> Void) {
+    init(chars: [String], answered: Bool, practiceOnly: Bool = false, dontKnow: (() -> Void)? = nil,
+         next: (() -> Void)? = nil, nextTitle: String = "", grade: @escaping (Bool) -> Void) {
         self.chars = chars; self.answered = answered; self.practiceOnly = practiceOnly; self.dontKnow = dontKnow; self.grade = grade
+        self.next = next; self.nextTitle = nextTitle
         _drawings = State(initialValue: Array(repeating: PKDrawing(), count: chars.count))
         _clears = State(initialValue: Array(repeating: 0, count: chars.count))
     }
@@ -1603,6 +1608,7 @@ struct WordWriteArea: View {
                     .softButton()
                     if !showAnswer, let dontKnow { dontKnowButton(dontKnow) }
                     if !showAnswer { checkButton }
+                    if answered, let next { nextButton(next) }
                 }
                 .frame(maxWidth: 560)
             } else {
@@ -1623,14 +1629,16 @@ struct WordWriteArea: View {
                         .prominentButton(T.btnEdge)
                     } else if !showAnswer {
                         checkButton
-                    } else if chars.count > 1 {
+                    } else if chars.count > 1 && !(answered && next != nil) {
                         Button { cur = 0 } label: {
                             Label(tr("第一個字"), systemImage: "arrow.uturn.left").frame(maxWidth: .infinity, minHeight: 40)
                         }
                         .softButton()
                     }
+                    if answered, let next, cur + 1 >= chars.count { nextButton(next) }
                 }
-                sizeSlider
+                // (answered with 下一題 here: the slider steps aside, so the button sits right under the square)
+                if !(answered && next != nil) { sizeSlider }
             }
             if showAnswer && !answered {
                 // (the squares stay: write the character a few more times, over the faint one, before going on)
@@ -1686,6 +1694,13 @@ struct WordWriteArea: View {
             .opacity(opacity)
             .allowsHitTesting(false)
             .id("\(ch)\(kaiti)\(fontStyle)\(Int(s))")
+    }
+
+    private func nextButton(_ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Label(nextTitle.isEmpty ? trs("下一題") : nextTitle, systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 40)
+        }
+        .prominentButton(T.btnEdge)
     }
 
     private var checkButton: some View {
