@@ -71,7 +71,7 @@ struct SettingsView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(topics) { t in
                     NavigationLink { page(t.id).environmentObject(store) } label: { tile(t) }
-                        .buttonStyle(.fangPlain)
+                        .modifier(SettingsTileGlass(tint: tint(t.id)))
                 }
             }
             .padding()
@@ -109,22 +109,39 @@ struct SettingsView: View {
         return ToneColors.color([1, 2, 3, 4, 5, 6, 7, 8][id % 8], 7)
     }
 
+    /// a topic: its icon shining in a little circle, the name, what it's set to (Liquid Glass; with tone colours
+    /// on, the glass and the icon in the topic's colour)
     private func tile(_ t: Topic) -> some View {
         let c = tint(t.id)
+        let ink = c ?? T.btnInk
         return VStack(alignment: .leading, spacing: 8) {
             Image(systemName: t.icon)
-                .ffFont(.title3, .semibold)
-                .foregroundStyle(c ?? T.oliveInk)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(ink)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(ink.opacity(0.18)))
+                .overlay(Circle().stroke(ink.opacity(0.45), lineWidth: 1))
+                .shadow(color: ink.opacity(0.55), radius: 8)
             Text(t.title).ffFont(.headline).foregroundStyle(c ?? T.glyph)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(t.summary).ffFont(.caption).foregroundStyle(T.muted)
                 .lineLimit(2).multilineTextAlignment(.leading)
         }
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18).fill(c.map { $0.opacity(0.16) } ?? T.fn.opacity(0.7)))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(c.map { $0.opacity(0.7) } ?? T.fnEdge, lineWidth: 1.5))
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .padding(6)
+        .contentShape(Rectangle())
+    }
+}
+
+/// 設定's topics: Liquid Glass, tinted with the topic's colour when tone colours are on
+private struct SettingsTileGlass: ViewModifier {
+    let tint: Color?
+    func body(content: Content) -> some View {
+        if let tint {
+            content.prominentButton(tint.opacity(0.32)).buttonBorderShape(.roundedRectangle(radius: 22))
+        } else {
+            content.softButton().buttonBorderShape(.roundedRectangle(radius: 22))
+        }
     }
 }
 
