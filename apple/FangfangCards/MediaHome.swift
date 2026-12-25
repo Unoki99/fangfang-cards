@@ -12,6 +12,7 @@ struct MediaHome: View {
     @ObservedObject private var micHost = KaraokeMicHost.shared
     @State private var karaoke = false
     @State private var asMic = false
+    @State private var micSheet = false
     @State private var finding = false
     @State private var adding = false
 
@@ -43,6 +44,12 @@ struct MediaHome: View {
         }
         .fullScreenCover(isPresented: $asMic) {
             KaraokeMicView()
+                .preferredColorScheme(AppTheme.scheme)
+                .tint(AppTint.accent)
+        }
+        .sheet(isPresented: $micSheet) {
+            KaraokeMicSheet()
+                .macSheetSize()
                 .preferredColorScheme(AppTheme.scheme)
                 .tint(AppTint.accent)
         }
@@ -159,9 +166,9 @@ struct MediaHome: View {
         Button { karaoke = true } label: { MediaTile(icon: "music.mic", title: trs("卡拉 OK"), tint: T.btnInk) }
             .mediaTile()
         // 麥克風: this device takes the others' voices (on / off), or is one of them
-        Button { micHost.on ? micHost.stop() : micHost.start() } label: {
+        Button { micSheet = true } label: {
             MediaTile(icon: micHost.on ? "music.mic.circle.fill" : "music.mic.circle", title: trs("收麥克風"),
-                      sub: micHost.on ? trs("\(micHost.mics.count) 支麥克風") : nil, tint: micHost.on ? T.greenInk : T.btnInk)
+                      sub: micHost.on ? trs("\(micHost.mics.count) 支麥克風") + (micHost.upcoming.isEmpty ? "" : " · " + trs("\(micHost.upcoming.count) 首")) : nil, tint: micHost.on ? T.greenInk : T.btnInk)
         }
         .mediaTile(on: micHost.on)
         Button { asMic = true } label: { MediaTile(icon: "mic.fill", title: trs("當麥克風"), tint: T.btnInk) }

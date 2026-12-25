@@ -262,7 +262,11 @@ final class SongPlayer: ObservableObject {
 
     /// (the song played to its end: the next one, or it stops there)
     private func songEnded() {
-        if hasNext && !editing { next() } else { playing = false; wasPlaying = false }
+        if hasNext && !editing { next() } else {
+            playing = false; wasPlaying = false
+            // (卡拉 OK's 點歌: the next song asked for)
+            if !editing { KaraokeMicHost.shared.songEnded() }
+        }
     }
 
     /// 歌詞對時 open: the song stays when it ends (the next one doesn't start)
@@ -535,6 +539,8 @@ final class SongPlayer: ObservableObject {
         b.waitFor(h.artistName + " " + h.trackName)
         // (歌詞 of your own for this song: those, nothing looked up)
         if let own = OwnLyrics.shared.get(h.id) { b.put(own.hit); return }
+        // (卡拉 OK's 點歌: lyrics a microphone chose for this song)
+        if let q = KaraokeMicHost.shared.lyricsFor(song: h.id) { b.put(q); return }
         lyricsJob = Task {
             var hits: [LyricHit] = []
             for q in [h.artistName + " " + h.trackName, h.trackName] {

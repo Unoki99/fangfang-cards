@@ -13,9 +13,53 @@ import MultipeerConnectivity
 //
 // A packet is one byte saying what it is, then its contents:
 //   1 voice (Int16 samples) · 2 the microphone's settings (JSON: vol, echo, mute) · 3 the song (JSON: title, lines)
-//   4 where the song is (JSON: line, frac)
+//   4 where the song is (JSON: line, frac) · 5 a song asked for (KaraokeQueueItem) · 6 the queue (KaraokeQueueState)
+//   7 lyrics for a queued song (KaraokeLyricsMessage)
 
-enum KaraokeMicPacket: UInt8 { case voice = 1, settings = 2, song = 3, place = 4 }
+enum KaraokeMicPacket: UInt8 { case voice = 1, settings = 2, song = 3, place = 4, add = 5, queue = 6, lyrics = 7 }
+
+/// a song's lyrics chosen for a queued song (on a microphone or on the karaoke device)
+struct KaraokeLyrics: Codable, Equatable {
+    var id: Int
+    var title: String
+    var artist: String
+    var duration: Double?
+    var plain: String?
+    var synced: String?
+    init(_ h: LyricHit) {
+        id = h.id; title = h.trackName; artist = h.artistName; duration = h.duration
+        plain = h.plainLyrics; synced = h.syncedLyrics
+    }
+    init(title: String, artist: String, plain: String) {
+        id = -Int.random(in: 1_000_000_000...2_000_000_000); self.title = title; self.artist = artist; self.plain = plain
+    }
+    var hit: LyricHit { LyricHit(id: id, trackName: title, artistName: artist, duration: duration, plain: plain, synced: synced) }
+}
+
+/// (packet 7) lyrics for the queued song with this id
+struct KaraokeLyricsMessage: Codable { var item: UUID; var lyrics: KaraokeLyrics }
+
+/// 點歌: a song a microphone asked for (Apple Music or a YouTube video), waiting its turn on the karaoke device
+struct KaraokeQueueItem: Codable, Identifiable, Equatable {
+    var id = UUID()
+    /// "am" (Apple Music) or "yt" (YouTube)
+    var kind: String
+    var title: String
+    var artist: String
+    /// who asked for it (the microphone's name)
+    var by = ""
+    var song: SongHit? = nil
+    var video: String? = nil
+    var art: String? = nil
+    /// lyrics chosen for it (nil: looked up as usual when it plays)
+    var lyrics: KaraokeLyrics? = nil
+}
+
+/// what the karaoke device tells the microphones: the song from the queue playing, and the ones after it
+struct KaraokeQueueState: Codable, Equatable {
+    var now: KaraokeQueueItem?
+    var items: [KaraokeQueueItem]
+}
 
 enum KaraokeMicLink {
     static let service = "ff-karaoke"
@@ -176,6 +220,11 @@ final class KaraokeMicHost: NSObject, ObservableObject {
         return a
     }()
     nonisolated let mixer = KaraokeMicMixer()
+    /// 點歌: the songs asked for, in turn, and the one of them playing
+    @Published private(set) var upcoming: [KaraokeQueueItem] = []
+    @Published private(set) var playingItem: KaraokeQueueItem?
+    /// (the YouTube video from the queue got near its end)
+    private var nearEnd = false
     private var timer: Timer?
     private var lastSong = ""
 
@@ -200,6 +249,81 @@ final class KaraokeMicHost: NSObject, ObservableObject {
         mixer.stop()
         mics = [:]
         lastSong = ""
+        upcoming = []; playingItem = nil
+    }
+
+    // MARK: 點歌
+
+    private var somethingPlaying: Bool {
+        SongPlayer.shared.playing || YtPlayer.shared.playing || RadioPlayer.shared.state == .connecting
+    }
+
+    /// a song asked for: in the queue; nothing playing → it starts now
+    func add(_ item: KaraokeQueueItem) {
+        guard on else { return }
+        upcoming.append(item)
+        if !somethingPlaying && playingItem == nil { playNext() } else { sendQueue() }
+    }
+
+    /// the next song in the queue, now
+    func playNext() {
+        guard !upcoming.isEmpty else { playingItem = nil; sendQueue(); return }
+        let i = upcoming.removeFirst()
+        playingItem = i
+        nearEnd = false
+        if i.kind == "am", let s = i.song {
+            if let l = i.lyrics { amLyrics[s.trackId] = l.hit }
+            SongPlayer.shared.play(s)
+        } else if let v = i.video {
+            if let l = i.lyrics { YtPicks.set(video: v, title: i.title, l.hit, nameToo: false) }
+            YtPlayer.shared.playVideo(v)
+        }
+        sendQueue()
+    }
+
+    /// (Apple Music songs from the queue with lyrics chosen for them: used instead of looking them up)
+    private var amLyrics: [Int: LyricHit] = [:]
+    func lyricsFor(song id: Int) -> LyricHit? { amLyrics[id] }
+
+    /// lyrics chosen for a queued song (by a microphone or here); the one playing gets them now
+    func setLyrics(_ item: UUID, _ l: KaraokeLyrics) {
+        if let k = upcoming.firstIndex(where: { $0.id == item }) {
+            upcoming[k].lyrics = l
+        } else if var n = playingItem, n.id == item {
+            n.lyrics = l
+            playingItem = n
+            if n.kind == "am", let s = n.song { amLyrics[s.trackId] = l.hit }
+            if let v = n.video { YtPicks.set(video: v, title: n.title, l.hit, nameToo: false) }
+            LyricsBridge.shared.put(l.hit)
+        }
+        sendQueue()
+    }
+
+    func remove(at o: IndexSet) { upcoming.remove(atOffsets: o); sendQueue() }
+    func move(from o: IndexSet, to d: Int) { upcoming.move(fromOffsets: o, toOffset: d); sendQueue() }
+
+    /// (an Apple Music song played to its end)
+    func songEnded() {
+        guard on, playingItem != nil || !upcoming.isEmpty else { return }
+        playNext()
+    }
+
+    /// (YouTube's page, a few times a second) the queue's video played to its end, or the page went on to another
+    /// video by itself after it
+    func ytTick(id: String, t: Double, d: Double, paused: Bool) {
+        guard on, let i = playingItem, i.kind == "yt", let v = i.video else { return }
+        if id == v {
+            if d > 1 && t >= d - 1.5 { nearEnd = true }
+            if nearEnd && paused { playNext() }
+        } else if nearEnd && !id.isEmpty {
+            playNext()
+        }
+    }
+
+    private func sendQueue(to peers: [MCPeerID]? = nil) {
+        let to = peers ?? session.connectedPeers
+        guard !to.isEmpty, let d = try? JSONEncoder().encode(KaraokeQueueState(now: playingItem, items: upcoming)) else { return }
+        try? session.send(KaraokeMicLink.packet(.queue, d), toPeers: to, with: .reliable)
     }
 
     private func tick() {
@@ -229,7 +353,7 @@ extension KaraokeMicHost: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate {
         let id = Self.id(p), name = p.displayName
         if state == .notConnected { mixer.remove(id) }
         Task { @MainActor in
-            if state == .connected { self.mics[id] = name; self.sendSong(to: [p]) }
+            if state == .connected { self.mics[id] = name; self.sendSong(to: [p]); self.sendQueue(to: [p]) }
             else if state == .notConnected { self.mics[id] = nil }
         }
     }
@@ -241,6 +365,15 @@ extension KaraokeMicHost: MCSessionDelegate, MCNearbyServiceAdvertiserDelegate {
         case .settings:
             if let o = (try? JSONSerialization.jsonObject(with: Data(body))) as? [String: Any] {
                 mixer.set(id, volume: Float(o["vol"] as? Double ?? 1), echo: Float(o["echo"] as? Double ?? 0.3), muted: (o["mute"] as? Bool) ?? false)
+            }
+        case .add:
+            if var item = try? JSONDecoder().decode(KaraokeQueueItem.self, from: Data(body)) {
+                item.by = p.displayName
+                Task { @MainActor in self.add(item) }
+            }
+        case .lyrics:
+            if let m = try? JSONDecoder().decode(KaraokeLyricsMessage.self, from: Data(body)) {
+                Task { @MainActor in self.setLyrics(m.item, m.lyrics) }
             }
         default: break
         }
@@ -274,6 +407,8 @@ final class KaraokeMicClient: NSObject, ObservableObject {
     /// how loud the voice is now (0…1), for the meter
     @Published private(set) var level: Float = 0
     @Published private(set) var noMic = false
+    /// 點歌: the karaoke device's queue
+    @Published private(set) var queue = KaraokeQueueState(now: nil, items: [])
 
     private let me = MCPeerID(displayName: KaraokeMicLink.myName)
     private lazy var session: MCSession = {
@@ -311,6 +446,19 @@ final class KaraokeMicClient: NSObject, ObservableObject {
         session.disconnect()
         joined = nil; connecting = false
         lines = []; title = ""; line = -1
+        queue = KaraokeQueueState(now: nil, items: [])
+    }
+
+    /// 點歌: a song to the karaoke device's queue
+    func add(_ item: KaraokeQueueItem) {
+        guard let j = joined, let d = try? JSONEncoder().encode(item) else { return }
+        try? session.send(KaraokeMicLink.packet(.add, d), toPeers: [j], with: .reliable)
+    }
+
+    /// lyrics for a queued song, to the karaoke device
+    func setLyrics(_ item: UUID, _ l: KaraokeLyrics) {
+        guard let j = joined, let d = try? JSONEncoder().encode(KaraokeLyricsMessage(item: item, lyrics: l)) else { return }
+        try? session.send(KaraokeMicLink.packet(.lyrics, d), toPeers: [j], with: .reliable)
     }
 
     private func sendSettings() {
@@ -450,6 +598,12 @@ extension KaraokeMicClient: MCSessionDelegate, MCNearbyServiceBrowserDelegate {
         }
     }
     nonisolated func session(_ s: MCSession, didReceive data: Data, fromPeer p: MCPeerID) {
+        if data.first == KaraokeMicPacket.queue.rawValue {
+            if let q = try? JSONDecoder().decode(KaraokeQueueState.self, from: Data(data.dropFirst())) {
+                Task { @MainActor in self.queue = q }
+            }
+            return
+        }
         guard let k = data.first.flatMap(KaraokeMicPacket.init(rawValue:)),
               let o = (try? JSONSerialization.jsonObject(with: Data(data.dropFirst()))) as? [String: Any] else { return }
         Task { @MainActor in
@@ -498,6 +652,21 @@ struct KaraokeMicSheet: View {
                         }
                     }
                 }
+                if host.on && (host.playingItem != nil || !host.upcoming.isEmpty) {
+                    Section {
+                        if let n = host.playingItem {
+                            NavigationLink { KaraokeLyricsView(item: n) { host.setLyrics(n.id, $0) } } label: { KaraokeQueueRow(item: n, now: true) }
+                        }
+                        ForEach(host.upcoming) { i in
+                            NavigationLink { KaraokeLyricsView(item: i) { host.setLyrics(i.id, $0) } } label: { KaraokeQueueRow(item: i) }
+                        }
+                            .onDelete { host.remove(at: $0) }
+                            .onMove { host.move(from: $0, to: $1) }
+                        if !host.upcoming.isEmpty {
+                            Button { host.playNext() } label: { Label(tr("下一首"), systemImage: "forward.fill") }
+                        }
+                    } header: { Text(tr("點歌")) }
+                }
                 Section {
                     Button { asMic = true } label: { Label(tr("這台當麥克風"), systemImage: "mic.badge.plus") }
                 }
@@ -516,6 +685,7 @@ struct KaraokeMicView: View {
     @StateObject private var mic = KaraokeMicClient()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var hSize
+    @State private var adding = false
 
     var body: some View {
         VStack(spacing: 18) {
@@ -527,6 +697,18 @@ struct KaraokeMicView: View {
                 .accessibilityLabel(tr("關閉"))
                 Spacer()
                 if mic.joined != nil {
+                    // 點歌
+                    Button { adding = true } label: {
+                        Image(systemName: "text.badge.plus").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 40)
+                            .overlay(alignment: .topTrailing) {
+                                if !mic.queue.items.isEmpty {
+                                    Text("\(mic.queue.items.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(T.btnInk)
+                                        .padding(3).background(Circle().fill(T.greenInk)).offset(x: 6, y: -6)
+                                }
+                            }
+                    }
+                    .softButton().buttonBorderShape(.circle)
+                    .accessibilityLabel(tr("點歌"))
                     Button { mic.leave() } label: { Text(tr("離開")).padding(.horizontal, 6).frame(height: 40) }.softButton()
                 }
             }
@@ -539,6 +721,12 @@ struct KaraokeMicView: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(T.bg.ignoresSafeArea())
+        .sheet(isPresented: $adding) {
+            KaraokeAddSongView(mic: mic)
+                .environmentObject(Store.shared)
+                .preferredColorScheme(AppTheme.scheme)
+                .tint(AppTint.accent)
+        }
         .onAppear { mic.open(); UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { mic.close(); UIApplication.shared.isIdleTimerDisabled = false }
     }
@@ -605,5 +793,356 @@ struct KaraokeMicView: View {
         var j = max(i, -1) + 1
         while j < mic.lines.count && mic.lines[j].trimmingCharacters(in: .whitespaces).isEmpty { j += 1 }
         return j
+    }
+}
+
+// MARK: - 點歌
+
+/// one song in the queue: its cover, name, singer and who asked for it
+struct KaraokeQueueRow: View {
+    let item: KaraokeQueueItem
+    var now = false
+    var body: some View {
+        HStack(spacing: 12) {
+            SongArt(url: item.art.flatMap(URL.init(string:)), size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).foregroundStyle(now ? T.btnInk : T.glyph).lineLimit(1)
+                Text([item.artist, item.by].filter { !$0.isEmpty }.joined(separator: " · ")).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: item.kind == "yt" ? "play.rectangle.fill" : "music.note")
+                .foregroundStyle(item.kind == "yt" ? Color(hex: 0xff6b6b) : Color(hex: 0xff8cc6))
+            if now { Image(systemName: "speaker.wave.2.fill").foregroundStyle(T.btnInk) }
+        }
+    }
+}
+
+/// (on a microphone) 點歌: a song from Apple Music or a YouTube link to the karaoke device's queue; the queue on top
+struct KaraokeAddSongView: View {
+    @ObservedObject var mic: KaraokeMicClient
+    @Environment(\.dismiss) private var dismiss
+    @State private var source = 0
+    @State private var query = ""
+    @State private var hits: [SongHit] = []
+    @State private var busy = false
+    @State private var link = ""
+    @State private var video: KaraokeQueueItem?
+    @State private var sent: Set<String> = []
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if mic.queue.now != nil || !mic.queue.items.isEmpty {
+                    Section {
+                        if let n = mic.queue.now { lyricsLink(n, now: true) }
+                        ForEach(mic.queue.items) { lyricsLink($0) }
+                    }
+                }
+                Section {
+                    Picker("", selection: $source) {
+                        Text("Apple Music").tag(0)
+                        Text("YouTube").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    if source == 0 { amField } else { ytField }
+                }
+                if source == 0 {
+                    ForEach(hits) { h in
+                        HStack(spacing: 12) {
+                            SongArt(url: h.art, size: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(h.trackName).foregroundStyle(T.glyph).lineLimit(1)
+                                Text(h.artistName).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            addButton("am\(h.trackId)") {
+                                mic.add(KaraokeQueueItem(kind: "am", title: h.trackName, artist: h.artistName, song: h, art: h.artworkUrl100))
+                            }
+                        }
+                    }
+                } else if let v = video {
+                    HStack(spacing: 12) {
+                        SongArt(url: v.art.flatMap(URL.init(string:)), size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(v.title).foregroundStyle(T.glyph).lineLimit(2)
+                            if !v.artist.isEmpty { Text(v.artist).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1) }
+                        }
+                        Spacer(minLength: 4)
+                        addButton("yt" + (v.video ?? "")) { mic.add(v) }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .appBackground()
+            .navigationTitle(tr("點歌"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.prominentButton() } }
+        }
+    }
+
+    /// a queued song: tap for its lyrics (to check them, or choose others)
+    private func lyricsLink(_ i: KaraokeQueueItem, now: Bool = false) -> some View {
+        NavigationLink {
+            KaraokeLyricsView(item: i) { mic.setLyrics(i.id, $0) }
+        } label: { KaraokeQueueRow(item: i, now: now) }
+    }
+
+    private var amField: some View {
+        HStack {
+            TextField(tr("歌名或歌手"), text: $query)
+                .submitLabel(.search)
+                .focused($focused)
+                .onSubmit { search() }
+            if busy { ProgressView() } else {
+                Button { search() } label: { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }
+                    .softButton().buttonBorderShape(.circle)
+                    .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    private var ytField: some View {
+        HStack {
+            TextField(tr("YouTube 連結"), text: $link)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .onSubmit { look(link) }
+            if busy { ProgressView() }
+            PasteButton(payloadType: String.self) { s in
+                if let t = s.first { Task { @MainActor in link = t; look(t) } }
+            }
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.circle)
+        }
+    }
+
+    private func addButton(_ key: String, _ send: @escaping () -> Void) -> some View {
+        Button {
+            send(); sent.insert(key)
+        } label: {
+            Image(systemName: sent.contains(key) ? "checkmark" : "plus").font(.system(size: 15, weight: .bold)).frame(width: 28, height: 28)
+        }
+        .softButton().buttonBorderShape(.circle)
+        .disabled(sent.contains(key))
+        .accessibilityLabel(tr("點歌"))
+    }
+
+    private func search() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        busy = true; focused = false
+        Task {
+            hits = (try? await SongPlayer.shared.search(q)) ?? []
+            busy = false
+        }
+    }
+
+    /// a YouTube link: its video, with its name and picture (from YouTube's oEmbed)
+    private func look(_ text: String) {
+        guard let id = Self.videoId(text) else { video = nil; return }
+        busy = true
+        var item = KaraokeQueueItem(kind: "yt", title: id, artist: "", video: id, art: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")
+        Task {
+            if let u = URL(string: "https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=" + id),
+               let (d, _) = try? await URLSession.shared.data(from: u),
+               let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+                item.title = o["title"] as? String ?? id
+                item.artist = o["author_name"] as? String ?? ""
+            }
+            video = item
+            busy = false
+        }
+    }
+
+    /// the 11-character video id in a YouTube link (watch?v=, youtu.be/, shorts/, live/, embed/) or on its own
+    static func videoId(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ok = { (s: Substring) -> Bool in s.count == 11 && s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } }
+        if ok(Substring(t)) { return t }
+        guard let c = URLComponents(string: t.hasPrefix("http") ? t : "https://" + t) else { return nil }
+        if let v = c.queryItems?.first(where: { $0.name == "v" })?.value, ok(Substring(v)) { return v }
+        let parts = c.path.split(separator: "/")
+        if c.host?.contains("youtu.be") == true, let f = parts.first, ok(f) { return String(f) }
+        if let i = parts.firstIndex(where: { ["shorts", "live", "embed", "v"].contains($0) }), i + 1 < parts.count, ok(parts[i + 1]) {
+            return String(parts[i + 1])
+        }
+        return nil
+    }
+}
+
+/// a queued song's lyrics: the ones chosen for it, else what LRCLIB has (as found when it plays). 找歌詞 to choose
+/// others; 自己打 to paste or type them
+struct KaraokeLyricsView: View {
+    let item: KaraokeQueueItem
+    let onPick: (KaraokeLyrics) -> Void
+    @State private var shown: LyricHit?
+    @State private var busy = true
+    @State private var searching = false
+    @State private var typing = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(item.title).ffFont(.headline).foregroundStyle(T.glyph)
+                if !item.artist.isEmpty { Text(item.artist).ffFont(.subheadline).foregroundStyle(T.muted) }
+                if busy {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
+                } else if let h = shown, let t = h.text {
+                    Text(t).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled).padding(.top, 6)
+                } else {
+                    Text(tr("找不到歌詞")).foregroundStyle(T.muted).padding(.top, 20)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .appBackground()
+        .navigationTitle(tr("歌詞"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { searching = true } label: { Image(systemName: "magnifyingglass") }
+                    .accessibilityLabel(tr("找歌詞"))
+                Button { typing = true } label: { Image(systemName: "square.and.pencil") }
+                    .accessibilityLabel(tr("自己打歌詞"))
+            }
+        }
+        .sheet(isPresented: $searching) {
+            NavigationStack {
+                KaraokeLyricsSearch(start: [item.artist, item.title].filter { !$0.isEmpty }.joined(separator: " ")) { h in
+                    shown = h; onPick(KaraokeLyrics(h))
+                }
+            }
+            .preferredColorScheme(AppTheme.scheme).tint(AppTint.accent)
+        }
+        .sheet(isPresented: $typing) {
+            NavigationStack {
+                KaraokeLyricsTyping(start: shown?.text ?? "") { text in
+                    let l = KaraokeLyrics(title: item.title, artist: item.artist, plain: text)
+                    shown = l.hit; onPick(l)
+                }
+            }
+            .preferredColorScheme(AppTheme.scheme).tint(AppTint.accent)
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        if let l = item.lyrics { shown = l.hit; busy = false; return }
+        var qs = [item.artist + " " + item.title, item.title]
+        if item.kind == "yt" { qs = YtPlayer.queries(item.title, item.artist, false) }
+        var hits: [LyricHit] = []
+        for q in qs where !q.trimmingCharacters(in: .whitespaces).isEmpty {
+            hits = await LyricsSource.find(q)
+            if hits.contains(where: { $0.timedRows != nil }) { break }
+        }
+        let len = item.song?.seconds ?? 0
+        shown = hits.min { a, b in Self.score(a, len) < Self.score(b, len) }
+        busy = false
+    }
+
+    /// (lower is better: timed first, then the nearest length)
+    static func score(_ h: LyricHit, _ len: Double) -> Double {
+        let d = len > 0 ? abs((h.duration ?? 0) - len) : 0
+        return (h.timedRows != nil ? 0 : 1000) + min(d, 999)
+    }
+}
+
+/// 找歌詞 for a queued song: LRCLIB, by name; tap one to use it
+struct KaraokeLyricsSearch: View {
+    let start: String
+    let onPick: (LyricHit) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var hits: [LyricHit] = []
+    @State private var busy = false
+    @State private var open: LyricHit?
+
+    var body: some View {
+        List {
+            HStack {
+                TextField(tr("歌名或歌手"), text: $query).submitLabel(.search).onSubmit { run() }
+                if busy { ProgressView() } else {
+                    Button { run() } label: { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }
+                        .softButton().buttonBorderShape(.circle)
+                }
+            }
+            ForEach(hits) { h in
+                Button { open = h } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(h.trackName).foregroundStyle(T.glyph).lineLimit(1)
+                            Text(h.artistName).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        if h.timedRows != nil { Image(systemName: "clock").foregroundStyle(T.btnInk) }
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .appBackground()
+        .navigationTitle(tr("找歌詞"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() } } }
+        .sheet(item: $open) { h in
+            NavigationStack {
+                ScrollView {
+                    Text(h.text ?? "").ffFont(.body).foregroundStyle(T.glyph).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .appBackground()
+                .navigationTitle(h.trackName)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(tr("用這個")) { onPick(h); open = nil; dismiss() }.prominentButton()
+                    }
+                }
+            }
+            .preferredColorScheme(AppTheme.scheme).tint(AppTint.accent)
+        }
+        .onAppear { if query.isEmpty { query = start; run() } }
+    }
+
+    private func run() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        busy = true
+        Task {
+            hits = ((try? await LyricsSource.search(q)) ?? []).filter { !$0.instrumental && $0.text != nil }
+            busy = false
+        }
+    }
+}
+
+/// 自己打歌詞 for a queued song: pasted or typed, one line a row
+struct KaraokeLyricsTyping: View {
+    let start: String
+    let onDone: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        TextEditor(text: $text)
+            .scrollContentBackground(.hidden)
+            .padding(12)
+            .appBackground()
+            .navigationTitle(tr("自己打歌詞"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(tr("好")) {
+                        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !t.isEmpty { onDone(t) }
+                        dismiss()
+                    }
+                    .prominentButton()
+                }
+            }
+            .onAppear { text = start }
     }
 }

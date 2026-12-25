@@ -166,6 +166,22 @@ final class YtPlayer: ObservableObject {
         expand()
     }
 
+    /// (卡拉 OK's 點歌) this video, now: as the small card while 卡拉 OK is open, otherwise the whole window
+    func playVideo(_ id: String) {
+        YtOverlay.install()
+        if RadioPlayer.shared.isOn { RadioPlayer.shared.stop() }
+        if SongPlayer.shared.active { SongPlayer.shared.stop() }
+        guard let u = Self.watchURL(id, 0) else { return }
+        webView().load(URLRequest(url: u))
+        open = true
+        if LyricsBridge.shared.karaoke { collapse() } else { expand() }
+        // (the page doesn't always start the video by itself)
+        Task {
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if !playing { play() }
+        }
+    }
+
     /// YouTube, YouTube Music or bilibili
     func load(_ site: Int) {
         let s = min(max(site, 0), Self.sites.count - 1)
@@ -294,6 +310,8 @@ final class YtPlayer: ObservableObject {
             return
         }
         let was = playing
+        // (卡拉 OK's 點歌: the queue's video at its end → the next song)
+        KaraokeMicHost.shared.ytTick(id: x.id, t: x.t, d: x.d, paused: x.paused)
         lastT = x.t; lastAt = Date(); rate = x.rate > 0 ? x.rate : 1
         if abs(rate - speed) > 0.01 { applySpeed() }
         if playing == x.paused { playing = !x.paused }
