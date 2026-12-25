@@ -110,6 +110,8 @@ extension Store {
                 SyncState.merged = Set(prints)
                 UserDefaults.standard.set(prints, forKey: "syncMergedFiles")
                 let r = OwnLyrics.shared.apply(lyrics)
+                // (lyrics from another device for the song playing: used now)
+                if r.came > 0 { OwnLyrics.shared.refreshPlaying() }
                 DictOpenInfo.mark("同步：合併好了")
                 let b = SendBox(self.backupObject())
                 DictOpenInfo.mark("同步：備份資料做好了")

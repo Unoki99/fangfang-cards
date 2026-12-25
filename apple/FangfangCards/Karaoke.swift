@@ -327,7 +327,8 @@ struct KaraokeView: View {
         let ink: Color = colours ? T.glyph : (on ? T.glyph : T.muted)
         // (日語: each word's reading right under it, as on the lyrics page)
         let ruby = spaced ? lines[i].readingPieces.flatMap { $0.count == lines[i].pieces.count ? $0 : nil } : nil
-        VStack(spacing: 4 * size) {
+        // (room between the line and its reading under it: they ran into each other)
+        VStack(spacing: big * 0.2) {
             lineText(i, on: on, font: font, big: big, ruby: ruby, rfont: rfont)
             if ruby == nil, let r = lines[i].reading { Text(r).font(rfont).foregroundStyle(T.muted) }
             if let e = lines[i].english { Text(e).font(rfont).italic().foregroundStyle(T.muted.opacity(0.85)) }
@@ -346,7 +347,7 @@ struct KaraokeView: View {
             // (日語 with readings: the words with their readings under them; the one being sung grows (字變大) and its
             // reading lights up, on the same timing)
             KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell && !glow && on,
-                          glow: glow && on, readings: ruby, rfont: rfont, light: on, rheight: big * 0.5 * 1.35) { k, r in
+                          glow: glow && on, readings: ruby, rfont: rfont, light: on, rheight: big * 0.5 * 1.35, rgap: big * 0.16) { k, r in
                 if on { pieceFrames[k] = r }
             }
             .padding(.top, ball && on ? big * 0.6 : 0)
@@ -722,6 +723,8 @@ struct KaraokePieces: View {
     var light = false
     /// (with readings) the room under the line for them
     var rheight: CGFloat = 0
+    /// (with readings) the room between a word and its reading
+    var rgap: CGFloat = 6
     let frame: (Int, CGRect) -> Void
 
     var body: some View {
@@ -751,10 +754,10 @@ struct KaraokePieces: View {
                                 .opacity(light ? (k == cur ? 1 : 0.65) : 1)
                                 .brightness(light && k == cur ? 0.25 : 0)
                                 .animation(.easeInOut(duration: 0.15), value: cur)
-                                .alignmentGuide(.bottom) { d in d[.top] - 2 }
+                                .alignmentGuide(.bottom) { d in d[.top] - rgap }
                         }
                     }
-                    .padding(.bottom, readings == nil ? 0 : rheight)
+                    .padding(.bottom, readings == nil ? 0 : rheight + rgap)
                     .zIndex(k == cur ? 1 : 0)
             }
         }

@@ -392,6 +392,7 @@ final class YtPlayer: ObservableObject {
     /// the lyrics for the video: picked before, else LRCLIB's (the first search that finds any; timed ones first,
     /// then those about as long) or the video's subtitles, whichever is set to go first
     private func findLyrics(_ n: YtNow, _ key: String) {
+        OwnLyrics.shared.pullSoon()
         lyricsJob?.cancel()
         let b = LyricsBridge.shared
         b.waitFor(n.title)

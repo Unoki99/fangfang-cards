@@ -72,12 +72,46 @@ final class OwnLyrics: ObservableObject {
         items[x.trackId] = x
         deleted.remove(x.trackId)
         write()
+        pushSoon()
     }
 
     func remove(_ trackId: Int) {
         items[trackId] = nil
         deleted.insert(trackId)
         write()
+        pushSoon()
+    }
+
+    // MARK: straight to the 歌詞 folder (it used to wait until the app was left or opened again, so lyrics made on
+    // one device didn't reach the others for a long time)
+
+    private var pushJob: Task<Void, Never>?
+    private var lastPull = Date.distantPast
+
+    /// (saved or deleted) the folder synced in a moment
+    private func pushSoon() {
+        pushJob?.cancel()
+        pushJob = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            Store.shared.syncSoon()
+        }
+    }
+
+    /// (a new song starts) the folder looked at again, for lyrics another device made meanwhile (at most every 20 seconds)
+    func pullSoon() {
+        guard Date().timeIntervalSince(lastPull) > 20 else { return }
+        lastPull = Date()
+        Store.shared.syncSoon()
+    }
+
+    /// (lyrics came in from the folder) the song playing gets its own lyrics now, if they're among them
+    func refreshPlaying() {
+        if let s = SongPlayer.shared.song, SongPlayer.shared.active, let o = get(s.id) {
+            if LyricsBridge.shared.song?.syncedLyrics != o.lrc { LyricsBridge.shared.put(o.hit) }
+        } else if YtPlayer.shared.following, let n = YtPlayer.shared.now, let o = get(YtPlayer.trackId(n.id)) {
+            if LyricsBridge.shared.song?.syncedLyrics != o.lrc { LyricsBridge.shared.put(o.hit) }
+        }
     }
 
     private func write() {
@@ -489,6 +523,10 @@ final class LyricsEditModel: ObservableObject {
         let lrc = LRC.make(lines, title: song.trackName, artist: song.artistName, length: song.seconds)
         let x = OwnLyric(trackId: song.id, trackName: song.trackName, artistName: song.artistName, duration: song.seconds, lrc: lrc)
         OwnLyrics.shared.set(x)
+        // (a YouTube video: also as "… [yt-<video>].lrc" in the 歌詞 folder, the computer version's name for it)
+        if EditPlayer.youtube, let n = YtPlayer.shared.now, YtPlayer.trackId(n.id) == song.id {
+            LyricsFolder.saveVideoLyrics(id: n.id, title: song.trackName, artist: song.artistName, lrc: lrc)
+        }
         if EditPlayer.songId == song.id {
             LyricsBridge.shared.put(x.hit)
             // (a YouTube song: these lyrics for it from now on)

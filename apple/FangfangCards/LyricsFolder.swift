@@ -94,6 +94,29 @@ enum LyricsFolder {
         return file(name, text).hit
     }
 
+    /// your own lyrics for a YouTube video (歌詞對時): written to the 歌詞 folder as "… [yt-<video>].lrc", the computer
+    /// version's name for them, so it uses them too (off the main thread: iCloud can make a file wait)
+    static func saveVideoLyrics(id: String, title: String, artist: String, lrc: String) {
+        guard !id.isEmpty, let folder = Store.shared.backupFolderURL else { return }
+        let safe = { (s: String) in s.replacingOccurrences(of: #"[/\\:*?"<>|\[\]]"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+        let name = safe(title) + (artist.isEmpty ? "" : " - " + safe(artist)) + " [yt-" + id + "].lrc"
+        Task.detached(priority: .utility) {
+            let ok = folder.startAccessingSecurityScopedResource()
+            defer { if ok { folder.stopAccessingSecurityScopedResource() } }
+            let dir = folder.appendingPathComponent(OwnLyrics.folderName, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            // (an older file for the video under another name goes)
+            let tag = "[yt-" + id + "].lrc"
+            for old in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where old.hasSuffix(tag) && old != name {
+                try? FileManager.default.removeItem(at: dir.appendingPathComponent(old))
+            }
+            var err: NSError?
+            NSFileCoordinator().coordinate(writingItemAt: dir.appendingPathComponent(name), options: .forReplacing, error: &err) { u in
+                try? Data(lrc.utf8).write(to: u, options: .atomic)
+            }
+        }
+    }
+
     /// "繁華夢 - 黃齡 [1234567].lrc" → 繁華夢, 黃齡 (the file's [ti:] and [ar:] when it has them)
     private static func file(_ n: String, _ text: String) -> LyricsFolderFile {
         var base = String(n.dropLast(4))

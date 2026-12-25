@@ -240,6 +240,8 @@ final class SongPlayer: ObservableObject {
 
     /// play this song; with a list, the ones after it follow when it's done
     func play(_ h: SongHit, in list: [SongHit]? = nil) {
+        // (lyrics another device made meanwhile: the 歌詞 folder looked at)
+        OwnLyrics.shared.pullSoon()
         let q = list ?? [h]
         queue = q
         index = q.firstIndex(where: { $0.id == h.id }) ?? 0
