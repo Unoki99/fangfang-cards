@@ -339,7 +339,7 @@ struct KaraokeView: View {
             // (日語 with readings: the words with their readings under them; the one being sung grows (字變大) and its
             // reading lights up, on the same timing)
             KaraokePieces(line: i, pieces: lines[i].pieces, letters: lines[i].letters, font: font, swell: swell && !glow && on,
-                          glow: glow && on, readings: ruby, rfont: rfont, light: on, gap: big * 0.14) { k, r in
+                          glow: glow && on, readings: ruby, rfont: rfont, light: on, rheight: big * 0.5 * 1.35) { k, r in
                 if on { pieceFrames[k] = r }
             }
             .padding(.top, ball && on ? big * 0.6 : 0)
@@ -366,63 +366,23 @@ struct KaraokeView: View {
     /// close, the song's name and Aa on top; play / pause and 對時 at the bottom (gone again after a few seconds)
     private var controlsView: some View {
         VStack {
-            HStack(spacing: 12) {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 18, weight: .semibold)).frame(width: 40, height: 40) }
-                    .softButton()
-                    .accessibilityLabel(tr("關閉"))
-                if let h = lyrics.song {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(h.trackName).ffFont(.subheadline, .semibold).lineLimit(1)
-                        Text(h.artistName).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
+            // (one row when it fits; on a phone the tools go to a second row under it)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    closeButton
+                    songTitle
+                    Spacer(minLength: 4)
+                    tools
+                    playButton
+                }
+                VStack(alignment: .trailing, spacing: 8) {
+                    HStack(spacing: 8) {
+                        closeButton
+                        songTitle
+                        Spacer(minLength: 4)
+                        playButton
                     }
-                }
-                Spacer()
-                // (歌的語言: the lyrics read in another language)
-                if let h = lyrics.song {
-                    SongLanguageMenu(song: h)
-                        .foregroundStyle(T.btnInk)
-                        .simultaneousGesture(TapGesture().onEnded { show() })
-                    // (英文翻譯 under the lines)
-                    LyricsEnglishMenu(song: h)
-                        .foregroundStyle(T.btnInk)
-                        .simultaneousGesture(TapGesture().onEnded { show() })
-                }
-                // 找別的歌詞
-                Button { picking = true; show() } label: {
-                    Image(systemName: "text.magnifyingglass").font(.system(size: 18)).frame(width: 40, height: 40)
-                }
-                .softButton()
-                .accessibilityLabel(tr("找別的歌詞"))
-                // 麥克風: other iPhones and iPads sing into this one
-                Button { micSheet = true; show() } label: {
-                    Image(systemName: micHost.on ? "music.mic.circle.fill" : "music.mic").font(.system(size: 18)).frame(width: 40, height: 40)
-                        .overlay(alignment: .topTrailing) {
-                            if !micHost.mics.isEmpty {
-                                Text("\(micHost.mics.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(T.btnInk)
-                                    .padding(3).background(Circle().fill(T.greenInk))
-                            }
-                        }
-                }
-                .softButton()
-                .accessibilityLabel(tr("麥克風"))
-                Button { settings = true; show() } label: {
-                    Image(systemName: "textformat.size").font(.system(size: 18)).frame(width: 40, height: 40)
-                }
-                .softButton()
-                .accessibilityLabel(tr("字的大小、字體"))
-                if songs.active {
-                    Button { songs.togglePause(); show() } label: {
-                        Image(systemName: songs.playing ? "pause.fill" : "play.fill").font(.system(size: 18)).frame(width: 40, height: 40)
-                    }
-                    .softButton()
-                    .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))
-                } else if yt.following {
-                    // (YouTube in the app)
-                    Button { yt.togglePause(); show() } label: {
-                        Image(systemName: yt.playing ? "pause.fill" : "play.fill").font(.system(size: 18)).frame(width: 40, height: 40)
-                    }
-                    .softButton()
-                    .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
+                    HStack(spacing: 8) { Spacer(minLength: 0); tools }
                 }
             }
             .padding(.horizontal).padding(.top, 8)
@@ -430,6 +390,66 @@ struct KaraokeView: View {
             LyricsNudge()
                 .padding(.horizontal).padding(.bottom, 12)
                 .simultaneousGesture(TapGesture().onEnded { show() })
+        }
+    }
+
+    private var closeButton: some View {
+        Button { dismiss() } label: { Image(systemName: "xmark").karaokeTool() }
+            .softButton().buttonBorderShape(.circle)
+            .accessibilityLabel(tr("關閉"))
+    }
+
+    @ViewBuilder private var songTitle: some View {
+        if let h = lyrics.song {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(h.trackName).ffFont(.subheadline, .semibold).lineLimit(1)
+                Text(h.artistName).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
+            }
+            .layoutPriority(-1)
+        }
+    }
+
+    @ViewBuilder private var tools: some View {
+        // (歌的語言: the lyrics read in another language; 英文翻譯 under the lines)
+        if let h = lyrics.song {
+            SongLanguageMenu(song: h)
+                .foregroundStyle(T.btnInk)
+                .simultaneousGesture(TapGesture().onEnded { show() })
+            LyricsEnglishMenu(song: h)
+                .foregroundStyle(T.btnInk)
+                .simultaneousGesture(TapGesture().onEnded { show() })
+        }
+        // 找別的歌詞
+        Button { picking = true; show() } label: { Image(systemName: "text.magnifyingglass").karaokeTool() }
+            .softButton().buttonBorderShape(.circle)
+            .accessibilityLabel(tr("找別的歌詞"))
+        // 麥克風: other iPhones and iPads sing into this one
+        Button { micSheet = true; show() } label: {
+            Image(systemName: micHost.on ? "music.mic.circle.fill" : "music.mic").karaokeTool()
+                .overlay(alignment: .topTrailing) {
+                    if !micHost.mics.isEmpty {
+                        Text("\(micHost.mics.count)").font(.system(size: 9, weight: .bold)).foregroundStyle(T.btnInk)
+                            .padding(2).background(Circle().fill(T.greenInk)).offset(x: 6, y: -6)
+                    }
+                }
+        }
+        .softButton().buttonBorderShape(.circle)
+        .accessibilityLabel(tr("麥克風"))
+        Button { settings = true; show() } label: { Image(systemName: "textformat.size").karaokeTool() }
+            .softButton().buttonBorderShape(.circle)
+            .accessibilityLabel(tr("字的大小、字體"))
+    }
+
+    @ViewBuilder private var playButton: some View {
+        if songs.active {
+            Button { songs.togglePause(); show() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill").karaokeTool() }
+                .softButton().buttonBorderShape(.circle)
+                .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))
+        } else if yt.following {
+            // (YouTube in the app)
+            Button { yt.togglePause(); show() } label: { Image(systemName: yt.playing ? "pause.fill" : "play.fill").karaokeTool() }
+                .softButton().buttonBorderShape(.circle)
+                .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
         }
     }
 
@@ -689,7 +709,8 @@ struct KaraokePieces: View {
     var readings: [AttributedString]? = nil
     var rfont: Font = .body
     var light = false
-    var gap: CGFloat = 0
+    /// (with readings) the room under the line for them
+    var rheight: CGFloat = 0
     let frame: (Int, CGRect) -> Void
 
     var body: some View {
@@ -700,26 +721,30 @@ struct KaraokePieces: View {
         }
     }
 
+    /// the line written together as usual; each piece's reading centred under it, without pushing the pieces apart
     private func row(_ cur: Int) -> some View {
-        CenterWrap(spacing: readings == nil ? 0 : gap) {
+        CenterWrap(spacing: 0) {
             ForEach(pieces.indices, id: \.self) { k in
-                VStack(spacing: 2) {
-                    Text(pieces[k]).font(font)
-                        .scaleEffect(swell && k == cur ? 1.3 : 1, anchor: .bottom)
-                        .brightness(swell && k == cur ? 0.12 : (glow && k == cur ? 0.35 : 0))
-                        .opacity(glow && cur >= 0 && k != cur ? 0.55 : 1)
-                        .shadow(color: glow && k == cur ? Color.white.opacity(0.55) : .clear, radius: glow && k == cur ? 10 : 0)
-                        .animation(.spring(response: 0.22, dampingFraction: 0.62), value: cur)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("karaokeLine")) } action: { frame(k, $0) }
-                    if let r = readings, k < r.count {
-                        Text(r[k]).font(rfont)
-                            .foregroundStyle(light && k == cur ? T.glyph : T.muted)
-                            .opacity(light ? (k == cur ? 1 : 0.65) : 1)
-                            .brightness(light && k == cur ? 0.25 : 0)
-                            .animation(.easeInOut(duration: 0.15), value: cur)
+                Text(pieces[k]).font(font)
+                    .scaleEffect(swell && k == cur ? 1.3 : 1, anchor: .bottom)
+                    .brightness(swell && k == cur ? 0.12 : (glow && k == cur ? 0.35 : 0))
+                    .opacity(glow && cur >= 0 && k != cur ? 0.55 : 1)
+                    .shadow(color: glow && k == cur ? Color.white.opacity(0.55) : .clear, radius: glow && k == cur ? 10 : 0)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.62), value: cur)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("karaokeLine")) } action: { frame(k, $0) }
+                    .overlay(alignment: .bottom) {
+                        if let r = readings, k < r.count {
+                            Text(r[k]).font(rfont)
+                                .fixedSize()
+                                .foregroundStyle(light && k == cur ? T.glyph : T.muted)
+                                .opacity(light ? (k == cur ? 1 : 0.65) : 1)
+                                .brightness(light && k == cur ? 0.25 : 0)
+                                .animation(.easeInOut(duration: 0.15), value: cur)
+                                .alignmentGuide(.bottom) { d in d[.top] - 2 }
+                        }
                     }
-                }
-                .zIndex(k == cur ? 1 : 0)
+                    .padding(.bottom, readings == nil ? 0 : rheight)
+                    .zIndex(k == cur ? 1 : 0)
             }
         }
     }
@@ -739,4 +764,9 @@ struct KaraokePieces: View {
         }
         return p.frac >= 0.999 ? -1 : cur
     }
+}
+
+extension View {
+    /// 卡拉 OK's small round tool buttons
+    func karaokeTool() -> some View { font(.system(size: 15, weight: .semibold)).frame(width: 28, height: 28) }
 }
