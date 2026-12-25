@@ -165,6 +165,7 @@ fun PracticeStatsCard(due: Int, onStats: () -> Unit, onReview: () -> Unit) {
 }
 
 /** where the words are: one bar in the five colours, the counts under it */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun WordSpread(c: PracticeNumbers.Counts) {
     val parts = listOf(Triple(tr("不熟"), c.unknown, T.rustInk), Triple(tr("學習中"), c.learning, T.oliveInk), Triple(tr("複習中"), c.young, T.blueInk),
