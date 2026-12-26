@@ -4,8 +4,9 @@ package com.unoki99.fangfang.engine
 object Segmenter {
     /** the words a search is made of, or null when it's one search:
      *  - 漢字 typed with spaces between them (羅馬字 with spaces is one word: tsiah png)
-     *  - 漢字 that aren't a word, split into the longest words from the left (isWord says what's a word) */
-    fun parts(q0: String, maxLen: Int = 8, isWord: (String) -> Boolean): List<String>? {
+     *  - 漢字 that aren't a word, split into the longest words from the left (isWord says what's a word), or by cut
+     *    (華語: ZhSegment's words) */
+    fun parts(q0: String, maxLen: Int = 8, cut: ((String) -> List<String>)? = null, isWord: (String) -> Boolean): List<String>? {
         val q = q0.trim()
         if (q.isEmpty() || q.any { it in "*＊?？" }) return null
         val cps = q.codePoints().toArray()
@@ -17,6 +18,10 @@ object Segmenter {
             return if (out.size > 1) out.take(12) else null
         }
         if (latin || !cps.all { ConvertEngine.isHan(it) } || cps.size < 2 || isWord(q)) return null
+        if (cut != null) {
+            val ws = cut(q).distinct()
+            return if (ws.size > 1) ws.take(12) else null
+        }
         val cs = q.cps()
         val out = ArrayList<String>()
         var i = 0

@@ -17,6 +17,58 @@
     const LEAVE = 150;            // ms after the pointer leaves the word (not towards the card) before the card goes
     const MAXLEN = 12;
     const isHan = cp => (cp >= 0x3400 && cp <= 0x9fff) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0x20000 && cp <= 0x3ffff);
+    // a text's words, as pieces of its 漢字: [{s: where, n: how many characters, list: the word's entries or null,
+    // name: a foreign name}]. 華語: zhseg.js (the most likely words, as the app: 是 正確 的, not 是正 確 的; numbers
+    // together; 台灣 found as 臺灣; a foreign name whole, without entries); the other languages: the longest word the
+    // dictionary has at each place. shard(cp): the loaded part of the dictionary for words starting with that character
+    function hanPieces(chars, L, shard, meta) {
+        const out = [];
+        if (L === "zh" && typeof FFZhSeg !== "undefined") {
+            const zn = meta.zn || 189599;
+            const rank = w => {
+                const f = shard(w.codePointAt(0));
+                const l = f && Object.prototype.hasOwnProperty.call(f, w) ? f[w] : null;
+                if (!l) return null;
+                let r = Infinity;
+                for (const x of l) if (typeof x.f === "number" && x.f < r) r = x.f;
+                return r === Infinity ? zn : r;
+            };
+            for (const t of FFZhSeg.split(chars, rank, meta.znc || 79708, zn)) {
+                if (!isHan(chars[t.s].codePointAt(0))) continue;
+                if (t.kind === "word") {
+                    const f = shard(t.w.codePointAt(0));
+                    out.push({ s: t.s, n: t.e - t.s, list: f && f[t.w] ? f[t.w] : null });
+                } else if (t.kind === "name") {
+                    // (its characters' own entries, for their tone colours)
+                    const each = [];
+                    for (let k = t.s; k < t.e; k++) { const f = shard(chars[k].codePointAt(0)); each.push(f && f[chars[k]] ? f[chars[k]] : null); }
+                    out.push({ s: t.s, n: t.e - t.s, list: null, name: true, each });
+                }
+                else for (let k = t.s; k < t.e; k++) {
+                    if (!isHan(chars[k].codePointAt(0))) continue;
+                    const f = shard(chars[k].codePointAt(0));
+                    out.push({ s: k, n: 1, list: f && f[chars[k]] ? f[chars[k]] : null });
+                }
+            }
+            return out;
+        }
+        let i = 0;
+        while (i < chars.length) {
+            const cp = chars[i].codePointAt(0);
+            if (!isHan(cp)) { i++; continue; }
+            const f = shard(cp);
+            let n = 1, list = null;
+            if (f) for (let L2 = Math.min(meta.max || 12, chars.length - i); L2 >= 1; L2--) {
+                const w = chars.slice(i, i + L2).join("");
+                if (f[w]) { n = L2; list = f[w]; break; }
+            }
+            out.push({ s: i, n, list });
+            i += n;
+        }
+        return out;
+    }
+    // (華語: the characters a word may be written with in the dictionary (台 → 臺), whose parts are needed too)
+    const zhAlso = ch => (typeof FFZhSeg !== "undefined" && FFZhSeg.varForm(ch)) || null;
     // 瑞典語: a letter of a Latin-script word (a-z, å, ä, ö, é…)
     const isLat = cp => (cp >= 0x41 && cp <= 0x5a) || (cp >= 0x61 && cp <= 0x7a) || (cp >= 0xc0 && cp <= 0x24f && cp !== 0xd7 && cp !== 0xf7);
 
@@ -1310,7 +1362,13 @@
         }).slice(0, 400);
         // the files for the characters on screen
         const cps = new Set();
-        for (const n of nodes) for (const ch of n.nodeValue) { const c = ch.codePointAt(0); if (isHan(c)) cps.add(c % (meta.shards || 256)); }
+        for (const n of nodes) for (const ch of n.nodeValue) {
+            const c = ch.codePointAt(0);
+            if (!isHan(c)) continue;
+            cps.add(c % (meta.shards || 256));
+            const v = zhAlso(ch);
+            if (v) cps.add(v.codePointAt(0) % (meta.shards || 256));
+        }
         const files = new Map();
         await Promise.all([...cps].slice(0, 120).map(async i => {
             const nm = `d-zh-${String(i).padStart(3, "0")}.json`;
@@ -1321,15 +1379,22 @@
         for (const n of nodes) {
             const t = n.nodeValue;
             const chars = [...t];
-            let i = 0, pos = 0;          // (pos: in UTF-16 units)
-            while (i < chars.length) {
-                const cp = chars[i].codePointAt(0);
-                if (!isHan(cp)) { pos += chars[i].length; i++; continue; }
-                const sh = files.get(`d-zh-${String(cp % (meta.shards || 256)).padStart(3, "0")}.json`);
-                let found = null, len = 1;
-                if (sh) for (let L = Math.min(meta.max || 12, chars.length - i); L >= 1; L--) {
-                    const w = chars.slice(i, i + L).join("");
-                    if (sh[w]) { found = sh[w][0]; len = L; break; }
+            // (each character's place in UTF-16 units)
+            const at = [];
+            { let p = 0; for (const ch of chars) { at.push(p); p += ch.length; } }
+            const shard = cp => files.get(`d-zh-${String(cp % (meta.shards || 256)).padStart(3, "0")}.json`);
+            for (const pc of hanPieces(chars, "zh", shard, meta)) {
+                const i = pc.s, len = pc.n, pos = at[i];
+                const found = pc.list ? pc.list[0] : null;
+                // (a foreign name: each character in its own tone colour)
+                if (pc.name && !prefs.onlyNew) {
+                    let p2 = pos;
+                    pc.each.forEach((l, j) => {
+                        const ch = chars[i + j];
+                        const c = l ? ((zhParts(l[0], meta).h || [])[0] || {}).c : null;
+                        if (c) { const r = document.createRange(); r.setStart(n, p2); r.setEnd(n, p2 + ch.length); (tones[c] = tones[c] || []).push(r); }
+                        p2 += ch.length;
+                    });
                 }
                 if (found && !(prefs.onlyNew && isKnownIn(chars.slice(i, i + len).join(""), "zh"))) {
                     const segsH = zhParts(found, meta).h || [];
@@ -1346,8 +1411,6 @@
                         p2 += ch.length;
                     }
                 }
-                for (let j = 0; j < len; j++) pos += chars[i + j].length;
-                i += len;
             }
         }
         setToneHighlights(tones);
@@ -4019,7 +4082,13 @@
         const SL = subsLangNow(meta);
         st.lang = SL;
         const cps = new Set();
-        for (const c of st.cues) for (const ch of c.t) { const cp = ch.codePointAt(0); if (isHan(cp)) cps.add(cp % (meta.shards || 256)); }
+        for (const c of st.cues) for (const ch of c.t) {
+            const cp = ch.codePointAt(0);
+            if (!isHan(cp)) continue;
+            cps.add(cp % (meta.shards || 256));
+            const v = SL === "zh" ? zhAlso(ch) : null;
+            if (v) cps.add(v.codePointAt(0) % (meta.shards || 256));
+        }
         // (the video's dictionary parts, kept with it: 生詞 and redrawing use them again without asking for them)
         const files = st.dict && st.dictKey === key ? st.dict : new Map();
         await Promise.all([...cps].map(async i => {
@@ -4094,20 +4163,20 @@
                 }
                 plain = "";
             };
-            let i = 0;
+            const pieces = hanPieces(chars, SL, cp => files.get(`d-${SL}-${String(cp % (meta.shards || 256)).padStart(3, "0")}.json`), meta);
+            let i = 0, pi = 0;
             while (i < chars.length) {
-                const cp = chars[i].codePointAt(0);
-                if (!isHan(cp)) { plain += chars[i]; i++; continue; }
+                const pc = pieces[pi];
+                if (!pc || i < pc.s) { plain += chars[i]; i++; continue; }
+                pi++;
                 const wordStart = i;
-                const sh = files.get(`d-${SL}-${String(cp % (meta.shards || 256)).padStart(3, "0")}.json`);
-                let cols = [], len = 1, entry = null;
-                if (sh) for (let L = Math.min(meta.max || 12, chars.length - i); L >= 1; L--) {
-                    const w = chars.slice(i, i + L).join("");
-                    if (sh[w]) {
-                        len = L; entry = subsEntry(sh[w], SL) || sh[w][0];
-                        try { cols = (subsParts(entry, SL, meta).h || []).flatMap(sg => [...sg.t].map(() => sg.c || null)); } catch (err) { cols = []; }
-                        break;
-                    }
+                let cols = [], len = pc.n, entry = null;
+                if (pc.list) {
+                    entry = subsEntry(pc.list, SL) || pc.list[0];
+                    try { cols = (subsParts(entry, SL, meta).h || []).flatMap(sg => [...sg.t].map(() => sg.c || null)); } catch (err) { cols = []; }
+                } else if (pc.name) {
+                    // (a foreign name: not a word to learn; each character in its own tone colour)
+                    cols = pc.each.map(l => { try { return l ? ((subsParts(subsEntry(l, SL) || l[0], SL, meta).h || [])[0] || {}).c || null : null; } catch (err) { return null; } });
                 }
                 flush();
                 // (the word: 認識 → as it is; 不熟 → a line under it; never seen → a dotted line)
@@ -4124,7 +4193,7 @@
                 if (marked && !unk.some(u => u.w === word)) unk.push({ w: word, e: entry, L: SL, learn: learnIn(word, SL) || learnIn(head, SL) });
                 // (a word marked: its reading over it and its meaning under it)
                 if (annoOn) box = subsAnnotate(frag, marked ? entry : null, meta, SL);
-                if (knownSet) {
+                if (knownSet && !pc.name) {
                     total++;
                     const k = known;
                     if (k) knownN++;
@@ -4774,24 +4843,21 @@
         const SL = subsLangNow(meta);
         const files = st.dict && st.dictKey === st.key ? st.dict : new Map();
         const cps = new Set();
-        for (const c of st.cues) for (const ch of c.t) { const cp = ch.codePointAt(0); if (isHan(cp)) cps.add(cp % sh); }
+        for (const c of st.cues) for (const ch of c.t) {
+            const cp = ch.codePointAt(0);
+            if (!isHan(cp)) continue;
+            cps.add(cp % sh);
+            const v = SL === "zh" ? zhAlso(ch) : null;
+            if (v) cps.add(v.codePointAt(0) % sh);
+        }
         await Promise.all([...cps].map(async i => { const nm = `d-${SL}-${String(i).padStart(3, "0")}.json`; if (!files.has(nm)) files.set(nm, await getFile(nm)); }));
         st.dict = files; st.dictKey = st.key;
         const words = new Map();
         st.cues.forEach((cue, li) => {
             const chars = [...cue.t];
-            let i = 0;
-            while (i < chars.length) {
-                const cp = chars[i].codePointAt(0);
-                if (!isHan(cp)) { i++; continue; }
-                const f = files.get(`d-${SL}-${String(cp % sh).padStart(3, "0")}.json`);
-                let len = 1, e = null;
-                if (f) for (let L = Math.min(meta.max || 12, chars.length - i); L >= 1; L--) {
-                    const w = chars.slice(i, i + L).join("");
-                    if (f[w]) { len = L; e = subsEntry(f[w], SL); break; }
-                }
-                const w = chars.slice(i, i + len).join("");
-                i += len;
+            for (const pc of hanPieces(chars, SL, cp => files.get(`d-${SL}-${String(cp % sh).padStart(3, "0")}.json`), meta)) {
+                const e = pc.list ? subsEntry(pc.list, SL) : null;
+                const w = chars.slice(pc.s, pc.s + pc.n).join("");
                 if (!e) continue;
                 const o = words.get(w);
                 if (o) { o.n++; continue; }

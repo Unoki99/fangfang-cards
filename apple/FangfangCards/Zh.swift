@@ -1694,7 +1694,8 @@ final class ZhDict: @unchecked Sendable {
         // 結合鑲嵌 the dictionary doesn't have (憑心藉筆 → 憑藉 + 心 + 筆; 生龍活虎 → 生活 + 龍虎), before the words
         // one after another
         let woven = (isJa || isSv || isEn || byHan[q] != nil) ? nil : Interleave.split(q, isWord: { byHan[$0] != nil })
-        if let ps = woven?.parts ?? Segmenter.parts(q, maxLen: maxLen, isWord: { byHan[$0] != nil }) {
+        if let ps = woven?.parts ?? Segmenter.parts(q, maxLen: maxLen, cut: lang == 1 && !isJa ? { [unowned self] in self.searchParts($0) } : nil,
+                                                       isWord: { byHan[$0] != nil }) {
             f.parts = ps
             f.interleave = woven
             f.partWords = ps.map { byHan[$0] ?? [] }
@@ -2026,11 +2027,41 @@ final class ZhDict: @unchecked Sendable {
         return is_.max { entries[$0].senseCount < entries[$1].senseCount }
     }
 
-    /// text split into the dictionary's words (fewest words; then the more common ones), with readings
+    /// (華語) where a word is in the dictionary: 0 the most common (the entries are in that order)
+    func rankOf(_ w: String) -> Int? { byHan[w]?.filter { entries[$0].h == w || entries[$0].alt == w }.min() }
+
+    /// (華語) a search's words: each as the dictionary writes it (台灣 → 臺灣); a name's or number's characters each alone
+    func searchParts(_ q: String) -> [String] {
+        let cs = q.unicodeScalars.map { String($0) }
+        return zhTokens(cs).flatMap { t -> [String] in
+            if t.kind == .word, let f = t.form { return [f] }
+            return Array(cs[t.start..<t.end])
+        }
+    }
+
+    /// 華語's words (ZhSegment: the most likely words, as the add-on and Android; numbers together; 台灣 found as 臺灣;
+    /// a foreign name whole)
+    func zhTokens(_ chars: [String]) -> [ZhSegment.Token] {
+        ZhSegment.split(chars, rank: { [unowned self] in self.rankOf($0) }, nc: cardCount, n: entries.count)
+    }
+
+    /// text split into the dictionary's words (華語: ZhSegment; the others: fewest words, then the more common ones),
+    /// with readings
     func convert(_ text: String) -> [(text: String, entry: Int?)] {
         let chars = text.unicodeScalars.map { String($0) }
         let n = chars.count
         guard n > 0 else { return [] }
+        if lang == 1 && !isJa {
+            var out: [(text: String, entry: Int?)] = []
+            for t in zhTokens(chars) {
+                if t.kind == .word, let f = t.form {
+                    out.append((chars[t.start..<t.end].joined(), usual(f)))
+                } else {
+                    for k in t.start..<t.end { out.append((chars[k], ZhSegment.isHan(chars[k]) ? usual(chars[k]) : nil)) }
+                }
+            }
+            return out
+        }
         var best = [(Int, Int)?](repeating: nil, count: n + 1)
         var back = [(Int, Int?)](repeating: (0, nil), count: n + 1)
         best[0] = (0, 0)
@@ -2062,7 +2093,7 @@ final class ZhDict: @unchecked Sendable {
     func convertPieces(_ text: String) -> [ZhPiece] {
         if isJa { return convertJa(text) }
         var ps: [ZhPiece] = []
-        for (t, e) in convert(text) {
+        func add(_ t: String, _ e: Int?) {
             let chars = t.unicodeScalars.map { String($0) }
             if let e {
                 let en = entries[e]
@@ -2077,6 +2108,22 @@ final class ZhDict: @unchecked Sendable {
             } else {
                 for ch in chars { ps.append(ZhPiece(text: [ch], tw: nil, lu: nil)) }
             }
+        }
+        if lang == 1 {
+            let chars = text.unicodeScalars.map { String($0) }
+            for t in zhTokens(chars) {
+                switch t.kind {
+                case .word: add(chars[t.start..<t.end].joined(), t.form.flatMap { usual($0) })
+                case .name:
+                    // a foreign name: one piece, each character with its own reading (sounds, not words)
+                    let cs = Array(chars[t.start..<t.end])
+                    ps.append(ZhPiece(text: cs, tw: cs.map { ch in usual(ch).flatMap { entries[$0].tw.first } ?? "_" }, lu: nil))
+                default:
+                    for k in t.start..<t.end { add(chars[k], ZhSegment.isHan(chars[k]) ? usual(chars[k]) : nil) }
+                }
+            }
+        } else {
+            for (t, e) in convert(text) { add(t, e) }
         }
         if lang != 1 { return ps }      // (一 / 不 changing tone is 華語's)
         let num = Set("〇零一二三四五六七八九十百千萬億兩第".map { String($0) })

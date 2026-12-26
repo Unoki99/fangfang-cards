@@ -16,8 +16,9 @@ enum Rainbow {
 enum Segmenter {
     /// the words a search is made of, or nil when it's one search:
     /// - 漢字 typed with spaces between them (羅馬字 with spaces is one word: tsiah png)
-    /// - 漢字 that aren't a word, split into the longest words from the left (isWord says what's a word)
-    static func parts(_ q0: String, maxLen: Int = 8, isWord: (String) -> Bool) -> [String]? {
+    /// - 漢字 that aren't a word, split into the longest words from the left (isWord says what's a word), or by cut
+    ///   (華語: ZhSegment's words)
+    static func parts(_ q0: String, maxLen: Int = 8, cut: ((String) -> [String])? = nil, isWord: (String) -> Bool) -> [String]? {
         let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !q.contains(where: { "*＊?？".contains($0) }) else { return nil }
         let latin = q.unicodeScalars.contains { ConvertEngine.isLatinLetter($0.value) || ConvertEngine.isZy($0.value) || ("0"..."9").contains(Character($0)) }
@@ -29,6 +30,11 @@ enum Segmenter {
             return out.count > 1 ? Array(out.prefix(12)) : nil
         }
         guard !latin, q.unicodeScalars.allSatisfy({ ConvertEngine.isHan($0.value) }), q.count >= 2, !isWord(q) else { return nil }
+        if let cut {
+            var out: [String] = []
+            for w in cut(q) where !out.contains(w) { out.append(w) }
+            return out.count > 1 ? Array(out.prefix(12)) : nil
+        }
         let cs = Array(q)
         var out: [String] = []
         var i = 0

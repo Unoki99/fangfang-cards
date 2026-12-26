@@ -215,6 +215,9 @@ var ffShards = (() => {
             meta.py = zyPy;
             meta.s2t = Object.keys(s2t).length;
             meta.zh = count;
+            // (for splitting 華語 into words: how many words, how many of them common; f is a word's place among them)
+            meta.zn = (zh.e || []).length;
+            if (zh.nc) meta.znc = zh.nc;
             // HSK 3.0 (x) and TOCFL (y) levels of the words, for 認識的詞's 「HSK／TOCFL 懂多少」
             const lx = {}, ly = {};
             for (const e of zh.e || []) {

@@ -1482,7 +1482,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         // 結合鑲嵌 the dictionary doesn't have (憑心藉筆 → 憑藉 + 心 + 筆; 生龍活虎 → 生活 + 龍虎), before the words one
         // after another
         val woven = if (isJa || isSv || isEn || byHan.containsKey(q)) null else Interleave.split(q) { byHan.containsKey(it) }
-        (woven?.parts ?: Segmenter.parts(q, maxLen) { byHan.containsKey(it) })?.let { ps ->
+        (woven?.parts ?: Segmenter.parts(q, maxLen, if (lang == 1 && !isJa) ::searchParts else null) { byHan.containsKey(it) })?.let { ps ->
             f.parts = ps
             f.interleave = woven
             f.partWords = ps.map { byHan[it] ?: emptyList<Int>() }
@@ -1809,11 +1809,32 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         return l.maxByOrNull { entries[it].senses.size }
     }
 
-    /** text split into the dictionary's words (fewest words; then the more common ones) */
+    /** (華語) where a word is in the dictionary: 0 the most common (the entries are in that order) */
+    private fun rankOf(w: String): Int? = byHan[w]?.filter { entries[it].h == w || entries[it].alt == w }?.minOrNull()
+
+    /** 華語's words (ZhSegment: the most likely words, as the add-on and the iPhone; numbers together; 台灣 found as
+     * 臺灣; a foreign name whole) */
+    private fun zhTokens(chars: List<String>): List<ZhSegment.Token> = ZhSegment.split(chars, ::rankOf, cardCount, entries.size)
+
+    /** (華語) a search's words: each as the dictionary writes it (台灣 → 臺灣); a name's or number's characters each alone */
+    private fun searchParts(q: String): List<String> {
+        val cs = q.cps()
+        return zhTokens(cs).flatMap { t -> if (t.kind == ZhSegment.Kind.WORD) listOf(t.form!!) else cs.subList(t.start, t.end).toList() }
+    }
+
+    /** text split into the dictionary's words (華語: ZhSegment; the others: fewest words, then the more common ones) */
     fun convert(text: String): List<Pair<String, Int?>> {
         val chars = text.cps()
         val n = chars.size
         if (n == 0) return emptyList()
+        if (lang == 1 && !isJa) {
+            val out = ArrayList<Pair<String, Int?>>()
+            for (t in zhTokens(chars)) {
+                if (t.kind == ZhSegment.Kind.WORD) out.add(Pair(chars.subList(t.start, t.end).joinToString(""), usual(t.form!!)))
+                else for (k in t.start until t.end) out.add(Pair(chars[k], if (Zhuyin.isHan(chars[k].firstCp())) usual(chars[k]) else null))
+            }
+            return out
+        }
         val best = arrayOfNulls<Pair<Int, Int>>(n + 1)
         val back = Array(n + 1) { Pair(0, null as Int?) }
         best[0] = Pair(0, 0)
@@ -1849,7 +1870,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
             ZhPiece(cs, g.reading?.let { r -> listOf(r) + List(cs.size - 1) { "-" } }, null, g.entry, g.pieces)
         }
         val ps = ArrayList<ZhPiece>()
-        for ((t, e) in convert(text)) {
+        fun add(t: String, e: Int?) {
             val chars = t.cps()
             if (e != null) {
                 val en = entries[e]
@@ -1862,6 +1883,18 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                 ps.add(ZhPiece(chars, tw, if (en.lu == null) null else lu))
             } else for (ch in chars) ps.add(ZhPiece(listOf(ch), null, null))
         }
+        if (lang == 1) {
+            val chars = text.cps()
+            for (t in zhTokens(chars)) when (t.kind) {
+                ZhSegment.Kind.WORD -> add(chars.subList(t.start, t.end).joinToString(""), usual(t.form!!))
+                // a foreign name: one piece, each character with its own reading (sounds, not words)
+                ZhSegment.Kind.NAME -> {
+                    val cs = chars.subList(t.start, t.end).toList()
+                    ps.add(ZhPiece(cs, cs.map { ch -> usual(ch)?.let { entries[it].tw.firstOrNull() } ?: "_" }, null))
+                }
+                else -> for (k in t.start until t.end) add(chars[k], if (Zhuyin.isHan(chars[k].firstCp())) usual(chars[k]) else null)
+            }
+        } else for ((t, e) in convert(text)) add(t, e)
         if (lang != 1) return ps       // (一 / 不 changing tone is 華語's)
         val num = "〇零一二三四五六七八九十百千萬億兩第".map { it.toString() }.toSet()
         for (i in ps.indices) {

@@ -124,6 +124,41 @@ async function segment(texts, lang) {
         if (!byShard.has(nm)) byShard.set(nm, []);
         byShard.get(nm).push([ti, i]);
     }));
+    // 華語: the most likely words (zhseg.js, as the app and the subtitles), its numbers' and foreign names' characters
+    // each as itself (a name isn't a word to learn)
+    const ZS = globalThis.FFZhSeg;
+    if (lang === "zh" && ZS) {
+        const names = new Set();
+        for (const chars of T) for (const ch of chars) {
+            const cp = ch.codePointAt(0);
+            if (!isHanBg(cp)) continue;
+            names.add(shardOf(lang, cp, meta));
+            const v = ZS.varForm(ch);
+            if (v) names.add(shardOf(lang, v.codePointAt(0), meta));
+        }
+        const got = new Map();
+        for (const nm of names) got.set(nm, await once(nm));
+        const shard = cp => got.get(shardOf(lang, cp, meta)) || null;
+        const has = (f, w) => !!f && Object.prototype.hasOwnProperty.call(f, w);
+        const zn = meta.zn || 189599;
+        const rank = w => {
+            const f = shard(w.codePointAt(0));
+            if (!has(f, w)) return null;
+            let r = Infinity;
+            for (const x of f[w]) if (typeof x.f === "number" && x.f < r) r = x.f;
+            return r === Infinity ? zn : r;
+        };
+        const data = T.map(chars => {
+            const out = [];
+            for (const t of ZS.split(chars, rank, meta.znc || 79708, zn)) {
+                if (!isHanBg(chars[t.s].codePointAt(0))) continue;
+                if (t.kind === "word") { const f = shard(t.w.codePointAt(0)); if (has(f, t.w)) out.push([t.s, t.e - t.s, f[t.w]]); }
+                else if (t.kind === "num") for (let k = t.s; k < t.e; k++) { const f = shard(chars[k].codePointAt(0)); if (has(f, chars[k])) out.push([k, 1, f[chars[k]]]); }
+            }
+            return out;
+        });
+        return { ok: true, ready: true, data };
+    }
     const best = T.map(() => new Map());
     for (const [nm, spots] of byShard) {
         const sh = await once(nm);
