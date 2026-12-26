@@ -149,6 +149,17 @@
             pageMarks();
             pcLinkUpdate();
         }).catch(() => {});
+        // (back to this page: what's waiting read again. Each page keeps its own copies, and Safari doesn't always tell
+        // a page what another page added, so a page's 傳到 App could send, and its next save write back, an old copy
+        // without the other page's videos)
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState !== "visible") return;
+            store.get(["ffQueue", "ffSaved", "ffWatch", "ffSeen", "ffSeenAll", "ffVidWords", "ffKnownLocal", "ffGrouped"]).then(r => {
+                queue = r.ffQueue || []; saved = r.ffSaved || [];
+                watchCache = r.ffWatch || {}; seenCache = r.ffSeen || {}; seenAll = r.ffSeenAll || {}; vidWords = r.ffVidWords || {};
+                localKnown = new Set(r.ffKnownLocal || []); grouped = new Set(r.ffGrouped || []);
+            }).catch(() => {});
+        });
         // (changed in the extension's own window, from its button in Safari's toolbar, or on another page)
         if (browser.storage.onChanged) browser.storage.onChanged.addListener((ch, area) => {
             if (ch.ffPrefs) { prefs = fixPrefs(ch.ffPrefs.newValue); if (isOpen() && last && !card.querySelector(".set")) redraw(); pcLinkUpdate(); }
@@ -1889,11 +1900,11 @@
         // (kept in memory too, so the app opens straight from the tap: Safari only opens it from a tap)
         let w = Object.keys(groups).length ? "&gr=" + pack(groups) : "";
         // (added to the groups, not in their place: they were lost when there were minutes too)
-        if (Object.keys(watchCache).length) { w += "&w=" + pack(watchCache); watchCache = {}; if (store) store.set({ ffWatch: {} }).catch(() => {}); }
+        if (Object.keys(watchCache).length) { w += "&w=" + pack(watchCache); watchCache = {}; storeMerge("ffWatch", () => ({})); }
         // (and each video's 懂 %, for the app's 影片懂多少)
-        if (Object.keys(seenCache).length) { w += "&vk=" + pack(seenCache); seenCache = {}; if (store) store.set({ ffSeen: {} }).catch(() => {}); }
+        if (Object.keys(seenCache).length) { w += "&vk=" + pack(seenCache); seenCache = {}; storeMerge("ffSeen", () => ({})); }
         // (and each video's words you didn't know, for the app's 每天的影片 → the video → its words)
-        if (Object.keys(vidWords).length) { w += "&vw=" + pack(vidWords); vidWords = {}; if (store) store.set({ ffVidWords: {} }).catch(() => {}); }
+        if (Object.keys(vidWords).length) { w += "&vw=" + pack(vidWords); vidWords = {}; storeMerge("ffVidWords", () => ({})); }
         const a = document.createElement("a");
         // (on Android, Firefox hands an intent:// link to the app)
         a.href = /Android/i.test(navigator.userAgent) ? "intent://safari?ops=" + pack(ops) + w + "#Intent;scheme=fangfangcards;end"
@@ -4357,6 +4368,17 @@
     // 影片懂多少 in the app: each video's 懂 % as it was last (video id → [its name, address, %, when in seconds]),
     // sent with 傳到 App (ffSeen, then emptied) and kept for the sync folder's file (ffSeenAll, the newest 300)
     let seenCache = {}, seenAll = {};
+    // (saved by adding to what is stored, not by writing this page's copy over it: a copy from before another page's
+    // video was recorded wiped that video. One at a time, so this page's own saves don't race either)
+    let mergeChain = Promise.resolve();
+    function storeMerge(key, fix) {
+        if (!store) return Promise.resolve({});
+        mergeChain = mergeChain.then(() => store.get([key]).catch(() => ({})).then(r => {
+            const o = fix(Object.assign({}, r[key] || {}));
+            return store.set({ [key]: o }).catch(() => {}).then(() => o);
+        }));
+        return mergeChain;
+    }
     // each video's words you don't know (不熟, or never marked), with the subtitle line each was first in: sent with
     // 傳到 App (ffVidWords, then emptied); a video's list sent once a page, again only when it changed
     let vidWords = {};
@@ -4381,10 +4403,13 @@
         if (vidSent[g.id] === sig) return;
         vidSent[g.id] = sig;
         vidWords[g.id] = out;
-        // (at most 20 videos waiting: the oldest let go)
-        const ids = Object.keys(vidWords);
-        if (ids.length > 20) delete vidWords[ids[0]];
-        store.set({ ffVidWords: vidWords }).catch(() => {});
+        storeMerge("ffVidWords", o => {
+            delete o[g.id]; o[g.id] = out;
+            // (at most 20 videos waiting: the oldest let go)
+            const ids = Object.keys(o);
+            for (const id of ids.slice(0, Math.max(0, ids.length - 20))) delete o[id];
+            return o;
+        }).then(o => { vidWords = o; });
     }
     function noteSeen(st) {
         if (st.known == null || !store) return;
@@ -4396,9 +4421,13 @@
         // (and the language its subtitles were read in, for 影片懂多少 by language)
         const v = [g.name, g.u, st.known, now, st.lang || ""];
         seenCache[g.id] = v; seenAll[g.id] = v;
-        const ids = Object.keys(seenAll);
-        if (ids.length > 300) for (const id of ids.sort((a, b) => seenAll[a][3] - seenAll[b][3]).slice(0, ids.length - 300)) delete seenAll[id];
-        store.set({ ffSeen: seenCache, ffSeenAll: seenAll }).catch(() => {});
+        storeMerge("ffSeen", o => { o[g.id] = v; return o; }).then(o => { seenCache = o; });
+        storeMerge("ffSeenAll", o => {
+            o[g.id] = v;
+            const ids = Object.keys(o);
+            if (ids.length > 300) for (const id of ids.sort((a, b) => o[a][3] - o[b][3]).slice(0, ids.length - 300)) delete o[id];
+            return o;
+        }).then(o => { seenAll = o; });
     }
 
     // 連到方方詞卡（Windows）: on YouTube and YouTube Music, the song playing (its video, name, singer, where in it,
@@ -4463,7 +4492,7 @@
             const add = watchSecs; watchSecs = 0;
             const d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
             watchCache[day] = (watchCache[day] || 0) + add / 60;
-            store.set({ ffWatch: watchCache }).catch(() => {});
+            storeMerge("ffWatch", o => { o[day] = (o[day] || 0) + add / 60; return o; }).then(o => { watchCache = o; });
         }
     }
 
