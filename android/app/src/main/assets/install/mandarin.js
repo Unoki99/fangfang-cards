@@ -821,7 +821,9 @@ function buildMandarin(a) {
         for (const [r, v] of byRad) radIn[r] = tupleSort(v).map(x => x[2]).join("");
     }
 
-    const head = { v: 3, nc };
+    // (v: the same number as dataVersion in DictInstall.swift and Install.kt, or the app takes this for old data and
+    // makes it again every time it opens)
+    const head = { v: 4, nc };
     head.r = radList.map(([r, n]) => [r, n, radChars.get(r), radRes.get(r)]);
     if (radIn && Object.keys(radIn).length) head.rx = radIn;
     if (charsOut.length) head.c = charsOut;
