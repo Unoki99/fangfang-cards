@@ -445,7 +445,8 @@ struct KaraokeView: View {
         .softButton().buttonBorderShape(.circle)
         .accessibilityLabel(tr("麥克風"))
         }
-        Button { settings = true; show() } label: { Image(systemName: "textformat.size").karaokeTool() }
+        // (文 / Aa: the system's symbol showed 大小 on a phone set to Chinese)
+        Button { settings = true; show() } label: { Text(UILang.english ? "Aa" : "文").karaokeTool() }
             .softButton().buttonBorderShape(.circle)
             .accessibilityLabel(tr("字的大小、字體"))
     }
@@ -739,26 +740,27 @@ struct KaraokePieces: View {
     private func row(_ cur: Int) -> some View {
         CenterWrap(spacing: 0) {
             ForEach(pieces.indices, id: \.self) { k in
-                Text(pieces[k]).font(font)
-                    .scaleEffect(swell && k == cur ? 1.3 : 1, anchor: .bottom)
-                    .brightness(swell && k == cur ? 0.12 : (glow && k == cur ? 0.35 : 0))
-                    .opacity(glow && cur >= 0 && k != cur ? 0.55 : 1)
-                    .shadow(color: glow && k == cur ? Color.white.opacity(0.55) : .clear, radius: glow && k == cur ? 10 : 0)
-                    .animation(.spring(response: 0.22, dampingFraction: 0.62), value: cur)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("karaokeLine")) } action: { frame(k, $0) }
-                    .overlay(alignment: .bottom) {
-                        if let r = readings, k < r.count {
-                            Text(r[k]).font(rfont)
-                                .fixedSize()
-                                .foregroundStyle(light && k == cur ? T.glyph : T.muted)
-                                .opacity(light ? (k == cur ? 1 : 0.65) : 1)
-                                .brightness(light && k == cur ? 0.25 : 0)
-                                .animation(.easeInOut(duration: 0.15), value: cur)
-                                .alignmentGuide(.bottom) { d in d[.top] - rgap }
-                        }
+                // (the reading stacked under its word, in no width of its own: it doesn't push the words apart; an
+                // overlay placed by an alignment guide was ignored on some phones and put it on the word's lower half)
+                VStack(spacing: rgap) {
+                    Text(pieces[k]).font(font)
+                        .scaleEffect(swell && k == cur ? 1.3 : 1, anchor: .bottom)
+                        .brightness(swell && k == cur ? 0.12 : (glow && k == cur ? 0.35 : 0))
+                        .opacity(glow && cur >= 0 && k != cur ? 0.55 : 1)
+                        .shadow(color: glow && k == cur ? Color.white.opacity(0.55) : .clear, radius: glow && k == cur ? 10 : 0)
+                        .animation(.spring(response: 0.22, dampingFraction: 0.62), value: cur)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("karaokeLine")) } action: { frame(k, $0) }
+                    if let r = readings {
+                        Text(k < r.count ? r[k] : AttributedString(" ")).font(rfont)
+                            .fixedSize()
+                            .foregroundStyle(light && k == cur ? T.glyph : T.muted)
+                            .opacity(light ? (k == cur ? 1 : 0.65) : 1)
+                            .brightness(light && k == cur ? 0.25 : 0)
+                            .animation(.easeInOut(duration: 0.15), value: cur)
+                            .frame(width: 0)
                     }
-                    .padding(.bottom, readings == nil ? 0 : rheight + rgap)
-                    .zIndex(k == cur ? 1 : 0)
+                }
+                .zIndex(k == cur ? 1 : 0)
             }
         }
     }

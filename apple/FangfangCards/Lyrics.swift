@@ -512,6 +512,19 @@ final class LyricsBridge: ObservableObject {
         shared.pageOpen = true
     }
 
+    /// Apple Music's page (the 歌單, 找歌) in the 電台與音樂 window: the lyrics page closed first if it's open
+    @Published var musicOpen = false
+    static func showMusic() {
+        let wait = !RadioPlayer.shared.sheetOpen || shared.pageOpen
+        RadioPlayer.shared.sheetOpen = true
+        shared.pageOpen = false
+        if wait {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { shared.musicOpen = true }
+        } else {
+            shared.musicOpen = true
+        }
+    }
+
     /// the lyrics are simplified characters the app shows as 繁體
     var canSwitchScript: Bool {
         guard let t = song?.text, (1...3).contains(Lang.current), !UserDefaults.standard.bool(forKey: Simp.key) else { return false }

@@ -113,6 +113,9 @@ struct MediaTabs: View {
             .navigationDestination(isPresented: $lyrics.pageOpen) {
                 LyricsWindow(inConvert: true).appBackground().navigationTitle(tr("歌詞")).navigationBarTitleDisplayMode(.inline)
             }
+            .navigationDestination(isPresented: $lyrics.musicOpen) {
+                MusicView().appBackground().navigationTitle("Apple Music").navigationBarTitleDisplayMode(.inline)
+            }
             .appBackground()
     }
 }

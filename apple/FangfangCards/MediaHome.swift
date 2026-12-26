@@ -100,12 +100,19 @@ struct MediaHome: View {
         } else if let s = songs.song {
             card {
                 HStack(spacing: 12) {
-                    SongArt(url: s.art, size: 52)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(s.trackName).ffFont(.headline).foregroundStyle(T.glyph).lineLimit(1)
-                        Text(s.artistName).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(1)
+                    // (the song: tapped, the Apple Music page with the 歌單 and 找歌)
+                    NavigationLink { MusicView().appBackground().navigationTitle("Apple Music").navigationBarTitleDisplayMode(.inline) } label: {
+                        HStack(spacing: 12) {
+                            SongArt(url: s.art, size: 52)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(s.trackName).ffFont(.headline).foregroundStyle(T.glyph).lineLimit(1)
+                                Text(s.artistName).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    Spacer(minLength: 4)
+                    .buttonStyle(.fangPlain)
                     Button { songs.previous() } label: { Image(systemName: "backward.fill").frame(width: 36, height: 36) }
                         .softButton().buttonBorderShape(.circle)
                         .accessibilityLabel(tr("上一首"))
@@ -125,12 +132,19 @@ struct MediaHome: View {
         } else if yt.open, let n = yt.now, !n.title.isEmpty {
             card {
                 HStack(spacing: 12) {
-                    Image(systemName: "play.rectangle.fill").font(.system(size: 26)).foregroundStyle(Color(hex: 0xff6b6b)).frame(width: 40)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(n.title).ffFont(.headline).foregroundStyle(T.glyph).lineLimit(1)
-                        if !n.artist.isEmpty { Text(n.artist).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(1) }
+                    // (the video: tapped, the YouTube window big again)
+                    Button { yt.show() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "play.rectangle.fill").font(.system(size: 26)).foregroundStyle(Color(hex: 0xff6b6b)).frame(width: 40)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(n.title).ffFont(.headline).foregroundStyle(T.glyph).lineLimit(1)
+                                if !n.artist.isEmpty { Text(n.artist).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(1) }
+                            }
+                            Spacer(minLength: 4)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    Spacer(minLength: 4)
+                    .buttonStyle(.fangPlain)
                     Button { yt.togglePause() } label: {
                         Image(systemName: yt.playing ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
                     }

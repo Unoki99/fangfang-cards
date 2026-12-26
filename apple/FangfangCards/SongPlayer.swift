@@ -727,10 +727,9 @@ struct SongPlayerBar: View {
                             .disabled(!player.hasNext)
                             .accessibilityLabel(tr("下一首"))
                     }
-                    // (音樂: the radio button's window, on its 音樂 side: other songs, 收藏, 歌單)
+                    // (the music: Apple Music's page with the 歌單 and 找歌; a YouTube video playing instead: its window big again)
                     Button {
-                        UserDefaults.standard.set(1, forKey: "mediaTab")
-                        RadioPlayer.shared.sheetOpen = true
+                        if !player.active && YtPlayer.shared.open { YtPlayer.shared.show() } else { LyricsBridge.showMusic() }
                     } label: { Image(systemName: "music.note.list") }
                         .softButton()
                         .accessibilityLabel(tr("音樂"))
