@@ -16,16 +16,10 @@ struct WeekPanel: View {
         let words = store.weekCards
         let left = store.weekDaysLeft
         // (the week's words aren't all listed here: 改詞 shows them)
-        ShineCard(glow: !words.isEmpty && left == 0 ? T.rustInk : T.blueInk) {
-            HStack(spacing: 12) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(T.blueInk)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(T.blueInk.opacity(0.16)))
-                    .shadow(color: T.blueInk.opacity(0.5), radius: 8)
+        ShineCard(edge: !words.isEmpty && left == 0 ? T.rustEdge : T.fnEdge) {
+            HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("本週學習")).ffFont(.headline).foregroundStyle(T.glyph)
+                    Label(tr("本週學習"), systemImage: "calendar").ffFont(.headline).foregroundStyle(T.glyph)
                     if !words.isEmpty {
                         let known = words.filter { store.status($0) == 1 }.count
                         Text(tr("\(words.count) 個詞・已經學會 \(known) 個")).ffFont(.caption).foregroundStyle(T.muted)
@@ -34,11 +28,7 @@ struct WeekPanel: View {
                 Spacer(minLength: 4)
                 if !words.isEmpty {
                     Text(left == 0 ? trs("該考試了！") : tr("還有 \(left) 天"))
-                        .ffFont(.caption, .bold)
-                        .foregroundStyle(left == 0 ? T.rustInk : T.blueInk)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Capsule().fill((left == 0 ? T.rustInk : T.blueInk).opacity(0.15)))
-                        .shadow(color: left == 0 ? T.rustInk.opacity(0.5) : .clear, radius: 6)
+                        .ffFont(.subheadline, .semibold).foregroundStyle(left == 0 ? T.rustInk : T.muted)
                 }
             }
             if !words.isEmpty {

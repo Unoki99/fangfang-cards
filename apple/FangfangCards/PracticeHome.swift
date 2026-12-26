@@ -104,7 +104,6 @@ struct EqualBars: View {
                     }
                     .frame(width: w)
                     .clipShape(RoundedRectangle(cornerRadius: min(5, w / 2), style: .continuous))
-                    .shadow(color: colors.0.opacity(v.0 > 0 ? 0.35 : 0), radius: 4)
                     .frame(width: w, height: height, alignment: .bottom)
                     .offset(x: x, y: barTop)
                     if numbers && v.0 + v.1 > 0 {
@@ -124,11 +123,11 @@ struct EqualBars: View {
     }
 
     private func bar(_ c: Color) -> some View {
-        Rectangle().fill(LinearGradient(colors: [c.opacity(0.95), c.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+        Rectangle().fill(c)
     }
 }
 
-/// a number that shines, with what it is under it
+/// a number with what it is under it, in the app's own small panel (the theme's fill and edge)
 private struct GlowNumber: View {
     let value: String
     let title: String
@@ -137,35 +136,29 @@ private struct GlowNumber: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 13, weight: .bold))
-                Text(value).ffFont(.title2, .bold, mono: true)
+                Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(T.btnInk)
+                Text(value).ffFont(.title2, .bold, mono: true).foregroundStyle(T.glyph)
             }
-            .foregroundStyle(ink)
-            .shadow(color: ink.opacity(0.55), radius: 8)
             Text(title).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(ink.opacity(0.12)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(ink.opacity(0.35), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.8)))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1.5))
     }
 }
 
-/// a card of the page: soft, with a faintly shining rim
+/// a card of the page, as the app's other panels: the theme's fill and edge (the edge given: 本週學習's when it's
+/// time for the test)
 struct ShineCard<C: View>: View {
-    var glow: Color = T.btnInk
+    var edge: Color = T.fnEdge
     @ViewBuilder let content: () -> C
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) { content() }
-            .padding(16)
+        VStack(alignment: .leading, spacing: 12) { content() }
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.fn.opacity(0.62)))
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(
-                    LinearGradient(colors: [glow.opacity(0.7), glow.opacity(0.12), glow.opacity(0.45)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5)
-            )
-            .shadow(color: glow.opacity(0.18), radius: 14, y: 4)
+            .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(edge, lineWidth: 1.5))
     }
 }
 
@@ -183,7 +176,7 @@ struct PracticeStatsCard: View {
         let today = week.last ?? (0, 0, 0)
         let answered = today.right + today.wrong
         let streak = PracticeNumbers.streak(store)
-        ShineCard(glow: T.btnInk) {
+        ShineCard {
             HStack {
                 Text(tr("今天")).ffFont(.headline).foregroundStyle(T.glyph)
                 Spacer()
@@ -243,9 +236,8 @@ private struct WordSpread: View {
                 HStack(spacing: 2) {
                     ForEach(parts.indices.filter { parts[$0].1 > 0 }, id: \.self) { i in
                         Capsule()
-                            .fill(LinearGradient(colors: [parts[i].2, parts[i].2.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                            .fill(parts[i].2)
                             .frame(width: max(6, (g.size.width - 8) * CGFloat(parts[i].1) / CGFloat(total)))
-                            .shadow(color: parts[i].2.opacity(0.45), radius: 4)
                     }
                 }
             }
@@ -253,7 +245,7 @@ private struct WordSpread: View {
             FlowLayout(spacing: 12) {
                 ForEach(parts.indices, id: \.self) { i in
                     HStack(spacing: 5) {
-                        Circle().fill(parts[i].2).frame(width: 8, height: 8).shadow(color: parts[i].2.opacity(0.6), radius: 3)
+                        Circle().fill(parts[i].2).frame(width: 8, height: 8)
                         Text(parts[i].0).ffFont(.caption).foregroundStyle(T.muted)
                         Text("\(parts[i].1)").ffFont(.caption, .bold, mono: true).foregroundStyle(parts[i].2)
                     }
@@ -263,7 +255,8 @@ private struct WordSpread: View {
     }
 }
 
-/// a way to practise: its icon shining in its own colour over the name
+/// a way to practise: its icon in the app's button colour over the name (ink: not used, the tiles all one colour as
+/// the app's other buttons)
 struct ShineTile: View {
     let title: String
     let icon: String
@@ -274,12 +267,9 @@ struct ShineTile: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(enabled ? ink : T.muted)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill((enabled ? ink : T.muted).opacity(0.16)))
-                    .overlay(Circle().stroke((enabled ? ink : T.muted).opacity(0.4), lineWidth: 1))
-                    .shadow(color: enabled ? ink.opacity(0.5) : .clear, radius: 8)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(enabled ? T.btnInk : T.muted)
+                    .frame(width: 44, height: 36)
                 Text(title).ffFont(.subheadline, .semibold).foregroundStyle(enabled ? T.glyph : T.muted)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -303,7 +293,7 @@ struct RoundAction: View {
         VStack(spacing: 5) {
             Button(action: action) {
                 Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(enabled ? ink : T.muted)
+                    .foregroundStyle(enabled ? T.btnInk : T.muted)
                     .frame(width: 34, height: 34)
             }
             .softButton()
