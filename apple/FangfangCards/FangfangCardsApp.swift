@@ -51,6 +51,8 @@ struct FangfangCardsApp: App {
                 .onAppear {
                     DictOpenInfo.mark("第一個畫面")
                     MacWindow.setUp()
+                    // (Game Center, in a build that has it: an invitation from a friend may be what opened the app)
+                    GameCenter.shared.start()
                     // 歌詞條: the song's line being sung, in its own window over everything (games too)
                     DispatchQueue.main.async { LyricsOverlay.install(store) }
                     // (a dictionary made by an older version of the app: made again, with what's new)

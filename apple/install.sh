@@ -10,8 +10,20 @@
 #   The Safari pop-up (查詞) can't see what the app downloads (that would need an App Group, which an app installed
 #   with Sideloadly usually doesn't get), so its words are built on this Mac and put inside the extension only
 #   (the data is kept in ~/FangfangCards/data, never in the app; the first time takes a few minutes).
+#   bash ~/Downloads/fangfang-cards-main/install.sh gamecenter on   (or off) from now on, build with Game Center (一起玩 and
+#      詞龍 with friends). Needs a paid Apple developer account; see the README. Doesn't build anything by itself.
 # Run it again any time (e.g. every 7 days for iPhone/iPad) to reinstall.
 WHAT="${1:-all}"
+# Game Center on or off (remembered; the app file made by "ipa" never has it, Sideloadly's signature can't)
+GCFLAG="$HOME/.fangfang-gamecenter"
+if [ "$WHAT" = "gamecenter" ]; then
+  case "$2" in
+    on) touch "$GCFLAG"; echo "✓ 下次建置會有 Game Center。";;
+    off) rm -f "$GCFLAG"; echo "✓ 下次建置沒有 Game Center。";;
+    *) echo "用法：install.sh gamecenter on（或 off）"; exit 1;;
+  esac
+  exit 0
+fi
 SAFARI=1
 for a in "$@"; do [ "$a" = "nosafari" ] && SAFARI=0; done
 [ -n "$FANGFANG_NOSAFARI" ] && SAFARI=0
@@ -191,7 +203,7 @@ if [ "$WHAT" = "ipa" ]; then
   rm -rf "$IDD/Build/Products"
   xcodebuild -project "$DEST/FangfangCards.xcodeproj" -scheme FangfangCards -configuration Release \
      -destination "generic/platform=iOS" -derivedDataPath "$IDD" COMPILER_INDEX_STORE_ENABLE=NO \
-     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" FF_GAMECENTER=NO FF_ENTITLEMENTS="" \
      build > "$LOG" 2>&1 < /dev/null || fail
   APP=$(ls -d "$IDD"/Build/Products/Release-iphoneos/*.app | head -1)
   PKG=$(mktemp -d)
@@ -230,6 +242,12 @@ if grep -q 'DEVELOPMENT_TEAM = "";' "$DEST/FangfangCards.xcodeproj/project.pbxpr
             -e "s/DEVELOPMENT_TEAM = \"\";/DEVELOPMENT_TEAM = $TEAM;/" "$DEST/FangfangCards.xcodeproj/project.pbxproj"
 fi
 
+# Game Center (install.sh gamecenter on): in the project copy, so an Archive made in Xcode has it too
+if [ -f "$GCFLAG" ]; then
+  sed -i '' -e 's/FF_GAMECENTER = NO;/FF_GAMECENTER = YES;/' -e 's/FF_ENTITLEMENTS = "";/FF_ENTITLEMENTS = GameCenter.entitlements;/' "$DEST/FangfangCards.xcodeproj/project.pbxproj"
+else
+  sed -i '' -e 's/FF_GAMECENTER = YES;/FF_GAMECENTER = NO;/' -e 's/FF_ENTITLEMENTS = GameCenter.entitlements;/FF_ENTITLEMENTS = "";/' "$DEST/FangfangCards.xcodeproj/project.pbxproj"
+fi
 
 # Build with signing (three identifiers: the app, its Safari extension and its Dynamic Island lyrics)
 build_signed() {

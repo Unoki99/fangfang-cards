@@ -92,6 +92,8 @@ struct CoopResult: Identifiable {
 
 @MainActor
 final class CoopLink: NearbyLink {
+    /// (Game Center: which game an invitation is to)
+    static let gameGroup = 1
 
     /// who has pressed 準備好了, with their way of answering and how many words; the game starts once everyone has
     @Published var ready: [String: (mode: Int, rounds: Int)] = [:]
@@ -154,7 +156,7 @@ final class CoopLink: NearbyLink {
         game += 1
     }
 
-    init(name: String) { super.init(name: name, service: "ff-coop") }
+    init(name: String) { super.init(name: name, service: "ff-coop", group: CoopLink.gameGroup) }
 
     func send(_ m: CoopMsg) {
         handle(m)

@@ -1,8 +1,9 @@
 import SwiftUI
 import MultipeerConnectivity
 import CryptoKit
+import GameKit
 
-// MARK: - the people playing together (一起玩, 詞龍): nearby, or over the internet
+// MARK: - the people playing together (一起玩, 詞龍): nearby, over the internet, or with Game Center (GameCenter.swift)
 //
 // 附近: the same Wi-Fi, or Bluetooth (MultipeerConnectivity, encrypted). Everyone on the game's page both looks for
 // the others and can be found; the one whose name sorts first asks, so two don't ask each other at the same time.
@@ -38,10 +39,14 @@ enum RoomCrypto {
 
 @MainActor
 class NearbyLink: NSObject, ObservableObject {
-    enum Via: Int { case nearby, internet }
+    enum Via: Int { case nearby, internet, gameCenter }
     /// how the players are found (chosen before going in)
     @Published private(set) var via: Via = .nearby
-    let myName: String
+    private(set) var myName: String
+    /// (附近 and 網路's: Game Center has a name of its own when none was chosen)
+    private let ownName: String
+    /// which game an invitation is to
+    let group: Int
     /// the others connected now: an id (the device nearby, or the relay's) → their name
     @Published var players: [String: String] = [:]
     /// 網路: 0 not in a room, 1 connecting, 2 in the room, 3 failed
@@ -63,10 +68,16 @@ class NearbyLink: NSObject, ObservableObject {
     private var task: URLSessionWebSocketTask?
     private var key: SymmetricKey?
     private var pinger: Timer?
+    // Game Center
+    private(set) var liveMatch: GKMatch?
+    /// messages still arriving, by player
+    var pieces: [String: Data] = [:]
 
     /// `service`: the game's own (1–15 letters, digits and "-"; listed in Info.plist's NSBonjourServices)
-    init(name: String, service: String) {
-        myName = String(name.prefix(40))
+    init(name: String, service: String, group: Int) {
+        ownName = String(name.prefix(40))
+        myName = ownName
+        self.group = group
         me = MCPeerID(displayName: myName)
         session = MCSession(peer: me, securityIdentity: nil, encryptionPreference: .required)
         advertiser = MCNearbyServiceAdvertiser(peer: me, discoveryInfo: nil, serviceType: service)
@@ -80,7 +91,9 @@ class NearbyLink: NSObject, ObservableObject {
     /// 附近: look for the others and be found
     func open() {
         closeRoom()
+        leaveMatch()
         via = .nearby
+        myName = ownName
         guard !nearbyOn else { return }
         nearbyOn = true
         advertiser.startAdvertisingPeer(); browser.startBrowsingForPeers()
@@ -90,7 +103,9 @@ class NearbyLink: NSObject, ObservableObject {
     func openRoom(server: String, code: String) {
         closeNearby()
         closeRoom()
+        leaveMatch()
         via = .internet
+        myName = ownName
         let s = server.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         if s.isEmpty { status = 3; error = tr("還沒有連線伺服器：設定 → 卡片與練習 → 一起玩 → 連線伺服器。"); return }
         if RoomCrypto.norm(code).count < 6 { status = 3; error = tr("房間代碼太短了。"); return }
@@ -111,7 +126,37 @@ class NearbyLink: NSObject, ObservableObject {
         }
     }
 
-    func close() { closeNearby(); closeRoom() }
+    func close() { closeNearby(); closeRoom(); leaveMatch() }
+
+    /// Game Center chosen (GameCenter.swift does the rest): nothing changes in a match already on
+    func useGameCenter() {
+        guard via != .gameCenter || liveMatch == nil else { return }
+        closeNearby()
+        closeRoom()
+        via = .gameCenter
+        error = nil
+        // (no name chosen: the Game Center one, as every iPhone calls itself "iPhone")
+        let chosen = UserDefaults.standard.string(forKey: "coopName") ?? ""
+        let alias = GKLocalPlayer.local.isAuthenticated ? GKLocalPlayer.local.alias : ""
+        myName = chosen.isEmpty && !alias.isEmpty ? String(alias.prefix(40)) : ownName
+    }
+
+    func enter(_ m: GKMatch) {
+        leaveMatch()
+        liveMatch = m
+        status = 2; error = nil
+    }
+
+    func leaveMatch() {
+        guard let m = liveMatch else { return }
+        liveMatch = nil
+        pieces = [:]
+        m.delegate = nil
+        GKMatchmaker.shared().finishMatchmaking(for: m)
+        m.disconnect()
+        dropAll()
+        status = 0
+    }
 
     private func closeNearby() {
         guard nearbyOn else { return }
@@ -135,6 +180,7 @@ class NearbyLink: NSObject, ObservableObject {
     /// to everyone else (the sender handles its own message itself)
     func sendData(_ d: Data) {
         if via == .internet { envelope(String(decoding: d, as: UTF8.self), hello: false); return }
+        if via == .gameCenter { gameEnvelope(String(decoding: d, as: UTF8.self), hello: false); return }
         guard !session.connectedPeers.isEmpty else { return }
         try? session.send(d, toPeers: session.connectedPeers, with: .reliable)
     }
@@ -238,16 +284,21 @@ struct RoomBar: View {
     @AppStorage("relayServer") private var server = ""
     @AppStorage("coopVia") private var via = 0
     @State private var code = ""
+    @ObservedObject private var gc = GameCenter.shared
+    /// (Game Center chosen in another build of the app, that has it)
+    private var way: Int { via == 2 && !GameCenter.on ? 0 : via }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("", selection: $via) {
+            Picker("", selection: Binding(get: { way }, set: { via = $0 })) {
                 Text(tr("附近的人")).tag(0)
                 Text(tr("透過網路")).tag(1)
+                if GameCenter.on { Text(verbatim: "Game Center").tag(2) }
             }
             .pickerStyle(.segmented)
             .disabled(locked)
-            if via == 1 {
+            if way == 2 { gameCenter }
+            if way == 1 {
                 if link.status == 2 {
                     HStack(spacing: 8) {
                         Text(tr("房間")).ffFont(.caption).foregroundStyle(T.muted)
@@ -284,12 +335,35 @@ struct RoomBar: View {
         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
         .onAppear { if code.isEmpty { code = link.code }; apply() }
         .onChange(of: via) { apply() }
+        // (signed in while this page is open: the Game Center name)
+        .onChange(of: gc.signedIn) { if way == 2 { apply() } }
     }
 
-    /// 附近: looking at once; 網路: once a room is chosen
+    @ViewBuilder private var gameCenter: some View {
+        if !gc.signedIn {
+            Button { gc.signIn() } label: { Text(tr("登入 Game Center")).frame(maxWidth: .infinity, minHeight: 30) }
+                .prominentButton(T.blueEdge)
+        } else if link.status == 2 {
+            if !locked {
+                HStack(spacing: 10) {
+                    Button { link.inviteFriends() } label: { Text(tr("邀請朋友")).frame(maxWidth: .infinity, minHeight: 30) }
+                        .softButton()
+                    Button { link.close() } label: { Text(tr("離開")).frame(maxWidth: .infinity, minHeight: 30) }
+                        .softButton()
+                }
+            }
+        } else {
+            Button { link.inviteFriends() } label: { Text(tr("邀請朋友")).frame(maxWidth: .infinity, minHeight: 30) }
+                .prominentButton(T.blueEdge)
+        }
+        if let e = link.error ?? (gc.signedIn ? nil : gc.error) { Text(e).ffFont(.footnote).foregroundStyle(T.rustInk) }
+    }
+
+    /// 附近: looking at once; 網路: once a room is chosen; Game Center: once friends are invited
     private func apply() {
-        if via == 0 { link.open() }
-        else if link.via == .nearby { link.close() }
+        if way == 0 { link.open() }
+        else if way == 2 { link.openGameCenter() }
+        else if link.via != .internet { link.close() }
     }
 }
 
