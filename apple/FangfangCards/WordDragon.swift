@@ -41,8 +41,6 @@ extension DragonMsg {
 
 @MainActor
 final class DragonLink: NearbyLink {
-    /// (Game Center: which game an invitation is to)
-    static let gameGroup = 2
     @Published var ready: Set<String> = []
     private var meReady = false
     // the game, the same on every device
@@ -55,7 +53,7 @@ final class DragonLink: NearbyLink {
     @Published var game = 0
     @Published var outs: [String] = []
 
-    init(name: String) { super.init(name: name, service: "ff-dragon", group: DragonLink.gameGroup) }
+    init(name: String) { super.init(name: name, service: "ff-dragon") }
 
     var current: String? { alive.isEmpty ? nil : alive[turn % alive.count] }
     var myTurn: Bool { playing && current == myName }
@@ -120,11 +118,8 @@ struct WordDragonView: View {
     @State private var best = UserDefaults.standard.integer(forKey: "dragonBest")
 
     /// 0 一個人, 1 和附近的人
-    @State private var together: Bool
+    @State private var together = false
     @StateObject private var link = DragonLink(name: UserDefaults.standard.string(forKey: "coopName").flatMap { $0.isEmpty ? nil : $0 } ?? UIDevice.current.name)
-
-    /// together: opened by a Game Center invitation
-    init(together: Bool = false) { _together = State(initialValue: together) }
 
     // 一個人
     private struct Link: Identifiable { let id = UUID(); let word: String; let who: String }
