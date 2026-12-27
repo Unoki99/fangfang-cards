@@ -1427,32 +1427,51 @@ struct DictEntryBody: View {
                                         targets: charKeys) { tapped = DictKey(k: $0) }
                 .toneGlow().fixedSize()
             let reading = Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
+            // (the tags right of the play button, two rows high; when they don't fit so: the reading under the word, then
+            // three rows, then the second line with as many rows as it takes)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 12) {
                     head
                     reading.fixedSize()
-                    if let au = dict.raw.au[key] { PlayButton(path: Audio.wordPath(au)) }
+                    play
+                    tags()
                     Spacer(minLength: 0)
                     FrequencyBadge(key: key)
+                }
+                ForEach([2, 3], id: \.self) { n in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .center, spacing: 12) {
+                            head
+                            play
+                            tags(n)
+                            Spacer(minLength: 0)
+                            FrequencyBadge(key: key)
+                        }
+                        reading
+                    }
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .center, spacing: 12) {
                         head
-                        if let au = dict.raw.au[key] { PlayButton(path: Audio.wordPath(au)) }
+                        Spacer(minLength: 0)
+                        FrequencyBadge(key: key)
+                    }
+                    HStack(alignment: .center, spacing: 12) {
+                        reading.fixedSize()
+                        play
+                        tags(flex: true)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 12) {
+                        head
                         Spacer(minLength: 0)
                         FrequencyBadge(key: key)
                     }
                     reading
-                }
-                VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .center, spacing: 12) {
-                        head
-                        Spacer(minLength: 0)
-                        FrequencyBadge(key: key)
-                    }
-                    HStack(alignment: .center, spacing: 12) {
-                        reading
-                        if let au = dict.raw.au[key] { PlayButton(path: Audio.wordPath(au)) }
+                        play
+                        tags(flex: true)
                     }
                 }
             }
@@ -1462,25 +1481,34 @@ struct DictEntryBody: View {
             }
             Text(dict.wordText(key, 3, place)).toneGlow().scaledFont(19).foregroundStyle(T.purpleInk).textSelection(.enabled).hongimLine()
             InputCodesRow(han: han)
-            // the boxes, always in the same order of colours: green (白／文／俗, where it's said), yellow (詞類),
-            // pink (分類: tap for its words), grey (the rest)
-            FlowLayout(spacing: 6) {
-                if let r = dict.raw.reg[key] { RegChip(reg: r) }
-                ForEach(wordClasses, id: \.self) { p in InfoChip.yellow(p) }
-                if han.count == 1, let l = Shuowen.liushu(han) { InfoChip.yellow(tr("六書：") + l) }
-                ForEach(categories, id: \.self) { i in
-                    NavigationLink(value: CatRef(i: i)) { InfoChip.pink(tr("分類：") + (dict.raw.cats?[i] ?? "")) }
-                        .buttonStyle(.fangPlain)
-                }
-                if dict.subst.contains(key) { Chip(text: tr("替"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk) }
-                if let t = dict.raw.typ[key], t > 0, let types = dict.raw.types, t < types.count, t != 1 {
-                    InfoChip.grey(types[t])
-                }
-                if let ps = dict.raw.loc?[key], !ps.isEmpty { PlaceChip(text: dict.placeNames(ps, most: 12) + trs("的講法"), on: place >= 0 && ps.contains(place)) }
-                if dict.own.contains(key) { InfoChip.grey(tr("方方補")) }
-                if dict.isUser(key) { OwnChip() }
-            }
+            // (a local word's places: a long one, on a line of its own)
+            if let ps = dict.raw.loc?[key], !ps.isEmpty { PlaceChip(text: dict.placeNames(ps, most: 12) + trs("的講法"), on: place >= 0 && ps.contains(place)) }
         }
+    }
+
+    @ViewBuilder private var play: some View {
+        if let au = dict.raw.au[key] { PlayButton(path: Audio.wordPath(au)) }
+    }
+
+    /// the boxes, always in the same order of colours: green (白／文／俗), yellow (詞類), pink (分類: tap for its words), grey
+    /// (the rest)
+    private func tags(_ rows: Int = 2, flex: Bool = false) -> some View {
+        TagGrid(rows: rows, flex: flex) {
+            if let r = dict.raw.reg[key] { RegChip(reg: r) }
+            ForEach(wordClasses, id: \.self) { p in InfoChip.yellow(p) }
+            if han.count == 1, let l = Shuowen.liushu(han) { InfoChip.yellow(tr("六書：") + l) }
+            ForEach(categories, id: \.self) { i in
+                NavigationLink(value: CatRef(i: i)) { InfoChip.pink(tr("分類：") + (dict.raw.cats?[i] ?? "")) }
+                    .buttonStyle(.fangPlain)
+            }
+            if dict.subst.contains(key) { Chip(text: tr("替"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk) }
+            if let t = dict.raw.typ[key], t > 0, let types = dict.raw.types, t < types.count, t != 1 {
+                InfoChip.grey(types[t])
+            }
+            if dict.own.contains(key) { InfoChip.grey(tr("方方補")) }
+            if dict.isUser(key) { OwnChip() }
+        }
+        .environment(\.chipFills, true)
     }
 
     /// the word's 詞類 (each once, in the order of its meanings)
@@ -1804,32 +1832,36 @@ struct DictEntryBody: View {
     }
 }
 
-/// tags close together, two rows high: filled down, then across, each column as wide as its wider tag. More columns
-/// than fit: another two rows under them
+/// tags close together in a grid a few rows high: filled down, then across, each column as wide as its widest tag. More
+/// columns than fit: another band of rows under them
 struct TagGrid: Layout {
+    var rows = 2
+    /// as narrow as its widest tag when it's asked how wide it would like to be: it takes the room that's left
+    var flex = false
     var spacing: CGFloat = 4
-    private func frames(_ width: CGFloat, _ subviews: Subviews) -> (rects: [CGRect], size: CGSize) {
+    private func frames(_ room: CGFloat, _ subviews: Subviews) -> (rects: [CGRect], size: CGSize) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = max(room, sizes.map(\.width).max() ?? 0)
         var rects: [CGRect] = [], x: CGFloat = 0, top: CGFloat = 0, band: CGFloat = 0, right: CGFloat = 0
         var i = 0
-        while i < subviews.count {
-            let pair = subviews[i..<min(i + 2, subviews.count)].map { $0.sizeThatFits(.unspecified) }
-            let w = min(width, pair.map(\.width).max() ?? 0)
+        while i < sizes.count {
+            let column = Array(sizes[i..<min(i + max(rows, 1), sizes.count)])
+            let w = column.map(\.width).max() ?? 0
             if x > 0 && x + w > width + 0.5 { top += band + spacing; x = 0; band = 0 }
             var y = top
-            for s in pair { rects.append(CGRect(x: x, y: y, width: w, height: s.height)); y += s.height + spacing }
+            for s in column { rects.append(CGRect(x: x, y: y, width: w, height: s.height)); y += s.height + spacing }
             band = max(band, y - spacing - top)
             right = max(right, x + w)
             x += w + spacing
-            i += 2
+            i += column.count
         }
-        return (rects, CGSize(width: right, height: subviews.isEmpty ? 0 : top + band))
+        return (rects, CGSize(width: right, height: sizes.isEmpty ? 0 : top + band))
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        frames(proposal.width ?? .infinity, subviews).size
+        frames(proposal.width ?? (flex ? 0 : .infinity), subviews).size
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let rects = frames(max(bounds.width, proposal.width ?? 0), subviews).rects
-        for (s, r) in zip(subviews, rects) {
+        for (s, r) in zip(subviews, frames(bounds.width, subviews).rects) {
             s.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY), proposal: ProposedViewSize(r.size))
         }
     }

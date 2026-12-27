@@ -530,18 +530,65 @@ struct ZhEntryBody: View {
         return m
     }
 
+    private var play: some View { PlayButton(path: entry.audio ?? "tts:" + entry.h) }
+
+    /// the boxes, always in the same order of colours: blue (levels), green (where it's said), yellow (詞類: tap one for
+    /// the words of that class), grey (簡化字)
+    private func tags(_ rows: Int = 2, flex: Bool = false) -> some View {
+        TagGrid(rows: rows, flex: flex) {
+            if dict.isEn {
+                // 英語: how common, Collins, the first exam list it's on, Oxford 3000
+                if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk, en: true))) }
+                if entry.tocfl > 0 { InfoChip.blue(Lang.levelName(1, entry.tocfl, en: true)) }
+                if entry.exam > 0 { InfoChip.blue(UILang.label(Lang.levelName(2, entry.exam, en: true))) }
+                if entry.oxford { InfoChip.blue("Oxford 3000") }
+            } else if dict.lang != 1 {
+                if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk))) }
+            } else if entry.hsk > 0 { InfoChip.blue(Lang.hskName(entry.hsk)) }
+            if entry.tocfl > 0 && dict.lang == 1 { InfoChip.blue(UILang.label("TOCFL " + Lang.tocflName(entry.tocfl))) }
+            if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
+            if entry.own { OwnChip() }
+            ForEach(classTags, id: \.self) { p in
+                NavigationLink(value: ZhClassRef(cls: p)) { InfoChip.yellow(p) }
+                    .buttonStyle(.fangPlain)
+            }
+            if entry.h.count == 1, let l = Shuowen.liushu(entry.h) { InfoChip.yellow(tr("六書：") + l) }
+            if let a = entry.alt, a != entry.h {
+                InfoChip.grey(tr("簡") + "　" + a)
+            }
+        }
+        .environment(\.chipFills, true)
+    }
+
     @ViewBuilder private var classicBody: some View {
         let syl = dict.isSv ? dict.svSyl(entry) : entry.syl(store.zhPlace)
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 if dict.isSv {
                     // 瑞典語: the word, and its morphemes right under it (long words don't fit side by side)
-                    HStack(alignment: .center, spacing: 12) {
-                        Text(dict.headText(entry, syl, base: T.glyph)).toneGlow().latFont(34).fontWeight(.semibold)
-                            .textSelection(.enabled)
-                        PlayButton(path: entry.audio ?? "tts:" + entry.h)
-                        Spacer()
-                        FrequencyBadge(key: entry.k)
+                    let word = Text(dict.headText(entry, syl, base: T.glyph)).toneGlow().latFont(34).fontWeight(.semibold)
+                        .textSelection(.enabled)
+                    ViewThatFits(in: .horizontal) {
+                        ForEach([2, 3], id: \.self) { n in
+                            HStack(alignment: .center, spacing: 12) {
+                                word.fixedSize()
+                                play
+                                tags(n)
+                                Spacer(minLength: 0)
+                                FrequencyBadge(key: entry.k)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .center, spacing: 12) {
+                                word
+                                Spacer(minLength: 0)
+                                FrequencyBadge(key: entry.k)
+                            }
+                            HStack(alignment: .center, spacing: 12) {
+                                play
+                                tags(flex: true)
+                            }
+                        }
                     }
                     let r = dict.reading(syl, store.zhRom)
                     if !r.characters.isEmpty {
@@ -567,33 +614,52 @@ struct ZhEntryBody: View {
                 let wrapped = TappableHeadword(text: dict.hanText(entry.h, syl, base: T.glyph), targets: charKeys(syl), size: 32, wrap: true) { tapped = ZhKey(k: $0) }
                     .toneGlow()
                 let reading = Text(dict.reading(syl, store.zhRom)).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
+                // (the tags right of the play button, two rows high; when they don't fit so: the reading under the word,
+                // then three rows, then the second line with as many rows as it takes)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 12) {
                         head
                         reading.fixedSize()
-                        PlayButton(path: entry.audio ?? "tts:" + entry.h)
+                        play
+                        tags()
                         Spacer(minLength: 0)
                         FrequencyBadge(key: entry.k)
+                    }
+                    ForEach([2, 3], id: \.self) { n in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .center, spacing: 12) {
+                                head
+                                play
+                                tags(n)
+                                Spacer(minLength: 0)
+                                FrequencyBadge(key: entry.k)
+                            }
+                            reading
+                        }
+                    }
+                    // (a word too long even for that: the reading, the play button and the tags under it)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .center, spacing: 12) {
+                            head
+                            Spacer(minLength: 0)
+                            FrequencyBadge(key: entry.k)
+                        }
+                        HStack(alignment: .center, spacing: 12) {
+                            reading.fixedSize()
+                            play
+                            tags(flex: true)
+                        }
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .center, spacing: 12) {
                             head
-                            PlayButton(path: entry.audio ?? "tts:" + entry.h)
                             Spacer(minLength: 0)
                             FrequencyBadge(key: entry.k)
                         }
                         reading
-                    }
-                    // (a word too long even for that: the reading and the play button under it)
-                    VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .center, spacing: 12) {
-                            head
-                            Spacer(minLength: 0)
-                            FrequencyBadge(key: entry.k)
-                        }
-                        HStack(alignment: .center, spacing: 12) {
-                            reading
-                            PlayButton(path: entry.audio ?? "tts:" + entry.h)
+                            play
+                            tags(flex: true)
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -603,8 +669,21 @@ struct ZhEntryBody: View {
                             FrequencyBadge(key: entry.k)
                         }
                         HStack(alignment: .center, spacing: 12) {
-                            reading
-                            PlayButton(path: entry.audio ?? "tts:" + entry.h)
+                            reading.fixedSize()
+                            play
+                            tags(flex: true)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .center, spacing: 12) {
+                            small
+                            Spacer(minLength: 0)
+                            FrequencyBadge(key: entry.k)
+                        }
+                        reading
+                        HStack(alignment: .center, spacing: 12) {
+                            play
+                            tags(flex: true)
                         }
                     }
                     // (the last one always fits: the word and its reading wrap)
@@ -613,9 +692,10 @@ struct ZhEntryBody: View {
                             wrapped.frame(maxWidth: .infinity, alignment: .leading)
                             FrequencyBadge(key: entry.k)
                         }
+                        reading
                         HStack(alignment: .center, spacing: 12) {
-                            reading.frame(maxWidth: .infinity, alignment: .leading)
-                            PlayButton(path: entry.audio ?? "tts:" + entry.h)
+                            play
+                            tags(flex: true)
                         }
                     }
                 }
@@ -653,31 +733,6 @@ struct ZhEntryBody: View {
                         Text(entry.eq.joined(separator: "、")).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                     }
                 }
-                // the boxes, always in the same order of colours: blue (levels), green (where it's said), yellow
-                // (詞類: tap one for the words of that class), grey (簡化字)
-                TagGrid {
-                    if dict.isEn {
-                        // 英語: how common, Collins, the first exam list it's on, Oxford 3000
-                        if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk, en: true))) }
-                        if entry.tocfl > 0 { InfoChip.blue(Lang.levelName(1, entry.tocfl, en: true)) }
-                        if entry.exam > 0 { InfoChip.blue(UILang.label(Lang.levelName(2, entry.exam, en: true))) }
-                        if entry.oxford { InfoChip.blue("Oxford 3000") }
-                    } else if dict.lang != 1 {
-                        if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk))) }
-                    } else if entry.hsk > 0 { InfoChip.blue(Lang.hskName(entry.hsk)) }
-                    if entry.tocfl > 0 && dict.lang == 1 { InfoChip.blue(UILang.label("TOCFL " + Lang.tocflName(entry.tocfl))) }
-                    if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
-                    if entry.own { OwnChip() }
-                    ForEach(classTags, id: \.self) { p in
-                        NavigationLink(value: ZhClassRef(cls: p)) { InfoChip.yellow(p) }
-                            .buttonStyle(.fangPlain)
-                    }
-                    if entry.h.count == 1, let l = Shuowen.liushu(entry.h) { InfoChip.yellow(tr("六書：") + l) }
-                    if let a = entry.alt, a != entry.h {
-                        InfoChip.grey(tr("簡") + "　" + a)
-                    }
-                }
-                .environment(\.chipFills, true)
             }
             // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
             // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
