@@ -299,10 +299,22 @@ enum DevOverlay {
     }
 
     /// the note is written in this window: the typing goes to it, and back to the app's after
+    /// (never at once: the sheet says it's opening or closing in the middle of SwiftUI's own update of it, and another
+    /// window taking the keyboard then made that update start again inside itself, which ends the app. Going back waits
+    /// till the sheet is gone)
     fileprivate static func takeKeys(_ on: Bool) {
+        asked += 1
+        let mine = asked
+        DispatchQueue.main.async { move(on, mine) }
+    }
+    private static var asked = 0
+    private static func move(_ on: Bool, _ mine: Int, tries: Int = 0) {
+        guard mine == asked else { return }        // (opened or closed again since)
         if on {
-            before = scene?.windows.first(where: { $0.isKeyWindow && $0 !== window })
+            if let k = scene?.windows.first(where: { $0.isKeyWindow && $0 !== window }) { before = k }
             window?.makeKey()
+        } else if window?.rootViewController?.presentedViewController != nil, tries < 40 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { move(false, mine, tries: tries + 1) }
         } else {
             before?.makeKey()
         }

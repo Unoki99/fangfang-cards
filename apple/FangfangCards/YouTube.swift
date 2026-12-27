@@ -617,7 +617,8 @@ enum YtOverlay {
 
     /// the whole screen: typing goes to YouTube's window; else back to the app's
     @MainActor static func takeKeys(_ on: Bool) {
-        if on { window?.makeKey() } else { appWindow?.makeKey() }
+        // (not in the middle of SwiftUI's own update: see DevOverlay.takeKeys)
+        DispatchQueue.main.async { if on { window?.makeKey() } else { appWindow?.makeKey() } }
     }
 
     private final class PassWindow: UIWindow {
