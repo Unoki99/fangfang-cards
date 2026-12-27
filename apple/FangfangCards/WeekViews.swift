@@ -16,7 +16,7 @@ struct WeekPanel: View {
         let words = store.weekCards
         let left = store.weekDaysLeft
         // (the week's words aren't all listed here: 改詞 shows them)
-        ShineCard(edge: !words.isEmpty && left == 0 ? T.rustEdge : T.fnEdge) {
+        ShineCard {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Label(tr("本週學習"), systemImage: "calendar").ffFont(.headline).foregroundStyle(T.glyph)

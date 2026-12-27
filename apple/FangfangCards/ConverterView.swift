@@ -1585,7 +1585,8 @@ struct DictEntryBody: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(s.n).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                 if !s.pos.isEmpty { Chip(text: s.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
-                Text(s.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                SeeText(text: s.text, me: han, find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
+                    .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 Spacer(minLength: 4)
                 SenseCopyButton(dict: dict, key: key, sense: s.n - 1)
                 SenseSaveButton(item: SavedSense(key: key, sense: s.n - 1), store: store)
@@ -1679,7 +1680,8 @@ struct DictEntryBody: View {
             ForEach(zh, id: \.n) { x in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit()
-                    Text(x.t).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                    SeeText(text: x.t, me: han, find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
+                        .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                 }
             }
             // (臺華共同詞 in the dictionary: written the same and meaning the same in 華語, a real 台語 word, not one

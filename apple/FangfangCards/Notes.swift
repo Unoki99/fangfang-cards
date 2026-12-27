@@ -1040,6 +1040,10 @@ struct NotePage: View {
     private func commit() {
         guard var d = draft, let old = notes.note(id) else { return }
         if d.title.trimmingCharacters(in: .whitespaces).isEmpty { d.title = old.title }
+        // (a 例句 left empty: not kept)
+        d.blocks.removeAll { b in
+            b.kind == .example && (b.text + b.trans).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         while d.blocks.count > 1, let l = d.blocks.last, l.isWriting, l.text.isEmpty, l.trans.isEmpty { d.blocks.removeLast() }
         // (its headings that are parts: the 內容圖 made from them as they are now)
         if d.usesParts { d.rebuildTree() }
@@ -1469,6 +1473,8 @@ struct NoteEditor: View {
     /// 排順序: picking lines and parts in order (their ids)
     @State private var ordering = false
     @State private var order: [String] = []
+    /// (例句 of your own: the one whose sentence is being written)
+    @FocusState private var quote: UUID?
 
     var body: some View {
         List {
@@ -1496,6 +1502,8 @@ struct NoteEditor: View {
         .scrollContentBackground(.hidden)
         .appBackground()
         .safeAreaInset(edge: .bottom) { if ordering { orderBar } else { bar } }
+        // (what's added next goes under the 例句 being written)
+        .onChange(of: quote) { _, q in if let q { ed.focus = q; ed.selText = "" } }
         .sheet(item: $picking) { p in
             NoteMeaningPicker(pick: p) { bs in insert(bs, after: p.after) }.environmentObject(store)
         }
@@ -1587,9 +1595,18 @@ struct NoteEditor: View {
         case .example:
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "quote.opening").foregroundStyle(T.muted)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(v.text).scaledFont(18).foregroundStyle(T.linkInk).lineLimit(2)
-                    if !v.trans.isEmpty { Text(v.trans).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1) }
+                if v.key.isEmpty && v.codes.isEmpty && v.audio.isEmpty {
+                    // (your own, or an imported one: written here; the dictionary's stay as they are)
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField(tr("例句"), text: b.text, axis: .vertical).scaledFont(18).foregroundStyle(T.linkInk)
+                            .focused($quote, equals: v.id)
+                        TextField(tr("翻譯"), text: b.trans, axis: .vertical).ffFont(.caption).foregroundStyle(T.muted)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(v.text).scaledFont(18).foregroundStyle(T.linkInk).lineLimit(2)
+                        if !v.trans.isEmpty { Text(v.trans).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1) }
+                    }
                 }
             }
             .padding(.vertical, 2)
@@ -1690,6 +1707,7 @@ struct NoteEditor: View {
             Menu {
                 Button { openPicker() } label: { Label(tr("加意思"), systemImage: "text.book.closed") }
                     .keyboardShortcut("m", modifiers: .command)
+                Button { addQuote() } label: { Label(tr("例句"), systemImage: "quote.opening") }
                 Button { toggleKind(.callout) } label: { Label(tr("重點框"), systemImage: "exclamationmark.bubble") }
                 Button {
                     var t = NoteBlock(kind: .table)
@@ -1754,6 +1772,15 @@ struct NoteEditor: View {
         draft.blocks.insert(b, at: min(at, draft.blocks.count))
         ed.focus = b.id
         ed.want = b.id
+    }
+
+    /// 例句: a sentence of your own and its translation, under what's being written; the keyboard goes to it
+    private func addQuote() {
+        let b = NoteBlock(kind: .example)
+        let at = current.map { $0 + 1 } ?? draft.blocks.count
+        draft.blocks.insert(b, at: min(at, draft.blocks.count))
+        // (once its row is there)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { quote = b.id }
     }
 
     /// 標題: what's chosen made a heading where it is: what was before it stays above, what came after it goes on

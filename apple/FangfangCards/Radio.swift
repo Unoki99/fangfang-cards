@@ -901,7 +901,7 @@ struct RadioButton: View {
     @ObservedObject private var songs = SongPlayer.shared
     var body: some View {
         Button { radio.sheetOpen = true } label: {
-            Image(systemName: songs.active && !radio.isOn ? "music.note" : (radio.isOn ? "radio.fill" : "radio"))
+            Image(systemName: "music.note")
                 .foregroundStyle(radio.isOn || songs.playing ? T.btnInk : T.glyph)
                 .symbolEffect(.pulse, isActive: radio.state == .connecting)
         }

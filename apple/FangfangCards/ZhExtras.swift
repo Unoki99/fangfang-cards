@@ -21,6 +21,58 @@ enum ZhMeaning {
     }
 }
 
+/// a meaning that names other words in 【】 or 「」 (參見【繾綣】, 參見「繾綣」條): the ones the dictionary has can be tapped
+struct SeeText: View {
+    let text: String
+    /// the word of this entry (not a link to itself)
+    var me = ""
+    /// a word's key in the dictionary, or nil
+    let find: (String) -> String?
+    let open: (String) -> Void
+
+    var body: some View {
+        let l = linked
+        Text(l.text).environment(\.openURL, OpenURLAction { url in
+            if let i = Int(url.lastPathComponent), l.keys.indices.contains(i) { open(l.keys[i]) }
+            return .handled
+        })
+    }
+
+    private var linked: (text: AttributedString, keys: [String]) {
+        guard text.contains("【") || text.contains("「") else { return (AttributedString(text), []) }
+        var out = AttributedString(), keys: [String] = [], plain = ""
+        let cs = Array(text)
+        var i = 0
+        while i < cs.count {
+            plain.append(cs[i])
+            let close: Character? = cs[i] == "【" ? "】" : cs[i] == "「" ? "」" : nil
+            i += 1
+            guard let close, let end = cs[i...].prefix(13).firstIndex(of: close), end > i else { continue }
+            let word = String(cs[i..<end])
+            guard word != me, let k = find(word) else { continue }
+            out += AttributedString(plain)
+            plain = ""
+            var a = AttributedString(word)
+            a.link = URL(string: "ff://see/\(keys.count)")
+            a.foregroundColor = T.linkInk
+            out += a
+            keys.append(k)
+            i = end
+        }
+        return (out + AttributedString(plain), keys)
+    }
+}
+
+extension ZhDict {
+    func seeKey(_ w: String) -> String? { usual(w).map { entries[$0].k } }
+}
+
+extension Dict {
+    func seeKey(_ w: String) -> String? {
+        (hanMap[w] ?? []).map { w + "\t" + $0 }.first { raw.defs.m[$0] != nil }
+    }
+}
+
 /// a blue square with a number, the shape of the 詞類 chips (the English meanings)
 struct EnNum: View {
     let n: Int
@@ -37,6 +89,10 @@ struct MeaningsOverview: View {
     var enNote: String? = nil
     /// 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     var sv: [String] = []
+    /// (in an entry: the words named in 【】 or 「」 can be tapped)
+    var me = ""
+    var find: ((String) -> String?)? = nil
+    var open: (String) -> Void = { _ in }
     @Environment(\.horizontalSizeClass) private var hSize
 
     var body: some View {
@@ -83,7 +139,8 @@ struct MeaningsOverview: View {
                 ForEach(zh, id: \.n) { x in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit()
-                        Text(x.t).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                        SeeText(text: x.t, me: me, find: find ?? { _ in nil }, open: open)
+                            .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                     }
                 }
             }

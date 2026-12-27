@@ -62,6 +62,9 @@ struct ZhCharBody: View {
     let char: ZhChar
     @EnvironmentObject var store: Store
 
+    /// (a word named in a meaning, tapped)
+    @State private var seeing: ZhKey?
+
     private var key: String { Lang.charKey(char.h) }
 
     var body: some View {
@@ -91,6 +94,7 @@ struct ZhCharBody: View {
                 .ffFont(.caption2).foregroundStyle(T.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(item: $seeing) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
     }
 
     private func reading(_ r: ZhChar.Reading) -> some View {
@@ -111,7 +115,8 @@ struct ZhCharBody: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(i + 1).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                     if !d.pos.isEmpty { Chip(text: d.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
-                    Text(d.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                    SeeText(text: d.text, me: char.h, find: { dict.seeKey($0) }, open: { seeing = ZhKey(k: $0) })
+                        .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 }
             }
         }

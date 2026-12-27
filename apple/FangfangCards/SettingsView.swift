@@ -102,12 +102,12 @@ struct SettingsView: View {
     /// with tone colours on, each topic is one of the tone colours (a little surprise)
     private func tint(_ id: Int) -> Color? {
         guard toneSys != 0 else { return nil }
-        // (詞典資料 yellow, 匯出與匯入 pink, 用法及資料來源 grey; the others the tone colours in turn)
+        // (詞典資料 yellow, 匯出與匯入 pink, 用法及資料來源 grey, 開發者模式 a darker grey; the others the tone colours in turn)
         switch id {
         case 8: return Color(hex: 0xffe066)
         case 6: return Color(hex: 0xff8cc6)
         case 7: return Color(hex: 0xa3a3a8)
-        case 9: return Color(hex: 0xffa94d)
+        case 9: return Color(hex: 0x6e6e73)
         default: break
         }
         return ToneColors.color([1, 2, 3, 4, 5, 6, 7, 8][id % 8], 7)

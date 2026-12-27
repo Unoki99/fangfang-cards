@@ -629,7 +629,8 @@ struct ZhEntryBody: View {
                 // (英語: its Swedish words a third column, when 設定 shows them)
                 let svs = dict.isEn ? entry.enSv : []
                 if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
-                    MeaningsOverview(zh: zhShort, zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs)
+                    MeaningsOverview(zh: zhShort, zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs,
+                                     me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
                 }
                 // 華語: a character of the word that has several readings (多音字): each reading and what it means
                 if dict.lang == 1 && entry.h.count >= 2 {
@@ -769,7 +770,8 @@ struct ZhEntryBody: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(n + 1).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                         if !d.pos.isEmpty { Chip(text: d.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
-                        Text(d.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                        SeeText(text: d.text, me: entry.h, find: { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
+                            .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                     }
                 }
             }
@@ -788,7 +790,8 @@ struct ZhEntryBody: View {
                 Text("\(s.n).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                 // (its word class, as the 台語 dictionary's meanings show theirs)
                 if !s.pos.isEmpty { Chip(text: s.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
-                Text(s.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                SeeText(text: s.text, me: entry.h, find: { dict.isSv ? nil : dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
+                    .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 Spacer(minLength: 4)
                 ZhSenseCopyButton(dict: dict, key: entry.k, sense: s.n - 1)
                 SenseSaveButton(item: SavedSense(key: entry.k, sense: s.n - 1), store: store)
