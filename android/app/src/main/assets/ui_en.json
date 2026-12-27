@@ -2494,5 +2494,10 @@
  "開始": "Start",
  "播放 {0} 次": "Play {0} times",
  "淡": "Light",
- "深": "Dark"
+ "深": "Dark",
+ "不變": "No change",
+ "變大": "Grows",
+ "發光": "Glows",
+ "亮起來": "Lights up",
+ "正在唱的字": "Word being sung"
 }

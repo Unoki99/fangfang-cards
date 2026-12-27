@@ -214,6 +214,8 @@ final class LyricsBridge: ObservableObject {
     static let brightKey = "lyricsBright"
     /// 歌詞條: the word being sung lights up (the rest of the line dimmer), as 卡拉 OK's 發光, instead of growing; on by default
     static let barLightKey = "lyricsBarLight"
+    /// 歌詞頁: the word being sung lights up (every language) instead of growing; off by default
+    static let pageLightKey = "lyricsPageLight"
 
     // ── following the song (timed lyrics): the song started when the station said so (or when it was chosen),
     // and the lines come at their times from then on; 對時 moves them earlier or later ──
@@ -813,6 +815,7 @@ struct LyricsPage: View {
     @AppStorage(LyricsBridge.floatKey) private var float = true
     @AppStorage(LyricsBridge.brightKey) private var bright = false
     @AppStorage(LyricsBridge.barLightKey) private var barLight = true
+    @AppStorage(LyricsBridge.pageLightKey) private var pageLight = false
     @State private var query = ""
     @State private var hits: [LyricHit] = []
     @State private var busy = false
@@ -884,6 +887,10 @@ struct LyricsPage: View {
                     }
                 }
                 Toggle(tr("換歌的時候自己找歌詞"), isOn: $auto)
+                Picker(tr("歌詞頁正在唱的詞"), selection: $pageLight) {
+                    Text(tr("變大")).tag(false)
+                    Text(tr("發光")).tag(true)
+                }
                 Toggle(tr("在其他頁面顯示歌詞條"), isOn: $float)
                 if float {
                     Picker(tr("歌詞條正在唱的詞"), selection: $barLight) {
@@ -891,9 +898,10 @@ struct LyricsPage: View {
                         Text(tr("發光")).tag(true)
                     }
                 }
-                Toggle(tr("正在唱的詞變亮"), isOn: $bright)
+                // (only for words that grow: 發光 is bright already)
+                if !pageLight || (float && !barLight) { Toggle(tr("正在唱的詞變亮"), isOn: $bright) }
             } footer: {
-                Text(tr("電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大；跟電台對不上的話，用「對時」的按鈕往前或往後調。"))
+                Text(tr("電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大或發光；跟電台對不上的話，用「對時」的按鈕往前或往後調。"))
                     .ffFont(.footnote)
             }
             // 浮動歌詞: Picture in Picture, over the other apps
@@ -1381,6 +1389,8 @@ struct BeatSwell: ViewModifier {
     @AppStorage(LyricsBridge.brightKey) private var bright = false
     /// 歌詞條正在唱的詞 發光: the bar's words (line -2), whatever language draws them
     @AppStorage(LyricsBridge.barLightKey) private var barLight = true
+    /// 歌詞頁正在唱的詞 發光: the lyrics page's words (a line of their own), whatever language draws them
+    @AppStorage(LyricsBridge.pageLightKey) private var pageLight = false
     func body(content: Content) -> some View {
         let mine = line == -2 ? beat.line : line
         let inLine = beat.line >= 0 && beat.line == mine
@@ -1390,6 +1400,23 @@ struct BeatSwell: ViewModifier {
                 .brightness(on ? 0.35 : 0)
                 .opacity(beat === LyricsBeat.idle || beat.line < 0 ? 1 : (on ? 1 : 0.55))
                 .shadow(color: on ? Color.white.opacity(0.55) : .clear, radius: on ? 10 : 0)
+                .zIndex(on ? 1 : 0)
+                .animation(.easeInOut(duration: 0.18), value: on)
+        } else if line >= 0 && pageLight {
+            // (the whole song is on the page: the glow is made for the word being sung only, not a shadow kept on every
+            // word. On 卷軸's paper the word keeps its ink and glows in its own colour: white wouldn't be seen)
+            content
+                .brightness(on && !AppTheme.paper ? 0.35 : 0)
+                .background {
+                    if on {
+                        content
+                            .brightness(AppTheme.paper ? 0 : 1)
+                            .blur(radius: 8)
+                            .opacity(0.75)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .opacity(beat.line < 0 || on ? 1 : (inLine ? 0.7 : 0.5))
                 .zIndex(on ? 1 : 0)
                 .animation(.easeInOut(duration: 0.18), value: on)
         } else {

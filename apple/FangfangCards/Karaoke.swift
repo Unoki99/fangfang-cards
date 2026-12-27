@@ -15,7 +15,7 @@ enum KaraokeSettings {
     static let ballLeadKey = "lyricsBallLead"
     /// the 字 being sung grows (as on the lyrics page)
     static let swellKey = "karaokeSwell"
-    /// the word being sung lights up instead of growing
+    /// the word being sung lights up instead of growing: the standard
     static let lightKey = "karaokeLight"
     /// (日語 with readings) each word's reading under it, the words spaced apart; off: the reading under the line
     static let spacedKey = "karaokeSpaced"
@@ -215,7 +215,7 @@ struct KaraokeView: View {
     @AppStorage(KaraokeSettings.ballKey) private var ball = false
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
-    @AppStorage(KaraokeSettings.lightKey) private var glow = false
+    @AppStorage(KaraokeSettings.lightKey) private var glow = true
     @AppStorage(KaraokeSettings.spacedKey) private var spaced = true
     /// (跳跳球) where each syllable of the line being sung is
     @State private var pieceFrames: [Int: CGRect] = [:]
@@ -552,7 +552,7 @@ private struct KaraokeSettingsView: View {
     @AppStorage(KaraokeSettings.ballKey) private var ball = false
     @AppStorage(KaraokeSettings.ballLeadKey) private var ballLead = 0.3
     @AppStorage(KaraokeSettings.swellKey) private var swell = false
-    @AppStorage(KaraokeSettings.lightKey) private var glow = false
+    @AppStorage(KaraokeSettings.lightKey) private var glow = true
     @AppStorage(KaraokeSettings.spacedKey) private var spaced = true
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss

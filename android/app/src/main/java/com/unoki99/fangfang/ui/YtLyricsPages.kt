@@ -294,6 +294,10 @@ fun YtLyricsScreen() {
                 colors = SwitchDefaults.colors(checkedTrackColor = T.btnEdge, checkedThumbColor = T.btnInk))
         }
         BallSettings()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
+            Segmented(listOf(1 to tr("變大"), 2 to tr("亮起來")), Prefs.lyricsWord.value, { Prefs.lyricsWord.value = it }, Modifier.weight(1f))
+        }
         // 浮動歌詞: the letters' size and the reading, set here (the window itself has only play / pause and close)
         if (UI.lyricsFloat) FloatSettings()
         if (st.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(12.dp), color = T.btnEdge, trackColor = T.fnEdge)
@@ -323,7 +327,7 @@ fun YtLyricsScreen() {
                     verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Txt(line.t?.let { clock(it) } ?: "", lat(12f), if (on) T.btnInk else T.muted, Modifier.padding(top = 6.dp).widthIn(min = 38.dp))
                     Column(Modifier.weight(1f)) {
-                        if (on) SungLine(line, st.endOf(i), pos, 26f)
+                        if (on) SungLine(line, st.endOf(i), pos, 26f, mode = Prefs.lyricsWord.value)
                         else Box(Modifier.graphicsLayer { alpha = 0.55f }) { LyricWords(line.text.trim(), 19f, T.glyph) }
                         if (showReadings) readings[line.text.trim()]?.let {
                             Box(Modifier.graphicsLayer { alpha = if (on) 1f else 0.55f }) { Txt(it, lat(if (on) 15f else 13f), T.readingInk) }

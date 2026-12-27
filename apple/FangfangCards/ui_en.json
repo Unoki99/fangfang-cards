@@ -1592,7 +1592,7 @@
  "歌詞晚一秒": "Lyrics one second later",
  "歌詞晚半秒": "Lyrics half a second later",
  "這首歌不顯示歌詞條": "Hide the lyrics bar for this song",
- "電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大；跟電台對不上的話，用「對時」的按鈕往前或往後調。": "When the station sends the song's name, the lyrics are found by themselves. Otherwise type the song's name (Music Recognition in Control Center can tell what's playing on the phone). Lyrics come from LRCLIB (lrclib.net). Timed lyrics follow the song and the word being sung grows; if they don't match the station, move them with the sync buttons.",
+ "電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大或發光；跟電台對不上的話，用「對時」的按鈕往前或往後調。": "When the station sends the song's name, the lyrics are found by themselves. Otherwise type the song's name (Music Recognition in Control Center can tell what's playing on the phone). Lyrics come from LRCLIB (lrclib.net). Timed lyrics follow the song and the word being sung grows or glows; if they don't match the station, move them with the sync buttons.",
  "歌詞早四分之一秒": "Lyrics a quarter of a second earlier",
  "歌詞晚四分之一秒": "Lyrics a quarter of a second later",
  "關掉歌詞的顏色光暈": "Turn off the colour glow in the lyrics",
@@ -1690,7 +1690,7 @@
  "自己的歌詞": "Your own lyrics",
  "上面的收音機按鈕：一邊練習一邊聽各個語言的廣播（背景和鎖定畫面也繼續播），有睡眠定時和電台鬧鐘，音量和詞的發音分開。電台有送歌名的話會自己找歌詞。": "The radio button at the top: listen to broadcasts in each language while you practise (they keep playing in the background and on the lock screen), with a sleep timer and a radio alarm, and a volume apart from the words’ audio. When a station sends the song’s name, its lyrics are found.",
  "收音機按鈕裡的「音樂」：找歌來放。有 Apple Music 的話整首歌都能聽，沒有的話是 30 秒的試聽（Mac 上只有試聽）。開始放歌電台就停，反過來也一樣。": "“Music” in the radio button’s window: find a song and play it. With Apple Music whole songs play, without it 30-second previews (only previews on the Mac). Starting a song stops the radio, and the other way round.",
- "在「轉換 → 歌詞」：漢字和讀音並排，點詞就查、收藏、加到不熟（那一行跟著存）。有時間的歌詞會跟著歌走，正在唱的詞會變大；「對時」±¼ 秒、±1 秒，⏮ ⏭ 跳一行，清單裡點一行就從那裡唱。音樂的歌照播放器的時間，不用對時。": "In “Convert → Lyrics”: characters and readings side by side; tap a word to look it up, save it or add it to Unsure (with its line). Timed lyrics follow the song and the word being sung grows; “Sync” ±¼ s and ±1 s, ⏮ ⏭ skip a line, tap a line in the list to go on from there. Songs in Music follow the player’s time, no syncing needed.",
+ "在「轉換 → 歌詞」：漢字和讀音並排，點詞就查、收藏、加到不熟（那一行跟著存）。有時間的歌詞會跟著歌走，正在唱的詞會變大或發光；「對時」±¼ 秒、±1 秒，⏮ ⏭ 跳一行，清單裡點一行就從那裡唱。音樂的歌照播放器的時間，不用對時。": "In “Convert → Lyrics”: characters and readings side by side; tap a word to look it up, save it or add it to Unsure (with its line). Timed lyrics follow the song and the word being sung grows or glows; “Sync” ±¼ s and ±1 s, ⏮ ⏭ skip a line, tap a line in the list to go on from there. Songs in Music follow the player’s time, no syncing needed.",
  "放歌的時候，正在唱的那一行浮在每一頁上面（遊戲裡也有），下一行先畫好、往上流進來；點詞就查。拖上面那一排可以移到別的地方（會記住），✕ 這首歌不顯示，✦ 只關歌詞的光暈。": "While a song plays, the line being sung floats over every page (games too); the next line is drawn ahead and flows up into place; tap a word to look it up. Drag its top row to move it anywhere (remembered), ✕ hides it for that song, ✦ turns off the glow in the lyrics only.",
  "歌可以收藏、放進歌單（全部播放、隨機播放，一首放完接下一首）；從 Apple Music 的資料庫勾選歌單匯入。電台裡「我的歌」存的歌，點一下就放（Apple Music 裡有的話）。": "Songs can be saved and put in playlists (play all, shuffle; when one ends the next plays); check playlists in your Apple Music library to import them. Songs kept in the radio’s “My songs” play with a tap (when Apple Music has them).",
  "沒有歌詞或時間不對的歌：自己打（或貼上、或改 LRCLIB 的），再一邊放歌一邊在每一句開始的時候按一下來對時間。可以退一行、點一行重新對、±0.05／0.1 秒微調、加空行；存在裝置上，之後放這首歌都用，也可以分享成 .lrc 檔。": "A song without lyrics or with wrong timing: type them (paste them, or fix LRCLIB’s), then play the song and tap as each line starts. Go back a line, tap a line to time again from there, fine-tune by ±0.05/0.1 s, add blank lines; kept on the device and used whenever the song plays, and can be shared as an .lrc file.",
@@ -2681,5 +2681,12 @@
  "已經學會": "Learned",
  "播放 {0} 次": "Play {0} times",
  "淡": "Light",
- "深": "Dark"
+ "深": "Dark",
+ "不變": "No change",
+ "變大": "Grows",
+ "發光": "Glows",
+ "亮起來": "Lights up",
+ "正在唱的字": "Word being sung",
+ "歌詞頁正在唱的詞": "Word being sung, lyrics page",
+ "歌詞條正在唱的詞": "Word being sung, lyrics bar"
 }
