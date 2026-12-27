@@ -430,8 +430,8 @@ struct ZhEntryView: View {
         .lookedUp(key)
         .navigationTitle(dict.entry(key).map { dict.headPlain($0) } ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        // (a 華語 word opened from a 台語 entry: not 台語's spelling)
-        .toolbar { if store.isZh { ToolbarItem(placement: .topBarTrailing) { RomButton() } } }
+        // (a word of another language, tapped in an explanation: not this language's spelling)
+        .toolbar { if store.isZh && dict.lang == store.lang { ToolbarItem(placement: .topBarTrailing) { RomButton() } } }
     }
 }
 

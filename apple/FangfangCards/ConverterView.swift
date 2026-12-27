@@ -4575,6 +4575,8 @@ struct SwipePages<A: View, B: View>: View {
     /// each page's own height (measured)
     @State private var heights: [Int: CGFloat] = [:]
     private var shownHeight: CGFloat? { heights[min(max(page, 0), 1)] }
+    /// a finger is swiping (or a tab was tapped) and the pages haven't come to rest yet
+    @State private var moving = false
     let first: A
     let second: B
     init(_ titles: [String], @ViewBuilder first: () -> A, @ViewBuilder second: () -> B) {
@@ -4584,7 +4586,12 @@ struct SwipePages<A: View, B: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { i, t in
-                    Button { withAnimation(.snappy) { pos = i } } label: {
+                    Button {
+                        guard page != i else { return }
+                        moving = true
+                        withAnimation(.snappy) { pos = i }
+                        Task { try? await Task.sleep(nanoseconds: 900_000_000); moving = false }
+                    } label: {
                         Text(t).ffFont(.caption, .bold).foregroundStyle(page == i ? T.btnInk : T.muted)
                             .padding(.horizontal, 10).padding(.vertical, 4)
                             .background(Capsule().fill(page == i ? T.btn : T.fn.opacity(0.6)))
@@ -4605,12 +4612,14 @@ struct SwipePages<A: View, B: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[0] = $0 }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .containerRelativeFrame(.horizontal).clipped().id(0)
+                        .containerRelativeFrame(.horizontal).clipped()
+                        .modifier(PageHeld(on: !moving, shown: page <= 0)).id(0)
                     second.padding(.horizontal, 4).padding(.vertical, 4)
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[1] = $0 }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .containerRelativeFrame(.horizontal).clipped().id(1)
+                        .containerRelativeFrame(.horizontal).clipped()
+                        .modifier(PageHeld(on: !moving, shown: page > 0)).id(1)
                 }
                 .scrollTargetLayout()
             }
@@ -4618,8 +4627,41 @@ struct SwipePages<A: View, B: View>: View {
             .animation(.snappy, value: page)
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $pos)
+            .modifier(PagesMoving(moving: $moving))
             .onAppear { if pos == nil { pos = min(max(page, 0), titles.count - 1) } }
             .onChange(of: pos) { _, p in if let p, p != page { page = p } }
+        }
+    }
+}
+
+/// SwipePages at rest: the page shown kept exactly in its place and the other one not drawn. (A sheet pulled up gets a
+/// little wider, and the scroll view was some points off for a moment then: the other page showed at the edge.)
+/// (iOS 17 can't tell when a swipe goes on: as the scroll view has them)
+private struct PageHeld: ViewModifier {
+    let on: Bool
+    let shown: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            let hold = on && shown
+            content
+                .visualEffect { c, g in c.offset(x: hold ? -g.frame(in: .scrollView(axis: .horizontal)).minX : 0) }
+                .opacity(on && !shown ? 0 : 1)
+        } else {
+            content
+        }
+    }
+}
+
+private struct PagesMoving: ViewModifier {
+    @Binding var moving: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, p in
+                // (.animating is left alone: it can be the scroll view putting itself right after a change of width)
+                if p == .interacting || p == .decelerating { moving = true } else if p == .idle { moving = false }
+            }
+        } else {
+            content
         }
     }
 }
