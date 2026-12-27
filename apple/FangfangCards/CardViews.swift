@@ -49,16 +49,10 @@ struct WordCard: View {
                             // 瑞典語 / 英語: the Chinese meaning (中, or 中≈ guessed from the English) beside the English
                             // ones, as in the dictionary (英語: its Swedish words a third column)
                             let n = compact ? 2 : 4
-                            let zhP: Set<String> = ["中", "中≈"]
-                            let zhD = card.d.filter { zhP.contains($0.p) }
-                            let zhItems = zhD.flatMap { $0.t.components(separatedBy: CharacterSet(charactersIn: "、；")) }
-                                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(n)
-                            let svItems = card.d.filter { $0.p == "瑞" }.flatMap { $0.t.components(separatedBy: "、") }
-                                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(n)
-                            let enItems = card.d.filter { !zhP.contains($0.p) && $0.p != "瑞" && !$0.t.isEmpty }.map(\.t).prefix(n)
-                            MeaningsOverview(zh: zhItems.enumerated().map { (n: $0.offset + 1, t: $0.element) },
-                                             zhLabel: zhD.first?.p ?? trs("中"),
-                                             en: Array(enItems), sv: Array(svItems))
+                            let m = card.svColumns
+                            MeaningsOverview(zh: m.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: $0.element) },
+                                             zhLabel: m.zhLabel,
+                                             en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)))
                         } else {
                             let n = compact ? 2 : 4
                             ForEach(Array(card.d.prefix(n).enumerated()), id: \.offset) { i, d in
@@ -143,6 +137,20 @@ extension WordCard {
     /// 瑞典語 / 英語 with a Chinese meaning (or 英語's Swedish words): shown side by side with the English
     var svSplit: Bool {
         store.isSv && Lang.charOf(card.k) == nil && card.d.contains { $0.p == "中" || $0.p == "中≈" || $0.p == "瑞" }
+    }
+}
+
+extension Card {
+    /// 瑞典語 / 英語: the card's meanings by language (中, or 中≈ guessed from the English; 瑞; the rest are English)
+    var svColumns: (zh: [String], zhLabel: String, en: [String], sv: [String]) {
+        let zhP: Set<String> = ["中", "中≈"]
+        func parts(_ ds: [Def], _ sep: String) -> [String] {
+            ds.flatMap { $0.t.components(separatedBy: CharacterSet(charactersIn: sep)) }
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+        let zhD = d.filter { zhP.contains($0.p) }
+        let en = d.filter { !zhP.contains($0.p) && $0.p != "瑞" && !$0.t.isEmpty }.map(\.t)
+        return (parts(zhD, "、；"), zhD.first?.p ?? trs("中"), en, parts(d.filter { $0.p == "瑞" }, "、"))
     }
 }
 

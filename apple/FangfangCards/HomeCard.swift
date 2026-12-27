@@ -121,12 +121,26 @@ struct HomeCardFace: View {
         return en.filter { !zh.contains($0) }
     }
 
-    var body: some View {
+    /// the meanings' columns
+    private var columns: (zh: [String], zhLabel: String, en: [String], sv: [String]) {
+        // 瑞典語 / 英語: the card's own meanings are in two or three languages: each in its column (the English ones
+        // the short ones the entry shows, unless 設定 leaves them out)
+        if store.isSv && Lang.charOf(card.k) == nil {
+            var m = card.svColumns
+            if !m.en.isEmpty, let short = store.allEnglish(card) { m.en = short }
+            return m
+        }
         // (a word only the English dictionary has: its "Chinese" meanings are that English again, shown once, on
         // the right)
         let hasHan = card.d.contains { $0.t.unicodeScalars.contains { Zhuyin.isHan($0) } }
         let en = hasHan ? english : (english.isEmpty ? card.d.map(\.t) : english)
-        let defs = hasHan ? Array(card.d.prefix(short ? 2 : 4)) : []
+        let zh = hasHan ? card.d.enumerated().map { shownDef(card.k, $0.offset, $0.element.t) } : []
+        return (zh, "華", en, [])
+    }
+
+    var body: some View {
+        let m = columns
+        let n = short ? 2 : 4
         VStack(alignment: .leading, spacing: short ? 8 : 12) {
             // the word and its reading
             HStack(alignment: .top) {
@@ -146,8 +160,8 @@ struct HomeCardFace: View {
             }
             Rectangle().fill(T.fnEdge).frame(height: 2)
             // the meanings: Chinese on the left, English on the right (as in the dictionary's entries)
-            MeaningsOverview(zh: defs.enumerated().map { (n: $0.offset + 1, t: shownDef(card.k, $0.offset, $0.element.t)) },
-                             en: Array(en.prefix(short ? 2 : 4)))
+            MeaningsOverview(zh: m.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: $0.element) },
+                             zhLabel: m.zhLabel, en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
             HStack {
