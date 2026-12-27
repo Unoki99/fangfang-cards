@@ -52,7 +52,7 @@ fetch() {
   name="$(basename "$dest")"
   # (downloaded before: the copy kept)
   if [ "$m" = "-" ]; then c="$(cached "$url")"; else c="$(cached "$m")"; fi
-  if [ -z "$FANGFANG_REFRESH" ] && [ -s "$c" ]; then cp "$c" "$dest"; echo "  $name  ← 之前下載的（$CACHE）"; return 0; fi
+  if [ -z "$FANGFANG_REFRESH" ] && [ -s "$c" ]; then cp "$c" "$dest"; echo "  $name  ← 之前下載的（${CACHE}）"; return 0; fi
   _fetch "$@" || return 1
   cp "$dest" "$c" 2>/dev/null || true
 }
@@ -63,13 +63,13 @@ _fetch() {
   if [ "$m" != "-" ]; then
     local q
     q=$(/usr/bin/env python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$m")
-    if curl $opt -o "$dest" "$MIRROR/$q" 2>/dev/null; then echo "  $name  ← fangfang-data（$MIRROR/$m）"; return 0; fi
+    if curl $opt -o "$dest" "$MIRROR/$q" 2>/dev/null; then echo "  $name  ← fangfang-data（$MIRROR/${m}）"; return 0; fi
     rm -f "$dest"
   fi
   if curl $opt -o "$dest" "$url"; then
-    echo "  $name  ← 原本發布的地方（$([ "$m" != "-" ] && echo "fangfang-data 沒有這個檔案，")$url）"; return 0
+    echo "  $name  ← 原本發布的地方（$([ "$m" != "-" ] && echo "fangfang-data 沒有這個檔案，")${url}）"; return 0
   fi
-  echo "  $name  ✗ 下載不到（試過：$([ "$m" != "-" ] && echo "fangfang-data、")$url）"
+  echo "  $name  ✗ 下載不到（試過：$([ "$m" != "-" ] && echo "fangfang-data、")${url}）"
   return 1
 }
 [ "$ODS" = "zh" ] && { ONLY_ZH=1; ODS=""; }

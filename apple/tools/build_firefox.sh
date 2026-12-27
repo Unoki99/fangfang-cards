@@ -72,7 +72,7 @@ PY
 fi
 rm -f "$OUT"
 (cd "$TMP" && zip -qr -X "$OUT" .)
-echo "✓ $OUT（$(du -h "$OUT" | cut -f1)）"
+echo "✓ ${OUT}（$(du -h "$OUT" | cut -f1)）"
 echo
 if [ -n "$TEST" ]; then
   echo "這是測試版（方方詞卡 查詞（測試版），ID fangfang-lookup-test@unoki99），和公開的版本分開，不會動到它："
