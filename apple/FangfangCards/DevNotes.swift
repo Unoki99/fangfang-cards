@@ -158,8 +158,43 @@ final class DevNotes: ObservableObject {
         let f = UIGraphicsImageRendererFormat()
         f.scale = 2
         f.opaque = true
+        // (each window on its own first: on an iPad one sometimes comes out all black, then it's drawn another way, and a
+        // black one over the app isn't put on top of it)
+        let pics = ws.enumerated().compactMap { i, w -> (UIImage, CGRect)? in picture(of: w, first: i == 0).map { ($0, w.frame) } }
+        guard !pics.isEmpty else { return nil }
         return UIGraphicsImageRenderer(size: size, format: f).image { _ in
-            for w in ws { w.drawHierarchy(in: w.frame, afterScreenUpdates: false) }
+            for (img, frame) in pics { img.draw(in: frame) }
+        }
+    }
+
+    /// one window's picture: as it's on the screen; black or empty: drawn anew, then by its layers. Nothing at all: none
+    private static func picture(of w: UIWindow, first: Bool) -> UIImage? {
+        guard w.bounds.width > 0, w.bounds.height > 0 else { return nil }
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 2
+        f.opaque = false
+        let r = UIGraphicsImageRenderer(size: w.bounds.size, format: f)
+        var ok = false
+        for fresh in first ? [false, true] : [false] {
+            let img = r.image { _ in ok = w.drawHierarchy(in: w.bounds, afterScreenUpdates: fresh) }
+            if ok && !blank(img) { return img }
+        }
+        let img = r.image { c in w.layer.render(in: c.cgContext) }
+        return blank(img) ? nil : img
+    }
+
+    /// nothing in the picture but black (or nothing)
+    private static func blank(_ img: UIImage) -> Bool {
+        guard let cg = img.cgImage else { return true }
+        let n = 48
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        return px.withUnsafeMutableBytes { b -> Bool in
+            guard let c = CGContext(data: b.baseAddress, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            c.interpolationQuality = .medium
+            c.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+            for i in stride(from: 0, to: n * n * 4, by: 4) where Int(b[i]) + Int(b[i + 1]) + Int(b[i + 2]) > 12 { return false }
+            return true
         }
     }
 

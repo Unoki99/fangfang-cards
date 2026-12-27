@@ -1202,7 +1202,17 @@ struct WordSheet: View {
                                         .foregroundStyle(Dict.hanOf(w.key) == han ? T.greenInk : T.glyph)
                                     Text(dict.wordText(w.key, min(max(rom, 0), 2), place)).latFont(16).foregroundStyle(T.readingInk)
                                     Spacer(minLength: 0)
-                                    PlaceChip(text: w.places.count >= 6 ? trs("多數地方") : dict.placeNames(w.places, most: 4), on: place >= 0 && w.places.contains(place))
+                                    if w.places.count <= 4 {
+                                        PlaceChip(text: dict.placeNames(w.places, most: 4), on: place >= 0 && w.places.contains(place))
+                                    }
+                                }
+                                // (said in many places: every one of them by name, on a row of its own)
+                                if w.places.count > 4 {
+                                    FlowLayout(spacing: 5) {
+                                        ForEach(w.places, id: \.self) { p in
+                                            PlaceChip(text: dict.placeNames([p]), on: p == place)
+                                        }
+                                    }
                                 }
                                 if let g = glossKey(w.key, plain: dict.raw.loc?[w.key] != nil) {
                                     Text(g).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.75))
