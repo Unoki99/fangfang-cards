@@ -232,6 +232,8 @@ var ffShards = (() => {
         if (lang === "tw" && data.dict) {
             const d = data.dict;
             const twEn = (data.tw_en && data.tw_en.e) || {};
+            // (which meaning each of them is of; [] none in particular)
+            const twOf = (data.tw_en && data.tw_en.n) || {};
             const gl = new Map();
             for (const [k, v] of d.gl || []) gl.set(k, v.split("|").map(t => t.replace(/^~+/, "")).filter(Boolean));
             const defs = d.defs || {}, dm = defs.m || {}, dt = defs.t || [];
@@ -248,6 +250,15 @@ var ffShards = (() => {
                 if (m) e.m = m;
                 const en = twEn[k];
                 if (en) e.e = en.replace(/^\*+/, "").split("; ").slice(0, 3).join("; ");
+                // (a word of several meanings: each with its own English, [[華語, English]…])
+                const ss = has(dm, k) && dm[k] < dt.length ? dt[dm[k]].split("\n").filter(x => x.trim()) : [];
+                if (ss.length > 1) {
+                    const gs = ss.map(x => [short(x.replace(/^\d+\. */, "").split("。")[0], 60), ""]);
+                    const items = en ? en.replace(/^\*+/, "").split("; ") : [];
+                    const of = has(twOf, k) ? twOf[k] : items.map((_, i) => i + 1);
+                    of.forEach((n, i) => { if (i < items.length && n <= gs.length) gs[n - 1][1] = items[i]; });
+                    e.gs = gs.slice(0, 9);
+                }
                 if (via) e.v = via;
                 if (rank.has(k)) e.f = rank.get(k);
                 return e;

@@ -144,7 +144,7 @@ for k, (h, g) in english.items():
     # (a leading "*" marks a word with meanings Wiktionary says are Hokkien's own: they come first in the search)
     out[k] = ("*" if h else "") + "; ".join(x.replace(";", ",") for x in gs)
 
-numbers = {}                  # key → which meaning each one is of, where not every meaning has one
+numbers = {}                  # key → which meaning each one is of, where not every meaning has one ([]: Wiktionary's, of none)
 if CEDICT:
     from tw_gloss import Gloss, content
     freq = {}
@@ -170,8 +170,11 @@ if CEDICT:
             out[k] = "; ".join(g for _, g in gs); made += 1
             if [n for n, _ in gs] != list(range(1, len(senses) + 1)): numbers[k] = [n for n, _ in gs]
     for k, v in wikt.items():
-        if k not in out: out[k] = v
+        if k not in out:
+            out[k] = v
+            # (Wiktionary's: not one for each of the dictionary's meanings)
+            if k in d["defs"]["m"]: numbers[k] = []
     print(f"English from the 華語 definitions: {made} words; from Wiktionary: {len(out) - made}", file=sys.stderr)
 with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"v": 2, "e": out, "n": numbers}, f, ensure_ascii=False, separators=(",", ":"))
+    json.dump({"v": 3, "e": out, "n": numbers}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"English for {len(out)} 台語 words", file=sys.stderr)

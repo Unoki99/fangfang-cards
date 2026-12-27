@@ -1713,6 +1713,10 @@
         .r2 { font-size: 13px; color: #e3c6f7; }
         .m { font-size: 14px; color: #f2f2f2; margin-top: 2px; }
         .en { font-size: 13px; color: #a3a3a8; margin-top: 2px; }
+        .gs { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; margin-top: 5px; }
+        .gs > b { min-width: 17px; box-sizing: border-box; margin-top: 2px; padding: 0 4px; border-radius: 5px; text-align: center; font-size: 11px; line-height: 17px;
+            color: #ffe2a0; background: rgba(255, 205, 90, .16); box-shadow: inset 0 0 0 1px rgba(255, 205, 90, .5); }
+        .gs .m, .gs .en { margin-top: 0; }
         .chips { margin-top: 3px; }
         .chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 5px; margin-right: 4px;
             background: #2b2b2d; border: 1px solid #4b4b4e; color: #a3a3a8; }
@@ -1896,7 +1900,19 @@
                     }
                     d.appendChild(box);
                 }
-                if (lang === "eng") {
+                // 台語: a word of several meanings: each with its number, and its own English under it
+                const gs = lang === "tw" && e.gs && e.gs.length > 1 ? e.gs : null;
+                if (gs) {
+                    const box = el("div", "gs");
+                    gs.forEach(([zh, en], i) => {
+                        const t = el("div");
+                        t.appendChild(el("div", "m", zh));
+                        if (prefs.en && en) t.appendChild(el("div", "en", en));
+                        box.append(el("b", null, String(i + 1)), t);
+                    });
+                    d.appendChild(box);
+                }
+                if (gs) { /* (above) */ } else if (lang === "eng") {
                     // 英語: the meanings chosen (英文, 中文, 瑞典文; at least one)
                     const none = !prefs.engZh && !prefs.engSv;
                     if (prefs.engZh && e.m) d.appendChild(el("div", "m", e.m));
@@ -1905,7 +1921,7 @@
                 } else if (e.m) d.appendChild(el("div", "m", e.m));
                 else if (lang === "sv" && e.q && prefs.svGuess) d.appendChild(el("div", "m", "≈ " + e.q + ffT("（由英文推測）")));
                 if (e.eq && e.eq.length && lang === "zh" && prefs.zhPlace === 2) d.appendChild(el("div", "en", ffT("華語：") + e.eq.join("、")));
-                if (lang !== "eng" && (prefs.en || (lang === "sv" && !e.m)) && e.e) d.appendChild(el("div", "en", e.e));
+                if (lang !== "eng" && !(gs && gs.some(x => x[1])) && (prefs.en || (lang === "sv" && !e.m)) && e.e) d.appendChild(el("div", "en", e.e));
                 if (e.k) d.appendChild(buttons(e.k, e.k.split("\t")[0], p.h));
                 sec.appendChild(d);
             }

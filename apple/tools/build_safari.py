@@ -222,6 +222,7 @@ meta = {"v": 1, "shards": SHARDS, "max": MAXLEN, "py": zy_py}
 if d:
     en_file = load("tw_en.json") or {}
     tw_en = en_file.get("e") or {}
+    tw_of = en_file.get("n") or {}      # (which meaning each of them is of; [] none in particular)
     gl = {k: [t.lstrip("~") for t in v.split("|") if t.lstrip("~")] for k, v in d.get("gl", [])}
     defs = d.get("defs") or {}
     dm, dt = defs.get("m") or {}, defs.get("t") or []
@@ -240,6 +241,15 @@ if d:
         if m: e["m"] = m
         en = tw_en.get(k)
         if en: e["e"] = "; ".join(en.lstrip("*").split("; ")[:3])
+        # (a word of several meanings: each with its own English, [[華語, English]…])
+        ss = [x for x in dt[dm[k]].split("\n") if x.strip()] if k in dm and dm[k] < len(dt) else []
+        if len(ss) > 1:
+            gs = [[short(re.sub(r"^\d+\. *", "", x).split("。")[0], 60), ""] for x in ss]
+            items = en.lstrip("*").split("; ") if en else []
+            of = tw_of.get(k, list(range(1, len(items) + 1)))
+            for n, x in zip(of, items):
+                if n <= len(gs): gs[n - 1][1] = x
+            e["gs"] = gs[:9]
         if via: e["v"] = via
         if k in rank: e["f"] = rank[k]          # (how common: its place among the cards)
         return e
