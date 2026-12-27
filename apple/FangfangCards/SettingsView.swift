@@ -593,7 +593,7 @@ private struct LanguageSettings: View {
                     Text(tr("英文")).tag(2)
                 }
                 .pickerStyle(.segmented)
-                Toggle(tr("沒有中文解釋的詞：由英文推測中文"), isOn: $svGuess)
+                Toggle(tr("由英文推測更多中文"), isOn: $svGuess)
             } header: {
                 Text(tr("瑞典語"))
             }

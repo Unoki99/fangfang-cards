@@ -32,7 +32,7 @@ struct ZhGate<Content: View>: View {
                     // (a new dictionary (華語 ↔ 粵語): everything made again, nothing kept from the other one, such as
                     // search results pointing into it)
                     .id(ObjectIdentifier(d))
-                    .navigationDestination(for: ZhKey.self) { ZhEntryView(dict: d, key: $0.k) }
+                    .zhEntryPages(d)
                     .navigationDestination(for: ZhCompareRef.self) { _ in ZhComparePage(dict: d) }
                     .navigationDestination(for: ZhInterleaveRef.self) { r in ZhInterleavePage(dict: d, kind: r.kind) }
                     .navigationDestination(for: ZhSpecRef.self) { r in ZhSpecWordsPage(dict: d, spec: r.spec) }
@@ -159,7 +159,7 @@ struct ZhLookupPane: View {
         t.append(AnyView(NavigationLink(value: ZhCompareRef()) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)))
         if dict.isJa {
             t.append(AnyView(NavigationLink { JaParticlesPage() } label: { TileLabel(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")) }.buttonStyle(.fangPlain)))
-            t.append(AnyView(NavigationLink { JaLabPage(dict: dict, start: nil) } label: { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.buttonStyle(.fangPlain)))
+            t.append(AnyView(NavigationLink(value: JaLabRef()) { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.buttonStyle(.fangPlain)))
         }
         // 華語: the words of the 讀音 chosen: 國語用詞 (only 臺灣 uses them), 普通話用詞 (only 大陸), 四川話的詞
         let spec = [1, 2, ZhDict.sichuanSpec][min(max(store.zhPlace, 0), 2)]
@@ -406,6 +406,7 @@ struct ZhSpecChip: View {
 struct ZhEntryView: View {
     let dict: ZhDict
     let key: String
+    @EnvironmentObject var store: Store
     var body: some View {
         ScrollView {
             if let e = dict.entry(key) {
@@ -420,7 +421,8 @@ struct ZhEntryView: View {
         .appBackground()
         .navigationTitle(dict.entry(key)?.h ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { RomButton() } }
+        // (a 華語 word opened from a 台語 entry: not 台語's spelling)
+        .toolbar { if store.isZh { ToolbarItem(placement: .topBarTrailing) { RomButton() } } }
     }
 }
 
@@ -433,7 +435,7 @@ struct ZhEntrySheet: View {
         NavigationStack {
             ZhEntryView(dict: dict, key: key)
                 .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
-                .navigationDestination(for: ZhKey.self) { ZhEntryView(dict: dict, key: $0.k) }
+                .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
         .presentationContentInteraction(.scrolls)
@@ -522,6 +524,7 @@ struct ZhEntryBody: View {
                     if !r.characters.isEmpty {
                         Text(r).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
                     }
+                    if !entry.eq.isEmpty { SvWordForms(dict: dict, entry: entry) }
                     // (found through the English of a 華語 word: a guess)
                     if let v = SvVia.found[entry.k] {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {

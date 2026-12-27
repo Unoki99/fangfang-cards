@@ -26,6 +26,9 @@ struct SeeText: View {
     let text: String
     /// the word of this entry (not a link to itself)
     var me = ""
+    /// (台語: its explanations are in 華語: every word of them opens its 華語 entry)
+    var mandarin = false
+    var openMandarin: (String) -> Void = { _ in }
     /// a word's key in the dictionary, or nil
     let find: (String) -> String?
     let open: (String) -> Void
@@ -33,13 +36,16 @@ struct SeeText: View {
     var body: some View {
         let l = linked
         Text(l.text).environment(\.openURL, OpenURLAction { url in
-            if let i = Int(url.lastPathComponent), l.keys.indices.contains(i) { open(l.keys[i]) }
+            if let i = Int(url.lastPathComponent), l.keys.indices.contains(i) {
+                if url.host == "zh" { openMandarin(l.keys[i]) } else { open(l.keys[i]) }
+            }
             return .handled
         })
     }
 
     private var linked: (text: AttributedString, keys: [String]) {
-        guard text.contains("【") || text.contains("「") else { return (AttributedString(text), []) }
+        let z = mandarin ? ZhSynonyms.dict : nil
+        guard z != nil || text.contains("【") || text.contains("「") else { return (AttributedString(text), []) }
         var out = AttributedString(), keys: [String] = [], plain = ""
         let cs = Array(text)
         var i = 0
@@ -50,7 +56,7 @@ struct SeeText: View {
             guard let close, let end = cs[i...].prefix(13).firstIndex(of: close), end > i else { continue }
             let word = String(cs[i..<end])
             guard word != me, let k = find(word) else { continue }
-            out += AttributedString(plain)
+            add(plain, z, &out, &keys)
             plain = ""
             var a = AttributedString(word)
             a.link = URL(string: "ff://see/\(keys.count)")
@@ -59,7 +65,25 @@ struct SeeText: View {
             keys.append(k)
             i = end
         }
-        return (out + AttributedString(plain), keys)
+        add(plain, z, &out, &keys)
+        return (out, keys)
+    }
+
+    /// the rest of the text: as it is, or (z) each 華語 word a link of its own, looking like the text around it
+    private func add(_ s: String, _ z: ZhDict?, _ out: inout AttributedString, _ keys: inout [String]) {
+        guard let z, !s.isEmpty else { out += AttributedString(s); return }
+        for line in s.components(separatedBy: "\n").enumerated() {
+            if line.offset > 0 { out += AttributedString("\n") }
+            for p in z.convertPieces(line.element) {
+                var a = AttributedString(p.text.joined())
+                if p.tw != nil, let k = z.entry(for: p)?.k {
+                    a.link = URL(string: "ff://zh/\(keys.count)")
+                    a.foregroundColor = T.glyph.opacity(0.9)
+                    keys.append(k)
+                }
+                out += a
+            }
+        }
     }
 }
 

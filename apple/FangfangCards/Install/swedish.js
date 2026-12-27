@@ -3,7 +3,9 @@
 // Chinese meanings from the Chinese Wiktionary (as extracted by kaikki.org, CC BY-SA). Downloaded and made on the
 // device, like the other dictionaries.
 //   buildSwedish({folkets: folkets_sv_en_public.xml, folkets2: (the same, from a copy on GitHub) | null,
-//                 freq: sv_50k.txt | null, zhwikt: kaikki.org-dictionary-瑞典語.jsonl | null, out: sv.json})
+//                 freq: sv_50k.txt | null, zhwikt: kaikki.org-dictionary-瑞典語.jsonl | null,
+//                 zhwikten: kaikki.org-dictionary-英语.jsonl (the Chinese Wiktionary's English words) | null,
+//                 ecdict: ecdict.csv | null, cedict, essay, out: sv.json})
 //
 // sv.json has the same shape as zh.json ("lang": "sv"), so 瑞典語 uses the same pages:
 //   head: {v, lang: "sv", nc: how many are study cards (the common words, first), c: [], tags: {}}
@@ -749,6 +751,7 @@ function svChinese(path) {
     const out = new Map();
     if (!path) return out;
     const POS = { noun: "nn", verb: "vb", adj: "jj", adv: "ab", pron: "pn", prep: "pp", conj: "kn", intj: "in", num: "rg" };
+    // (a name (Berg, 姓氏) told apart from the word berg: its meanings come after all the others)
     const formOf = /(的|之)(複數|单数|單數|定指|不定指|定式|不定式|屬格|所有格|過去|过去|現在|现在|命令|分詞|分词|比較級|比较级|最高級|最高级|被動|被动|中性|陰性|陽性|通性|變格|变格|變位|变位|形式)|^(複數|复数|單數|单数)(形式)?$/;
     host.readLines(path, line => {
         if (line.length < 10 || line.indexOf("\"sv\"") < 0) return;
@@ -765,7 +768,7 @@ function svChinese(path) {
             }
         }
         if (!gl.length) return;
-        const w = e.word.toLowerCase(), c = POS[e.pos] || "";
+        const w = e.word.toLowerCase(), c = e.pos === "name" ? "pm" : POS[e.pos] || "";
         if (!out.has(w)) out.set(w, new Map());
         const m = out.get(w);
         m.set(c, (m.get(c) || []).concat(gl).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6));
@@ -801,6 +804,96 @@ function svEnglishIndex(path) {
             }
         });
     });
+    return out;
+}
+
+/// English → 華語 from the Chinese Wiktionary's English words: word → class → [short meanings, in its order]
+function svWiktEnglish(path) {
+    const out = new Map();
+    if (!path) return out;
+    const POS = { noun: "nn", verb: "vb", adj: "jj", adv: "ab", pron: "pn", prep: "pp", conj: "kn", intj: "in", num: "rg" };
+    host.readLines(path, line => {
+        if (line.length < 10 || line.indexOf("\"en\"") < 0) return;
+        let e;
+        try { e = JSON.parse(line); } catch (x) { return; }
+        const c = POS[e.pos];
+        if (e.lang_code !== "en" || !e.word || !e.senses || !c) return;
+        const gl = [];
+        for (const s of e.senses) {
+            const tags = (s.tags || []).concat(s.raw_tags || []);
+            if (s.form_of || s.alt_of || tags.some(t => /form-of|alt-of|obsolete|archaic|dated|rare|dialect|slang|vulgar|舊|廢|古|俚/.test(t))) continue;
+            for (const g of s.glosses || []) for (const t of svShort(String(g))) if (gl.indexOf(t) < 0) gl.push(t);
+        }
+        if (!gl.length) return;
+        const w = e.word.toLowerCase();
+        if (!out.has(w)) out.set(w, new Map());
+        const m = out.get(w);
+        m.set(c, (m.get(c) || []).concat(gl).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8));
+    });
+    return out;
+}
+
+/// a dictionary's Chinese explanation as its short words: "山，山脈（高的）" → 山, 山脈; none when it's a sentence
+function svShort(t) {
+    return t.replace(/[（(［\[【][^）)］\]】]*[）)］\]】]/g, "").split(/[，,；;、。／/]/).map(x => x.trim())
+        .filter(x => x && [...x].length <= 6 && [...x].every(isHan) && !/的(複數|过去|過去|現在|现在|比較|比较|最高)/.test(x));
+}
+
+/// ECDICT's English → Chinese: word → class → [words, in its order] (only the English words asked for)
+function svEcdict(path, wanted) {
+    const out = new Map();
+    if (!path) return out;
+    const CLS = { n: "nn", v: "vb", vt: "vb", vi: "vb", a: "jj", adj: "jj", ad: "ab", adv: "ab", pron: "pn", prep: "pp", conj: "kn", int: "in", interj: "in", num: "rg" };
+    host.readLines(path, line => {
+        const k = line.indexOf(",");
+        if (k <= 0) return;
+        const w = line.slice(0, k).toLowerCase();
+        if (!wanted.has(w) || out.has(w)) return;
+        // (word,phonetic,definition,translation,…; a cell with commas in quotes)
+        const cells = [];
+        let cur = "", q = false;
+        for (let i = 0; i < line.length && cells.length < 4; i++) {
+            const ch = line[i];
+            if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+            else if (ch === "," && !q) { cells.push(cur); cur = ""; }
+            else cur += ch;
+        }
+        const m = new Map();
+        for (const l of (cells[3] || "").split("\\n")) {
+            const x = /^([a-z]+)\.\s*(.*)$/.exec(l.trim());
+            if (!x || !CLS[x[1]]) continue;
+            const c = CLS[x[1]];
+            m.set(c, unique((m.get(c) || []).concat(svShort(x[2]))));
+        }
+        if (m.size) out.set(w, m);
+    });
+    return out;
+}
+
+/// an English meaning as the word looked up: "climb (up)" → climb, "to pay" → pay
+function svTerm(t) { return t.replace(/\([^)]*\)/g, "").trim().toLowerCase().replace(/^(to|a|an|the) /, "").trim(); }
+/// a word's English meanings one by one, each once
+function svTerms(all) { return unique(all.flatMap(x => x.replace(/\([^)]*\)/g, "").split(/[,;]\s*/)).map(svTerm).filter(x => x)); }
+
+/// the Chinese of a word's English meanings, one meaning after another: from the Chinese Wiktionary's English words;
+/// a meaning it doesn't have, from ECDICT; and one neither has, from CC-CEDICT the other way round. One English word
+/// often means several things (dog: 狗, 壞蛋), so after a dictionary's first word come only those another of them
+/// gives too.
+function svTranslate(cls, terms, have, d) {
+    const out = [];
+    const same = x => have.concat(out).some(y => y === x || y.indexOf(x) >= 0 || (x.indexOf(y) >= 0 && [...y].length > 1));
+    const per = terms.length === 1 ? 3 : terms.length === 2 ? 2 : 1;
+    for (const t of terms.slice(0, 5)) {
+        const w = ((d.wikt.get(t) || new Map()).get(cls) || []).map(d.trad), e = ((d.ec.get(t) || new Map()).get(cls) || []).map(d.trad);
+        const back = (d.idx.get((cls === "vb" ? "v:" : "n:") + t) || []).map(x => x[0]);
+        const main = w.length ? w : e, other = new Set((w.length ? e : []).concat(back));
+        let got = main.filter((x, i) => i === 0 || other.has(x));
+        // (the first one checked too: one that nobody else gives, after one that others do)
+        if (got.length > 1 && !other.has(got[0]) && !w.length) got = got.slice(1).concat(got[0]);
+        if (!got.length && d.idx.size) got = svGuessChinese(d.idx, cls, [t], d.freq);
+        let n = 0;
+        for (const x of got) if (n < per && !same(x)) { out.push(x); n++; }
+    }
     return out;
 }
 
@@ -876,6 +969,10 @@ function buildSwedish(a) {
     host.log("Chinese meanings: " + zh.size + " words");
     const enZh = svEnglishIndex(a.cedict);
     const essay = enZh.size ? svEssay(a.essay) : new Map();
+    // (the Chinese of the English meanings: which English words are needed first)
+    const wanted = new Set(words.flatMap(w => svTerms(w.tr)));
+    const tr = { wikt: svWiktEnglish(a.zhwikten), ec: svEcdict(a.ecdict, wanted), idx: enZh, freq: essay, trad: traditionalWith(a.cedict) };
+    host.log("English → Chinese: Wiktionary " + tr.wikt.size + ", ECDICT " + tr.ec.size + " words");
     host.progress(0.8, "整理…");
     // one entry for each word and class: its <word>s are its meanings
     const groups = new Map(), order = [];
@@ -911,16 +1008,25 @@ function buildSwedish(a) {
         if (inf.length) o.m = inf.slice(0, 12);
         const syn = unique(ws.flatMap(w => w.syn)).filter(x => x !== h);
         if (syn.length) o.j = syn.slice(0, 8);
+        // the Chinese meanings: the Chinese Wiktionary's of the Swedish word; then (marked ≈) the Chinese of its English
+        // meanings, the ones not said yet; last, what's only a name (berg: 岩石, 山, 小山, then 姓氏)
         const z = zh.get(low);
+        let own = [], names = [];
         if (z) {
-            const c = z.get(cls) || z.get("") || (z.size === 1 ? Array.from(z.values())[0] : null);
-            if (c && c.length) o.jp = c;
+            const real = Array.from(z.keys()).filter(c => c !== "pm");
+            own = cls === "pm" ? z.get("pm") || [] : z.get(cls) || z.get("") || (real.length === 1 ? z.get(real[0]) : []);
+            if (cls !== "pm") names = z.get("pm") || [];
         }
-        // (no Chinese meaning: 華語 words with its English meaning, marked ≈)
-        if (!o.jp && enZh.size) {
-            const g = svGuessChinese(enZh, cls, all, essay);
-            if (g.length) o.jp = g.map(x => "≈" + x);
-        }
+        const NAME = /^(一個|一个|常見的?|常见的?|瑞典的?|男性|女性)*(姓氏?|人名|名字|地名)$/;
+        const saysName = /name/i.test(all.join(" "));
+        own = unique(own.map(tr.trad));
+        names = unique((saysName ? [] : own.filter(x => NAME.test(x))).concat(names.map(tr.trad)));
+        own = own.filter(x => names.indexOf(x) < 0);
+        // (as many as it has English meanings without a Chinese one)
+        const terms = svTerms(all);
+        const more = svTranslate(cls, terms, own, tr).slice(0, own.length ? Math.max(0, Math.min(terms.length, 5) - own.length) : 6);
+        const jp = own.concat(more.map(x => "≈" + x), names.slice(0, 2));
+        if (jp.length) o.jp = jp;
         // (the most common of the word and its forms)
         let r = rank.get(low) || 0;
         for (const f of inf) { const x = rank.get(f.toLowerCase()); if (x && (!r || x < r)) r = x; }
@@ -933,7 +1039,7 @@ function buildSwedish(a) {
     const GROUP = 500;
     ranked.forEach((e, i) => { e.x = e.y = Math.floor(i / GROUP) + 1; });
     const outEntries = ranked.concat(rest).map(e => { delete e._r; return e; });
-    const head = { v: 6, lang: "sv", nc: ranked.length, c: [], tags: {} };
+    const head = { v: 7, lang: "sv", nc: ranked.length, c: [], tags: {} };
     const ce = svChineseEnglish(a.cedict, essay);
     if (Object.keys(ce).length) head.ce = ce;
     host.progress(0.95, "寫入…");

@@ -49,7 +49,7 @@ struct ZhCharSheet: View {
                 }
             }
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
-            .navigationDestination(for: ZhKey.self) { ZhEntryView(dict: dict, key: $0.k) }
+            .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
         .presentationContentInteraction(.scrolls)

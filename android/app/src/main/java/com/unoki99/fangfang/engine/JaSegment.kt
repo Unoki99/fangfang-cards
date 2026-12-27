@@ -48,11 +48,32 @@ class JaSegmenter(private val dict: ZhDict) {
         private const val PRT_START = 3.0; private const val RARE_PHRASE = 8.0; private const val UNCLASSED = 1.5; private const val SPOKEN = 0.3
         private const val FORM2 = 0.5; private const val ONE_KANA = 2.0; private const val KANA_READ2 = 2.0; private const val COL_PRT = 1.5
         private const val COP_FORM = 1.5; private const val OKURI = 1.5; private const val N_DESU = 4.0; private const val M_KANA = 1.0
-        private const val EXP_MIXED = 15.0; private const val SHORTER = 1.5; private const val STARTS_WORD = 2.0
+        private const val EXP_MIXED = 15.0; private const val SHORTER = 1.5; private const val STARTS_WORD = 2.0; private const val OTHER_KANJI = 1.0
 
         private val particles = setOf("は", "が", "を", "に", "で", "と", "の", "も", "へ", "や", "か")
         /** kana that only ends a word (after kanji: 住|んで is 住んで) */
         private val okurigana = "んっいうえおぐすずつぶむるれろわべせけげびみりきぎ".cps().toSet()
+        /** particles made of several words */
+        private val compounds = setOf("において", "における", "について", "によって", "による", "により", "によれば", "によると", "にとって", "に対して", "に対し", "に対する",
+            "にたいして", "に関して", "に関する", "にわたって", "に渡って", "につれて", "にしたがって", "に従って", "に伴って", "として", "とともに", "と共に",
+            "に基づいて", "を通して", "をめぐって", "を巡って")
+        /** words that are particles only now and then, and nouns (or endings) nearly always */
+        private val notParticles = setOf("こと", "もの", "等", "よう", "え", "ところを")
+        private val oneKana = setOf("は", "が", "を", "に", "へ", "と", "の", "も", "や", "か", "で")
+        private val limits = setOf("ほど", "のみ", "くらい", "ぐらい", "だけ", "まで", "ばかり", "しか", "など", "さえ", "こそ", "すら", "とか", "ずつ")
+        private val pointing = setOf("この", "その", "あの", "どの")
+        /** what follows a で cut off です: す, しょう, した, and a particle after it (すか) */
+        private fun desuTail(t: String?): Pair<String, String>? {
+            if (t == null) return null
+            for (h in listOf("しょう", "した", "す")) if (t.startsWith(h) && t.drop(h.length) in setOf("", "か", "よ", "ね", "が", "から", "けど")) return h to t.drop(h.length)
+            return null
+        }
+        private val closing = setOf("」", "』", "）", ")", "”", "\"", "》", "〉", "】", "％", "%")
+        /** conjunctions that are two words after a word: では → で and は */
+        private val conjSplit: Map<String, Triple<String, JaKind, String>> = mapOf("では" to Triple("で", JaKind.P, "は"), "ですが" to Triple("です", JaKind.COP, "が"),
+            "だが" to Triple("だ", JaKind.COP, "が"), "ですから" to Triple("です", JaKind.COP, "から"), "だから" to Triple("だ", JaKind.COP, "から"),
+            "すると" to Triple("する", JaKind.V, "と"), "だけど" to Triple("だ", JaKind.COP, "けど"), "ですけど" to Triple("です", JaKind.COP, "けど"),
+            "とは" to Triple("と", JaKind.P, "は"), "でも" to Triple("で", JaKind.P, "も"))
         /** expressions that work as endings: 見て|ください */
         private val auxExp = setOf("下さい", "ください", "ちゃう", "じゃう", "ちまう")
         /** particles after the て form are words of their own: 食べて|も, 食べて|から */
@@ -248,7 +269,9 @@ class JaSegmenter(private val dict: ZhDict) {
                 // (a class that has the ending: いらない is 要る, not いる)
                 val c = JaGrammar.classOf(entry(x.e))?.first ?: continue
                 if (!JaGrammar.fits(c, end)) continue
-                out.add(Cand(x.e, kindOf(c, w), x.cost + FORM + (if (first) 0.0 else FORM2), b))
+                // (the verb written so first: 遊んで is 遊ぶ, not 荒む, which can be written 遊む)
+                val other = if (entry(x.e).h != b && b.cps().any { isKanji(it) }) OTHER_KANJI else 0.0
+                out.add(Cand(x.e, kindOf(c, w), x.cost + FORM + other + (if (first) 0.0 else FORM2), b))
                 got = true
             }
             if (got) first = false
@@ -381,6 +404,88 @@ class JaSegmenter(private val dict: ZhDict) {
             val pg = backK[j][g]
             j = i; g = pg
         }
-        return out.reversed()
+        return tidy(out.reversed())
+    }
+
+    // MARK: the particles put right after the cut
+
+    /** [p] a word of the kind given with this spelling (null: the dictionary doesn't have it) */
+    private fun wordOf(w: String, kinds: Int): Int? = words(w).filter { (it.kinds and kinds) != 0 }.minByOrNull { it.cost }?.e
+        ?: ids(w).firstOrNull()
+
+    /** what the cut leaves unclear, decided by what stands around it: a particle pair taken for a conjunction (これ|では:
+     *  で and は), する's し and して after a noun (勉強|し), こと and もの (nouns, not the particles they can also be), の, と, は
+     *  taken for rare nouns, and the particles made of several words (について, によって, として) in one piece */
+    private fun tidy(ps: List<Piece>): List<Piece> {
+        val nounish = setOf(JaKind.N, JaKind.SUF, JaKind.NUM, JaKind.PRE)
+        fun p(t: String) = Piece(t, wordOf(t, JaKind.P.bit), null, JaKind.P)
+        val out = ArrayList<Piece>()
+        var i = 0
+        while (i < ps.size) {
+            val x = ps[i]
+            val before = out.lastOrNull()
+            val open = before == null || (before.kind == JaKind.X && before.text !in closing)
+            // について, によって, に対して…: one particle
+            if (!open) {
+                var t = ""; var hit = 0; var whole = ""
+                for (j in i until minOf(ps.size, i + 4)) { t += ps[j].text; if (t in compounds) { hit = j + 1; whole = t } }
+                if (hit > 0 && ids(whole).ifEmpty { idsRead(whole) }.isNotEmpty()) {
+                    val next = ps.getOrNull(hit)
+                    val went = whole == "について" && next != null && next.kind in setOf(JaKind.V, JaKind.VT) && next.text.take(1) in setOf("き", "く", "こ", "い", "行", "来")
+                    val trying = whole.startsWith("と") && whole != "とともに" && before!!.kind !in nounish && before.kind != JaKind.X
+                    if (!went && !trying) {
+                        val e = ids(whole).ifEmpty { idsRead(whole) }.first()
+                        out.add(Piece(whole, e, null, JaKind.P)); i = hit; continue
+                    }
+                }
+            }
+            // の|です cut as ので|す, で|しょう: です (でしょう, でした)
+            val after = ps.getOrNull(i + 1)?.text
+            val tail = if (x.kind == JaKind.P && x.text in setOf("で", "ので", "んで")) desuTail(after) else null
+            if (tail != null) {
+                if (x.text != "で") out.add(p(x.text.dropLast(1)))
+                val whole = "で" + tail.first
+                out.add(Piece(whole, wordOf("です", JaKind.COP.bit), if (whole == "です") null else "です", JaKind.COP))
+                if (tail.second.isNotEmpty()) out.add(p(tail.second))
+                i += 2; continue
+            }
+            // (この, その…: not 九 and the like)
+            if (x.text in pointing && x.kind != JaKind.D) { out.add(Piece(x.text, wordOf(x.text, JaKind.D.bit), null, JaKind.D)); i++; continue }
+            if (x.text == "ほうが" && x.kind == JaKind.N) { out.add(Piece("ほう", wordOf("ほう", JaKind.N.bit), null, JaKind.N)); out.add(p("が")); i++; continue }
+            // 春に|なると: なる と, not 鳴門
+            if (x.text == "なると" && x.kind == JaKind.N && !open) { out.add(Piece("なる", wordOf("なる", JaKind.V.bit), null, JaKind.V)); out.add(p("と")); i++; continue }
+            // 見に行く, 迎えに来た: three words, に in the middle
+            val at = if (x.kind == JaKind.V || x.kind == JaKind.VT) maxOf(x.text.indexOf("に行"), x.text.indexOf("に来")) else -1
+            if (at > 0) {
+                val a = x.text.substring(0, at); val b = x.text.substring(at + 1)
+                val f = forms(a).firstOrNull { (it.kinds and JaKind.V.bit) != 0 }
+                val g = words(b).firstOrNull { (it.kinds and JaKind.V.bit) != 0 } ?: forms(b).firstOrNull()
+                if (f != null && g != null) {
+                    out.add(Piece(a, f.e, f.base, JaKind.V)); out.add(p("に")); out.add(Piece(b, g.e, g.base, x.kind)); i++; continue
+                }
+            }
+            // (the よう of ような, ように cut in two)
+            if (x.text == "よ" && after == "う") { out.add(Piece("よう", wordOf("よう", JaKind.N.bit), null, JaKind.N)); i += 2; continue }
+            when {
+                // これ|では, 雨|ですが: a conjunction only at the start of a sentence (or after 、)
+                x.kind == JaKind.C && !open && conjSplit.containsKey(x.text) -> {
+                    val (a, k, b) = conjSplit.getValue(x.text)
+                    out.add(if (k == JaKind.P) p(a) else Piece(a, wordOf(a, k.bit), null, k))
+                    out.add(p(b))
+                }
+                // 勉強|し, 勉強|して: する's
+                (x.text == "し" && x.kind != JaKind.V && before != null && (before.kind in nounish || before.kind == JaKind.P || before.kind == JaKind.ADV)) ||
+                    (x.text == "して" && x.kind != JaKind.VT && before != null) ->
+                    out.add(Piece(x.text, wordOf("する", JaKind.V.bit), "する", if (x.text == "し") JaKind.V else JaKind.VT))
+                x.kind == JaKind.P && x.text in notParticles -> out.add(Piece(x.text, wordOf(x.text, JaKind.N.bit), null, JaKind.N))
+                // 私|の taken for 野, 猫|と for 斗…; だけ, ほど, のみ as nouns or suffixes
+                !open && ((x.text in oneKana && x.kind in setOf(JaKind.N, JaKind.SUF, JaKind.NUM, JaKind.PRE, JaKind.I)) ||
+                    (x.text in limits && x.kind in setOf(JaKind.N, JaKind.SUF, JaKind.ADV))) -> out.add(p(x.text))
+                x.text == "や" && x.kind == JaKind.COP && !open && i + 1 < ps.size && (ps[i + 1].kind in setOf(JaKind.N, JaKind.D, JaKind.NUM, JaKind.PRE, JaKind.A) || ps[i + 1].text in setOf("、", "，", ",")) -> out.add(p("や"))
+                else -> out.add(x)
+            }
+            i++
+        }
+        return out
     }
 }

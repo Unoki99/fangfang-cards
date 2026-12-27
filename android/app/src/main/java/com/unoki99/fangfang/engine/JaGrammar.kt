@@ -75,7 +75,7 @@ object JaInk {
 
 // MARK: conjugation
 
-enum class JaSpecial { NONE, IKU, ARU, NASARU, US }
+enum class JaSpecial { NONE, IKU, ARU, NASARU, US, VSS }
 
 sealed class JaClass {
     data class Godan(val k: String, val sp: JaSpecial = JaSpecial.NONE) : JaClass()
@@ -88,13 +88,16 @@ sealed class JaClass {
     object Masu : JaClass()
     object Masen : JaClass()
     object Te : JaClass()
+    /** a finished past (食べた, でした) or です / だ: only から after it; FinAdj: です too (高かったです) */
+    object Fin : JaClass()
+    object FinAdj : JaClass()
     object Done : JaClass()
 
     val isVerb: Boolean get() = this is Godan || this === Ichidan || this === Suru || this === Kuru
     val isAdj: Boolean get() = this === AdjI || this === AdjII
     val isAru: Boolean get() = this is Godan && sp == JaSpecial.ARU
     val name: String get() = when (this) {
-        is Godan -> "五段動詞"
+        is Godan -> if (sp == JaSpecial.VSS) "サ變動詞（する）" else "五段動詞"
         Ichidan -> "一段動詞"
         Suru -> "サ變動詞（する）"
         Kuru -> "カ變動詞（来る）"
@@ -132,7 +135,10 @@ object JaGrammar {
                 "v5u", "v5k", "v5g", "v5s", "v5t", "v5n", "v5b", "v5m", "v5r" ->
                     return if (rows.containsKey(last)) JaClass.Godan(last) to head else null
                 "vk" -> return JaClass.Kuru to head
-                "vs-i", "vs-s" -> return if (head.endsWith("する") || head.endsWith("為る")) JaClass.Suru to head else null
+                // (愛する: 愛さない, 愛せる, 愛そう like a 五段 verb; the ones ending っ or ん, 達する, 関する, like する)
+                "vs-s" -> return if (!head.endsWith("する") && !head.endsWith("為る")) null
+                    else if (reading.endsWith("っする") || reading.endsWith("んする")) JaClass.Suru to head else JaClass.Godan("す", JaSpecial.VSS) to head
+                "vs-i" -> return if (head.endsWith("する") || head.endsWith("為る")) JaClass.Suru to head else null
                 "adj-i" -> return if (head.endsWith("い")) JaClass.AdjI to head else null
                 "adj-ix" -> return JaClass.AdjII to head
             }
@@ -158,7 +164,7 @@ object JaGrammar {
             is JaClass.Godan -> {
                 val r = rows[c.k] ?: return null
                 val sp = c.sp
-                val b = drop(t, 1)
+                val b = drop(t, if (sp == JaSpecial.VSS) 2 else 1)
                 return when (f) {
                     JaForm.A, JaForm.A_SA -> if (sp == JaSpecial.ARU) drop(t, 2) else b + r[0]
                     JaForm.I -> if (sp == JaSpecial.NASARU) b + "い" else b + r[1]
@@ -184,7 +190,7 @@ object JaGrammar {
                     JaForm.U -> t
                     JaForm.E -> b + "れ"
                     JaForm.O -> b + "よ"
-                    JaForm.IMP -> b + "ろ"
+                    JaForm.IMP -> if (t.endsWith("くれる")) b else b + "ろ"
                 }
             }
             JaClass.Suru -> {
@@ -200,31 +206,33 @@ object JaGrammar {
                 }
             }
             JaClass.Kuru -> {
-                if (t.startsWith("来")) return when (f) {
+                // (what's before it stays: 持って来る → 持って来ない)
+                val b = drop(t, 2)
+                if (t.endsWith("来る")) return when (f) {
                     JaForm.U -> t
-                    JaForm.E -> "来れ"
-                    JaForm.O -> "来よ"
-                    JaForm.IMP -> "来い"
-                    else -> "来"
+                    JaForm.E -> b + "来れ"
+                    JaForm.O -> b + "来よ"
+                    JaForm.IMP -> b + "来い"
+                    else -> b + "来"
                 }
                 return when (f) {
-                    JaForm.A, JaForm.A_SA -> "こ"
-                    JaForm.I, JaForm.TE, JaForm.TA, JaForm.BARE -> "き"
+                    JaForm.A, JaForm.A_SA -> b + "こ"
+                    JaForm.I, JaForm.TE, JaForm.TA, JaForm.BARE -> b + "き"
                     JaForm.U -> t
-                    JaForm.E -> "くれ"
-                    JaForm.O -> "こよ"
-                    JaForm.IMP -> "こい"
+                    JaForm.E -> b + "くれ"
+                    JaForm.O -> b + "こよ"
+                    JaForm.IMP -> b + "こい"
                 }
             }
             JaClass.AdjI, JaClass.AdjII -> {
-                val b = if (c === JaClass.AdjII) (if (t.startsWith("良")) "良" else "よ") else drop(t, 1)
+                val b = if (c === JaClass.AdjII) drop(t, 2) + (if (t.endsWith("良い")) "良" else "よ") else drop(t, 1)
                 return when (f) {
                     JaForm.A, JaForm.I, JaForm.TE -> b + "く"
                     JaForm.U -> t
                     JaForm.E -> b + "けれ"
                     JaForm.O -> b + "かろ"
                     JaForm.TA -> b + "かっ"
-                    JaForm.BARE -> if (c === JaClass.AdjII) b + "さ" else b
+                    JaForm.BARE -> if (c === JaClass.AdjII || t == "ない" || t == "無い") b + "さ" else b
                     else -> null
                 }
             }
@@ -241,7 +249,7 @@ object JaGrammar {
                 JaForm.O -> "ましょ"
                 else -> null
             }
-            JaClass.Masen, JaClass.Te -> return if (f == JaForm.U) t else null
+            JaClass.Masen, JaClass.Te, JaClass.Fin, JaClass.FinAdj -> return if (f == JaForm.U) t else null
             JaClass.Done -> return null
         }
         return null
@@ -271,11 +279,12 @@ object JaGrammar {
         },
         Suffix("masu", "禮貌 ます", "有禮貌的說法。接在連用形（ます形）後面。") { c -> if (c.isVerb) a(JaForm.I, "ます", JaClass.Masu) else null },
         Suffix("masen", "否定 ん", "ます的否定：ませ＋ん。") { c -> if (c === JaClass.Masu) a(JaForm.A, "ん", JaClass.Masen) else null },
-        Suffix("deshita", "過去 でした", "ません的過去：ませんでした。") { c -> if (c === JaClass.Masen) a(JaForm.U, "でした", JaClass.Done) else null },
+        Suffix("deshita", "過去 でした", "ません的過去：ませんでした。") { c -> if (c === JaClass.Masen) a(JaForm.U, "でした", JaClass.Fin) else null },
         Suffix("ta", "過去 た", "過去或完成。動詞用た形（音便：書いた、読んだ）。") { c ->
             when {
-                c.isVerb -> a(JaForm.TA, if (voiced(c)) "だ" else "た", JaClass.Done)
-                c.isAdj || c === JaClass.AdjNa || c === JaClass.Masu -> a(JaForm.TA, "た", JaClass.Done)
+                c.isVerb -> a(JaForm.TA, if (voiced(c)) "だ" else "た", JaClass.Fin)
+                c.isAdj -> a(JaForm.TA, "た", JaClass.FinAdj)
+                c === JaClass.AdjNa || c === JaClass.Masu -> a(JaForm.TA, "た", JaClass.Fin)
                 else -> null
             }
         },
@@ -331,7 +340,7 @@ object JaGrammar {
             }
         },
         Suffix("nagara", "同時 ながら", "「一邊…一邊…」。接在連用形後面。") { c -> if (c.isVerb) a(JaForm.I, "ながら", JaClass.Done) else null },
-        Suffix("naide", "ないで", "「不…（就）…、別…」。") { c -> if (c.isVerb) a(JaForm.A, "ないで", JaClass.Done) else null },
+        Suffix("naide", "ないで", "「不…（就）…、別…」，也接ください（請不要…）。") { c -> if (c.isVerb) a(JaForm.A, "ないで", JaClass.Te) else null },
         Suffix("sou", "樣態 そう", "「看起來好像…」。動詞接連用形，形容詞接語幹。") { c ->
             when {
                 c.isVerb -> a(JaForm.I, "そう", JaClass.AdjNa)
@@ -351,11 +360,11 @@ object JaGrammar {
         Suffix("shimau", "完了 しまう", "「…完了、不小心…了」。て形＋しまう。") { c -> if (c === JaClass.Te) a(JaForm.U, "しまう", JaClass.Godan("う")) else null },
         Suffix("miru", "嘗試 みる", "「…看看」。て形＋みる。") { c -> if (c === JaClass.Te) a(JaForm.U, "みる", JaClass.Ichidan) else null },
         Suffix("kudasai", "請求 ください", "「請…」。て形＋ください。") { c -> if (c === JaClass.Te) a(JaForm.U, "ください", JaClass.Done) else null },
-        Suffix("desu", "禮貌 です", "形容詞的禮貌說法。") { c -> if (c.isAdj || c === JaClass.AdjNa) a(JaForm.U, "です", JaClass.Done) else null },
-        Suffix("da", "斷定 だ", "な形容詞的普通說法「是…的」。") { c -> if (c === JaClass.AdjNa) a(JaForm.U, "だ", JaClass.Done) else null },
+        Suffix("desu", "禮貌 です", "形容詞的禮貌說法。") { c -> if (c.isAdj || c === JaClass.AdjNa || c === JaClass.FinAdj) a(JaForm.U, "です", JaClass.Fin) else null },
+        Suffix("da", "斷定 だ", "な形容詞的普通說法「是…的」。") { c -> if (c === JaClass.AdjNa) a(JaForm.U, "だ", JaClass.Fin) else null },
         Suffix("na", "連體 な", "放在名詞前面修飾名詞（静かな部屋）。", P) { c -> if (c === JaClass.AdjNa) a(JaForm.U, "な", JaClass.Done) else null },
         Suffix("kara", "原因 から", "「因為…」。", P) { c ->
-            if (c.isVerb || c.isAdj || c === JaClass.Masu || c === JaClass.Masen) a(JaForm.U, "から", JaClass.Done) else null
+            if (c.isVerb || c.isAdj || c === JaClass.Masu || c === JaClass.Masen || c === JaClass.Fin || c === JaClass.FinAdj) a(JaForm.U, "から", JaClass.Done) else null
         },
         Suffix("tekara", "之後 から", "「…之後（再…）」。て形＋から。", P) { c -> if (c === JaClass.Te) a(JaForm.U, "から", JaClass.Done) else null },
         Suffix("to", "條件 と", "「一…就…」（每次都會這樣）。", P) { c ->
@@ -383,10 +392,14 @@ object JaGrammar {
         "iru" to setOf("nai", "masu", "ta", "te", "tara", "ba", "you", "tai", "kara", "to"),
         "shimau" to setOf("nai", "masu", "ta", "te", "tara", "ba", "you", "tai", "sou", "kara", "to"),
         "miru" to setOf("nai", "masu", "ta", "te", "tara", "ba", "you", "tai", "kara", "to"),
+        // the past, です, だ: から (食べたから, 高いですから); an adjective's past: です too (高かったです)
+        "ta" to setOf("desu", "kara"), "deshita" to setOf("kara"), "desu" to setOf("kara"), "da" to setOf("kara"),
+        // ないで: ください (食べないでください)
+        "naide" to setOf("kudasai"),
         "sou" to setOf("da", "desu", "na", "ta", "te", "ba", "naru"),
     )
-    /** ある: no 使役, 被動, 可能, 命令, 願望, 意向 */
-    private val notAfterAru = setOf("seru", "reru", "pot", "imp", "tai", "you")
+    /** ある: no 使役, 被動, 可能, 命令, 願望, 意向, ないで */
+    private val notAfterAru = setOf("seru", "reru", "pot", "imp", "tai", "you", "naide")
 
     /** can this ending come after the chain as it is? */
     fun allowed(c: Chain, id: String): Boolean {
@@ -402,6 +415,10 @@ object JaGrammar {
         }
         c.ops.lastOrNull()?.let { return after[it]?.contains(id) ?: false }
         if (c.cls.isAru && id in notAfterAru) return false
+        // (なさる, 下さる: said of what someone else does, so no 可能, 使役, 被動, たい, ながら, そう)
+        if ((c.cls as? JaClass.Godan)?.sp == JaSpecial.NASARU && id in setOf("seru", "reru", "pot", "tai", "you", "nagara", "sou")) return false
+        // (達する, 関する: no できる after one 漢字)
+        if (id == "pot" && c.cls === JaClass.Suru) { val w = c.pieces[0].dict.cps(); if (w.size == 3 && JaKana.isKanji(w[0])) return false }
         return true
     }
 
@@ -619,8 +636,10 @@ object JaEnglish {
         "let" to ("let" to "let"), "cut" to ("cut" to "cut"), "hit" to ("hit" to "hit"), "lend" to ("lent" to "lent"), "spend" to ("spent" to "spent"),
         "draw" to ("drew" to "drawn"), "become" to ("became" to "become"), "forgive" to ("forgave" to "forgiven"), "lie" to ("lay" to "lain"), "show" to ("showed" to "shown"),
         "want" to ("wanted" to "wanted"), "try" to ("tried" to "tried"), "can" to ("could" to "could"),
+        "arise" to ("arose" to "arisen"), "awake" to ("awoke" to "awoken"), "bear" to ("bore" to "borne"), "beat" to ("beat" to "beaten"), "bend" to ("bent" to "bent"), "bet" to ("bet" to "bet"), "bind" to ("bound" to "bound"), "bite" to ("bit" to "bitten"), "blow" to ("blew" to "blown"), "breed" to ("bred" to "bred"), "burst" to ("burst" to "burst"), "cost" to ("cost" to "cost"), "creep" to ("crept" to "crept"), "deal" to ("dealt" to "dealt"), "dig" to ("dug" to "dug"), "drive" to ("drove" to "driven"), "feed" to ("fed" to "fed"), "fight" to ("fought" to "fought"), "flee" to ("fled" to "fled"), "freeze" to ("froze" to "frozen"), "grind" to ("ground" to "ground"), "hang" to ("hung" to "hung"), "hurt" to ("hurt" to "hurt"), "lay" to ("laid" to "laid"), "lead" to ("led" to "led"), "light" to ("lit" to "lit"), "mean" to ("meant" to "meant"), "mistake" to ("mistook" to "mistaken"), "overcome" to ("overcame" to "overcome"), "quit" to ("quit" to "quit"), "ring" to ("rang" to "rung"), "seek" to ("sought" to "sought"), "set" to ("set" to "set"), "sew" to ("sewed" to "sewn"), "shake" to ("shook" to "shaken"), "shine" to ("shone" to "shone"), "shoot" to ("shot" to "shot"), "shrink" to ("shrank" to "shrunk"), "sink" to ("sank" to "sunk"), "slide" to ("slid" to "slid"), "spin" to ("spun" to "spun"), "split" to ("split" to "split"), "spread" to ("spread" to "spread"), "spring" to ("sprang" to "sprung"), "stick" to ("stuck" to "stuck"), "strike" to ("struck" to "struck"), "swear" to ("swore" to "sworn"), "sweep" to ("swept" to "swept"), "tear" to ("tore" to "torn"), "undergo" to ("underwent" to "undergone"), "undo" to ("undid" to "undone"), "weep" to ("wept" to "wept"), "wind" to ("wound" to "wound"), "withdraw" to ("withdrew" to "withdrawn"),
     )
-    private val doubling = setOf("run", "swim", "sit", "stop", "get", "put", "cut", "begin", "shop", "plan", "hit", "win", "drop", "chat", "jog", "hug", "nod", "rob", "beg", "dig", "let", "set")
+    private val doubling = setOf("run", "swim", "sit", "stop", "get", "put", "cut", "begin", "shop", "plan", "hit", "win", "drop", "chat", "jog", "hug", "nod", "rob", "beg", "dig", "let", "set",
+        "refer", "occur", "admit", "permit", "commit", "prefer", "regret", "control", "upset", "wrap", "strip", "trip", "slip", "skip", "drip", "grab", "pat", "tap", "ship", "whip", "zip", "pop", "mop", "hop", "ban", "pin", "stir", "scrub", "knit", "quit", "spit", "slam", "jam", "trim", "flap", "clap", "snap", "scan", "forget", "spin", "split", "bet")
 
     private fun split(p: String): Pair<String, String> { val sp = p.indexOf(' '); return if (sp < 0) p to "" else p.substring(0, sp) to p.substring(sp) }
     fun past(v: String): String {
@@ -653,17 +672,23 @@ object JaEnglish {
         var p = base
         var neg = false; var pastT = false; var polite = false
         var mode = ""
+        // (an adjective: "if (it) is expensive"; a verb: "if (you) eat")
+        val adj = base == "be" || base.startsWith("be ")
         fun pushNeg() { if (neg) { p = "not $p"; neg = false } }
         for (op in ops) when (op) {
             "seru" -> { pushNeg(); p = "make (someone) $p" }
             "reru" -> { pushNeg(); p = if (p.startsWith("make (someone) ")) "be made to " + p.drop(15) else "be " + onFirst(p, ::participle) }
             "pot" -> { pushNeg(); p = "be able to $p" }
             "tai" -> { pushNeg(); p = "want to $p" }
-            "naru" -> { pushNeg(); p = if (p.startsWith("be ")) "become " + p.drop(3) else "come to $p" }
-            "iru" -> { pushNeg(); p = "be " + onFirst(p, ::gerund) }
-            "shimau" -> { pushNeg(); p += " (completely / regrettably)" }
-            "miru" -> { pushNeg(); p = "try " + onFirst(p, ::gerund) }
-            "sou" -> { pushNeg(); p = if (p.startsWith("be ")) "seem " + p.drop(3) else "seem about to $p" }
+            "naru" -> {
+                p = if (p.startsWith("be ")) "become " + (if (neg) "not " else "") + p.drop(3) else "come to " + (if (neg) "not " else "") + p
+                neg = false
+            }
+            // (after て: the て isn't the end any more: 食べている "is eating", not "eating and…")
+            "iru" -> { mode = ""; pushNeg(); p = "be " + onFirst(p, ::gerund) }
+            "shimau" -> { mode = ""; pushNeg(); p += " (completely / regrettably)" }
+            "miru" -> { mode = ""; pushNeg(); p = "try " + onFirst(p, ::gerund) }
+            "sou" -> { pushNeg(); p = if (p.startsWith("be ") && (adj || p.startsWith("be able"))) "seem " + p.drop(3) else "seem about to $p" }
             "nai" -> neg = !neg
             "masen" -> { neg = !neg; polite = true }
             "masu", "desu" -> polite = true
@@ -675,34 +700,40 @@ object JaEnglish {
             "imp" -> mode = "imp"
             "nagara" -> mode = "while"
             "naide" -> mode = "without"
-            "kudasai" -> mode = "please"
+            "kudasai" -> { if (mode == "without") neg = true; mode = "please" }
             "kara" -> mode = "because"
             "tekara" -> mode = "after"
             "to" -> mode = "when"
         }
         if (p.startsWith("not ")) { p = p.drop(4); neg = !neg }
-        fun finite(isPast: Boolean): String {
+        // (who: "" on its own; "(you)" or "(it)" after if, when, because)
+        fun finite(isPast: Boolean, who: Boolean): String {
             val (v, rest) = split(p)
-            if (v == "be") return (if (isPast) "was" else "is") + (if (neg) " not" else "") + rest
-            if (neg) return (if (isPast) "did not " else "does not ") + p
-            return if (isPast) past(v) + rest else p
+            val you = who && !adj
+            val s = if (!who) "" else if (adj) "(it) " else "(you) "
+            if (v == "be") return s + (if (you) (if (isPast) "were" else "are") else (if (isPast) "was" else "is")) + (if (neg) " not" else "") + rest
+            if (neg) return s + (if (isPast) "did not " else if (adj) "does not " else "do not ") + p
+            return s + (if (isPast) past(v) + rest else if (adj) third(v) + rest else p)
         }
         val out = when (mode) {
             "te" -> (if (neg) "not " else "") + onFirst(p, ::gerund) + " and…"
-            "tara" -> "if / when (it) " + finite(true)
-            "if" -> "if (it) " + finite(false)
+            "tara" -> "if / when " + finite(false, true)
+            "if" -> "if " + finite(false, true)
             "lets" -> "let's $p"
             "imp" -> "$p!"
             "while" -> "while " + onFirst(p, ::gerund)
             "without" -> "without " + onFirst(p, ::gerund)
             "please" -> "please " + (if (neg) "don't " else "") + p
-            "because" -> "because (it) " + finite(pastT)
+            "because" -> "because " + finite(pastT, true)
             "after" -> "after " + onFirst(p, ::gerund)
-            "when" -> "when (it) " + finite(pastT)
-            else -> finite(pastT)
+            "when" -> "when " + finite(pastT, true)
+            else -> finite(pastT, false)
         }
         return out + (if (polite) " (polite)" else "")
     }
+    /** seem → seems, become → becomes */
+    private fun third(v: String): String = if (v.endsWith("s") || v.endsWith("sh") || v.endsWith("ch") || v.endsWith("x") || v.endsWith("o")) v + "es"
+        else if (v.endsWith("y") && v.length > 1 && v[v.length - 2] !in "aeiou") v.dropLast(1) + "ies" else v + "s"
 }
 
 // MARK: - 助詞: what each does, examples (written for this app), and where they sit in a sentence (the map)

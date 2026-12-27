@@ -786,7 +786,6 @@ struct SvWordExtras: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
             }
-            if !entry.eq.isEmpty { forms(ms) }
         }
         .sheet(item: $open) { o in
             SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store)
@@ -807,8 +806,22 @@ struct SvWordExtras: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(c, lineWidth: 1.5))
         .contentShape(RoundedRectangle(cornerRadius: 10))
     }
+}
 
-    /// the word's forms, the letters after the part they share with the word in the ending's colour
+/// 變化: the word's forms, right under it, the letters after the part they share with the word in the ending's colour
+struct SvWordForms: View {
+    let dict: ZhDict
+    let entry: ZhEntry
+    @EnvironmentObject var store: Store
+    @State private var open: SvWordExtras.SvOpen?
+
+    var body: some View {
+        forms(dict.isEn ? [] : SvMorpheme.parse(dict.svSyl(entry)))
+            .sheet(item: $open) { o in
+                SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store)
+            }
+    }
+
     private func forms(_ ms: [SvMorpheme]) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Chip(text: tr("變化"), fill: T.blue, edge: T.blueEdge, ink: T.blueInk)
@@ -818,7 +831,7 @@ struct SvWordExtras: View {
                     Button {
                         let fm = SvMorpheme.forForm(f, lemma: entry.h, ms)
                         if let m = fm.last(where: { $0.kind == .ending || $0.kind == .suffix }) ?? fm.last {
-                            open = SvOpen(m: m, all: fm, hint: dict.svWordKinds(entry.h.lowercased()))
+                            open = SvWordExtras.SvOpen(m: m, all: fm, hint: dict.svWordKinds(entry.h.lowercased()))
                         }
                     } label: {
                         Text(formText(f, ms)).latFont(16)
@@ -897,7 +910,7 @@ struct SvMorphemeSheet: View {
             .navigationTitle(m.text)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
-            .navigationDestination(for: ZhKey.self) { ZhEntryView(dict: dict, key: $0.k) }
+            .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -1816,7 +1829,7 @@ struct SvCompoundSheet: View {
             .navigationTitle(word)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
-            .navigationDestination(for: ZhKey.self) { ZhEntryView(dict: dict, key: $0.k) }
+            .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -1842,7 +1855,10 @@ extension ZhEntry {
     /// 瑞典語: the Chinese meanings shown (none: 設定 says English only). 英語: when 設定 → 英語 shows 中文
     var svZh: [String] {
         if isEnWord { return Lang.enShow.zh ? jp : [] }
-        return SvGuess.show == 2 ? [] : svZhAll
+        if SvGuess.show == 2 { return [] }
+        // (real ones first, then guessed ones: those keep their ≈, as the label above them only says 中)
+        guard let f = jp.first, !f.hasPrefix("≈"), SvGuess.on else { return svZhAll }
+        return jp
     }
     /// (they're guessed from the English)
     var svZhGuessed: Bool { !isEnWord && SvGuess.show != 2 && SvGuess.on && (jp.first?.hasPrefix("≈") ?? false) }

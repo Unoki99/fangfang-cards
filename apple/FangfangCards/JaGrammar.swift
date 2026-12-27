@@ -79,10 +79,12 @@ enum JaInk {
 // MARK: conjugation
 
 enum JaClass: Equatable {
-    enum Special: Equatable { case none, iku, aru, nasaru, us }
+    enum Special: Equatable { case none, iku, aru, nasaru, us, vss }
     case godan(String, Special)     // (the last kana)
     case ichidan, suru, kuru, adjI, adjII, adjNa
     case masu, masen, te, done
+    /// a finished past (食べた, でした) or です / だ: only から after it; finAdj: です too (高かったです)
+    case fin, finAdj
 
     var isVerb: Bool {
         switch self { case .godan, .ichidan, .suru, .kuru: return true; default: return false }
@@ -90,7 +92,7 @@ enum JaClass: Equatable {
     var isAdj: Bool { self == .adjI || self == .adjII }
     var name: String {
         switch self {
-        case .godan: return "五段動詞"
+        case .godan(_, let sp): return sp == .vss ? "サ變動詞（する）" : "五段動詞"
         case .ichidan: return "一段動詞"
         case .suru: return "サ變動詞（する）"
         case .kuru: return "カ變動詞（来る）"
@@ -142,7 +144,11 @@ enum JaGrammar {
             case "v5u", "v5k", "v5g", "v5s", "v5t", "v5n", "v5b", "v5m", "v5r":
                 return rows[last] != nil ? (.godan(last, .none), head) : nil
             case "vk": return (.kuru, head)
-            case "vs-i", "vs-s": return head.hasSuffix("する") || head.hasSuffix("為る") ? (.suru, head) : nil
+            // (愛する: 愛さない, 愛せる, 愛そう like a 五段 verb; the ones ending っ or ん, 達する, 関する, like する)
+            case "vs-s":
+                guard head.hasSuffix("する") || head.hasSuffix("為る") else { return nil }
+                return reading.hasSuffix("っする") || reading.hasSuffix("んする") ? (.suru, head) : (.godan("す", .vss), head)
+            case "vs-i": return head.hasSuffix("する") || head.hasSuffix("為る") ? (.suru, head) : nil
             case "adj-i": return head.hasSuffix("い") ? (.adjI, head) : nil
             case "adj-ix": return (.adjII, head)
             default: break
@@ -170,7 +176,7 @@ enum JaGrammar {
         switch c {
         case .godan(let k, let sp):
             guard let r = rows[k] else { return nil }
-            let b = drop(t, 1)
+            let b = drop(t, sp == .vss ? 2 : 1)
             switch f {
             case .a, .aSa: return sp == .aru ? drop(t, 2) : b + r[0]
             case .i: return sp == .nasaru ? b + "い" : b + r[1]
@@ -196,7 +202,7 @@ enum JaGrammar {
             case .u: return t
             case .e: return b + "れ"
             case .o: return b + "よ"
-            case .imp: return b + "ろ"
+            case .imp: return t.hasSuffix("くれる") ? b : b + "ろ"
             }
         case .suru:
             let b = drop(t, 2)
@@ -210,32 +216,34 @@ enum JaGrammar {
             case .bare: return b
             }
         case .kuru:
-            if t.hasPrefix("来") {
+            // (what's before it stays: 持って来る → 持って来ない)
+            let b = drop(t, 2)
+            if t.hasSuffix("来る") {
                 switch f {
                 case .u: return t
-                case .e: return "来れ"
-                case .o: return "来よ"
-                case .imp: return "来い"
-                default: return "来"
+                case .e: return b + "来れ"
+                case .o: return b + "来よ"
+                case .imp: return b + "来い"
+                default: return b + "来"
                 }
             }
             switch f {
-            case .a, .aSa: return "こ"
-            case .i, .te, .ta, .bare: return "き"
+            case .a, .aSa: return b + "こ"
+            case .i, .te, .ta, .bare: return b + "き"
             case .u: return t
-            case .e: return "くれ"
-            case .o: return "こよ"
-            case .imp: return "こい"
+            case .e: return b + "くれ"
+            case .o: return b + "こよ"
+            case .imp: return b + "こい"
             }
         case .adjI, .adjII:
-            let b = c == .adjII ? (t.hasPrefix("良") ? "良" : "よ") : drop(t, 1)
+            let b = c == .adjII ? drop(t, 2) + (t.hasSuffix("良い") ? "良" : "よ") : drop(t, 1)
             switch f {
             case .a, .i, .te: return b + "く"
             case .u: return t
             case .e: return b + "けれ"
             case .o: return b + "かろ"
             case .ta: return b + "かっ"
-            case .bare: return c == .adjII ? b + "さ" : b
+            case .bare: return c == .adjII || t == "ない" || t == "無い" ? b + "さ" : b
             default: return nil
             }
         case .adjNa:
@@ -253,7 +261,7 @@ enum JaGrammar {
             case .o: return "ましょ"
             default: return nil
             }
-        case .masen, .te:
+        case .masen, .te, .fin, .finAdj:
             return f == .u ? t : nil
         case .done:
             return nil
@@ -282,10 +290,11 @@ enum JaGrammar {
         },
         Suffix(id: "masu", name: "禮貌 ます", note: "有禮貌的說法。接在連用形（ます形）後面。") { c in c.isVerb ? (.i, "ます", .masu) : nil },
         Suffix(id: "masen", name: "否定 ん", note: "ます的否定：ませ＋ん。") { c in c == .masu ? (.a, "ん", .masen) : nil },
-        Suffix(id: "deshita", name: "過去 でした", note: "ません的過去：ませんでした。") { c in c == .masen ? (.u, "でした", .done) : nil },
+        Suffix(id: "deshita", name: "過去 でした", note: "ません的過去：ませんでした。") { c in c == .masen ? (.u, "でした", .fin) : nil },
         Suffix(id: "ta", name: "過去 た", note: "過去或完成。動詞用た形（音便：書いた、読んだ）。") { c in
-            if c.isVerb { return (.ta, voiced(c) ? "だ" : "た", .done) }
-            if c.isAdj || c == .adjNa || c == .masu { return (.ta, "た", .done) }
+            if c.isVerb { return (.ta, voiced(c) ? "だ" : "た", .fin) }
+            if c.isAdj { return (.ta, "た", .finAdj) }
+            if c == .adjNa || c == .masu { return (.ta, "た", .fin) }
             return nil
         },
         Suffix(id: "te", name: "て形 て", note: "連接下一個動作「…然後…」，也接いる、しまう、ください。") { c in
@@ -335,7 +344,7 @@ enum JaGrammar {
             }
         },
         Suffix(id: "nagara", name: "同時 ながら", note: "「一邊…一邊…」。接在連用形後面。") { c in c.isVerb ? (.i, "ながら", .done) : nil },
-        Suffix(id: "naide", name: "ないで", note: "「不…（就）…、別…」。") { c in c.isVerb ? (.a, "ないで", .done) : nil },
+        Suffix(id: "naide", name: "ないで", note: "「不…（就）…、別…」，也接ください（請不要…）。") { c in c.isVerb ? (.a, "ないで", .te) : nil },
         Suffix(id: "sou", name: "樣態 そう", note: "「看起來好像…」。動詞接連用形，形容詞接語幹。") { c in
             if c.isVerb { return (.i, "そう", .adjNa) }
             if c.isAdj { return (.bare, "そう", .adjNa) }
@@ -351,11 +360,11 @@ enum JaGrammar {
         Suffix(id: "shimau", name: "完了 しまう", note: "「…完了、不小心…了」。て形＋しまう。") { c in c == .te ? (.u, "しまう", .godan("う", .none)) : nil },
         Suffix(id: "miru", name: "嘗試 みる", note: "「…看看」。て形＋みる。") { c in c == .te ? (.u, "みる", .ichidan) : nil },
         Suffix(id: "kudasai", name: "請求 ください", note: "「請…」。て形＋ください。") { c in c == .te ? (.u, "ください", .done) : nil },
-        Suffix(id: "desu", name: "禮貌 です", note: "形容詞的禮貌說法。") { c in (c.isAdj || c == .adjNa) ? (.u, "です", .done) : nil },
-        Suffix(id: "da", name: "斷定 だ", note: "な形容詞的普通說法「是…的」。") { c in c == .adjNa ? (.u, "だ", .done) : nil },
+        Suffix(id: "desu", name: "禮貌 です", note: "形容詞的禮貌說法。") { c in (c.isAdj || c == .adjNa || c == .finAdj) ? (.u, "です", .fin) : nil },
+        Suffix(id: "da", name: "斷定 だ", note: "な形容詞的普通說法「是…的」。") { c in c == .adjNa ? (.u, "だ", .fin) : nil },
         Suffix(id: "na", name: "連體 な", note: "放在名詞前面修飾名詞（静かな部屋）。", kind: .particle) { c in c == .adjNa ? (.u, "な", .done) : nil },
         Suffix(id: "kara", name: "原因 から", note: "「因為…」。", kind: .particle) { c in
-            (c.isVerb || c.isAdj || c == .masu || c == .masen) ? (.u, "から", .done) : nil
+            (c.isVerb || c.isAdj || c == .masu || c == .masen || c == .fin || c == .finAdj) ? (.u, "から", .done) : nil
         },
         Suffix(id: "tekara", name: "之後 から", note: "「…之後（再…）」。て形＋から。", kind: .particle) { c in c == .te ? (.u, "から", .done) : nil },
         Suffix(id: "to", name: "條件 と", note: "「一…就…」（每次都會這樣）。", kind: .particle) { c in
@@ -388,11 +397,15 @@ enum JaGrammar {
         "iru": ["nai", "masu", "ta", "te", "tara", "ba", "you", "tai", "kara", "to"],
         "shimau": ["nai", "masu", "ta", "te", "tara", "ba", "you", "tai", "sou", "kara", "to"],
         "miru": ["nai", "masu", "ta", "te", "tara", "ba", "you", "tai", "kara", "to"],
+        // the past, です, だ: から (食べたから, 高いですから); an adjective's past: です too (高かったです)
+        "ta": ["desu", "kara"], "deshita": ["kara"], "desu": ["kara"], "da": ["kara"],
+        // ないで: ください (食べないでください)
+        "naide": ["kudasai"],
         // そう (食べそう): そうだ, そうです, そうな, そうだった, そうで, そうなら, そうになる
         "sou": ["da", "desu", "na", "ta", "te", "ba", "naru"],
     ]
-    /// ある: no 使役, 被動, 可能, 命令, 願望, 意向
-    private static let notAfterAru: Set<String> = ["seru", "reru", "pot", "imp", "tai", "you"]
+    /// ある: no 使役, 被動, 可能, 命令, 願望, 意向, ないで
+    private static let notAfterAru: Set<String> = ["seru", "reru", "pot", "imp", "tai", "you", "naide"]
 
     /// can this ending come after the chain as it is?
     static func allowed(_ c: Chain, _ id: String) -> Bool {
@@ -411,6 +424,10 @@ enum JaGrammar {
         }
         if let last = c.ops.last { return after[last]?.contains(id) ?? false }
         if case .godan(_, .aru) = c.cls, notAfterAru.contains(id) { return false }
+        // (なさる, 下さる: said of what someone else does, so no 可能, 使役, 被動, たい, ながら, そう)
+        if case .godan(_, .nasaru) = c.cls, ["seru", "reru", "pot", "tai", "you", "nagara", "sou"].contains(id) { return false }
+        // (達する, 関する: no できる after one 漢字)
+        if id == "pot", c.cls == .suru, let w = c.pieces.first?.dict, w.count == 3, let f = w.first, JaKana.isKanji(f) { return false }
         return true
     }
 
@@ -479,7 +496,7 @@ enum JaGrammar {
         }
         if c.isAdj {
             return [("辭書形", "dictionary", []), ("です", "polite", ["desu"]), ("否定", "negative", ["nai"]),
-                    ("過去", "past", ["ta"]), ("過去否定", "past negative", ["nai", "ta"]), ("て形", "te-form", ["te"]),
+                    ("過去", "past", ["ta"]), ("かったです", "polite past", ["ta", "desu"]), ("過去否定", "past negative", ["nai", "ta"]), ("て形", "te-form", ["te"]),
                     ("ば形", "conditional", ["ba"]), ("たら", "if / when", ["tara"]), ("～そう", "looks", ["sou"]),
                     ("～なる", "become", ["naru"])]
         }
@@ -524,7 +541,7 @@ enum JaGrammar {
                    g("命令", "imperative", violet, ["命令形"])]
         } else if c.isAdj {
             out = [g("現在", "present", green, ["辭書形", "です"]),
-                   g("否定・過去", "negative, past", red, ["否定", "過去", "過去否定"]),
+                   g("否定・過去", "negative, past", red, ["否定", "過去", "かったです", "過去否定"]),
                    g("て形", "te-form", purple, ["て形"]),
                    g("條件", "conditional", teal, ["ば形", "たら"]),
                    g("樣子・變化", "looks, become", orange, ["～そう", "～なる"])]
@@ -650,8 +667,10 @@ enum JaEnglish {
         "let": ("let", "let"), "cut": ("cut", "cut"), "hit": ("hit", "hit"), "lend": ("lent", "lent"), "spend": ("spent", "spent"),
         "draw": ("drew", "drawn"), "become": ("became", "become"), "forgive": ("forgave", "forgiven"), "lie": ("lay", "lain"), "show": ("showed", "shown"),
         "want": ("wanted", "wanted"), "try": ("tried", "tried"), "can": ("could", "could"),
+        "arise": ("arose", "arisen"), "awake": ("awoke", "awoken"), "bear": ("bore", "borne"), "beat": ("beat", "beaten"), "bend": ("bent", "bent"), "bet": ("bet", "bet"), "bind": ("bound", "bound"), "bite": ("bit", "bitten"), "blow": ("blew", "blown"), "breed": ("bred", "bred"), "burst": ("burst", "burst"), "cost": ("cost", "cost"), "creep": ("crept", "crept"), "deal": ("dealt", "dealt"), "dig": ("dug", "dug"), "drive": ("drove", "driven"), "feed": ("fed", "fed"), "fight": ("fought", "fought"), "flee": ("fled", "fled"), "freeze": ("froze", "frozen"), "grind": ("ground", "ground"), "hang": ("hung", "hung"), "hurt": ("hurt", "hurt"), "lay": ("laid", "laid"), "lead": ("led", "led"), "light": ("lit", "lit"), "mean": ("meant", "meant"), "mistake": ("mistook", "mistaken"), "overcome": ("overcame", "overcome"), "quit": ("quit", "quit"), "ring": ("rang", "rung"), "seek": ("sought", "sought"), "set": ("set", "set"), "sew": ("sewed", "sewn"), "shake": ("shook", "shaken"), "shine": ("shone", "shone"), "shoot": ("shot", "shot"), "shrink": ("shrank", "shrunk"), "sink": ("sank", "sunk"), "slide": ("slid", "slid"), "spin": ("spun", "spun"), "split": ("split", "split"), "spread": ("spread", "spread"), "spring": ("sprang", "sprung"), "stick": ("stuck", "stuck"), "strike": ("struck", "struck"), "swear": ("swore", "sworn"), "sweep": ("swept", "swept"), "tear": ("tore", "torn"), "undergo": ("underwent", "undergone"), "undo": ("undid", "undone"), "weep": ("wept", "wept"), "wind": ("wound", "wound"), "withdraw": ("withdrew", "withdrawn"),
     ]
-    private static let doubling: Set<String> = ["run", "swim", "sit", "stop", "get", "put", "cut", "begin", "shop", "plan", "hit", "win", "drop", "chat", "jog", "hug", "nod", "rob", "beg", "dig", "let", "set"]
+    private static let doubling: Set<String> = ["run", "swim", "sit", "stop", "get", "put", "cut", "begin", "shop", "plan", "hit", "win", "drop", "chat", "jog", "hug", "nod", "rob", "beg", "dig", "let", "set",
+        "refer", "occur", "admit", "permit", "commit", "prefer", "regret", "control", "upset", "wrap", "strip", "trip", "slip", "skip", "drip", "grab", "pat", "tap", "ship", "whip", "zip", "pop", "mop", "hop", "ban", "pin", "stir", "scrub", "knit", "quit", "spit", "slam", "jam", "trim", "flap", "clap", "snap", "scan", "forget", "spin", "split", "bet"]
 
     private static func split(_ p: String) -> (String, String) {
         guard let sp = p.firstIndex(of: " ") else { return (p, "") }
@@ -687,20 +706,26 @@ enum JaEnglish {
         var p = base
         var neg = false, pastT = false, polite = false
         var mode = ""
+        // (an adjective: "if (it) is expensive"; a verb: "if (you) eat")
+        let adj = base == "be" || base.hasPrefix("be ")
         func pushNeg() { if neg { p = "not " + p; neg = false } }
         for op in ops {
             switch op {
             case "seru": pushNeg(); p = "make (someone) " + p
             case "reru":
                 pushNeg()
-                if p.hasPrefix("make (someone) ") { p = "be made to " + p.dropFirst(15) } else { p = "be " + onFirst(p, participle) }
+                if p.hasPrefix("make (someone) ") { p = "be made to " + String(p.dropFirst(15)) } else { p = "be " + onFirst(p, participle) }
             case "pot": pushNeg(); p = "be able to " + p
             case "tai": pushNeg(); p = "want to " + p
-            case "naru": pushNeg(); p = p.hasPrefix("be ") ? "become " + p.dropFirst(3) : "come to " + p
-            case "iru": pushNeg(); p = "be " + onFirst(p, gerund)
-            case "shimau": pushNeg(); p += " (completely / regrettably)"
-            case "miru": pushNeg(); p = "try " + onFirst(p, gerund)
-            case "sou": pushNeg(); p = p.hasPrefix("be ") ? "seem " + p.dropFirst(3) : "seem about to " + p
+            case "naru":
+                let not = neg ? "not " : ""
+                p = p.hasPrefix("be ") ? "become " + not + String(p.dropFirst(3)) : "come to " + not + p
+                neg = false
+            // (after て: the て isn't the end any more: 食べている "is eating", not "eating and…")
+            case "iru": mode = ""; pushNeg(); p = "be " + onFirst(p, gerund)
+            case "shimau": mode = ""; pushNeg(); p += " (completely / regrettably)"
+            case "miru": mode = ""; pushNeg(); p = "try " + onFirst(p, gerund)
+            case "sou": pushNeg(); p = p.hasPrefix("be ") && (adj || p.hasPrefix("be able")) ? "seem " + String(p.dropFirst(3)) : "seem about to " + p
             case "nai": neg.toggle()
             case "masen": neg.toggle(); polite = true
             case "masu", "desu": polite = true
@@ -712,7 +737,7 @@ enum JaEnglish {
             case "imp": mode = "imp"
             case "nagara": mode = "while"
             case "naide": mode = "without"
-            case "kudasai": mode = "please"
+            case "kudasai": if mode == "without" { neg = true }; mode = "please"
             case "kara": mode = "because"
             case "tekara": mode = "after"
             case "to": mode = "when"
@@ -720,29 +745,43 @@ enum JaEnglish {
             }
         }
         if p.hasPrefix("not ") { p = String(p.dropFirst(4)); neg.toggle() }
-        func finite(_ isPast: Bool) -> String {
+        // (who: nobody on its own; "(you)" or "(it)" after if, when, because)
+        func finite(_ isPast: Bool, _ who: Bool) -> String {
             let (v, rest) = split(p)
+            let you = who && !adj
+            let s: String = !who ? "" : (adj ? "(it) " : "(you) ")
             if v == "be" {
-                return (isPast ? "was" : "is") + (neg ? " not" : "") + rest
+                let be = you ? (isPast ? "were" : "are") : (isPast ? "was" : "is")
+                return s + be + (neg ? " not" : "") + rest
             }
-            if neg { return (isPast ? "did not " : "does not ") + p }
-            return isPast ? JaEnglish.past(v) + rest : p
+            if neg {
+                let not: String = isPast ? "did not " : (adj ? "does not " : "do not ")
+                return s + not + p
+            }
+            if isPast { return s + JaEnglish.past(v) + rest }
+            return adj ? s + third(v) + rest : s + p
         }
-        var out: String
+        let out: String
         switch mode {
         case "te": out = (neg ? "not " : "") + onFirst(p, gerund) + " and…"
-        case "tara": out = "if / when (it) " + finite(true)
-        case "if": out = "if (it) " + finite(false)
+        case "tara": out = "if / when " + finite(false, true)
+        case "if": out = "if " + finite(false, true)
         case "lets": out = "let's " + p
         case "imp": out = p + "!"
         case "while": out = "while " + onFirst(p, gerund)
         case "without": out = "without " + onFirst(p, gerund)
         case "please": out = "please " + (neg ? "don't " : "") + p
-        case "because": out = "because (it) " + finite(pastT)
+        case "because": out = "because " + finite(pastT, true)
         case "after": out = "after " + onFirst(p, gerund)
-        case "when": out = "when (it) " + finite(pastT)
-        default: out = finite(pastT)
+        case "when": out = "when " + finite(pastT, true)
+        default: out = finite(pastT, false)
         }
         return out + (polite ? " (polite)" : "")
+    }
+    /// seem → seems, become → becomes
+    private static func third(_ v: String) -> String {
+        if ["s", "sh", "ch", "x", "o"].contains(where: { v.hasSuffix($0) }) { return v + "es" }
+        if v.hasSuffix("y"), let b = v.dropLast().last, !"aeiou".contains(b) { return String(v.dropLast()) + "ies" }
+        return v + "s"
     }
 }

@@ -36,6 +36,18 @@ struct JaColorSettings: View {
     }
 }
 
+/// 實驗室, with a word to start from (or none)
+struct JaLabRef: Hashable { var k: String? = nil }
+
+extension View {
+    /// the pages a word's entry opens: another word's, and 實驗室 (both by value: with one of them pushed as a view, the
+    /// next page went in under it and only showed after going back)
+    func zhEntryPages(_ d: ZhDict) -> some View {
+        navigationDestination(for: ZhKey.self) { ZhEntryView(dict: d, key: $0.k) }
+            .navigationDestination(for: JaLabRef.self) { r in JaLabPage(dict: d, start: r.k.flatMap { d.entry($0) }) }
+    }
+}
+
 // MARK: a word's entry: its kanji and its 活用
 
 struct JaWordExtras: View {
@@ -60,7 +72,7 @@ struct JaWordExtras: View {
             }
             if case let (c, t)? = JaGrammar.classOf(entry) {
                 JaConjugationBlock(entry: entry, cls: c, text: t)
-                NavigationLink { JaLabPage(dict: dict, start: entry) } label: {
+                NavigationLink(value: JaLabRef(k: entry.k)) {
                     TileLabel(icon: "slider.horizontal.3", title: trs("在實驗室組合這個詞"))
                 }
                 .buttonStyle(.fangPlain)
@@ -232,7 +244,7 @@ struct JaParticlesPage: View {
                 Text(p.p).scaledFont(26, weight: .semibold).foregroundStyle(JaColors.particle).toneGlow().frame(minWidth: 48)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(trs(p.zh)).ffFont(.subheadline).foregroundStyle(T.glyph).multilineTextAlignment(.leading)
-                    if let ex = p.ex.first { Text(JaInk.attributed(JaInk.marked(ex.0))).scaledFont(17).toneGlow() }
+                    if let ex = p.ex.first { Text(JaInk.attributed(JaInk.marked(ex.ja))).scaledFont(17).toneGlow() }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
@@ -334,11 +346,11 @@ struct JaParticleSheet: View {
                     ForEach(Array(p.ex.enumerated()), id: \.offset) { _, ex in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text(JaInk.attributed(JaInk.marked(ex.0))).scaledFont(22).toneGlow().textSelection(.enabled)
+                                Text(JaInk.attributed(JaInk.marked(ex.ja))).scaledFont(22).toneGlow().textSelection(.enabled)
                                 Spacer(minLength: 4)
-                                PlayButton(path: "tts:" + JaInk.plainText(ex.0))
+                                PlayButton(path: "tts:" + JaInk.plainText(ex.ja))
                             }
-                            Text(ex.1).ffFont(.subheadline).foregroundStyle(T.muted)
+                            Text(ex.en).ffFont(.subheadline).foregroundStyle(T.muted)
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -443,11 +455,10 @@ struct JaParticleQuiz: View {
     private func next() {
         picked = nil
         for _ in 0..<20 {
-            guard let p = JaParticles.all.randomElement(), let ex = p.ex.randomElement(),
-                  let r = ex.0.range(of: "[" + p.p + "]") else { continue }
-            var cs = [p.p]
-            for o in JaParticles.all.map(\.p).shuffled() where !cs.contains(o) && cs.count < 4 { cs.append(o) }
-            q = (p, String(ex.0[..<r.lowerBound]), String(ex.0[r.upperBound...]), ex.1, cs.shuffled())
+            // (not the same sentence twice in a row; a particle that's there twice (肉も魚も): the first one is asked for)
+            guard let p = JaParticles.all.randomElement(), let ex = p.ex.randomElement(), ex.en != q?.english,
+                  let r = ex.ja.range(of: "[" + p.p + "]") else { continue }
+            q = (p, String(ex.ja[..<r.lowerBound]), String(ex.ja[r.upperBound...]), ex.en, ([p.p] + ex.wrong).shuffled())
             return
         }
     }

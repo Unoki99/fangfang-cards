@@ -169,3 +169,44 @@ function readOdsSheets(path) {
     }
     return sheets;
 }
+
+/// 簡體 → 正體 with CC-CEDICT's pairs: whole words first (the longest that fits), else one character at a time, and
+/// a character only when it isn't a 正體 character of its own in more words (法 stays 法)
+function traditionalWith(path) {
+    const words = new Map(), votes = new Map(), kept = new Map();
+    if (path) host.readLines(path, line => {
+        if (!line || line[0] === "#") return;
+        const m = /^(\S+) (\S+) \[/.exec(line);
+        if (!m) return;
+        const t = Array.from(m[1]), s = Array.from(m[2]);
+        if (t.length !== s.length) return;
+        if (m[1] !== m[2] && t.length > 1 && t.length <= 4 && !words.has(m[2])) words.set(m[2], m[1]);
+        for (let i = 0; i < t.length; i++) {
+            if (t[i] === s[i]) { kept.set(s[i], (kept.get(s[i]) || 0) + 1); continue; }
+            const v = votes.get(s[i]) || new Map();
+            v.set(t[i], (v.get(t[i]) || 0) + 1);
+            votes.set(s[i], v);
+        }
+    });
+    const chars = new Map();
+    for (const [s, v] of votes) {
+        let best = null, n = 0;
+        for (const [t, c] of v) if (c > n) { best = t; n = c; }
+        if (best && n > (kept.get(s) || 0)) chars.set(s, best);
+    }
+    return text => {
+        const cs = Array.from(text);
+        let out = "";
+        for (let i = 0; i < cs.length;) {
+            let done = false;
+            for (let len = Math.min(4, cs.length - i); len >= 2; len--) {
+                const w = words.get(cs.slice(i, i + len).join(""));
+                if (w) { out += w; i += len; done = true; break; }
+            }
+            if (done) continue;
+            out += chars.get(cs[i]) || cs[i];
+            i++;
+        }
+        return out;
+    };
+}

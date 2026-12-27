@@ -1321,6 +1321,8 @@ struct DictEntryBody: View {
 
     private var han: String { Dict.hanOf(key) }
     @State private var tapped: DictKey?
+    /// (a 華語 word of an explanation, tapped)
+    @State private var tappedZh: ZhKey?
 
     /// 卷軸: the entry written as a scroll, or across as before (設定 kept)
     @AppStorage(ScrollEntry.acrossKey) private var across = false
@@ -1389,6 +1391,9 @@ struct DictEntryBody: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .wordOpener(dict, $tapped)
+        .sheet(item: $tappedZh) { k in
+            if let z = ZhSynonyms.dict { ZhEntrySheet(dict: z, key: k.k).environmentObject(store) }
+        }
     }
 
     // MARK: parts
@@ -1585,7 +1590,8 @@ struct DictEntryBody: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(s.n).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                 if !s.pos.isEmpty { Chip(text: s.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
-                SeeText(text: s.text, me: han, find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
+                SeeText(text: s.text, me: han, mandarin: true, openMandarin: { tappedZh = ZhKey(k: $0) },
+                        find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
                     .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 Spacer(minLength: 4)
                 SenseCopyButton(dict: dict, key: key, sense: s.n - 1)
@@ -1680,7 +1686,8 @@ struct DictEntryBody: View {
             ForEach(zh, id: \.n) { x in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit()
-                    SeeText(text: x.t, me: han, find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
+                    SeeText(text: x.t, me: han, mandarin: true, openMandarin: { tappedZh = ZhKey(k: $0) },
+                            find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
                         .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                 }
             }

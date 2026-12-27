@@ -269,12 +269,16 @@ struct DictPack: Identifiable {
                   Source(file: "sv_50k.txt", url: "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt", optional: true, arg: "freq"),
                   Source(file: cedict.file, url: cedict.url, optional: true, arg: "cedict"),
                   Source(file: essay.file, url: essay.url, optional: true, arg: "essay"),
-                  Source(file: "zhwikt-sv.jsonl", url: "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", optional: true, arg: "zhwikt")],
+                  Source(file: "zhwikt-sv.jsonl", url: "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", optional: true, arg: "zhwikt"),
+                  // (the Chinese of the English meanings: the Chinese Wiktionary's English words, then ECDICT)
+                  Source(file: "zhwikt-en.jsonl", url: "https://kaikki.org/zhwiktionary/%E8%8B%B1%E8%AF%AD/kaikki.org-dictionary-%E8%8B%B1%E8%AF%AD.jsonl", optional: true, arg: "zhwikten"),
+                  Source(file: "ecdict.csv", url: "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv", optional: true, arg: "ecdict")],
         script: "swedish", function: "buildSwedish",
-        from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、CC-CEDICT（由英文推測的中文解釋，CC BY-SA）；詞素依規則推算",
-        download: "約 95 MB（中文解釋佔大部分）",
-        // (5: each word's morphemes weighed whole, and kept as they are; 6: a verb's -a where it belongs, be|visa|d)
-        dataVersion: 6)
+        from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、ECDICT（MIT）和 CC-CEDICT（CC BY-SA）的由英文推測的中文解釋；詞素依規則推算",
+        download: "約 180 MB（中文解釋佔大部分）",
+        // (5: each word's morphemes weighed whole, and kept as they are; 6: a verb's -a where it belongs, be|visa|d;
+        // 7: the Chinese of the English meanings, 姓氏 last)
+        dataVersion: 7)
 
     /// 英語: ECDICT (English–Chinese with English definitions, frequencies and word lists, MIT), CMUdict for the
     /// American readings (BSD), Folkets lexikon the other way round for the Swedish words and example sentences
