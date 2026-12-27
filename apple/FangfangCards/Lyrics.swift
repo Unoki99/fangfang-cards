@@ -1010,13 +1010,56 @@ struct SavedSong: Codable, Identifiable, Hashable {
 final class SongList: ObservableObject {
     static let shared = SongList()
     private let key = "savedSongs"
+    private let goneKey = "savedSongsGone"
     @Published private(set) var songs: [SavedSong] = []
+    /// the ones taken out (its name → when), so they stay out on the other devices
+    private var gone: [String: Double] = [:]
 
     private init() {
         if let d = UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode([SavedSong].self, from: d) { songs = s }
+        gone = UserDefaults.standard.dictionary(forKey: goneKey) as? [String: Double] ?? [:]
     }
-    private func save() {
+    private func write() {
         if let d = try? JSONEncoder().encode(songs) { UserDefaults.standard.set(d, forKey: key) }
+        UserDefaults.standard.set(gone, forKey: goneKey)
+    }
+    /// (and into the backup folder)
+    private func save() { write(); Store.shared.syncSoon() }
+
+    // MARK: the backup (its "songs")
+
+    private static func name(_ title: String, _ artist: String) -> String { title.lowercased() + "\u{1}" + artist.lowercased() }
+
+    func syncObject() -> [String: Any] {
+        let list = songs.map { s -> [String: Any] in
+            var o: [String: Any] = ["title": s.title, "artist": s.artist, "lang": s.lang, "date": s.date.timeIntervalSince1970]
+            if let st = s.station { o["station"] = st }
+            return o
+        }
+        return ["songs": list, "gone": gone]
+    }
+
+    /// another device's (or an older backup's) put together with these: a song saved or taken out last wins
+    func merge(_ any: Any?) {
+        guard let o = any as? [String: Any] else { return }
+        var list = songs, out = gone
+        for (k, t) in o["gone"] as? [String: Double] ?? [:] where t > (out[k] ?? 0) { out[k] = t }
+        for x in o["songs"] as? [[String: Any]] ?? [] {
+            guard let title = x["title"] as? String, let t = x["date"] as? Double else { continue }
+            let artist = x["artist"] as? String ?? ""
+            let k = Self.name(title, artist)
+            if let i = list.firstIndex(where: { Self.name($0.title, $0.artist) == k }) {
+                if list[i].date.timeIntervalSince1970 < t { list[i].date = Date(timeIntervalSince1970: t) }
+            } else {
+                list.append(SavedSong(title: title, artist: artist, station: x["station"] as? String, lang: x["lang"] as? Int ?? 1,
+                                      date: Date(timeIntervalSince1970: t)))
+            }
+        }
+        list.removeAll { (out[Self.name($0.title, $0.artist)] ?? 0) > $0.date.timeIntervalSince1970 }
+        list.sort { $0.date > $1.date }
+        guard list != songs || out != gone else { return }
+        songs = list; gone = out
+        write()
     }
 
     /// the song playing now: the lyrics' names when they were found, else what the station says ("Artist - Title")
@@ -1047,6 +1090,7 @@ final class SongList: ObservableObject {
     func toggle(_ given: (title: String, artist: String)? = nil) {
         guard let c = given ?? Self.current() else { return }
         if has(c.title, c.artist) {
+            gone[Self.name(c.title, c.artist)] = Date().timeIntervalSince1970
             songs.removeAll { $0.title.lowercased() == c.title.lowercased() && $0.artist.lowercased() == c.artist.lowercased() }
         } else {
             let st = RadioPlayer.shared.current
@@ -1057,7 +1101,11 @@ final class SongList: ObservableObject {
 
 
 
-    func remove(_ s: SavedSong) { songs.removeAll { $0.id == s.id }; save() }
+    func remove(_ s: SavedSong) {
+        gone[Self.name(s.title, s.artist)] = Date().timeIntervalSince1970
+        songs.removeAll { $0.id == s.id }
+        save()
+    }
 }
 
 /// ♡ for the song playing now: kept in 我的歌

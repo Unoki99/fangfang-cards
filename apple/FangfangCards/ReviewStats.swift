@@ -359,14 +359,18 @@ struct ProfileView: View {
                     tile(tr("最近 30 天的練習"), "graduationcap") { practiceTile }
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }
                     tile(tr("認識的詞"), "checkmark.seal") { wordsTile }
-                    // (tapped: each day's videos and how much of them you understood)
-                    // (the language chosen above it; the rest opens the days)
-                    tile(tr("影片懂多少"), "play.rectangle") {
-                        VideoLangMenu().environmentObject(store)
-                        NavigationLink { VideoDaysView().environmentObject(store) } label: {
-                            videoTile.contentShape(Rectangle())
+                    // (its icon, a button: each day's videos and how much of them you understood)
+                    card {
+                        HStack(spacing: 10) {
+                            NavigationLink { VideoDaysView().environmentObject(store) } label: {
+                                Image(systemName: "play.rectangle").font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30)
+                            }
+                            .softButton().buttonBorderShape(.circle)
+                            .accessibilityLabel(tr("每天的影片"))
+                            Text(tr("影片懂多少")).ffFont(.headline).foregroundStyle(T.glyph)
                         }
-                        .buttonStyle(.fangPlain)
+                        VideoLangMenu().environmentObject(store)
+                        videoTile
                     }
                     tile(tr("聽的時間"), "headphones") { listenTile }
                     if store.isZh || !store.freqTopics.isEmpty { tile(levelTitle, FrequencyRing.icon) { levelTile } }
@@ -383,7 +387,7 @@ struct ProfileView: View {
     }
 
     private func tile<C: View>(_ title: String, _ icon: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        card {
             Group {
                 if icon == FrequencyRing.icon {
                     Label { Text(title) } icon: { FrequencyRingView(size: 17, line: 3, fill: 0.7) }
@@ -394,6 +398,10 @@ struct ProfileView: View {
             .ffFont(.headline).foregroundStyle(T.glyph)
             content()
         }
+    }
+
+    private func card<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) { content() }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.6)))
@@ -629,18 +637,6 @@ struct ProfileView: View {
                 // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
                 let last = Array(rows.suffix(40))
                 VideoBars(values: last.map { r in (r.pct ?? Double(r.k) / Double(max(1, r.n)), r.pct == nil, r.name) })
-                ForEach(Array(rows.suffix(6).reversed().enumerated()), id: \.offset) { _, r in
-                    HStack {
-                        Text(r.name).ffFont(.caption).lineLimit(1)
-                        Spacer()
-                        if r.n > 0 {
-                            Text(trs("選的詞") + " \(r.k)/\(r.n)").ffFont(.caption2).foregroundStyle(T.muted).monospacedDigit()
-                        }
-                        Text(r.pct.map { trs("懂") + " \(Int(($0 * 100).rounded()))%" } ?? "—").ffFont(.caption, .semibold).monospacedDigit()
-                        Text(r.date.formatted(date: .abbreviated, time: .omitted)).ffFont(.caption2).foregroundStyle(T.muted)
-                    }
-                }
-                Text(tr("每一條是一個影片（從左到右，舊到新）：懂 = 看的時候字幕裡的詞你認識多少；選的詞 = 你從那裡選的詞，現在認識幾個。")).ffFont(.caption2).foregroundStyle(T.muted)
             }
         }
     }

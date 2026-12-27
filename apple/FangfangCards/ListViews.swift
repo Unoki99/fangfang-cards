@@ -72,7 +72,7 @@ struct UnknownView: View {
                     PracticeStatsCard(due: store.allDueCards.count, openStats: { statsOpen = true }) { hand in
                         review = ReviewRun(words: store.allDueCards, hand: hand)
                     }
-                    WeekPanel()
+                    TodayPanel()
                     PracticeScopeMenu()
                     // the ways to practise, each its own colour; 怎麼練習 the small ? beside them
                     HStack {
@@ -101,7 +101,7 @@ struct UnknownView: View {
                 ForEach(list) { c in
                     Button { detail = c } label: {
                         HStack(spacing: 8) {
-                            if store.isInWeek(c.k) { Image(systemName: "calendar").ffFont(.caption).foregroundStyle(T.blueInk) }
+                            if store.isInToday(c.k) { Image(systemName: "calendar").ffFont(.caption).foregroundStyle(T.blueInk) }
                             WordRow(card: c, streak: store.streak(c), goal: goal)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,10 +111,6 @@ struct UnknownView: View {
                         .swipeActions(edge: .leading) {
                             Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
                                 .tint(T.btnEdge)
-                            Button { store.toggleWeek(c.k) } label: {
-                                Label(store.isInWeek(c.k) ? trs("移出本週") : trs("本週學習"), systemImage: "calendar")
-                            }
-                                .tint(T.blueEdge)
                         }
                         .swipeActions(edge: .trailing) {
                             Button { store.forget(c) } label: { Label(tr("移回新詞"), systemImage: "arrow.uturn.backward") }
@@ -575,11 +571,11 @@ struct PracticeHelp: View {
 
     private var items: [(icon: String, title: String, text: String)] {
         var a: [(String, String, String)] = [
-            ("calendar", trs("本週學習"), trs("從不熟的詞選這個星期要學的（或在列表往右滑 → 本週學習），一週後做期末測驗；答錯的詞可以留到下一週。")),
+            ("calendar", trs("今天要學的詞"), trs("App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。")),
             ("graduationcap.fill", trs("開始練習"), tr("各種題目混在一起練。連續答對 \(goal) 次，詞就會移到「熟悉」；在列表往右滑可以直接移過去。")),
             ("hand.draw", trs("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會、往左是不會。不會直接放到「熟悉」，而是和其他練習一樣算答對／答錯；連續答對 \(goal) 次才到「熟悉」，過幾天再出來複習。")),
             ("text.badge.checkmark", trs("例句填空"), trs("只做例句填空題。")),
-            ("pencil.line", trs("寫字題"), trs("開始練習和本週學習裡也有寫字題：看意思和讀音，一個字一個字把整個詞寫出來，按「對答案」以後自己說寫對了沒有。可以在「設定 → 卡片與練習」關掉。")),
+            ("pencil.line", trs("寫字題"), trs("開始練習和今天要學的詞裡也有寫字題：看意思和讀音，一個字一個字把整個詞寫出來，按「對答案」以後自己說寫對了沒有。可以在「設定 → 卡片與練習」關掉。")),
             ("rectangle.3.group", trs("排句子"), trs("例句被打亂了，照華語的意思把詞排回去。")),
             ("character.book.closed", trs("看字排讀音"), trs("只看漢字，把讀音照順序排。")),
             ("waveform", trs("聲調練習"), trs("聽發音，選出聲調正確的拼法（先用不熟的詞，再用常用詞）。")),

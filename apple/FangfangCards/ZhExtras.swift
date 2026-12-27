@@ -108,6 +108,8 @@ struct EnNum: View {
 /// those numbers) beside the English ones; one under the other when there's no room
 struct MeaningsOverview: View {
     let zh: [(n: Int, t: String)]
+    /// 英語: each one's word class, a tag over it
+    var zhPos: [String] = []
     var zhLabel: String = "華"
     let en: [String]
     var enNote: String? = nil
@@ -166,8 +168,13 @@ struct MeaningsOverview: View {
                 ForEach(zh, id: \.n) { x in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit()
-                        SeeText(text: x.t, me: me, find: find ?? { _ in nil }, open: open)
-                            .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            if zhPos.indices.contains(x.n - 1), !zhPos[x.n - 1].isEmpty {
+                                Chip(text: zhPos[x.n - 1], fill: T.fn, edge: T.fnEdge, ink: T.muted)
+                            }
+                            SeeText(text: x.t, me: me, find: find ?? { _ in nil }, open: open)
+                                .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                        }
                     }
                 }
                 if expanded {

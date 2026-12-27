@@ -529,6 +529,143 @@ struct ZhRelatedWords: View {
     let entry: ZhEntry
     @EnvironmentObject var store: Store
     @State private var found: [Int]?
+
+    var body: some View {
+        RelatedWordsPanel(head: Simp.show(entry.h), found: found, of: entry.k,
+                          status: { store.wordStatus(dict.entries[$0].k) }, length: { dict.entries[$0].h.count }) { i in
+            tile(dict.entries[i])
+        }
+        .task(id: entry.k) {
+            found = nil
+            let d = dict, h = entry.h
+            let r = await Task.detached(priority: .userInitiated) { () -> [Int] in
+                var seen = Set<String>([h]), out: [Int] = []
+                // (the dictionary's order: the more common first)
+                for (i, e) in d.entries.enumerated() where e.h.count > h.count && e.h.contains(h) {
+                    if seen.insert(e.h).inserted { out.append(i) }
+                }
+                // (the shorter words first, the more common first among the same length)
+                let len = out.map { d.entries[$0].h.count }
+                return out.indices.sorted { (len[$0], $0) < (len[$1], $1) }.map { out[$0] }
+            }.value
+            withAnimation(.snappy) { found = r }
+        }
+    }
+
+    /// a word as a tile: a square per character, its reading over it; the entry's word in it on a soft band;
+    /// tap: the word's entry
+    private func tile(_ e: ZhEntry) -> some View {
+        let s = store.wordStatus(e.k)
+        let chars = Array(Simp.show(e.h))
+        let syl = e.syl(store.zhPlace)
+        // each 漢字 takes the next syllable ("-": 兒 sharing the one before: no reading of its own)
+        var readings: [String?] = []
+        var n = 0
+        for c in chars {
+            if c.unicodeScalars.first.map({ Zhuyin.isHan($0) }) == true, n < syl.count {
+                readings.append(syl[n] == "-" ? nil : syl[n]); n += 1
+            } else { readings.append(nil) }
+        }
+        // where the entry's word is in it
+        let hc = Array(Simp.show(entry.h))
+        var marked = Set<Int>()
+        if hc.count <= chars.count {
+            for st in 0...(chars.count - hc.count) where Array(chars[st..<(st + hc.count)]) == hc {
+                for x in st..<(st + hc.count) { marked.insert(x) }
+                break
+            }
+        }
+        return NavigationLink(value: ZhKey(k: e.k)) {
+            RelatedTileFace(chars: chars.map { String($0) },
+                            readings: readings.map { r in r.map { dict.reading([$0], store.zhRom) } }, marked: marked, status: s)
+        }
+        .buttonStyle(.fangPlain)
+        .accessibilityLabel(e.h)
+    }
+}
+
+/// 台語, the bottom of an entry: the dictionary's words with this one in them, said the same way (調 tiāu: not the words
+/// where it's tiâu), as 華語's
+struct TwRelatedWords: View {
+    let dict: Dict
+    let key: String
+    @EnvironmentObject var store: Store
+    @AppStorage("rom") private var rom = 0
+    @AppStorage("place") private var place = -1
+    /// 單詞比較: a word tapped opens in the second window
+    @Environment(\.compareOpen) private var compareOpen
+    @State private var found: [String]?
+
+    var body: some View {
+        RelatedWordsPanel(head: Dict.hanOf(key), found: found.map { Array($0.indices) }, of: key,
+                          status: { store.wordStatus(word($0)) }, length: { Dict.hanOf(word($0)).count }) { i in
+            tile(word(i))
+        }
+        .task(id: key) {
+            found = nil
+            let d = dict, k = key
+            let r = await Task.detached(priority: .userInitiated) { () -> [String] in
+                let han = Array(Dict.hanOf(k)), codes = Dict.codesOf(k).split(separator: " ")
+                guard !han.isEmpty, han.count == codes.count else { return [] }
+                let text = String(han)
+                var out: [(k: String, n: Int, score: Double)] = []
+                for w in d.raw.defs.m.keys {
+                    let h = Dict.hanOf(w)
+                    guard h.count > han.count, h.contains(text) else { continue }
+                    let hs = Array(h), cs = Dict.codesOf(w).split(separator: " ")
+                    guard TwRelatedWords.place(of: han, codes, in: hs, cs) != nil else { continue }
+                    out.append((w, hs.count, d.score(h, Dict.codesOf(w))))
+                }
+                // (the shorter words first, the more common first among the same length)
+                out.sort { a, b in
+                    if a.n != b.n { return a.n < b.n }
+                    if a.score != b.score { return a.score > b.score }
+                    return a.k < b.k
+                }
+                return out.map { $0.k }
+            }.value
+            withAnimation(.snappy) { found = r }
+        }
+    }
+
+    private func word(_ i: Int) -> String { found.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? key }
+
+    /// where a word's characters stand in another, read the same way (nil: not there)
+    nonisolated static func place(of han: [Character], _ codes: [Substring], in hs: [Character], _ cs: [Substring]) -> Int? {
+        guard hs.count == cs.count, hs.count >= han.count else { return nil }
+        for st in 0...(hs.count - han.count) where han.indices.allSatisfy({ hs[st + $0] == han[$0] && cs[st + $0] == codes[$0] }) { return st }
+        return nil
+    }
+
+    @ViewBuilder private func tile(_ w: String) -> some View {
+        let hs = Array(Dict.hanOf(w)), own = Dict.codesOf(w).split(separator: " ")
+        // (as the place chosen says it)
+        let shown = dict.codesFor(w, place).split(separator: " ").map(String.init)
+        let readings: [AttributedString?] = hs.indices.map { x in
+            shown.count == hs.count ? AttributedString(dict.codes(shown[x], rom, place)) : nil
+        }
+        let mine = Array(Dict.hanOf(key))
+        let st = TwRelatedWords.place(of: mine, Dict.codesOf(key).split(separator: " "), in: hs, own)
+        let face = RelatedTileFace(chars: hs.map { String($0) }, readings: readings,
+                                   marked: st.map { Set($0..<($0 + mine.count)) } ?? [], status: store.wordStatus(w))
+        if let compareOpen {
+            Button { compareOpen(w) } label: { face }.buttonStyle(.fangPlain).accessibilityLabel(Dict.hanOf(w))
+        } else {
+            NavigationLink(value: DictKey(k: w)) { face }.buttonStyle(.fangPlain).accessibilityLabel(Dict.hanOf(w))
+        }
+    }
+}
+
+/// 有「…」的詞: how many, how well you know them, and the words as tiles, the 2-character ones first
+struct RelatedWordsPanel<Tile: View>: View {
+    let head: String
+    /// the words, by number (nil: still being looked for)
+    let found: [Int]?
+    /// the entry they're for (another one: from the start again)
+    let of: String
+    let status: (Int) -> Int
+    let length: (Int) -> Int
+    @ViewBuilder let tile: (Int) -> Tile
     /// 0 全部, 1 還不熟悉的, 2 熟悉的
     @State private var filter = 0
     @State private var shown = 40
@@ -536,15 +673,15 @@ struct ZhRelatedWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(tr("有「\(Simp.show(entry.h))」的詞")).ffFont(.headline).foregroundStyle(T.glyph)
+                Text(tr("有「\(head)」的詞")).ffFont(.headline).foregroundStyle(T.glyph)
                 if let found { Text("\(found.count)").ffFont(.subheadline, .semibold).foregroundStyle(T.muted) }
                 Spacer()
             }
             if let found {
                 if found.isEmpty {
-                    Text(tr("詞典裡沒有其他有「\(Simp.show(entry.h))」的詞。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    Text(tr("詞典裡沒有其他有「\(head)」的詞。")).ffFont(.subheadline).foregroundStyle(T.muted)
                 } else {
-                    let st = found.map { store.wordStatus(dict.entries[$0].k) }
+                    let st = found.map { status($0) }
                     let known = st.filter { $0 == 1 }.count, learning = st.filter { $0 == 2 }.count
                     let list = zip(found, st).filter { filter == 0 || (filter == 1 ? $0.1 != 1 : $0.1 == 1) }.map(\.0)
                     HStack(spacing: 12) {
@@ -561,13 +698,13 @@ struct ZhRelatedWords: View {
                     // the words in tiles: one square per character (its reading over it), the 2-character words
                     // first, then the 3-character ones…; each length in a grid of its own, the tiles all as wide
                     let shownList = Array(list.prefix(shown))
-                    let groups = Dictionary(grouping: shownList) { dict.entries[$0].h.count }
+                    let groups = Dictionary(grouping: shownList) { length($0) }
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(groups.keys.sorted(), id: \.self) { n in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(lengthName(n)).ffFont(.caption, .bold).foregroundStyle(T.muted)
                                 EvenGrid(tileWidth: CGFloat(n) * RelatedTile.cell + RelatedTile.pad * 2, spacing: 6) {
-                                    ForEach(groups[n] ?? [], id: \.self) { i in tile(dict.entries[i]) }
+                                    ForEach(groups[n] ?? [], id: \.self) { i in tile(i) }
                                 }
                             }
                         }
@@ -589,21 +726,7 @@ struct ZhRelatedWords: View {
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.45)))
-        .task(id: entry.k) {
-            found = nil; filter = 0; shown = 40
-            let d = dict, h = entry.h
-            let r = await Task.detached(priority: .userInitiated) { () -> [Int] in
-                var seen = Set<String>([h]), out: [Int] = []
-                // (the dictionary's order: the more common first)
-                for (i, e) in d.entries.enumerated() where e.h.count > h.count && e.h.contains(h) {
-                    if seen.insert(e.h).inserted { out.append(i) }
-                }
-                // (the shorter words first, the more common first among the same length)
-                let len = out.map { d.entries[$0].h.count }
-                return out.indices.sorted { (len[$0], $0) < (len[$1], $1) }.map { out[$0] }
-            }.value
-            withAnimation(.snappy) { found = r }
-        }
+        .onChange(of: of) { _, _ in filter = 0; shown = 40 }
     }
 
     private func lengthName(_ n: Int) -> String {
@@ -615,57 +738,6 @@ struct ZhRelatedWords: View {
         }
     }
 
-    /// a word as a tile: a square per character, its reading over it; the entry's word in it on a soft band;
-    /// tap: the word's entry
-    private func tile(_ e: ZhEntry) -> some View {
-        let s = store.wordStatus(e.k)
-        let ink = s == 1 ? Color(hex: 0x6eaaff) : (s == 2 ? Color(hex: 0xffa94d) : T.glyph)
-        let chars = Array(Simp.show(e.h))
-        let syl = e.syl(store.zhPlace)
-        // each 漢字 takes the next syllable ("-": 兒 sharing the one before: no reading of its own)
-        var readings: [String?] = []
-        var n = 0
-        for c in chars {
-            if c.unicodeScalars.first.map({ Zhuyin.isHan($0) }) == true, n < syl.count {
-                readings.append(syl[n] == "-" ? nil : syl[n]); n += 1
-            } else { readings.append(nil) }
-        }
-        // where the entry's word is in it
-        let hc = Array(Simp.show(entry.h))
-        var marked = Set<Int>()
-        if hc.count <= chars.count {
-            for st in 0...(chars.count - hc.count) where Array(chars[st..<(st + hc.count)]) == hc {
-                for x in st..<(st + hc.count) { marked.insert(x) }
-                break
-            }
-        }
-        return NavigationLink(value: ZhKey(k: e.k)) {
-            FlowLayout(spacing: 0, lineSpacing: 0) {
-                ForEach(chars.indices, id: \.self) { x in
-                    VStack(spacing: 0) {
-                        Group {
-                            if let r = readings[x] {
-                                Text(dict.reading([r], store.zhRom)).latFont(11).lineLimit(1).minimumScaleFactor(0.6)
-                            } else { Text(" ").latFont(11) }
-                        }
-                        .foregroundStyle(T.readingInk.opacity(0.9))
-                        .frame(height: 15)
-                        Text(String(chars[x])).font(.system(size: 22, weight: .medium)).foregroundStyle(ink)
-                            .frame(height: 27)
-                    }
-                    .frame(width: RelatedTile.cell, height: RelatedTile.cell)
-                    .background(RoundedRectangle(cornerRadius: 7).fill(marked.contains(x) ? T.btn.opacity(0.35) : .clear))
-                }
-            }
-            .padding(RelatedTile.pad)
-            .background(RoundedRectangle(cornerRadius: 11).fill(T.fn.opacity(0.85)))
-            .overlay(RoundedRectangle(cornerRadius: 11).stroke(s == 1 ? ink.opacity(0.5) : T.fnEdge.opacity(0.6), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 11))
-        }
-        .buttonStyle(.fangPlain)
-        .accessibilityLabel(e.h)
-    }
-
     private func dot(_ c: Color, _ t: String) -> some View {
         HStack(spacing: 5) {
             Circle().fill(c).frame(width: 8, height: 8)
@@ -674,7 +746,39 @@ struct ZhRelatedWords: View {
     }
 }
 
-/// the size of a related word's character square (the parts' squares on the same page are this size too)
+/// a word's tile: a square per character, its reading over it, the entry's word in it on a soft band
+struct RelatedTileFace: View {
+    let chars: [String]
+    let readings: [AttributedString?]
+    let marked: Set<Int>
+    /// 1 熟悉, 2 不熟, 0 not seen yet
+    let status: Int
+    var body: some View {
+        let ink = status == 1 ? Color(hex: 0x6eaaff) : (status == 2 ? Color(hex: 0xffa94d) : T.glyph)
+        FlowLayout(spacing: 0, lineSpacing: 0) {
+            ForEach(chars.indices, id: \.self) { x in
+                VStack(spacing: 0) {
+                    Group {
+                        if let r = readings[x] {
+                            Text(r).latFont(11).lineLimit(1).minimumScaleFactor(0.6)
+                        } else { Text(" ").latFont(11) }
+                    }
+                    .foregroundStyle(T.readingInk.opacity(0.9))
+                    .frame(height: 15)
+                    Text(chars[x]).font(.system(size: 22, weight: .medium)).foregroundStyle(ink)
+                        .frame(height: 27)
+                }
+                .frame(width: RelatedTile.cell, height: RelatedTile.cell)
+                .background(RoundedRectangle(cornerRadius: 7).fill(marked.contains(x) ? T.btn.opacity(0.35) : .clear))
+            }
+        }
+        .padding(RelatedTile.pad)
+        .background(RoundedRectangle(cornerRadius: 11).fill(T.fn.opacity(0.85)))
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(status == 1 ? ink.opacity(0.5) : T.fnEdge.opacity(0.6), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 11))
+    }
+}
+
 enum RelatedTile {
     static let cell: CGFloat = 46
     static let pad: CGFloat = 3

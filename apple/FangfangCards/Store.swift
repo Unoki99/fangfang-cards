@@ -731,55 +731,89 @@ final class Store: ObservableObject {
             || (Lang.isZhKey(k) && (zh == nil || Lang.kind(k) != zhKind || zh?.index[k] != nil || Lang.charOf(k).map { zh?.charIndex[$0] != nil } == true))
     }
 
-    // MARK: 本週學習 (this week's words)
+    // MARK: 今天要學的詞: picked by the app out of 練習範圍
 
-    private var weekLang: String { ["tw", "zh", "yue", "hak", "ja", "sv", "en"][min(max(lang, 0), 6)] }
+    /// how many new words a day (0 = 不限: one round after another)
+    static let dailyKey = "dailyNew"
+    static let dailyChoices = [5, 10, 15, 20, 30, 50]
+    var dailyNew: Int { UserDefaults.standard.object(forKey: Self.dailyKey) as? Int ?? 10 }
 
-    /// this week's words (in the language shown), in the order they were picked
-    var weekCards: [Card] {
-        progress.week.filter { $0.value > 0 && isShownLanguage($0.key) }
+    /// (kept in progress.week, which the backup and the other devices have: key → when it was picked; negative = taken
+    /// out. A word is one of today's when it was picked today)
+    private func pickedToday(_ t: Double) -> Bool { t > 0 && Calendar.current.isDateInToday(Date(timeIntervalSince1970: t)) }
+    func isInToday(_ k: String) -> Bool { dailyNew > 0 && pickedToday(progress.week[k] ?? -1) }
+    /// today's words (in the language shown), in the order they were picked
+    var todayCards: [Card] {
+        progress.week.filter { pickedToday($0.value) && isShownLanguage($0.key) }
             .sorted { $0.value < $1.value }
             .compactMap { card(for: $0.key) }
     }
-    func isInWeek(_ k: String) -> Bool { (progress.week[k] ?? -1) > 0 }
-
-    /// when this week started (nil = no week going)
-    var weekStartDate: Date? {
-        guard let t = progress.weekStart[weekLang], t > 0 else { return nil }
-        return Date(timeIntervalSince1970: t)
-    }
-    /// days left of the week (0 = it's time for the test)
-    var weekDaysLeft: Int {
-        guard let s = weekStartDate else { return 7 }
-        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: s),
-                                                   to: Calendar.current.startOfDay(for: Date())).day ?? 0
-        return max(0, 7 - days)
-    }
-
-    func toggleWeek(_ k: String) { setWeek([k], on: !isInWeek(k)) }
-
-    func setWeek(_ keys: [String], on: Bool) {
-        var now = Date().timeIntervalSince1970
-        for k in keys {
-            now += 0.001                       // keeps the order they were picked in
-            progress.week[k] = on ? now : -now
+    /// 練習範圍's words that aren't learned yet, in the order to learn them: picked on a day before and not learned then,
+    /// then those begun (answered right already), then the others, the most common first; last those changed for
+    /// another one today
+    private func toLearn() -> [Card] {
+        // (thousands of words by how common: kept until a word changes)
+        let key = practiceGroup == nil ? "t\(practiceTopic)" : nil
+        let list: [Card]
+        if let key, let c = listCache[key] { list = c } else {
+            let l = practiceCards.filter { status($0) != 1 }.map { (c: $0, rank: rankOf($0.k)) }
+            list = l.sorted { $0.rank < $1.rank }.map { $0.c }
+            if let key { listCache[key] = list }
         }
-        // the first word picked starts the week
-        if on, weekStartDate == nil { progress.weekStart[weekLang] = Date().timeIntervalSince1970 }
-        if weekCards.isEmpty, let t = progress.weekStart[weekLang], t > 0 { progress.weekStart[weekLang] = -Date().timeIntervalSince1970 }
+        var steps: [[Card]] = [[], [], [], []]
+        for c in list {
+            let w = progress.week[c.k] ?? 0
+            steps[pickedToday(-w) ? 3 : (w > 0 ? 0 : (streak(c) > 0 ? 1 : 2))].append(c)
+        }
+        return steps.flatMap { $0 }
+    }
+    /// the words of the next round: today's that aren't learned yet, or (不限) the next ones of 練習範圍
+    func todayRound() -> [Card] {
+        let size = max(1, UserDefaults.standard.object(forKey: "sessionSize") as? Int ?? 10)
+        let left = dailyNew > 0 ? todayCards.filter { status($0) != 1 } : toLearn()
+        return Array(left.prefix(size))
+    }
+    /// today's words, as many as asked for: picked on a new day, or again when 練習範圍 or the number changed. The ones
+    /// learned today count; one that isn't in 練習範圍 any more goes
+    func refreshToday() {
+        let n = dailyNew
+        guard loaded, n > 0 else { return }
+        let scope = Set(practiceCards.map { $0.k })
+        guard !scope.isEmpty else { return }
+        let picks = todayCards
+        let done = picks.filter { status($0) == 1 }.count
+        var keep = picks.filter { status($0) != 1 && scope.contains($0.k) }
+        var drop = picks.filter { status($0) != 1 && !scope.contains($0.k) }.map { $0.k }
+        let want = max(0, n - done)
+        // (fewer than before: the ones not begun go, the last picked first)
+        while keep.count > want {
+            let i = keep.lastIndex { streak($0) == 0 } ?? keep.count - 1
+            drop.append(keep.remove(at: i).k)
+        }
+        var add: [String] = []
+        if keep.count < want {
+            let have = Set(picks.map { $0.k })
+            add = Array(toLearn().filter { !have.contains($0.k) }.prefix(want - keep.count).map { $0.k })
+        }
+        // (the days before: done with)
+        let new = Set(add)
+        let old = progress.week.filter { $0.value > 0 && !pickedToday($0.value) && isShownLanguage($0.key) && !new.contains($0.key) }.map { $0.key }
+        guard !add.isEmpty || !drop.isEmpty || !old.isEmpty else { return }
+        let now = Date().timeIntervalSince1970
+        var p = progress
+        for (i, k) in add.enumerated() { p.week[k] = now + Double(i) * 0.001 }
+        for k in drop { p.week[k] = -now }
+        // (yesterday's time: not one of those changed today)
+        for k in old { p.week[k] = -max(now - 86_400, (p.week[k] ?? 0) + 0.001) }
+        progress = p
+        // (a round left half way with other words isn't gone on with)
+        if !add.isEmpty || !drop.isEmpty { PracticeSave.clear("today", zh: isZh); PracticeSave.clear("todayWrite", zh: isZh) }
         save()
     }
-
-    /// the week is over: its words are taken out (`keep` = words that go on to next week, which starts now)
-    func finishWeek(keep: [String] = []) {
-        let now = Date().timeIntervalSince1970
-        for c in weekCards where !keep.contains(c.k) { progress.week[c.k] = -now }
-        if keep.isEmpty {
-            progress.weekStart[weekLang] = -now
-        } else {
-            progress.weekStart[weekLang] = now + 0.001
-            for k in keep { progress.week[k] = now + 0.002 }
-        }
+    /// one of today's words for another
+    func swapToday(_ k: String) {
+        progress.week[k] = -Date().timeIntervalSince1970
+        refreshToday()
         save()
     }
 
@@ -1920,15 +1954,20 @@ final class Store: ObservableObject {
     /// Returns how many words changed. (Worked on a copy and put back once: changing `progress` a word at a time
     /// recounted everything after every word, which made a big backup take a long time.)
     func mergeProgress(_ obj: [String: Any]) -> Int {
-        // 語法點: another device's put together with these
-        GrammarPoints.shared.merge(obj["grammar"])
-        // 筆記 too
-        Notes.shared.merge(obj["notes"])
+        mergeOthers(obj)
         var p = progress
         let r = Self.merge(&p, obj, from: 0, to: Int.max, isWord: isWord)
         progress = p
         if r.ownChanged { applyOwn() }
         return r.n
+    }
+
+    /// what isn't words: 語法點, 筆記, 我的歌, and Apple Music's 收藏 and 歌單, put together with these
+    private func mergeOthers(_ obj: [String: Any]) {
+        GrammarPoints.shared.merge(obj["grammar"])
+        Notes.shared.merge(obj["notes"])
+        SongList.shared.merge(obj["songs"])
+        MusicLibrary.shared.merge(obj["music"])
     }
 
     /// the merge itself, on a copy. The words (status) can be done a slice at a time: from..<to of them, in key
@@ -2025,6 +2064,7 @@ final class Store: ObservableObject {
         guard let obj = parsed else { return "讀不到這個檔案。" }
         report(0.12)
         guard obj["app"] as? String == "fangfang-cards" else { return importBackup(data) }
+        mergeOthers(obj)
         let total = (obj["status"] as? [String: Int])?.count ?? 0
         var p = progress
         var n = 0, own = false
@@ -2067,6 +2107,9 @@ final class Store: ObservableObject {
             "grammar": GrammarPoints.shared.syncObject(),
             // 筆記 (with the ones deleted)
             "notes": Notes.shared.syncObject(),
+            // 我的歌; Apple Music's 收藏 and 歌單
+            "songs": SongList.shared.syncObject(),
+            "music": MusicLibrary.shared.syncObject(),
         ]
         return obj
     }

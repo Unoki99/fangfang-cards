@@ -140,9 +140,9 @@ struct Progress: Codable {
     var own: [String: Double] = [:]
     /// 自訂: a word's meaning and example sentence, when it has them (key -> [meaning, example])
     var ownInfo: [String: [String]] = [:]
-    /// 本週學習: words picked for this week (key -> time picked; negative = taken out)
+    /// 今天要學的詞: the words picked (key -> time picked; negative = taken out)
     var week: [String: Double] = [:]
-    /// when this week started, for 台語 ("tw") and 華語 ("zh") (0 = no week going)
+    /// (when the week of 本週學習, before 今天要學的詞, started; kept for the Android app)
     var weekStart: [String: Double] = [:]
     /// 複習: the words learned in practice, when they come back. key -> [due (time), interval (days), ease,
     /// times reviewed, times forgotten, last answered (time)]. (Words swiped to 熟悉 have none: they don't come back.)

@@ -1539,7 +1539,7 @@ extension View {
     }
 }
 
-// MARK: - 寫字題: writing a whole word in practice (開始練習, 本週學習)
+// MARK: - 寫字題: writing a whole word in practice (開始練習, 今天要學的詞)
 
 enum WordWrite {
     /// 設定 → 卡片與練習 → 寫字題

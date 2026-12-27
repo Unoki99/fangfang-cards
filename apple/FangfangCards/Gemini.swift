@@ -5,7 +5,7 @@ import SwiftUI
 // Only used when you turn it on and give it your own key (from Google AI Studio): nothing is sent anywhere otherwise.
 // 1. A dictionary search that finds nothing asks it for the words you most likely meant (Chinese words; 日語 and 瑞典語:
 //    words of that language), shown as the dictionary's words. 華語: a Chinese term it knows can be added to 自訂.
-// 2. 本週學習 → 造句: write a sentence with one of the week's words; it corrects how the word is used, then shows
+// 2. 今天要學的詞 → 造句: write a sentence with one of today's words; it corrects how the word is used, then shows
 //    the whole sentence corrected.
 
 enum Gemini {
@@ -358,7 +358,7 @@ struct GeminiSettingsSection: View {
         } header: {
             Text(tr("AI 查詞"))
         } footer: {
-            Text(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
+            Text(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；今天要學的詞多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
         }
     }
 
@@ -496,7 +496,7 @@ struct GeminiTermItem: Identifiable { let id = UUID(); let term: Gemini.Term }
 /// (a word Gemini gave, to save as your own: the word and what was searched, as its meaning)
 struct GeminiOwnItem: Identifiable { let id = UUID(); let word: String; let meaning: String }
 
-// MARK: 本週學習 → 造句
+// MARK: 今天要學的詞 → 造句
 
 struct UsagePracticeView: View {
     let words: [Card]

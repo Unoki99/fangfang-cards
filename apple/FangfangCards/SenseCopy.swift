@@ -301,7 +301,7 @@ extension SenseCopy {
         let v: [String: String] = [
             "{羅馬字}": d.readingPlain(syl, rom), "{拼音}": py, "{注音}": zy, "{皓羅}": py, "{台羅}": py, "{白話字}": py,
             "{方音}": zy, "{華語}": "", "{簡體}": e.alt.flatMap { $0 == e.h ? nil : $0 } ?? "",
-            "{號}": "\(m.n)", "{詞類}": e.pos.joined(separator: "、"), "{意思}": m.text, "{詞音檔}": "",
+            "{號}": "\(e.shownNumber(m.n))", "{詞類}": e.pos.joined(separator: "、"), "{意思}": m.text, "{詞音檔}": "",
             "{英文列表}": ens.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n"),
             "{英文}": ens.joined(separator: "; "), "{漢字}": e.h,
         ]

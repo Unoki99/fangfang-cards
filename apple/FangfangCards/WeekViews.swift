@@ -1,129 +1,127 @@
 import SwiftUI
 
-// MARK: - 本週學習: pick words from 不熟 for the week, practise them, and take a test at the end
+// MARK: - 今天要學的詞: picked by the app out of 練習範圍, so many a day or without end
 
 /// the panel at the top of 不熟
-struct WeekPanel: View {
+struct TodayPanel: View {
     @EnvironmentObject var store: Store
-    @State private var picking = false
+    @AppStorage(Store.dailyKey) private var daily = 10
+    @AppStorage(Gemini.onKey) private var geminiOn = false
+    @Environment(\.scenePhase) private var phase
+    @State private var listing = false
     @State private var practising = false
-    @State private var testing = false
     @State private var writing = false
     @State private var usage = false
-    @AppStorage(Gemini.onKey) private var geminiOn = false
 
     var body: some View {
-        let words = store.weekCards
-        let left = store.weekDaysLeft
-        // (the week's words aren't all listed here: 改詞 shows them)
+        let words = daily > 0 ? store.todayCards : []
+        let known = words.filter { store.status($0) == 1 }.count
+        let round = store.todayRound()
         ShineCard {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(tr("本週學習"), systemImage: "calendar").ffFont(.headline).foregroundStyle(T.glyph)
-                    if !words.isEmpty {
-                        let known = words.filter { store.status($0) == 1 }.count
-                        Text(tr("\(words.count) 個詞・已經學會 \(known) 個")).ffFont(.caption).foregroundStyle(T.muted)
+                    Label(tr("今天要學的詞"), systemImage: "calendar").ffFont(.headline).foregroundStyle(T.glyph)
+                    Group {
+                        if daily > 0 {
+                            Text(!words.isEmpty && known == words.count ? tr("今天的詞都學會了！") : tr("學會 \(known)／\(words.count) 個"))
+                        } else {
+                            Text(tr("今天學會 \(PracticeNumbers.lastDays(store, 1).last?.learned ?? 0) 個"))
+                        }
                     }
+                    .ffFont(.caption).foregroundStyle(T.muted)
                 }
                 Spacer(minLength: 4)
-                if !words.isEmpty {
-                    Text(left == 0 ? trs("該考試了！") : tr("還有 \(left) 天"))
-                        .ffFont(.subheadline, .semibold).foregroundStyle(left == 0 ? T.rustInk : T.muted)
+                // how many new words a day
+                Menu {
+                    Picker(tr("每天幾個新詞"), selection: $daily) {
+                        ForEach(Store.dailyChoices, id: \.self) { n in Text(tr("每天 \(n) 個")).tag(n) }
+                        Text(tr("不限")).tag(0)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(daily > 0 ? tr("每天 \(daily) 個") : tr("不限"))
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+                    }
+                    .ffFont(.subheadline, .semibold)
                 }
+                .softButton()
+                .accessibilityLabel(tr("每天幾個新詞"))
             }
-            if !words.isEmpty {
-                let known = words.filter { store.status($0) == 1 }.count
-                PotionBar(value: Double(known) / Double(max(1, words.count)), height: 14, showMarks: false, label: trs("已經學會"), palette: .blue)
+            if daily > 0 && !words.isEmpty {
+                PotionBar(value: Double(known) / Double(words.count), height: 14, showMarks: false, label: trs("已經學會"), palette: .blue)
             }
             HStack(spacing: 4) {
-                RoundAction(title: words.isEmpty ? trs("選詞") : trs("改詞"), icon: "checklist", ink: T.blueInk) { picking = true }
-                RoundAction(title: trs("練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !words.isEmpty) { practising = true }
-                RoundAction(title: trs("寫字"), icon: "pencil.line", ink: T.oliveInk, enabled: words.contains { Store.canWrite($0.h) }) { writing = true }
-                RoundAction(title: trs("期末測驗"), icon: "rosette", ink: T.rustInk, enabled: !words.isEmpty) { testing = true }
-                // (造句, corrected by Gemini: only with it turned on)
+                RoundAction(title: trs("看詞"), icon: "list.bullet", ink: T.blueInk, enabled: !(words.isEmpty && round.isEmpty)) { listing = true }
+                RoundAction(title: trs("練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !round.isEmpty) { practising = true }
+                RoundAction(title: trs("寫字"), icon: "pencil.line", ink: T.oliveInk, enabled: round.contains { Store.canWrite($0.h) }) { writing = true }
+                // (造句, corrected by the AI: only with it turned on)
                 if geminiOn {
-                    RoundAction(title: trs("造句"), icon: "text.bubble", ink: T.pinkInk, enabled: !words.isEmpty) { usage = true }
+                    RoundAction(title: trs("造句"), icon: "text.bubble", ink: T.pinkInk, enabled: !round.isEmpty) { usage = true }
                 }
             }
         }
-        .sheet(isPresented: $picking) { WeekPicker().environmentObject(store) }
-        .fullScreenCover(isPresented: $practising) { StudyView(words: store.weekCards).environmentObject(store) }
-        .fullScreenCover(isPresented: $writing) { StudyView(words: store.weekCards, writeOnly: true).environmentObject(store) }
-        .fullScreenCover(isPresented: $testing) { StudyView(words: store.weekCards, test: true).environmentObject(store) }
-        .sheet(isPresented: $usage) { UsagePracticeView(words: store.weekCards).environmentObject(store) }
+        .onAppear { store.refreshToday() }
+        .onChange(of: daily) { _, _ in store.refreshToday() }
+        // (another 練習範圍 or language; a new day)
+        .onChange(of: "\(store.lang)|\(store.practiceTopic)|\(store.practiceGroup ?? "")|\(store.loaded)") { _, _ in
+            if daily == 0 { PracticeSave.clear("today", zh: store.isZh); PracticeSave.clear("todayWrite", zh: store.isZh) }
+            store.refreshToday()
+        }
+        .onChange(of: phase) { _, p in if p == .active { store.refreshToday() } }
+        .sheet(isPresented: $listing) { TodayList().environmentObject(store) }
+        .fullScreenCover(isPresented: $practising) {
+            StudyView(words: store.todayRound(), saveAs: "today", more: { store.todayRound() }).environmentObject(store)
+        }
+        .fullScreenCover(isPresented: $writing) {
+            StudyView(words: store.todayRound(), writeOnly: true, saveAs: "todayWrite", more: { store.todayRound() }).environmentObject(store)
+        }
+        .sheet(isPresented: $usage) { UsagePracticeView(words: store.todayRound()).environmentObject(store) }
     }
 }
 
-/// choosing this week's words from 不熟
-struct WeekPicker: View {
+/// 看詞: today's words (不限: the next round's); right: 熟悉, left: another one instead
+struct TodayList: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    /// the level / group to pick from (-1 = all of 不熟), so the week can follow the levels in order
-    @AppStorage("weekPickTopic") private var topic = -1
+    @AppStorage("goal") private var goal = 3
+    @AppStorage(Store.dailyKey) private var daily = 10
+    @State private var detail: Card?
 
     var body: some View {
-        let topics = store.practiceTopics.filter { t in store.unknownCards.contains { store.inTopic($0, t.id) } }
-        let unknown = topic < 0 || !topics.contains(where: { $0.id == topic }) ? store.unknownCards : store.unknownCards.filter { store.inTopic($0, topic) }
-        // words already in the week that aren't in 不熟 any more (learned) are shown too
-        let extra = store.weekCards.filter { store.status($0) != 2 }
-        let list = (extra + unknown).filter { query.isEmpty || $0.h.contains(query) || $0.firstMeaning.contains(query) }
-        let n = store.weekCards.count
+        let words = daily > 0 ? store.todayCards : store.todayRound()
         NavigationStack {
             List {
-                if !topics.isEmpty {
-                    Section {
-                        Picker(tr("從哪裡選"), selection: $topic) {
-                            Text(tr("全部不熟的詞")).tag(-1)
-                            ForEach(topics) { t in Text(UILang.label(t.name)).tag(t.id) }
+                ForEach(words) { c in
+                    let known = store.status(c) == 1
+                    Button { detail = c } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: known ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(known ? T.greenInk : T.muted).ffFont(.title3)
+                            WordRow(card: c, streak: known ? nil : store.streak(c), goal: goal)
                         }
-                    } footer: {
-                        Text(tr("選一個等級或一組詞，照順序一級一級學。"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .listRowBackground(T.fn.opacity(0.7))
-                }
-                Section {
-                    HStack(spacing: 10) {
-                        ForEach([10, 20], id: \.self) { k in
-                            Button(tr("隨機選 \(k) 個")) {
-                                let pick = unknown.filter { !store.isInWeek($0.k) }.shuffled().prefix(max(0, k - n)).map(\.k)
-                                store.setWeek(pick, on: true)
-                            }
-                            .softButton()
-                        }
-                        Spacer()
-                        if n > 0 {
-                            Button(tr("全部取消"), role: .destructive) { store.setWeek(store.weekCards.map(\.k), on: false) }
-                                .softButton()
+                    .buttonStyle(.fangPlain)
+                    .swipeActions(edge: .leading) {
+                        if !known {
+                            Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.btnEdge)
                         }
                     }
-                } footer: {
-                    Text(tr("已選 \(n) 個。建議一週 10–20 個詞。"))
-                }
-                .listRowBackground(Color.clear)
-                Section(tr("不熟的詞（\(unknown.count)）")) {
-                    ForEach(list) { c in
-                        Button { withAnimation(.snappy) { store.toggleWeek(c.k) } } label: {
-                            HStack {
-                                Image(systemName: store.isInWeek(c.k) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(store.isInWeek(c.k) ? T.greenInk : T.muted)
-                                    .ffFont(.title3)
-                                WordRow(card: c)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                    .swipeActions(edge: .trailing) {
+                        if daily > 0 && !known {
+                            Button { withAnimation(.snappy) { store.swapToday(c.k) } } label: { Label(tr("換一個"), systemImage: "arrow.triangle.2.circlepath") }.tint(T.oliveEdge)
                         }
-                        .buttonStyle(.fangPlain)
                     }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
             }
             .scrollContentBackground(.hidden)
             .appBackground()
-            .searchable(text: $query, prompt: trs("漢字或意思"))
-            .navigationTitle(tr("本週要學的詞"))
+            .navigationTitle(tr("今天要學的詞"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("完成")) { dismiss() } } }
+            .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
         }
     }
 }

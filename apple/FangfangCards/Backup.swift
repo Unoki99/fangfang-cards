@@ -57,7 +57,8 @@ extension Store {
         guard let data = try? url.bookmarkData() else { return "沒辦法使用這個資料夾。" }
         UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
         backupFolderName = url.lastPathComponent
-        return syncNow()
+        // (the app installed again: this device's own file from before is read too, not written over)
+        return syncNow(own: true)
     }
 
     func clearBackupFolder() {
@@ -205,7 +206,7 @@ extension Store {
 
     /// merge other devices' files, then write ours (+ one dated copy per day)
     @discardableResult
-    func syncNow() -> String {
+    func syncNow(own: Bool = false) -> String {
         guard loaded else { return "" }
         guard let folder = backupFolderURL else { return "還沒選擇備份資料夾。" }
         let ok = folder.startAccessingSecurityScopedResource()
@@ -213,7 +214,7 @@ extension Store {
         let fm = FileManager.default
         var changed = 0
 
-        if syncDevices {
+        if syncDevices || own {
             let items = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [])) ?? []
             for u in items {
                 let name = u.lastPathComponent
@@ -223,7 +224,7 @@ extension Store {
                     try? fm.startDownloadingUbiquitousItem(at: real)
                     continue
                 }
-                guard name.hasPrefix(Self.prefix), name.hasSuffix(".json"), name != ownFileName else { continue }
+                guard name.hasPrefix(Self.prefix), name.hasSuffix(".json"), name == ownFileName ? own : syncDevices else { continue }
                 if let d = coordinatedRead(u),
                    let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                    obj["app"] as? String == "fangfang-cards" {

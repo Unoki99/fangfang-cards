@@ -20,14 +20,17 @@ struct Question: Identifiable {
 struct StudyView: View {
     /// true: only 例句填空 (fill in the blank in example sentences)
     var blanksOnly = false
-    /// only these words (本週學習); nil = all of 不熟
+    /// only these words (今天要學的詞, 要複習); nil = all of 不熟
     var words: [Card]? = nil
-    /// 本週學習's final test: one question per word, nothing asked again, a score at the end
-    var test = false
-    /// only 寫字題 (本週學習 → 寫字)
+    /// only 寫字題
     var writeOnly = false
-    /// the name a round left half way is kept under (要複習's own rounds: not mixed up with 本週學習's)
+    /// the name a round left half way is kept under (要複習's own rounds: not mixed up with 今天要學的詞's)
     var saveAs: String? = nil
+    /// 今天要學的詞: the next round's words, when this one is done (nil: the same ones again)
+    var more: (() -> [Card])? = nil
+    @State private var next: [Card]?
+    /// the words given: the next round's, once there's one
+    private var given: [Card]? { next ?? words }
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("rom") private var rom = 0
@@ -50,11 +53,7 @@ struct StudyView: View {
     @State private var retried: Set<String> = []
     /// 寫字題: how many times a word not written right has been asked again
     @State private var writeTries: [String: Int] = [:]
-    /// the test: questions asked again to practise (not counted)
-    @State private var practiceAgain: Set<UUID> = []
     @AppStorage(Kaiti.styleKey) private var fontStyle = 0
-    /// the test: words answered wrong
-    @State private var missed: [Card] = []
     @StateObject private var stars = StarField()
     @State private var resumed = false
 
@@ -63,9 +62,9 @@ struct StudyView: View {
     private struct SavedQ: Codable { let k: String; let kind: Int; let opts: [String]; let ex: String? }
     private struct Saved: Codable {
         let qs: [SavedQ]; let idx: Int; let right: Int; let wrong: Int
-        let learned: [String]; let retried: [String]; let missed: [String]
+        let learned: [String]; let retried: [String]
     }
-    private var saveName: String { saveAs ?? (test ? "test" : (blanksOnly ? "blanks" : (writeOnly ? "write" : (words != nil ? "week" : "study")))) }
+    private var saveName: String { saveAs ?? (blanksOnly ? "blanks" : (writeOnly ? "write" : (words != nil ? "words" : "study"))) }
     private var saveScope: Int { words != nil ? -1 : store.practiceTopic }
 
     /// next: the question on show has been answered (it isn't asked again when the round is picked up)
@@ -76,7 +75,7 @@ struct StudyView: View {
             SavedQ(k: q.card.k, kind: QuizKind.allCases.firstIndex(of: q.kind) ?? 0, opts: q.options.map(\.k), ex: q.example?.h)
         }
         PracticeSave.save(Saved(qs: qs, idx: at, right: right, wrong: wrong, learned: learned.map(\.k),
-                                retried: Array(retried), missed: missed.map(\.k)),
+                                retried: Array(retried)),
                           saveName, zh: store.isZh, scope: saveScope)
     }
 
@@ -101,7 +100,6 @@ struct StudyView: View {
         queue = qs; idx = at; chosen = nil; right = s.right; wrong = s.wrong
         learned = s.learned.compactMap { store.card(for: $0) }
         retried = Set(s.retried)
-        missed = s.missed.compactMap { store.card(for: $0) }
         resumed = true
         return true
     }
@@ -120,7 +118,7 @@ struct StudyView: View {
                 }
                 Group {
                     if queue.isEmpty {
-                        Text(blanksOnly ? trs("不熟的詞裡沒有可以填空的例句。") : (writeOnly ? trs("這些詞裡沒有可以寫的詞。") : (words != nil ? trs("本週還沒有選詞。") : trs("沒有不熟的詞可以練習。")))).foregroundStyle(T.muted)
+                        Text(blanksOnly ? trs("不熟的詞裡沒有可以填空的例句。") : (writeOnly ? trs("這些詞裡沒有可以寫的詞。") : trs("沒有不熟的詞可以練習。"))).foregroundStyle(T.muted)
                     } else if idx >= queue.count {
                         summary
                     } else {
@@ -159,21 +157,13 @@ struct StudyView: View {
         if blanksOnly { startBlanks(); return }
         if writeOnly {
             // every word that can be written, once (one wrong is asked again later)
-            missed = []
-            let ws = (words ?? store.studyCards).filter { Store.canWrite($0.h) }
+            let ws = (given ?? store.studyCards).filter { Store.canWrite($0.h) }
             queue = (charsOnly(ws) ? byFrequency(ws) : ws.shuffled()).map { make($0, .write) }
             idx = 0; chosen = nil; right = 0; wrong = 0; learned = []; retried = []
             return
         }
-        missed = []
-        if test {
-            // every word of the week once, in a random way
-            queue = (words ?? []).shuffled().compactMap { c in kinds(for: c).randomElement().map { make(c, $0) } }
-            idx = 0; chosen = nil; right = 0; wrong = 0; learned = []; retried = []
-            return
-        }
         // (the words due for review first, then the 不熟 ones that have been answered right the fewest times)
-        let pool = words ?? store.studyCards
+        let pool = given ?? store.studyCards
         // (single characters only: the most common first, always; those due for review before them)
         let chars = charsOnly(pool)
         let picked = (chars ? byFrequency(pool).sorted { (store.isDue($0.k) ? 0 : 1) < (store.isDue($1.k) ? 0 : 1) }
@@ -444,20 +434,8 @@ struct StudyView: View {
     private func isRight(_ q: Question) -> Bool { q.kind == .write ? wroteRight == true : chosen == q.card }
 
     private func record(_ q: Question, ok: Bool, again: Bool = false) {
-        // (the test: a word written again after a wrong answer is only practice, it isn't counted)
-        if test && practiceAgain.contains(q.id) { saveNow(next: true); return }
-        if ok { right += 1 } else { wrong += 1; if test { missed.append(q.card) } }
+        if ok { right += 1 } else { wrong += 1 }
         if let a = q.card.audio, q.kind != .listen { Player.shared.play(a) }
-        if test {
-            _ = store.answer(q.card, correct: ok, goal: goal)
-            if !ok && q.kind == .write && again {
-                // 不會寫: written once more right after the next word, to practise it
-                let again = make(q.card, .write)
-                practiceAgain.insert(again.id)
-                queue.insert(again, at: min(idx + 2, queue.count))
-            }
-            saveNow(next: true); return
-        }
         if store.answer(q.card, correct: ok, goal: goal) {
             learned.append(q.card)
             // learned: drop its remaining questions
@@ -530,48 +508,10 @@ struct StudyView: View {
 
     // MARK: end
 
-    private var testSummary: some View {
-        let total = max(right + wrong, 1)
-        let score = Double(right) / Double(total)
-        return ScrollView {
-            VStack(spacing: 18) {
-                Text(tr("期末測驗")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
-                Text(tr("\(Int((score * 100).rounded())) 分")).ffFont(.title, .bold).foregroundStyle(score >= 0.8 ? T.correctInk : T.wrongInk)
-                PotionBar(value: score, height: 24, showMarks: false, label: trs("分數"))
-                Text(tr("答對 \(right) 個，答錯 \(wrong) 個")).foregroundStyle(T.muted)
-                if !missed.isEmpty {
-                    Panel {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(tr("答錯的詞：")).ffFont(.headline).foregroundStyle(T.wrongInk)
-                            ForEach(missed) { WordRow(card: $0) }
-                        }
-                    }
-                }
-                VStack(spacing: 10) {
-                    if !missed.isEmpty {
-                        Button {
-                            store.finishWeek(keep: missed.map(\.k)); dismiss()
-                        } label: { Text(tr("開始新的一週（答錯的 \(missed.count) 個詞留下來）")).frame(maxWidth: .infinity, minHeight: 40) }
-                            .prominentButton(T.btnEdge)
-                    }
-                    Button { store.finishWeek(); dismiss() } label: {
-                        Text(tr("結束這一週（清空本週的詞）")).frame(maxWidth: .infinity, minHeight: 40)
-                    }
-                    .softButton()
-                    Button { dismiss() } label: { Text(tr("先不要，繼續這一週")).frame(maxWidth: .infinity, minHeight: 40) }
-                        .softButton()
-                }
-                Text(tr("詞還是會留在「不熟」或「熟悉」，只是不在本週的清單裡。")).ffFont(.caption).foregroundStyle(T.muted)
-            }
-            .padding()
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
     private var summary: some View {
-        if test { return AnyView(testSummary) }
-        return AnyView(ScrollView {
+        // (今天要學的詞: another round while there are words left)
+        let again = more?()
+        return ScrollView {
             VStack(spacing: 18) {
                 Text(tr("練習完了")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
                 Text(tr("答對 \(right) 題，答錯 \(wrong) 題")).foregroundStyle(T.muted)
@@ -584,9 +524,12 @@ struct StudyView: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    Button { start() } label: { Text(tr("再練一次")).frame(maxWidth: .infinity, minHeight: 40) }
+                    Button {
+                        if let again { next = again }
+                        start()
+                    } label: { Text(more == nil ? tr("再練一次") : tr("下一輪")).frame(maxWidth: .infinity, minHeight: 40) }
                         .softButton()
-                        .disabled(words == nil ? store.studyCards.isEmpty : (words ?? []).isEmpty)
+                        .disabled((again ?? given ?? store.studyCards).isEmpty)
                     Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }
                         .prominentButton(T.btnEdge)
                 }
@@ -594,6 +537,6 @@ struct StudyView: View {
             .padding()
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
-        })
+        }
     }
 }

@@ -13,7 +13,7 @@ struct Playlist: Codable, Identifiable, Hashable {
     var songs: [SongHit] = []
 }
 
-/// 收藏的歌 and 歌單, kept on this device
+/// 收藏的歌 and 歌單, kept on this device and in the backup (its "music")
 @MainActor
 final class MusicLibrary: ObservableObject {
     static let shared = MusicLibrary()
@@ -24,19 +24,75 @@ final class MusicLibrary: ObservableObject {
     private struct Stored: Codable {
         var saved: [SongHit]
         var playlists: [Playlist]
+        /// when each was saved or changed ("s<song>", "p<歌單>"), and when one was taken out
+        var times: [String: Double]?
+        var gone: [String: Double]?
     }
+    private var times: [String: Double] = [:]
+    private var gone: [String: Double] = [:]
 
     private init() {
         if let d = UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode(Stored.self, from: d) {
             saved = s.saved
             playlists = s.playlists
+            times = s.times ?? [:]
+            gone = s.gone ?? [:]
         }
+        was = marks()
     }
 
+    private var stored: Stored { Stored(saved: saved, playlists: playlists, times: times, gone: gone) }
+    private func write() {
+        if let d = try? JSONEncoder().encode(stored) { UserDefaults.standard.set(d, forKey: key) }
+        was = marks()
+    }
+
+    /// what was there at the last save, to tell what changed
+    private var was: [String: Int] = [:]
+    private func marks() -> [String: Int] {
+        var m: [String: Int] = [:]
+        for h in saved { m["s\(h.id)"] = 0 }
+        for p in playlists { m["p" + p.id] = p.hashValue }
+        return m
+    }
+
+    /// (and into the backup folder)
     private func save() {
-        if let d = try? JSONEncoder().encode(Stored(saved: saved, playlists: playlists)) {
-            UserDefaults.standard.set(d, forKey: key)
+        let t = Date().timeIntervalSince1970, now = marks()
+        for (k, v) in now where was[k] != v { times[k] = t }
+        for k in was.keys where now[k] == nil { gone[k] = t }
+        write()
+        Store.shared.syncSoon()
+    }
+
+    // MARK: the backup
+
+    func syncObject() -> Any {
+        guard let d = try? JSONEncoder().encode(stored), let o = try? JSONSerialization.jsonObject(with: d) else { return [String: Any]() }
+        return o
+    }
+
+    /// another device's (or an older backup's) put together with these: each song and 歌單 as it was changed last
+    func merge(_ any: Any?) {
+        guard let any, JSONSerialization.isValidJSONObject(any), let d = try? JSONSerialization.data(withJSONObject: any),
+              let o = try? JSONDecoder().decode(Stored.self, from: d) else { return }
+        let before = stored
+        let ot = o.times ?? [:]
+        for (k, t) in o.gone ?? [:] where t > (gone[k] ?? 0) { gone[k] = t }
+        for h in o.saved {
+            let k = "s\(h.id)"
+            if !saved.contains(where: { $0.id == h.id }) { saved.append(h) }
+            times[k] = max(times[k] ?? 0, ot[k] ?? 0)
         }
+        for p in o.playlists {
+            let k = "p" + p.id, t = ot[k] ?? 0
+            if let i = playlists.firstIndex(where: { $0.id == p.id }) {
+                if t > (times[k] ?? 0) { playlists[i] = p; times[k] = t }
+            } else { playlists.append(p); times[k] = t }
+        }
+        saved.removeAll { (gone["s\($0.id)"] ?? -1) > (times["s\($0.id)"] ?? 0) }
+        playlists.removeAll { (gone["p" + $0.id] ?? -1) > (times["p" + $0.id] ?? 0) }
+        if saved != before.saved || playlists != before.playlists || times != before.times ?? [:] || gone != before.gone ?? [:] { write() }
     }
 
     // MARK: 收藏

@@ -357,7 +357,7 @@ struct ZhWordRow: View {
             if meanings > 1 {
                 // 1–2 meanings, one a line (手寫練習's words)
                 let en = ((english || mainEnglish) && entry.en != nil) || entry.senses.isEmpty
-                let ms = en ? Array(entry.enList.prefix(meanings)) : entry.senses.prefix(meanings).map(\.text)
+                let ms = en ? Array(entry.enList.prefix(meanings)) : entry.shownSenses.prefix(meanings).map(\.s.text)
                 ForEach(Array(ms.enumerated()), id: \.offset) { i, m in
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         if ms.count > 1 { Text("\(i + 1).").ffFont(.caption, .bold).foregroundStyle(T.muted) }
@@ -376,12 +376,12 @@ struct ZhWordRow: View {
                 // (粵語: Wiktionary's meanings are English already)
                 let ens = EnglishMatch.first(dict.isYue ? EnglishMatch.unique(entry.senses.map(\.text) + entry.enList) : entry.enList, q)
                 Text(ens.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
-                if !dict.isYue, !mainEnglish, let s = entry.senses.first {
+                if !dict.isYue, !mainEnglish, let s = entry.shownSenses.first?.s {
                     Text(s.text).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
                 }
             } else if english || mainEnglish, entry.en != nil {
                 Text(entry.enList.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
-            } else if let s = entry.senses.first {
+            } else if let s = entry.shownSenses.first?.s {
                 Text(s.text).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
             } else if entry.en != nil {
                 Text(entry.enList.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
@@ -498,8 +498,8 @@ struct ZhEntryBody: View {
         var m = ScrollEntryModel(head: dict.headText(entry, syl, base: T.glyph), reading: dict.reading(syl, store.zhRom))
         m.audio = entry.audio ?? "tts:" + entry.h
         m.tags = entry.pos
-        m.senses = entry.senses.map { s in
-            ScrollEntryModel.Sense(n: s.n, pos: s.pos, text: s.text, ex: s.ex.map { e in
+        m.senses = entry.shownSenses.map { no, s in
+            ScrollEntryModel.Sense(n: no, pos: s.pos, text: s.text, ex: s.ex.map { e in
                 ScrollEntryModel.Ex(text: e.h, trans: e.src.isEmpty ? nil : e.src)
             })
         }
@@ -616,25 +616,8 @@ struct ZhEntryBody: View {
                 // 國語, 普通話 and 四川話: every one, the one chosen in colour (like 客語's accents)
                 if dict.lang == 1 { ZhPlaceRows(dict: dict, entry: entry) }
                 if !dict.isJa && !dict.isSv { InputCodesRow(han: entry.h) }
-                // the English meanings, one per line
-                // (華語 / 客語: its own meanings, short and numbered as the meanings below, beside the English)
-                // (瑞典語, 只有中文: no English)
-                let ens = dict.isJa || (dict.isSv && entry.svHideEnglish) ? [] : entry.enList
-                // (瑞典語: its Chinese meanings beside the English, as in the 台語 dictionary)
-                let zhShort: [(n: Int, t: String)] = dict.isSv ? entry.svZh.enumerated().map { (n: $0.offset + 1, t: $0.element) }
-                    : dict.isJa || dict.isYue ? [] : entry.senses.compactMap { s in
-                    var t = s.text.components(separatedBy: "\n").first ?? s.text
-                    if let r = t.range(of: "。") { t = String(t[..<r.lowerBound]) }
-                    t = t.trimmingCharacters(in: .whitespaces)
-                    if t.count > 28 { t = String(t.prefix(27)) + "…" }
-                    return t.isEmpty ? nil : (s.n, t)
-                }
-                // (英語: its Swedish words a third column, when 設定 shows them)
-                let svs = dict.isEn ? entry.enSv : []
-                if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
-                    MeaningsOverview(zh: zhShort, zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [],
-                                     me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
-                }
+                // (with two pages: the short meanings on the first one, as in the 台語 dictionary)
+                if !paged { meaningsOverview }
                 // 華語: a character of the word that has several readings (多音字): each reading and what it means
                 if dict.lang == 1 && entry.h.count >= 2 {
                     let multi = dict.multiReadings(entry)
@@ -674,7 +657,7 @@ struct ZhEntryBody: View {
             }
             // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
             // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
-            if ZhComponentsPage.shows(dict, entry) {
+            if paged {
                 SwipePages([trs("解釋"), trs("組成・相關詞")]) {
                     meaningsPage.frame(maxWidth: .infinity, alignment: .leading)
                 } second: {
@@ -722,9 +705,46 @@ struct ZhEntryBody: View {
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
     }
 
+    /// two pages, 解釋 and 組成・相關詞
+    private var paged: Bool { ZhComponentsPage.shows(dict, entry) }
+
+    /// each meaning's short text with its number (瑞典語, 英語: the Chinese ones)
+    private var shortMeanings: [(n: Int, t: String)] {
+        if dict.isEn { return Lang.enShow.zh ? entry.enZhLines.enumerated().map { (n: $0.offset + 1, t: $0.element.text) } : [] }
+        if dict.isSv { return entry.svZh.enumerated().map { (n: $0.offset + 1, t: $0.element) } }
+        if dict.isJa || dict.isYue { return [] }
+        var out: [(n: Int, t: String)] = []
+        for x in entry.shownSenses {
+            var t = x.s.text.components(separatedBy: "\n").first ?? x.s.text
+            if let r = t.range(of: "。") { t = String(t[..<r.lowerBound]) }
+            t = t.trimmingCharacters(in: .whitespaces)
+            if t.count > 28 { t = String(t.prefix(27)) + "…" }
+            if !t.isEmpty { out.append((n: x.no, t: t)) }
+        }
+        return out
+    }
+
+    /// the short meanings, numbered as the ones below, beside the English
+    @ViewBuilder private var meaningsOverview: some View {
+        // the English meanings, one per line
+        // (華語 / 客語: its own meanings, short and numbered as the meanings below, beside the English)
+        // (瑞典語, 只有中文: no English)
+        let ens = dict.isJa || (dict.isSv && entry.svHideEnglish) ? [] : entry.enList
+        // (瑞典語: its Chinese meanings beside the English, as in the 台語 dictionary)
+        let enLines = dict.isEn && Lang.enShow.zh ? entry.enZhLines : []
+        let zhShort = shortMeanings
+        // (英語: its Swedish words a third column, when 設定 shows them)
+        let svs = dict.isEn ? entry.enSv : []
+        if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [],
+                             me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
+        }
+    }
+
     /// 解釋: the other readings, each meaning with its sentences, 近義 / 反義
     private var meaningsPage: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if paged { meaningsOverview }
             // the same 漢字 read another way
             let others = dict.others(entry)
             if !others.isEmpty {
@@ -748,7 +768,7 @@ struct ZhEntryBody: View {
                     ForEach(entry.senses, id: \.n) { s in jaSense(s) }
                 }
             } else {
-                ForEach(entry.senses, id: \.n) { s in sense(s) }
+                ForEach(entry.shownSenses, id: \.s.n) { x in sense(x.s, no: x.no) }
             }
             // 近義詞 / 反義詞 (《重編國語辭典修訂本》), the ones this dictionary has
             let ln = dict.links(entry)
@@ -786,11 +806,12 @@ struct ZhEntryBody: View {
         }
     }
 
-    private func sense(_ s: ZhSense) -> some View {
+    /// no: the number shown (s.n: the meaning's own, what 收藏 keeps)
+    private func sense(_ s: ZhSense, no: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
             if !(dict.isSv && entry.svHideEnglish) { HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(s.n).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
+                Text("\(no).").ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                 // (its word class, as the 台語 dictionary's meanings show theirs)
                 if !s.pos.isEmpty { Chip(text: s.pos, fill: T.fn, edge: T.fnEdge, ink: T.muted) }
                 SeeText(text: s.text, me: entry.h, find: { dict.isSv ? nil : dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
@@ -1035,7 +1056,7 @@ struct ZhSavedPane: View {
                 Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.blueInk)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(m.n).").ffFont(.footnote, .bold).foregroundStyle(T.muted)
+                Text("\(e.shownNumber(m.n)).").ffFont(.footnote, .bold).foregroundStyle(T.muted)
                 Text(m.text).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.9))
             }
             ForEach(Array(m.ex.prefix(3).enumerated()), id: \.offset) { _, x in

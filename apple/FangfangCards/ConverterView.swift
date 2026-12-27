@@ -1658,6 +1658,8 @@ struct DictEntryBody: View {
             }
             // (names last: the least needed)
             namesRow
+            // the words with this one in them, read the same way
+            TwRelatedWords(dict: dict, key: key)
             // (where each part of the entry comes from: the very bottom)
             Text(tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW），讀音、例句和各地讀音；英文解釋：維基詞典（CC BY-SA 4.0）。標「推測」的各地讀音是照規則推算的。"))
                 .ffFont(.caption2).foregroundStyle(T.muted)

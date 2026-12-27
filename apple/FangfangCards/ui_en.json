@@ -2696,5 +2696,21 @@
  "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、ECDICT（MIT）和 CC-CEDICT（CC BY-SA）的由英文推測的中文解釋；詞素依規則推算": "Folkets lexikon (KTH, CC BY-SA 2.5), FrequencyWords (CC BY-SA 4.0), Chinese meanings from Wiktionary (kaikki.org, CC BY-SA), Chinese guessed from the English with ECDICT (MIT) and CC-CEDICT (CC BY-SA); morphemes worked out by rules",
  "約 180 MB（中文解釋佔大部分）": "About 180 MB (mostly the Chinese meanings)",
  "由英文推測更多中文": "More Chinese, guessed from the English",
- "「不…（就）…、別…」，也接ください（請不要…）。": "\"without…ing\", \"don't…\"; ください can follow (please don't…)."
+ "「不…（就）…、別…」，也接ください（請不要…）。": "\"without…ing\", \"don't…\"; ください can follow (please don't…).",
+ "開始練習和今天要學的詞裡也有寫字題：看意思和讀音，一個字一個字把整個詞寫出來，按「對答案」以後自己說寫對了沒有。可以在「設定 → 卡片與練習」關掉。": "Start practice and Today's words also ask you to write words: from the meaning and reading, write the whole word one character at a time, tap Check, then say whether you got it right. You can turn this off in Settings → Cards & practice.",
+ "還在學的詞和所有的練習：上面選練習範圍，下面是今天要學的詞、要複習的詞和每一種練習。列表往右滑直接移到「熟悉」，往左滑移回「新詞」。": "The words you're learning and every way to practise them: the practice scope at the top, then today's words, the words due for review and each kind of practice. Swipe a word right to move it to Known, left to put it back in New words.",
+ "打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；今天要學的詞多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。": "Once on: when a search finds nothing, the AI guesses the words you probably meant and finds them in the dictionary; 華語 can add a term it knows to 自訂; 今天要學的詞 gets a 造句 practice where the AI corrects your sentence; dictionary example sentences get a yellow 譯 button that has the AI translate them into the language you choose. Gemini: with your own Google Gemini API key (free from Google AI Studio); what you search or write is only sent to Google when it's used, and the key stays on this device. Apple Intelligence: answers on this device, sends nothing anywhere and works offline (needs iOS 26 and a device that supports Apple Intelligence; its answers are simpler than Gemini's).",
+ "今天要學的詞": "Today's words",
+ "App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。": "Every day the app picks words for you from your practice scope: first the ones you didn't finish yesterday or have begun, then the most common. Top right: how many new words a day, or no limit. In See words, swipe left to get another word instead.",
+ "App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。可以選每天幾個新詞，或不限。": "Every day the app picks words for you from your practice scope: first the ones you didn't finish yesterday or have begun, then the most common. Choose how many new words a day, or no limit.",
+ "今天的詞都學會了！": "All of today's words learned!",
+ "每天幾個新詞": "New words a day",
+ "不限": "No limit",
+ "下一輪": "Next round",
+ "換一個": "Another one",
+ "學會 {0}／{1} 個": "{0}/{1} learned",
+ "今天學會 {0} 個": "{0} learned today",
+ "每天 {0} 個": "{0} a day",
+ "及物動詞": "transitive verb",
+ "不及物動詞": "intransitive verb"
 }

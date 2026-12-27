@@ -517,7 +517,50 @@ struct ZhSense {
     }
 }
 
+/// 英語: ECDICT writes a meaning's word class in front of it ("n. 呼叫", "vt. 召集", "[醫] 發作"): taken off, and shown as a
+/// tag like the other dictionaries' 詞類
+enum EnClass {
+    private static let names: [String: String] = [
+        "n": "名詞", "v": "動詞", "vt": "及物動詞", "vi": "不及物動詞", "adj": "形容詞", "a": "形容詞", "adv": "副詞", "ad": "副詞",
+        "prep": "介詞", "conj": "連詞", "pron": "代名詞", "interj": "感嘆詞", "int": "感嘆詞", "num": "數詞", "art": "冠詞",
+        "aux": "助動詞", "abbr": "縮寫", "pref": "前綴", "suf": "後綴", "pl": "名詞"]
+    /// (a line of a field's own words: "[計] 調用")
+    private static let fields: [String: String] = [
+        "計": "電腦", "醫": "醫學", "法": "法律", "化": "化學", "經": "經濟", "機": "機械", "電": "電學", "建": "建築", "域": "網域"]
+
+    static func split(_ t: String) -> (pos: String, text: String) {
+        if t.hasPrefix("["), let e = t.firstIndex(of: "]") {
+            let f = String(t[t.index(after: t.startIndex)..<e])
+            let rest = t[t.index(after: e)...].trimmingCharacters(in: .whitespaces)
+            if !f.isEmpty, f.count <= 4, !rest.isEmpty { return (fields[f] ?? f, rest) }
+            return ("", t)
+        }
+        guard let d = t.prefix(7).firstIndex(of: "."), let c = names[String(t[..<d])] else { return ("", t) }
+        let rest = t[t.index(after: d)...].trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? ("", t) : (c, rest)
+    }
+    static func tagged(_ s: ZhSense) -> ZhSense {
+        guard !s.raw.hasPrefix("\u{1}") else { return s }
+        let x = split(s.raw)
+        return x.pos.isEmpty ? s : ZhSense(n: s.n, text: x.text, pos: x.pos, ex: s.ex)
+    }
+}
+
 extension ZhEntry {
+    /// the meanings in the order they're shown, with the numbers shown. 華語: those with a word class first (`n`, the
+    /// meaning's own number, stays what 收藏 keeps)
+    var shownSenses: [(no: Int, s: ZhSense)] {
+        let ss = senses
+        guard Lang.kind(k) == 1 else { return ss.map { (no: $0.n, s: $0) } }
+        let tagged = ss.filter { !$0.pos.isEmpty }
+        guard !tagged.isEmpty, tagged.count < ss.count else { return ss.map { (no: $0.n, s: $0) } }
+        return (tagged + ss.filter { $0.pos.isEmpty }).enumerated().map { (no: $0.offset + 1, s: $0.element) }
+    }
+    /// the number a meaning is shown with
+    func shownNumber(_ n: Int) -> Int { shownSenses.first { $0.s.n == n }?.no ?? n }
+    /// 英語: the Chinese meanings, a line for each word class
+    var enZhLines: [(pos: String, text: String)] { jp.map { EnClass.split($0) } }
+
     /// 英語's own fields (en.json): g the group of how common, x Collins, y the exam, sw the Swedish, ox Oxford 3000
     /// (marked as from 《重編國語辭典修訂本》)
     func fromMoe(_ yes: Bool) -> ZhEntry {
@@ -599,9 +642,12 @@ struct ZhEntry {
     var lazyOff: Int32 = -1
     /// the meanings (with their sentences)
     var senses: [ZhSense] {
-        if let lazySrc, lazyOff >= 0 { return lazySrc.senses(Int(lazyOff)) }
-        if let sql, row >= 0 { return sql.senses(row) }
-        return sensesMem
+        let ss: [ZhSense]
+        if let lazySrc, lazyOff >= 0 { ss = lazySrc.senses(Int(lazyOff)) }
+        else if let sql, row >= 0 { ss = sql.senses(row) }
+        else { ss = sensesMem }
+        // (英語: "n. …" as a tag)
+        return Lang.isEnKey(k) ? ss.map { EnClass.tagged($0) } : ss
     }
     /// the meanings' texts only (searching the meanings: their sentences not read)
     var senseTexts: [String] {
@@ -1527,7 +1573,7 @@ final class ZhDict: @unchecked Sendable {
     /// the entry as a card (the same shape as a 台語 card)
     func card(_ i: Int, list: Int = Lang.zhList) -> Card {
         let e = entries[i]
-        let defs0: [Def] = e.senses.map { s in
+        let defs0: [Def] = e.shownSenses.map(\.s).map { s in
             Def(p: "", t: s.text, x: s.ex.map { x in
                 // (客語: the sentences aren't split into words; they're written for the word)
                 let blankable = x.h != e.h && x.h.contains(e.h) && (isHak || isSv || Self.pieces(x).contains { $0.text.joined() == e.h })

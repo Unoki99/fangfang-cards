@@ -1860,7 +1860,11 @@ extension ZhEntry {
     }
     /// 瑞典語: the Chinese meanings shown (none: 設定 says English only). 英語: when 設定 → 英語 shows 中文
     var svZh: [String] {
-        if isEnWord { return Lang.enShow.zh ? jp : [] }
+        if isEnWord {
+            guard Lang.enShow.zh else { return [] }
+            var seen = Set<String>()
+            return enZhLines.map(\.text).filter { seen.insert($0).inserted }
+        }
         if SvGuess.show == 2 { return [] }
         // (real ones first, then guessed ones: those keep their ≈, as the label above them only says 中)
         guard let f = jp.first, !f.hasPrefix("≈"), SvGuess.on else { return svZhAll }

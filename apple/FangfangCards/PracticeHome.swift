@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 不熟's top: how the practising is going (today, the week, where the words are), 本週學習, and the ways to
+// MARK: - 不熟's top: how the practising is going (today, the week, where the words are), 今天要學的詞, and the ways to
 // practise, in the app's bright colours
 
 /// the numbers 練習統計 and 不熟's card share
@@ -148,8 +148,7 @@ private struct GlowNumber: View {
     }
 }
 
-/// a card of the page, as the app's other panels: the theme's fill and edge (the edge given: 本週學習's when it's
-/// time for the test)
+/// a card of the page, as the app's other panels: the theme's fill and edge (the edge given: one that's asked for)
 struct ShineCard<C: View>: View {
     var edge: Color = T.fnEdge
     @ViewBuilder let content: () -> C
@@ -295,7 +294,7 @@ struct ShineTile: View {
     }
 }
 
-/// a small round button with its name under it (本週學習's)
+/// a small round button with its name under it (今天要學的詞's)
 struct RoundAction: View {
     let title: String
     let icon: String
