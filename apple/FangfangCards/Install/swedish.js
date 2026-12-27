@@ -1492,6 +1492,13 @@ mycket:jj 很多
 nya:jj 新的
 förstå:vb 懂、理解
 hoppas:vb 希望
+hoppa:vb 跳
+trycka:vb 按、壓
+tryck:nn 壓力
+lek:nn 遊戲
+håll:nn 方向、距離
+kasta:vb 丟、扔
+boll:nn 球
 heta:vb 叫（名字）
 visst: 當然、沒錯
 visst:ab 當然、沒錯

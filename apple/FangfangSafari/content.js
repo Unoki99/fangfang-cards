@@ -434,12 +434,13 @@
     }
 
     // 瑞典語: the word, or one of its forms (bilarna → bil)
-    async function findSv(text) {
+    // (force: tapped in Swedish subtitles, whichever language is looked up elsewhere)
+    async function findSv(text, force) {
         const meta = await getMeta();
         if (!meta) return { ok: true, ready: false };
         const out = { ok: true, ready: true, tab: meta };
         const w = text.toLowerCase();
-        if (!w || !prefs.sv || !meta.sv) return out;
+        if (!w || !(prefs.sv || force) || !meta.sv) return out;
         const sh = await getFile(svShard(w, meta));
         if (sh && sh[w]) {
             // (a word the dictionary has without its parts, Arvsfonden: worked out all the same)
@@ -477,12 +478,12 @@
         ["er", ["", "e"]], ["ed", ["", "e"]], ["es", ["", "e"]], ["s", [""]], ["able", ["", "e"]], ["ible", ["", "e"]]];
     // ── 英語 (en.json, ECDICT): the word, or one of its forms (ran → run), in small letters; else without its ending ──
     function engShard(w, meta) { return svShard(w, meta).replace("d-sv-", "d-eng-"); }
-    async function findEng(text) {
+    async function findEng(text, force) {
         const meta = await getMeta();
         if (!meta) return { ok: true, ready: false };
         const out = { ok: true, ready: true, tab: meta };
         const w = text.toLowerCase();
-        if (!prefs.eng || !meta.eng || !w) return out;
+        if (!(prefs.eng || force) || !meta.eng || !w) return out;
         const get = async b => { const sh = await getFile(engShard(b, meta)); return (sh && sh[b]) || null; };
         let list = await get(w);
         // (a form the dictionary doesn't list: eats, happily → happy, stopped → stop)
@@ -496,8 +497,10 @@
         if (list) out.eng = { w: text, list, form: text };
         return out;
     }
-    // a Latin word: 英語 or 瑞典語, whichever is on
-    async function findLatin(text) {
+    // a Latin word: 英語 or 瑞典語, whichever is on; in the subtitles, the language they're in ("sv", "eng")
+    async function findLatin(text, L) {
+        if (L === "sv") return await findSv(text, true);
+        if (L === "eng") return await findEng(text, true);
         if (prefs.eng) return await findEng(text);
         return prefs.sv ? await findSv(text) : { ok: true, ready: true };
     }
@@ -701,9 +704,11 @@
     }
 
     // `at`: where the word starts on the page (its text node and offset), to mark it
+    /// the language of the words in letters at a place in the subtitles (the panel's, as they were read), "" elsewhere
+    const latinAt = node => subs && subs.latin && node && node.parentElement && node.parentElement.closest("#ff-subs") ? subs.latin : "";
     async function lookup(text, rect, spot, at, sv) {
         const n = ++busy;
-        const res = sv ? await findLatin(text) : await find(text);
+        const res = sv ? await findLatin(text, sv) : await find(text);
         if (n !== busy) return;                       // (a newer one was asked meanwhile)
         if (!res || !res.ok) { show(rect, spot, message(ffT("查詞沒有回應。請在 Safari 的延伸功能設定裡允許「方方詞卡 查詞」。"))); return; }
         if (!res.ready) {
@@ -2311,13 +2316,13 @@
         if (!hit) return;
         const inSubs = hit.node.parentElement && hit.node.parentElement.closest("#ff-subs");
         if (!prefs.on && !inSubs) return;
-        const lat = !isHan(hit.cp) && (prefs.sv || prefs.eng) && isLat(hit.cp) ? latWordAt(hit.node, hit.off) : null;
+        const lat = !isHan(hit.cp) && (prefs.sv || prefs.eng || latinAt(hit.node)) && isLat(hit.cp) ? latWordAt(hit.node, hit.off) : null;
         if (!isHan(hit.cp) && !lat) return;
         // (the site's own use of the key, e.g. YouTube's, doesn't happen: the pointer is on a word)
         e.preventDefault(); e.stopImmediatePropagation();
         const sc = inSubs ? subsCueAt(hit.node, hit.off) : null;
         const text = lat ? lat.text : (sc && sc.text ? sc.text : textFrom(hit.node, hit.off));
-        const res = lat ? await findLatin(text) : await find(text);
+        const res = lat ? await findLatin(text, latinAt(hit.node)) : await find(text);
         if (!res || !res.ok) return;
         // the first language the card would show
         let pick = null, lang = "";
@@ -3012,7 +3017,7 @@
                 ev.stopPropagation();
                 const v = subsVideo();
                 if (prefs.subsPause && v && !v.paused) { v.pause(); st.pausedBy = "tap"; }
-                lookup(o.w, c.getBoundingClientRect(), "defs:" + o.w, null).then(() => { lastSentence = sentence; lastTrans = trans; });
+                lookup(o.w, c.getBoundingClientRect(), "defs:" + o.w, null, o.L === "sv" || o.L === "eng" ? o.L : false).then(() => { lastSentence = sentence; lastTrans = trans; });
             });
             box.appendChild(c);
         }
@@ -3482,16 +3487,16 @@
 #ff-subs .vgrip { display: none; }
 #ff-subs.flow:not(.mini):not(.air) .vgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
   width: 72px; height: 16px; cursor: ns-resize; touch-action: none; }
-#ff-subs.narrow:not(.air) .vgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
+#ff-subs.narrow:not(.air) .hgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
   width: 72px; height: 10px; cursor: ns-resize; touch-action: none; }
-#ff-subs.narrow .vgrip::after { top: 2px; height: 3px; }
+#ff-subs.narrow .hgrip svg { display: none; }
+#ff-subs.narrow .hgrip::after { content: ""; position: absolute; left: 18px; right: 18px; top: 2px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.28); }
 #ff-subs .top, #ff-subs .top * { touch-action: pan-x; }
 #ff-subs .hgrip { display: none; }
-#ff-subs.flow:not(.mini):not(.air) .hgrip { display: block; position: absolute; z-index: 4; top: 0; right: 0; width: 34px; height: 30px;
+#ff-subs.flow:not(.mini):not(.air) .hgrip { display: block; position: absolute; z-index: 4; top: 0; right: 0; width: 46px; height: 38px;
   cursor: ns-resize; touch-action: none; }
-#ff-subs .hgrip::after { content: ""; position: absolute; right: 7px; top: 7px; width: 11px; height: 11px; box-sizing: border-box;
-  border: 0 solid rgba(255,255,255,0.35); border-top-width: 2.5px; border-right-width: 2.5px; border-top-right-radius: 9px; }
-#ff-subs .hgrip:hover::after { border-color: rgba(255,255,255,0.6); }
+#ff-subs .hgrip svg { position: absolute; right: 9px; top: 7px; width: 18px; height: 18px; display: block; color: rgba(255,255,255,0.45); pointer-events: none; }
+#ff-subs .hgrip:hover svg { color: rgba(255,255,255,0.8); }
 #ff-subs .vgrip::after { content: ""; position: absolute; left: 18px; right: 18px; top: 5px; height: 4px; border-radius: 2px;
   background: rgba(255,255,255,0.28); }
 #ff-subs .vgrip:hover::after { background: rgba(255,255,255,0.55); }
@@ -3578,9 +3583,9 @@
         words.setAttribute("role", "button");
         words.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5.5h2.2v2.2H4zM8.5 5.6h11.5v2H8.5zM4 10.9h2.2v2.2H4zM8.5 11h11.5v2H8.5zM4 16.3h2.2v2.2H4zM8.5 16.4h11.5v2H8.5z"/></svg>';
         words.addEventListener("click", e => { e.stopPropagation(); subsWordList(); });
-        // 橫排: its top right corner dragged up or down makes the row taller or lower (the width stays the screen's,
+        // 橫排: the line in the middle of its top edge dragged up or down makes the row taller or lower (the width stays the screen's,
         // centred); a double click (or double tap) back to the height its words need
-        const vgrip = document.createElement("div"); vgrip.className = "hgrip";
+        const vgrip = document.createElement("div"); vgrip.className = "vgrip";
         vgrip.title = ffT("拖拉改高度（點兩下還原）");
         let hDrag = null, hRaf = 0;
         vgrip.addEventListener("pointerdown", e => {
@@ -3608,9 +3613,10 @@
         vgrip.addEventListener("pointercancel", hEnd);
         vgrip.addEventListener("dblclick", e => { e.stopPropagation(); prefs.subsFlowH = 0; savePrefs(); subsLayout(); });
         vgrip.addEventListener("click", e => e.stopPropagation());
-        // the handle in the middle of its top edge (or its row of buttons): the panel moved up or down, never sideways;
+        // the arrows in its top right corner (a phone held upright: the line at the top; or its row of buttons): the panel moved up or down, never sideways;
         // a double click (or double tap) on the handle puts it back at the bottom
-        const mover = document.createElement("div"); mover.className = "vgrip";
+        const mover = document.createElement("div"); mover.className = "hgrip";
+        mover.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3.5v17M7.5 8 12 3.5 16.5 8M7.5 16l4.5 4.5 4.5-4.5"/></svg>';
         mover.title = ffT("拖拉上下移動（點兩下還原）");
         let mDrag = null, mRaf = 0, mTap = 0, movedAt = 0;
         const mStart = (el, slack) => {
@@ -3673,14 +3679,14 @@
             if (d.type === "mouse" && e.button !== 0) return;
             const hit = charAt(e.clientX, e.clientY);
             if (!hit) return;
-            const lat = !isHan(hit.cp) && (prefs.sv || prefs.eng) && isLat(hit.cp) ? latWordAt(hit.node, hit.off) : null;
+            const lat = !isHan(hit.cp) && (prefs.sv || prefs.eng || latinAt(hit.node)) && isLat(hit.cp) ? latWordAt(hit.node, hit.off) : null;
             if (!isHan(hit.cp) && !lat) return;
             const v = subsVideo();
             clearTimeout(st.resumeTimer);
             if (prefs.subsPause && v && !v.paused) { v.pause(); st.pausedBy = "tap"; }
             const spot = "subs:" + hit.off + "@" + Math.round(hit.rect.left) + "," + Math.round(hit.rect.top);
             setTimeout(() => {
-                if (lat) lookup(lat.text, hit.rect, spot, { node: hit.node, off: lat.start }, true);
+                if (lat) lookup(lat.text, hit.rect, spot, { node: hit.node, off: lat.start }, latinAt(hit.node) || true);
                 else { const c = subsCueAt(hit.node, hit.off); const t = c && c.text ? c.text : textFrom(hit.node, hit.off); if (t) lookup(t, hit.rect, spot, { node: hit.node, off: hit.off }); }
             }, 30);
         });
@@ -4369,6 +4375,8 @@
         // the Chinese under every English word (enOn)
         const engMode = !isSv && SL === "eng" && !!meta.eng;
         const enOn = !isSv && !engMode && !!(prefs.subsEnZh && meta.eng);
+        // (a word in letters tapped here: looked up in this language)
+        st.latin = svMode ? "sv" : !isSv && (enOn || engMode) ? "eng" : "";
         if (enOn || engMode) {
             const names = new Set();
             for (const c of st.cues) for (const m of String(c.t).matchAll(/[A-Za-z][A-Za-z'-]+/g)) {
@@ -4641,7 +4649,11 @@
         const has = x => Object.prototype.hasOwnProperty.call(sh, x) && sh[x].length ? sh[x] : null;
         const best = l => l.reduce((a, b) => (b.f != null && (a.f == null || b.f < a.f)) ? b : a);
         const l = has(w);
-        if (l) return { e: best(l), w };
+        if (l) {
+            // (a bare word starting a sentence, a verb as well as a noun: told to do it, "Tryck på spaken")
+            const b = best(l), vb = /^\p{Lu}/u.test(m[1]) && /瑞nn/.test(b.k) && l.find(x => /瑞vb/.test(x.k));
+            return { e: vb || b, w };
+        }
         // (an ending off; the first two letters, and so the part of the dictionary, stay the same)
         for (const end of SV_ENDS) {
             if (!w.endsWith(end) || w.length - end.length < 2) continue;

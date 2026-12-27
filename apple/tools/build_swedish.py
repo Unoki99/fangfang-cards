@@ -475,7 +475,7 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
     for e in ranked + rest:
         del e["_r"]
         outs.append(e)
-    head = {"v": 4, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
+    head = {"v": 5, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
     ce = chinese_english(cedict, ess)
     if ce:
         head["ce"] = ce
