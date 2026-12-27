@@ -101,6 +101,26 @@ fun InterleaveListLinks(zh: Boolean) {
     }
 }
 
+private fun LazyListScope.zhInterleaveRows(z: ZhDict, list: List<Interleave.ZhItem>, nav: NavStack) {
+    items(list.take(1500), key = { "iv|${it.i}" }) { x ->
+        val e = z.entries[x.i]
+        Store.rev
+        Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
+            SwipeRow(
+                start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加到不熟"), T.rustEdge) else null,
+                end = Pair(if (Store.isSaved(e.k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
+                onStart = { Store.toggleUnknown(e.k) }, onEnd = { Store.toggleSaved(e.k) },
+                onClick = { nav.push(Route.ZhEntry(e.k)) },
+            ) {
+                Column {
+                    ZhWordRow(z, e)
+                    Box(Modifier.padding(start = 14.dp, bottom = 8.dp)) { InterleaveParts(x.s.parts, 14f) }
+                }
+            }
+        }
+    }
+}
+
 /** 結合鑲嵌 / 疊字 (華語, 客語, 粵語) */
 @Composable
 fun ZhInterleavePage(z: ZhDict, kind: Int, onBack: () -> Unit) {
@@ -113,27 +133,18 @@ fun ZhInterleavePage(z: ZhDict, kind: Int, onBack: () -> Unit) {
         val l = all
         if (l == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = T.greenInk) }
         else {
-            val list = l.filter { x -> x.s.kind == kind && (query.isEmpty() || z.entries[x.i].h.contains(query) || query in x.s.parts) }
+            val found = l.filter { x -> x.s.kind == kind && (query.isEmpty() || z.entries[x.i].h.contains(query) || query in x.s.parts) }
+            // (華語's 疊字 ABB: the old words after the ones in use now)
+            val parted = kind == 4 && !z.isYue && !z.isHak && !z.isJa && !z.isSv && !z.isEn
+            val (rare, list) = if (parted) found.partition { z.entries[it.i].h in AbbWords.rare } else Pair(emptyList<Interleave.ZhItem>(), found)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 item { ListCard { InterleaveExplain(kind) } }
                 item { SearchField(query, { query = it }, tr("漢字或其中一個詞"), Modifier.padding(top = 10.dp)) }
                 item { SectionTitle(tr("{0} 個詞", list.size)) }
-                items(list.take(1500), key = { "iv|${it.i}" }) { x ->
-                    val e = z.entries[x.i]
-                    Store.rev
-                    Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
-                        SwipeRow(
-                            start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加到不熟"), T.rustEdge) else null,
-                            end = Pair(if (Store.isSaved(e.k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
-                            onStart = { Store.toggleUnknown(e.k) }, onEnd = { Store.toggleSaved(e.k) },
-                            onClick = { nav.push(Route.ZhEntry(e.k)) },
-                        ) {
-                            Column {
-                                ZhWordRow(z, e)
-                                Box(Modifier.padding(start = 14.dp, bottom = 8.dp)) { InterleaveParts(x.s.parts, 14f) }
-                            }
-                        }
-                    }
+                zhInterleaveRows(z, list, nav)
+                if (rare.isNotEmpty()) {
+                    item { SectionTitle(tr("少見的詞（{0}）", rare.size)) }
+                    zhInterleaveRows(z, rare, nav)
                 }
             }
         }
