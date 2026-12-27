@@ -1376,7 +1376,7 @@ struct DictEntryBody: View {
             })
         }
         m.english = TwEnglish.meanings(key)
-        m.source = trs("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）；英文解釋：維基詞典（CC BY-SA 4.0）")
+        m.source = trs("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT、維基詞典（CC BY-SA 4.0）")
         return m
     }
 
@@ -1681,7 +1681,7 @@ struct DictEntryBody: View {
             // the words with this one in them, read the same way
             TwRelatedWords(dict: dict, key: key)
             // (where each part of the entry comes from: the very bottom)
-            Text(tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW），讀音、例句和各地讀音；英文解釋：維基詞典（CC BY-SA 4.0）。標「推測」的各地讀音是照規則推算的。"))
+            Text(tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW），讀音、例句和各地讀音；英文解釋：依華語解釋用 CC-CEDICT 推測（CC BY-SA 4.0），沒有的用維基詞典（CC BY-SA 4.0）。標「推測」的各地讀音是照規則推算的。"))
                 .ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
@@ -1721,7 +1721,7 @@ struct DictEntryBody: View {
         }
         let enCol = VStack(alignment: .leading, spacing: 3) {
             // (where the English is from: 設定 → 資料來源 → 台語 → 英文解釋)
-            ZhEnglishList(items: en, max: 8)
+            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), max: 12)
         }
         // (always two columns side by side, also on a phone: each column's label above it, so they have room)
         if !zh.isEmpty || !en.isEmpty {

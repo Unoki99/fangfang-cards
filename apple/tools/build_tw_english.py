@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-# 台語: English meanings for the 教育部 dictionary's words, from Wiktionary (kaikki.org, CC BY-SA), into a file of
-# its own (FangfangCards/tw_en.json). The dictionary's own data (dict.json) isn't changed: the app only adds the
-# English to a word's page and an English section to the search.
-#   python3 build_tw_english.py dict.json OUT [kaikki.org-dictionary-Chinese.jsonl]
+# 台語: English for the 教育部 dictionary's words, into a file of its own (FangfangCards/tw_en.json). The dictionary's own
+# data (dict.json) isn't changed: the app only adds the English to a word's page and an English section to the search.
+#   python3 build_tw_english.py dict.json OUT [kaikki.org-dictionary-Chinese.jsonl|- [cedict_ts.u8 [zh.json [essay.txt]]]]
 #   (without the Wiktionary file: this project's copy in fangfang-data/common, else kaikki.org: wikt_lines.py)
+#
+# Each meaning's English is made from its 華語 definition with CC-CEDICT (CC BY-SA): tw_gloss.py. So the English says what
+# the dictionary says, one for each of its meanings. Wiktionary (kaikki.org, CC BY-SA) only helps choose among
+# CC-CEDICT's words, and is shown for the words whose definitions gave nothing.
 #
 # A Wiktionary page counts for a word only when it has the same 漢字 and gives a Hokkien reading (Tâi-lô) that is
 # the dictionary's reading without the tones: 行 kiânn and 行 hâng don't get each other's English. The meanings
 # Wiktionary marks as Hokkien come first; meanings marked as another variety's (Cantonese, Mandarin…) are left out.
-import io, json, re, sys, unicodedata, urllib.request
+import io, json, os, re, sys, unicodedata, urllib.request
 sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import wikt_lines
 
 DICT, OUT = sys.argv[1], sys.argv[2]
 KAIKKI = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != "-" else None
+def opt(n): return sys.argv[n] if len(sys.argv) > n and os.path.isfile(sys.argv[n]) else None
+CEDICT, ZH, ESSAY = opt(4), opt(5), opt(6)
 URL = "https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl"
 
 d = json.load(open(DICT, encoding="utf-8"))
@@ -77,47 +82,58 @@ def lines():
 
 english = {}                  # key → (Hokkien glosses, other glosses)
 pages = 0
-for line in lines():
-    if '"zh"' not in line[:400] and '"lang_code": "zh"' not in line: continue
-    try: w = json.loads(line)
-    except ValueError: continue
-    if w.get("lang_code") != "zh": continue
-    han = w.get("word", "")
-    cands = words.get(han)
-    if not cands: continue
-    # the page's Hokkien readings (Tâi-lô), without tones
-    reads = set()
-    for s in w.get("sounds", []):
-        t = set(s.get("tags") or []) | set(s.get("raw_tags") or [])
-        if not (t & {"Hokkien", "Min-Nan"}) or "Teochew" in t or "Leizhou" in t: continue
-        if not (t & {"Tai-lo", "Tâi-lô"}): continue
-        for p in re.split(r"[/,;]", s.get("zh_pron") or ""):
-            b = bare(p)
-            if b: reads.add(b)
-    if not reads: continue
-    hok, gen = [], []
-    for s in w.get("senses", []):
-        t = set(s.get("tags") or []) | set(s.get("raw_tags") or [])
-        if s.get("form_of") or s.get("alt_of"): continue
-        gl = [clean(g) for g in s.get("glosses") or [] if g]
-        # (and the xiangqi pieces: 馬 "knight, horse: 🩪 (sometimes only on the black side)")
-        gl = [g for g in gl if g and not JUNK.search(g) and not re.search("[\U0001FA60-\U0001FA6F]|on the (red|black) side", g)]
-        if not gl: continue
-        g = gl[-1] if len(gl) > 1 else gl[0]
-        if t & HOKKIEN: hok.append(g)
-        elif t & OTHER: continue
-        else: gen.append(g)
-    if not hok and not gen: continue
-    hit = False
-    for k, rs in cands:
-        if rs & reads:
-            h0, g0 = english.setdefault(k, ([], []))
-            for g in hok:
-                if g not in h0: h0.append(g)
-            for g in gen:
-                if g not in g0: g0.append(g)
-            hit = True
-    if hit: pages += 1
+
+
+def wiktionary():
+    global pages
+    for line in lines():
+        if '"zh"' not in line[:400] and '"lang_code": "zh"' not in line: continue
+        try: w = json.loads(line)
+        except ValueError: continue
+        if w.get("lang_code") != "zh": continue
+        han = w.get("word", "")
+        cands = words.get(han)
+        if not cands: continue
+        # the page's Hokkien readings (Tâi-lô), without tones
+        reads = set()
+        for s in w.get("sounds", []):
+            t = set(s.get("tags") or []) | set(s.get("raw_tags") or [])
+            if not (t & {"Hokkien", "Min-Nan"}) or "Teochew" in t or "Leizhou" in t: continue
+            if not (t & {"Tai-lo", "Tâi-lô"}): continue
+            for p in re.split(r"[/,;]", s.get("zh_pron") or ""):
+                b = bare(p)
+                if b: reads.add(b)
+        if not reads: continue
+        hok, gen = [], []
+        for s in w.get("senses", []):
+            t = set(s.get("tags") or []) | set(s.get("raw_tags") or [])
+            if s.get("form_of") or s.get("alt_of"): continue
+            gl = [clean(g) for g in s.get("glosses") or [] if g]
+            # (and the xiangqi pieces: 馬 "knight, horse: 🩪 (sometimes only on the black side)")
+            gl = [g for g in gl if g and not JUNK.search(g) and not re.search("[\U0001FA60-\U0001FA6F]|on the (red|black) side", g)]
+            if not gl: continue
+            g = gl[-1] if len(gl) > 1 else gl[0]
+            if t & HOKKIEN: hok.append(g)
+            elif t & OTHER: continue
+            else: gen.append(g)
+        if not hok and not gen: continue
+        hit = False
+        for k, rs in cands:
+            if rs & reads:
+                h0, g0 = english.setdefault(k, ([], []))
+                for g in hok:
+                    if g not in h0: h0.append(g)
+                for g in gen:
+                    if g not in g0: g0.append(g)
+                hit = True
+        if hit: pages += 1
+
+
+try: wiktionary()
+except Exception as e:
+    # (without it: CC-CEDICT's all the same)
+    if not CEDICT: raise
+    print(f"維基詞典 ✗ {e}", file=sys.stderr)
 
 out = {}
 nh = 0
@@ -127,6 +143,35 @@ for k, (h, g) in english.items():
     if h: nh += 1
     # (a leading "*" marks a word with meanings Wiktionary says are Hokkien's own: they come first in the search)
     out[k] = ("*" if h else "") + "; ".join(x.replace(";", ",") for x in gs)
+
+numbers = {}                  # key → which meaning each one is of, where not every meaning has one
+if CEDICT:
+    from tw_gloss import Gloss, content
+    freq = {}
+    if ESSAY:
+        for line in open(ESSAY, encoding="utf-8"):
+            p = line.rstrip("\n").split("\t")
+            if len(p) > 1 and p[1].isdigit(): freq[p[0]] = int(p[1])
+    zh = []
+    if ZH:
+        z = json.load(open(ZH, encoding="utf-8"))
+        zh = [(e["h"], x[0]) for e in z["e"] if e.get("q") != 1 for x in e.get("d", [])]
+        del z
+    G = Gloss(CEDICT, zh, freq)
+    wikt, out = out, {}
+    gl = {k: [x.lstrip("~") for x in v.split("|") if x.lstrip("~")] for k, v in d.get("gl", [])}
+    made = 0
+    for k, i in d["defs"]["m"].items():
+        senses = [x for x in d["defs"]["t"][i].split("\n") if x.strip()]
+        r = G.word(k.split("\t")[0], senses, (d["pos"].get(k) or "").split("|"), gl.get(k, []),
+                   frozenset(content(wikt.get(k, ""))), d["typ"].get(k) == 1)
+        gs = [(n + 1, g.replace(";", ",")) for n, (g, _) in enumerate(r) if g]
+        if gs:
+            out[k] = "; ".join(g for _, g in gs); made += 1
+            if [n for n, _ in gs] != list(range(1, len(senses) + 1)): numbers[k] = [n for n, _ in gs]
+    for k, v in wikt.items():
+        if k not in out: out[k] = v
+    print(f"English from the 華語 definitions: {made} words; from Wiktionary: {len(out) - made}", file=sys.stderr)
 with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"v": 1, "e": out}, f, ensure_ascii=False, separators=(",", ":"))
-print(f"English for {len(out)} 台語 words ({nh} with Hokkien meanings), from {pages} Wiktionary pages", file=sys.stderr)
+    json.dump({"v": 2, "e": out, "n": numbers}, f, ensure_ascii=False, separators=(",", ":"))
+print(f"English for {len(out)} 台語 words", file=sys.stderr)

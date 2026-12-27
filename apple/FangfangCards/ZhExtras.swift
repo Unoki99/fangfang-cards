@@ -224,6 +224,8 @@ struct MeaningsOverview: View {
 
 struct ZhEnglishList: View {
     let items: [String]
+    /// (台語: the meaning each one is of, when not every one has English)
+    var numbers: [Int]? = nil
     var max = 0                 // 0 = all of them
     var lineLimit: Int? = nil
     var font: FFStyle = .subheadline
@@ -232,7 +234,7 @@ struct ZhEnglishList: View {
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(shown.enumerated()), id: \.offset) { i, t in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    EnNum(n: i + 1)
+                    EnNum(n: numbers.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? i + 1)
                     SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
                 }
             }

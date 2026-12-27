@@ -157,7 +157,7 @@ bash build-data.sh yue                   # 粵語（含維基詞典）
 
 **練習做到一半**：關掉練習（或 App）再打開，會接著上次的題目做（每種練習各記一個，台語華語分開，兩個星期以後就不記了）。右上角的 ↺ 可以重新開始。
 
-**在 App 裡安裝詞典**：設定 → 詞典資料。詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在 iPhone／iPad 上自己整理（`FangfangCards/Install/*.js`，用 JavaScriptCore 跑，和 tools/ 裡的 Python 做出一樣的資料）。台語、華語（含倉頡、五筆碼）、粵語、客語、日語、瑞典語和說文解字都在 App 裡安裝。粵語在手機上不用維基詞典（2.5 GB 太大）：詞、粵拼、英文解釋和漢字都有，沒有維基詞典的例句、錄音和華語對照；台語詞的英文和四川話讀音也是維基詞典的，所以只有 `install.sh` 在 Mac 上建立的資料裡有（給 Safari 查詞用）；其中四川話讀音（`zh_sc.json`）和台語詞的英文（`tw_en.json`，台語的英文查詞要用）會放進 App，是 App 裡唯二的資料。電腦上也可以跑：`node tools/convert.js taigi|mandarin|inputcodes|hakka|cantonese|japanese …`（參數見檔案開頭）。安裝的檔案在 App 的 Application Support/Dictionaries 裡。
+**在 App 裡安裝詞典**：設定 → 詞典資料。詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在 iPhone／iPad 上自己整理（`FangfangCards/Install/*.js`，用 JavaScriptCore 跑，和 tools/ 裡的 Python 做出一樣的資料）。台語、華語（含倉頡、五筆碼）、粵語、客語、日語、瑞典語和說文解字都在 App 裡安裝。粵語在手機上不用維基詞典（2.5 GB 太大）：詞、粵拼、英文解釋和漢字都有，沒有維基詞典的例句、錄音和華語對照；台語詞的英文（依華語解釋用 CC-CEDICT 推測，沒有的用維基詞典）和四川話讀音也要用維基詞典，所以只有 `install.sh` 在 Mac 上建立的資料裡有（給 Safari 查詞用）；其中四川話讀音（`zh_sc.json`）和台語詞的英文（`tw_en.json`，台語的英文查詞要用）會放進 App，是 App 裡唯二的資料。電腦上也可以跑：`node tools/convert.js taigi|mandarin|inputcodes|hakka|cantonese|japanese …`（參數見檔案開頭）。安裝的檔案在 App 的 Application Support/Dictionaries 裡。
 
 **新詞照常用度滑**：「新詞」右上角的選單多了「常用度（整本詞典）」：選很常用、常用、一般、不常用或少見，就從整本詞典裡那一級還沒看過的詞開始滑（最常用的先），每個語言都有。
 

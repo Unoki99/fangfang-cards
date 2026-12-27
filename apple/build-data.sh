@@ -85,6 +85,14 @@ build_ime() {
     "${LIU:--}" $([ -f "$TMP/cedict_ts.u8" ] && echo "$TMP/cedict_ts.u8") > /dev/null
 }
 if [ "$ODS" = "ime" ]; then build_ime; echo "✓ 完成：FangfangCards/inputcodes.json"; exit 0; fi
+# 台語 words' English (tw_en.json), from their 華語 definitions with CC-CEDICT; $1: the Wiktionary file, or -
+tw_english() {
+  mkdir -p "$TMP/twen"
+  [ -f "$TMP/cedict_ts.u8" ] || fetch "$TMP/cedict_ts.u8" common/cedict_ts.u8 "https://raw.githubusercontent.com/cschiller/zhongwen/main/data/cedict_ts.u8" || true
+  [ -f "$TMP/essay.txt" ] || fetch "$TMP/essay.txt" common/essay.txt "https://raw.githubusercontent.com/rime/rime-essay/master/essay.txt" || true
+  /usr/bin/env python3 "$HERE/tools/build_tw_english.py" "$HERE/FangfangCards/dict.json" "$HERE/FangfangCards/tw_en.json" "$1" \
+    "$TMP/cedict_ts.u8" "$HERE/FangfangCards/zh.json" "$TMP/essay.txt"
+}
 # 粵語: CC-CEDICT + CC-Canto (CC BY-SA), rime-cantonese (CC BY), 開放粵語字典 (CC BY), and Wiktionary's Chinese
 # entries as extracted by kaikki.org (CC BY-SA): meanings, example sentences, the 華語 words, recordings
 build_yue() {
@@ -109,8 +117,8 @@ build_yue() {
   /usr/bin/env python3 "$HERE/tools/build_cantonese.py" "$D" "$HERE/FangfangCards/yue.json" "$K"
   # (the same Wiktionary file: the 台語 words' English too)
   if [ -f "$HERE/FangfangCards/dict.json" ]; then
-    echo "整理台語詞的英文解釋（維基詞典）…"
-    /usr/bin/env python3 "$HERE/tools/build_tw_english.py" "$HERE/FangfangCards/dict.json" "$HERE/FangfangCards/tw_en.json" "$K" || true
+    echo "整理台語詞的英文解釋（照華語解釋，用 CC-CEDICT）…"
+    tw_english "$K" || true
   fi
   # (and the 華語 words' 四川話 readings)
   if [ -f "$HERE/FangfangCards/zh.json" ]; then
@@ -118,7 +126,7 @@ build_yue() {
     /usr/bin/env python3 "$HERE/tools/build_sichuan.py" "$HERE/FangfangCards/zh.json" "$HERE/FangfangCards/zh_sc.json" "$K" || true
   fi
 }
-# 台語: English for the 教育部 dictionary's words, from Wiktionary (a file of its own; dict.json isn't changed)
+# 台語: English for the 教育部 dictionary's words (a file of its own; dict.json isn't changed)
 build_twen() {
   [ -f "$HERE/FangfangCards/dict.json" ] || { echo "✗ 先要有台語詞典資料（dict.json）。"; return 1; }
   K="${1:-}"
@@ -126,8 +134,8 @@ build_twen() {
     [ -z "$K" ] && [ -f "$c" ] && K="$c"
   done
   if [ -z "$K" ]; then echo "下載維基詞典的中文資料（這個專案在 GitHub 上的副本，下載不到才從 kaikki.org）…"; K="-"; fi
-  echo "整理台語詞的英文解釋（維基詞典）…"
-  /usr/bin/env python3 "$HERE/tools/build_tw_english.py" "$HERE/FangfangCards/dict.json" "$HERE/FangfangCards/tw_en.json" "$K"
+  echo "整理台語詞的英文解釋（照華語解釋，用 CC-CEDICT）…"
+  tw_english "$K"
 }
 if [ "$ODS" = "twen" ]; then build_twen "$2"; echo "✓ 完成：FangfangCards/tw_en.json"; exit 0; fi
 # 華語 → 四川話: the 四川話 (成都) readings of the 華語 dictionary's words, from Wiktionary (a file of its own)

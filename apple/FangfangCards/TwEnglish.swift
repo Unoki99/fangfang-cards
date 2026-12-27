@@ -1,14 +1,16 @@
 import Foundation
 
-// MARK: - 台語 words' English (Wiktionary)
+// MARK: - 台語 words' English
 //
-// tw_en.json (tools/build_tw_english.py): English meanings for the 教育部 dictionary's words, from the Wiktionary
-// pages with the same 漢字 and the same Hokkien reading. A file of its own: the dictionary's data and its search
+// tw_en.json (tools/build_tw_english.py): English for the 教育部 dictionary's words, one for each meaning, from its 華語
+// definition with CC-CEDICT; Wiktionary's for the words that gives nothing for. A file of its own: the dictionary's data and its search
 // results stay as they are; the English is only added (a line on a word's page, a section in the search).
 
 enum TwEnglish {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var table: [String: String]?
+    /// (not every meaning has English: which ones these are)
+    nonisolated(unsafe) private static var which: [String: [Int]] = [:]
     /// words with meanings Wiktionary marks as Hokkien's own (they come first among equals)
     nonisolated(unsafe) private static var hokkien: Set<String> = []
 
@@ -21,6 +23,7 @@ enum TwEnglish {
            let data = try? Data(contentsOf: url, options: .mappedIfSafe),
            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
            let e = obj["e"] as? [String: String] {
+            which = obj["n"] as? [String: [Int]] ?? [:]
             for (k, v) in e {
                 if v.hasPrefix("*") { t[k] = String(v.dropFirst()); h.insert(k) } else { t[k] = v }
             }
@@ -35,6 +38,13 @@ enum TwEnglish {
     static func meanings(_ key: String) -> [String] {
         guard let s = all[key] else { return [] }
         return s.components(separatedBy: "; ").filter { !$0.isEmpty }
+    }
+
+    /// the number of the dictionary's meaning each of them is (關掉 1, 剎車 3)
+    static func numbers(_ key: String) -> [Int]? {
+        _ = all
+        lock.lock(); defer { lock.unlock() }
+        return which[key]
     }
 
     /// the words whose English has the word(s): a meaning that is just the word first ("eat", "to eat"), then
