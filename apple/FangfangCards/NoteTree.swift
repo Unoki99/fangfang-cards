@@ -126,6 +126,24 @@ struct NoteTreeView: View {
     }
 }
 
+/// the line to a part, in the 14 points left of its box: down the whole height (the last part's only to the box), and
+/// across to the box
+private struct NoteTreeLine: Shape {
+    let last: Bool
+    let joint: CGFloat
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: r.minX + 1, y: r.minY))
+            p.addLine(to: CGPoint(x: r.minX + 1, y: r.minY + joint))
+            p.addLine(to: CGPoint(x: r.minX + 14, y: r.minY + joint))
+            if !last {
+                p.move(to: CGPoint(x: r.minX + 1, y: r.minY + joint))
+                p.addLine(to: CGPoint(x: r.minX + 1, y: r.maxY))
+            }
+        }
+    }
+}
+
 /// one part of the diagram: a line from its parent, its box (number, title, how well it was known), the parts under it
 struct NoteTreeNode: View {
     let topic: NoteTopic
@@ -145,33 +163,28 @@ struct NoteTreeNode: View {
     var body: some View {
         let tint = NoteTreeView.tint(number)
         let shut = collapsed.contains(topic.id)
-        HStack(alignment: .top, spacing: 0) {
-            // the line: down past this part (only to it, for the last), and across to its box
-            GeometryReader { g in
-                Path { p in
-                    p.move(to: CGPoint(x: 1, y: 0))
-                    p.addLine(to: CGPoint(x: 1, y: last ? joint : g.size.height))
-                    p.move(to: CGPoint(x: 1, y: joint))
-                    p.addQuadCurve(to: CGPoint(x: 14, y: joint), control: CGPoint(x: 1, y: joint))
-                }
-                .stroke(tint.opacity(depth == 0 ? 0.6 : 0.4), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-            }
-            .frame(width: 14)
-            VStack(alignment: .leading, spacing: 0) {
-                box(tint, shut: shut)
-                    .padding(.vertical, 3)
-                if !topic.children.isEmpty && !shut {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(topic.children.enumerated()), id: \.element.id) { i, c in
-                            NoteTreeNode(topic: c, number: numbers[c.id] ?? "\(number).\(i + 1)", depth: depth + 1,
-                                         last: i == topic.children.count - 1, numbers: numbers, order: order,
-                                         scores: scores, appeared: appeared, collapsed: $collapsed, onOpen: onOpen)
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            box(tint, shut: shut)
+                .padding(.vertical, 3)
+            if !topic.children.isEmpty && !shut {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(topic.children.enumerated()), id: \.element.id) { i, c in
+                        NoteTreeNode(topic: c, number: numbers[c.id] ?? "\(number).\(i + 1)", depth: depth + 1,
+                                     last: i == topic.children.count - 1, numbers: numbers, order: order,
+                                     scores: scores, appeared: appeared, collapsed: $collapsed, onOpen: onOpen)
                     }
-                    .padding(.leading, 14)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                .padding(.leading, 14)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
+        }
+        .padding(.leading, 14)
+        // the line: down past this part (only to it, for the last), and across to its box. Behind the part, so it's
+        // exactly as tall as the part is (beside it, it was as tall as the room guessed for it: in a long list each
+        // line came out shorter than the one before, and then none at all)
+        .background(alignment: .topLeading) {
+            NoteTreeLine(last: last, joint: joint)
+                .stroke(tint.opacity(depth == 0 ? 0.6 : 0.4), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
         }
     }
 
