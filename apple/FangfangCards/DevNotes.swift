@@ -15,8 +15,12 @@ enum PageTrail {
     static func came(_ id: UUID, _ place: String) {
         pages.removeAll { $0.id == id }
         pages.append((id, place))
+        CrashLog.shared.note("頁 " + place + CrashLog.memory)
     }
-    static func left(_ id: UUID) { pages.removeAll { $0.id == id } }
+    static func left(_ id: UUID) {
+        if let p = pages.first(where: { $0.id == id }) { CrashLog.shared.note("離開 " + p.place) }
+        pages.removeAll { $0.id == id }
+    }
     /// "ZhViews.swift:120 › Lyrics.swift:930": the last ones, the page on top at the end
     static var code: String { pages.suffix(5).map(\.place).joined(separator: " › ") }
 }

@@ -60,6 +60,7 @@ private struct LookedUp: ViewModifier {
     @State private var kept = false
     func body(content: Content) -> some View {
         content.onAppear {
+            CrashLog.shared.note("詞 " + key.replacingOccurrences(of: "\t", with: " "))
             guard !kept else { return }
             kept = true
             LookupHistory.shared.add(key)

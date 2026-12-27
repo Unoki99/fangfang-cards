@@ -947,7 +947,9 @@ final class ZhDict: @unchecked Sendable {
     /// the words of a spec (1 臺灣用語, 2 大陸用語, 3 四川話's own: those with a reading from Wiktionary first,
     /// then the guessed, then the predicted), the more common first; made once
     private var specCache: [Int: [Int]] = [:]
+    private let specLock = NSLock()
     func specWords(_ spec: Int) -> [Int] {
+        specLock.lock(); defer { specLock.unlock() }
         if let c = specCache[spec] { return c }
         var l = entries.indices.filter { entries[$0].spec == spec && !entries[$0].onlySee }
         if spec == Self.sichuanSpec { l.sort { (entries[$0].scKind, $0) < (entries[$1].scKind, $1) } }

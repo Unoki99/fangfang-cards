@@ -1,4 +1,5 @@
 import MetricKit
+import os
 import SwiftUI
 
 // MARK: - 當機紀錄 (設定 → 用法及資料來源)
@@ -128,16 +129,64 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         }
         UserDefaults.standard.set(s, forKey: Self.phaseKey)
         UserDefaults.standard.set(LyricsIsland.on, forKey: Self.islandKey)
-        note(s == "active" ? "App 開著" : s == "inactive" ? "App 暫停" : "App 到背景")
+        note((s == "active" ? "App 開著" : s == "inactive" ? "App 暫停" : "App 到背景") + Self.memory)
+        watch(s == "active")
         island(s == "active" ? "App 開著" : s == "inactive" ? "App 暫停" : "App 到背景")
     }
 
-    /// one step the app took (kept: the last 80, written down at once, so they're there after a crash)
+    /// the memory iOS still lets the app have, for a step ("" where it can't be told: the Mac)
+    static var memory: String {
+        let left = os_proc_available_memory()
+        return left > 0 ? "（記憶體還有 \(left / 1_048_576) MB）" : ""
+    }
+
+    private var watcher: DispatchSourceTimer?
+    private let watchQueue = DispatchQueue(label: "crashlog.watch", qos: .utility)
+
+    /// while the app is open: whether the screen still answers, asked every 2 seconds. One that doesn't for 4 seconds is
+    /// written down (it stopped, it answered again), so a freeze can be told from a crash
+    private func watch(_ on: Bool) {
+        watchQueue.async { [self] in
+            watcher?.cancel(); watcher = nil
+            guard on else { return }
+            let state = WatchState()
+            let t = DispatchSource.makeTimerSource(queue: watchQueue)
+            t.schedule(deadline: .now() + 2, repeating: 2)
+            t.setEventHandler { [weak self] in
+                guard let self else { return }
+                if let since = state.asked {
+                    if !state.told, Date().timeIntervalSince(since) >= 4 {
+                        state.told = true
+                        self.note("畫面沒有反應" + Self.memory)
+                    }
+                    return
+                }
+                state.asked = Date()
+                DispatchQueue.main.async { [weak self] in
+                    self?.watchQueue.async {
+                        if state.told, let since = state.asked {
+                            self?.note(String(format: "畫面又有反應了：%.0f 秒", Date().timeIntervalSince(since)))
+                        }
+                        state.asked = nil; state.told = false
+                    }
+                }
+            }
+            t.resume()
+            watcher = t
+        }
+    }
+    /// (used on watchQueue only)
+    private final class WatchState: @unchecked Sendable {
+        var asked: Date?
+        var told = false
+    }
+
+    /// one step the app took (kept: the last 200, written down at once, so they're there after a crash)
     func note(_ s: String) {
         let line = Date().formatted(.dateTime.hour().minute().second()) + "  " + s
         lock.lock()
         steps.append(line)
-        if steps.count > 80 { steps.removeFirst(steps.count - 80) }
+        if steps.count > 200 { steps.removeFirst(steps.count - 200) }
         let text = steps.joined(separator: "\n")
         lock.unlock()
         try? text.write(to: Self.stepsFile, atomically: true, encoding: .utf8)
