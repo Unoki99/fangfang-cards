@@ -1803,6 +1803,37 @@ struct DictEntryBody: View {
     }
 }
 
+/// tags close together, two rows high: filled down, then across, each column as wide as its wider tag. More columns
+/// than fit: another two rows under them
+struct TagGrid: Layout {
+    var spacing: CGFloat = 4
+    private func frames(_ width: CGFloat, _ subviews: Subviews) -> (rects: [CGRect], size: CGSize) {
+        var rects: [CGRect] = [], x: CGFloat = 0, top: CGFloat = 0, band: CGFloat = 0, right: CGFloat = 0
+        var i = 0
+        while i < subviews.count {
+            let pair = subviews[i..<min(i + 2, subviews.count)].map { $0.sizeThatFits(.unspecified) }
+            let w = min(width, pair.map(\.width).max() ?? 0)
+            if x > 0 && x + w > width + 0.5 { top += band + spacing; x = 0; band = 0 }
+            var y = top
+            for s in pair { rects.append(CGRect(x: x, y: y, width: w, height: s.height)); y += s.height + spacing }
+            band = max(band, y - spacing - top)
+            right = max(right, x + w)
+            x += w + spacing
+            i += 2
+        }
+        return (rects, CGSize(width: right, height: subviews.isEmpty ? 0 : top + band))
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        frames(proposal.width ?? .infinity, subviews).size
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rects = frames(max(bounds.width, proposal.width ?? 0), subviews).rects
+        for (s, r) in zip(subviews, rects) {
+            s.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY), proposal: ProposedViewSize(r.size))
+        }
+    }
+}
+
 /// lays its children out in rows, wrapping like text
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6

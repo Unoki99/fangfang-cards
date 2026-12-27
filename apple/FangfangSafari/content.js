@@ -2715,7 +2715,8 @@
         if (!ytVideoId() && v && v.textTracks && v.textTracks.length && Date.now() - st.textTracksAt > 2000 && !String(st.key).startsWith("full:")) {
             st.textTracksAt = Date.now();
             const list = [...v.textTracks].filter(tt => /subtitles|captions/.test(tt.kind));
-            let tt = list.find(x => x.mode === "showing");
+            let tt = capShowing(v);
+            if (tt && !list.includes(tt)) tt = null;
             if (!tt) { const h = list.filter(x => x.mode === "hidden" && x.cues && x.cues.length); if (h.length === 1) tt = h[0]; }
             if (tt && tt.cues && tt.cues.length) {
                 const key = "track:" + (tt.language || tt.label || tt.id);
@@ -2737,8 +2738,12 @@
             hid = document.createElement("style"); hid.id = "ff-subs-hide";
             hid.textContent = ".ytp-caption-window-container, .caption-window, .ytp-caption-segment, .captions-text, " +
                 ".ytm-captions-container, .vjs-text-track-display, .shaka-text-container, .player-timedtext, .hive-subtitle-renderer-wrapper, " +
-                ".dss-hls-subtitle-overlay, .atvwebplayersdk-captions-overlay, [data-testid='caption_renderer_overlay'], video::cue, video::-webkit-media-text-track-container " +
-                "{ opacity: 0 !important; visibility: hidden !important; }";
+                ".dss-hls-subtitle-overlay, .atvwebplayersdk-captions-overlay, [data-testid='caption_renderer_overlay'] " +
+                "{ opacity: 0 !important; visibility: hidden !important; } " +
+                // (each on its own: a browser that doesn't know one drops the whole rule it's in)
+                "video::cue { opacity: 0 !important; color: transparent !important; background: transparent !important; text-shadow: none !important; visibility: hidden !important; } " +
+                "video::-webkit-media-text-track-container { opacity: 0 !important; visibility: hidden !important; display: none !important; } " +
+                "video::-webkit-media-text-track-display { opacity: 0 !important; display: none !important; }";
             (document.head || document.documentElement).appendChild(hid);
         } else if (!want && hid) hid.remove();
         subsCapWatch(want && !ytVideoId() ? v : null);
@@ -2746,65 +2751,132 @@
 
     // the subtitles a site's own player writes over the video (SVT Play…), whatever they're called there: found by their
     // words, the ones of the line being said, and hidden before they're drawn (a watcher on the player's part of the page)
-    const cap = { root: null, obs: null, hid: new Set(), all: "", cues: null };
-    const capN = t => String(t || "").replace(/[\s\u00ad\u200b-\u200f\u2060\ufeff]+/g, "");
+    // (also inside the player's own components, whose insides the page doesn't show: shadow roots)
+    const cap = { root: null, roots: [], obs: null, hid: new Set(), named: new WeakSet(), all: "", cues: null, track: null };
+    // (compared by their letters only: the player may write other quotes, dashes or line breaks)
+    const capN = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
     const capOf = c => capN(c.o != null ? c.o : c.t);
+    const capUp = e => e.parentElement || (e.getRootNode && e.getRootNode().host) || null;
+    const CAP_NAME = /subtitle|caption|undertext|text-?track|timed-?text|(^|[-_ ])(subs|cues?)([-_ ]|$)/i;
+    function capShadow(e) {
+        if (e.shadowRoot) return e.shadowRoot;
+        try { if (typeof browser !== "undefined" && browser.dom && browser.dom.openOrClosedShadowRoot) return browser.dom.openOrClosedShadowRoot(e); } catch (x) {}
+        try { if (typeof chrome !== "undefined" && chrome.dom && chrome.dom.openOrClosedShadowRoot) return chrome.dom.openOrClosedShadowRoot(e); } catch (x) {}
+        return null;
+    }
+    function capRoots(root) {
+        const out = [root];
+        for (let i = 0; i < out.length && out.length < 40; i++) {
+            const w = document.createTreeWalker(out[i], NodeFilter.SHOW_ELEMENT);
+            let n = w.currentNode, k = 0;
+            while (n && k++ < 6000) {
+                if (n.nodeType === 1 && !/^ff-/.test(n.id || "")) { const sh = capShadow(n); if (sh && !out.includes(sh)) out.push(sh); }
+                n = w.nextNode();
+            }
+        }
+        return out;
+    }
     function subsCapWatch(v) {
         // (as far out as the player goes: the parts around the video that aren't much bigger than it)
         let root = null;
         if (v) {
             const r = v.getBoundingClientRect(), area = r.width * r.height;
-            root = v.parentElement;
-            for (let e = root; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+            root = capUp(v);
+            for (let e = root; e && e !== document.body && e !== document.documentElement; e = capUp(e)) {
                 const b = e.getBoundingClientRect();
                 if (b.width * b.height > area * 2.2) break;
                 root = e;
             }
         }
-        if (root !== cap.root) {
+        // (a line being said, and nothing of it found there: the site draws it somewhere else on the page)
+        if (cap.vid !== subs.vid) { cap.vid = subs.vid; cap.wide = false; cap.missed = 0; }
+        if (cap.missed >= 2) cap.wide = true;
+        cap.player = root;
+        if (root && cap.wide) root = document.body;
+        const roots = root ? capRoots(root) : [];
+        if (roots.length !== cap.roots.length || roots.some((x, i) => x !== cap.roots[i])) {
             if (cap.obs) { cap.obs.disconnect(); cap.obs = null; }
-            cap.root = root;
+            cap.root = root; cap.roots = roots;
             if (root) {
-                cap.obs = new MutationObserver(() => { try { subsCapHide(); } catch (e) {} });
-                cap.obs.observe(root, { childList: true, characterData: true, subtree: true });
+                let at = 0, later = 0;
+                cap.obs = new MutationObserver(() => {
+                    // (the whole page watched: not on every one of its changes)
+                    const wide = cap.root === document.body, gap = Date.now() - at;
+                    if (wide && gap < 120) { if (!later) later = setTimeout(() => { later = 0; at = Date.now(); try { subsCapHide(); } catch (e) {} }, 120 - gap); return; }
+                    at = Date.now();
+                    try { subsCapHide(); } catch (e) {}
+                });
+                for (const x of roots) cap.obs.observe(x, { childList: true, characterData: true, subtree: true });
             }
         }
-        if (!root) { for (const e of [...cap.hid]) capShow(e); return; }
-        try { subsCapHide(); } catch (e) {}
+        capTrack(v);
+        if (!root) { cap.missed = 0; for (const e of [...cap.hid]) capShow(e); return; }
+        try { subsCapHide(true); } catch (e) {}
     }
-    function capShow(e) { cap.hid.delete(e); e.style.removeProperty("opacity"); }
-    function subsCapHide() {
+    /// subtitles the browser draws itself (a <track> showing): read as before, but not drawn; shown again after
+    function capTrack(v) {
+        if (cap.track && (!v || !cap.track.v.isConnected)) { try { if (cap.track.t.mode === "hidden") cap.track.t.mode = "showing"; } catch (e) {} cap.track = null; }
+        if (!v || !v.textTracks || !subs.cues.length) return;
+        for (const t of v.textTracks) if (/subtitles|captions/.test(t.kind) && t.mode === "showing") { t.mode = "hidden"; cap.track = { v, t }; }
+    }
+    /// the track the player shows (or did, before it was hidden here)
+    const capShowing = v => v && v.textTracks ? [...v.textTracks].find(t => t.mode === "showing")
+        || (cap.track && cap.track.v === v && cap.track.t.mode === "hidden" ? cap.track.t : null) : null;
+    function capShow(e) { cap.hid.delete(e); cap.named.delete(e); e.style.removeProperty("opacity"); }
+    function capHide(e) { e.style.setProperty("opacity", "0", "important"); cap.hid.add(e); }
+    function subsCapHide(tick) {
         const st = subs, v = subsVideo();
         if (!cap.root || !v || !st || !st.cues.length) return;
         if (cap.cues !== st.cues) { cap.cues = st.cues; cap.all = st.cues.map(capOf).join("\n"); }
         // (hidden before, and something else in it now, not a line of these subtitles: shown again)
         for (const e of [...cap.hid]) {
             const t = capN(e.textContent);
-            if (!e.isConnected || (t && !capIn(t, cap.all))) capShow(e);
+            if (!e.isConnected || (t && !cap.named.has(e) && !capIn(t, cap.all))) capShow(e);
         }
         const t = v.currentTime + subsShift();
         const near = st.cues.filter(c => c.s < t + 4 && c.e > t - 4).map(capOf).join("\n");
         if (!near) return;
         const box = v.getBoundingClientRect();
-        const w = document.createTreeWalker(cap.root, NodeFilter.SHOW_TEXT);
-        let n, seen = 0;
-        while ((n = w.nextNode()) && seen++ < 3000) {
-            const s = capN(n.nodeValue);
-            if (s.length < 2 || !near.includes(s)) continue;
-            let e = n.parentElement;
-            if (!e || e.closest("#ff-subs, #ff-subs-bar, #ff-defs, #ff-subs-sheet, script, style, button, a, select, h1, h2, h3")) continue;
-            if ([...cap.hid].some(h => h.contains(e))) continue;
-            const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-            if (!r.width || x < box.left || x > box.right || y < box.top + box.height * 0.04 || y > box.bottom + 4) continue;
-            // (with the box drawn around its rows, as long as there's nothing but these words in it)
-            while (e.parentElement && e !== cap.root && e.parentElement !== cap.root) {
-                const q = e.parentElement;
-                if (q.contains(v) || q.querySelector("video, button, input, svg, img, canvas, select") || !capIn(capN(q.textContent), near)) break;
-                e = q;
+        const inBox = r => { const x = r.left + r.width / 2, y = r.top + r.height / 2;
+            return r.width > 0 && x >= box.left && x <= box.right && y >= box.top + box.height * 0.04 && y <= box.bottom + 4; };
+        const MINE = "#ff-subs, #ff-subs-bar, #ff-defs, #ff-subs-sheet, #ff-mine, script, style";
+        // (a button or a link: not one of the subtitles, unless it's as wide as the video, a place to press over all of it)
+        const control = e => { if (e.closest("h1, h2, h3, select, [role=menu]")) return true;
+            const c = e.closest("button, a, [role=button]"); return c && c.getBoundingClientRect().width < box.width * 0.6; };
+        const busy = q => q.contains(v) || !!q.querySelector("video, button, input, svg, img, canvas, select");
+        for (const root of cap.roots) {
+            const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            let n, seen = 0;
+            while ((n = w.nextNode()) && seen++ < (cap.root === document.body ? 9000 : 3000)) {
+                if (!n.nodeValue.trim()) continue;
+                let e = n.parentElement;
+                if (!e || [...cap.hid].some(h => h.contains(e))) continue;
+                let s = capN(n.nodeValue);
+                // (written a letter or a sign at a time: the row they're in)
+                for (let k = 0; s.length < 3 && k < 3 && e.parentElement && !busy(e.parentElement) && e.parentElement !== cap.root; k++) { e = e.parentElement; s = capN(e.textContent); }
+                if (s.length < 2 || !near.includes(s) && !capIn(s, near)) continue;
+                if (e.closest(MINE) || control(e) || busy(e) || !inBox(e.getBoundingClientRect())) continue;
+                // (with the box drawn around its rows, as long as there's nothing but these words in it)
+                while (e.parentElement && e !== cap.root && e.parentElement !== cap.root) {
+                    const q = e.parentElement;
+                    if (busy(q) || q.querySelector("h1, h2, h3") || !capIn(capN(q.textContent), near)) break;
+                    e = q;
+                }
+                if (e !== cap.root) capHide(e);
             }
-            if (e === cap.root) continue;
-            e.style.setProperty("opacity", "0", "important");
-            cap.hid.add(e);
+            // (a part the player itself calls subtitles, its words not quite these ones: hidden too)
+            if (tick && cap.player && (cap.player.contains(root) || root !== cap.root || root.contains(cap.player))) for (const e of (root.contains(cap.player) ? cap.player : root).querySelectorAll("[class], [id], [data-rt], [data-testid]")) {
+                const name = [typeof e.className === "string" ? e.className : "", e.id, e.getAttribute("data-rt") || "", e.getAttribute("data-testid") || ""].join(" ");
+                if (!CAP_NAME.test(name) || !e.textContent.trim() || cap.hid.has(e) || [...cap.hid].some(h => h.contains(e))) continue;
+                const r = e.getBoundingClientRect();
+                if (e.closest(MINE) || control(e) || busy(e) || e.querySelector("[role], li, label") || !inBox(r) || capN(e.textContent).length > 300) continue;
+                if (st.cues.some(c => c.s <= t && c.e >= t)) { cap.named.add(e); capHide(e); }
+            }
+        }
+        // (nothing hidden though a line has been on for a while: looked for on the whole page next time)
+        if (tick && cap.root !== document.body) {
+            const on = st.cues.some(c => c.s < t - 0.5 && c.e > t + 0.2);
+            if ([...cap.hid].some(e => capN(e.textContent))) cap.missed = 0; else if (on && !v.paused) cap.missed = (cap.missed || 0) + 1;
         }
     }
     /// all of it lines of these subtitles (rows and lines after one another: taken off from the front, piece by piece)
@@ -3218,7 +3290,7 @@
         const st = subs;
         if (!st || !st.fullTracks || !st.fullTracks.length || st.fullBusy) return;
         const v = subsVideo();
-        const showing = v && v.textTracks ? [...v.textTracks].find(t => t.mode === "showing") : null;
+        const showing = capShowing(v);
         const norm = l => String(l || "").toLowerCase();
         const pref = { zh: ["zt", "zh-hant", "zh-tw", "zh-hk", "zh", "zh-hans", "zh-cn", "cmn"], tw: ["nan", "zh-min", "zt", "zh-hant", "zh-tw", "zh"],
             yue: ["yue", "zh-hk", "zt", "zh-hant", "zh"], hak: ["hak", "zt", "zh-hant", "zh"], sv: ["sv"], eng: ["en", "en-us", "en-gb"] }[activeLang()] || ["zh"];

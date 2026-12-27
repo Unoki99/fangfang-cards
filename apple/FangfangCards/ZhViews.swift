@@ -655,7 +655,7 @@ struct ZhEntryBody: View {
                 }
                 // the boxes, always in the same order of colours: blue (levels), green (where it's said), yellow
                 // (詞類: tap one for the words of that class), grey (簡化字)
-                FlowLayout(spacing: 6) {
+                TagGrid {
                     if dict.isEn {
                         // 英語: how common, Collins, the first exam list it's on, Oxford 3000
                         if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk))) }
@@ -677,6 +677,7 @@ struct ZhEntryBody: View {
                         InfoChip.grey(tr("簡") + "　" + a)
                     }
                 }
+                .environment(\.chipFills, true)
             }
             // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
             // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
@@ -1331,10 +1332,20 @@ struct ZhConvertPane: View {
 
     /// the converted text's words (line breaks start a new line), with the entry each one opens
     private var words: [(piece: ZhPiece, key: String?, newLine: Bool)] {
+        func latin(_ p: ZhPiece) -> Bool {
+            p.tw == nil && !p.text.isEmpty && p.text.allSatisfy { t in
+                t.unicodeScalars.allSatisfy { ($0.value < 0x250 && CharacterSet.alphanumerics.contains($0)) || $0 == "'" || $0 == "’" }
+            }
+        }
         var out: [(piece: ZhPiece, key: String?, newLine: Bool)] = []
         var newLine = false
         for p in pieces {
             if p.text == ["\n"] { newLine = true; continue }
+            // (a word in letters (Catch) one piece, not a letter each: it lights up whole, as in 卡拉 OK)
+            if !newLine, latin(p), let l = out.last, latin(l.piece) {
+                out[out.count - 1].piece = ZhPiece(text: l.piece.text + p.text, tw: nil, lu: nil)
+                continue
+            }
             out.append((p, p.tw != nil ? dict.entry(for: p)?.k : nil, newLine))
             newLine = false
         }

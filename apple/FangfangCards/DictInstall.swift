@@ -218,8 +218,8 @@ struct DictPack: Identifiable {
             from: "中華文化總會《兩岸常用詞典》（CC BY-NC-ND，g0v 萌典整理）、教育部《重編國語辭典修訂本》（補上兩岸詞典沒有的詞）、CC-CEDICT、HSK 3.0 和 TOCFL 詞表、倉頡和五筆碼表（Rime）",
             download: "約 60 MB",
             // (2: the words the 兩岸 dictionary doesn't have, from 《重編國語辭典修訂本》; 3: its quotations from old books;
-            // 4: each meaning's word class)
-            dataVersion: 4)
+            // 4: each meaning's word class; 5: 月台, 電台, 舞台 read right, 車(子) as 車子)
+            dataVersion: 5)
     }()
 
     /// 說文解字 (段玉裁注): for every language's single characters

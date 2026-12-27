@@ -352,7 +352,14 @@ struct RomButton: View {
     }
 }
 
+/// (in a TagGrid) chips as wide as their column
+private struct ChipFillsKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var chipFills: Bool { get { self[ChipFillsKey.self] } set { self[ChipFillsKey.self] = newValue } }
+}
+
 struct Chip: View {
+    @Environment(\.chipFills) private var fills
     let text: String
     var fill: Color = T.olive
     var edge: Color = T.oliveEdge
@@ -360,6 +367,7 @@ struct Chip: View {
     var body: some View {
         Text(text)
             .ffFont(.caption, .bold)
+            .frame(maxWidth: fills ? .infinity : nil)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(RoundedRectangle(cornerRadius: 6).fill(fill))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(edge, lineWidth: 1.5))

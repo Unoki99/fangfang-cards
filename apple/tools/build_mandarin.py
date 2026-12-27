@@ -175,7 +175,7 @@ ALONE_READING = {"的": "˙ㄉㄜ", "了": "˙ㄌㄜ", "著": "˙ㄓㄜ", "得":
                  "呢": "˙ㄋㄜ", "吧": "˙ㄅㄚ", "啊": "˙ㄚ", "都": "ㄉㄡ", "還": "ㄏㄞˊ", "個": "ㄍㄜˋ", "沒": "ㄇㄟˊ",
                  "給": "ㄍㄟˇ", "那": "ㄋㄚˋ", "哪": "ㄋㄚˇ", "誰": "ㄕㄟˊ", "會": "ㄏㄨㄟˋ", "要": "ㄧㄠˋ", "說": "ㄕㄨㄛ",
                  "為": "ㄨㄟˋ", "中": "ㄓㄨㄥ", "好": "ㄏㄠˇ", "看": "ㄎㄢˋ", "只": "ㄓˇ", "長": "ㄔㄤˊ", "重": "ㄓㄨㄥˋ",
-                 "地": "ㄉㄧˋ", "大": "ㄉㄚˋ", "和": "ㄏㄜˊ", "把": "ㄅㄚˇ", "少": "ㄕㄠˇ", "種": "ㄓㄨㄥˇ", "行": "ㄒㄧㄥˊ"}
+                 "地": "ㄉㄧˋ", "大": "ㄉㄚˋ", "和": "ㄏㄜˊ", "把": "ㄅㄚˇ", "少": "ㄕㄠˇ", "種": "ㄓㄨㄥˇ", "行": "ㄒㄧㄥˊ", "台": "ㄊㄞˊ"}
 
 def reading_of(han):
     """(tw syllables, lu syllables) for a word: the most common reading"""
@@ -429,7 +429,51 @@ def add_pos(i, pos):
         n = POS_NAMES.get(p.strip())
         if n and n not in pos_of[i]: pos_of[i].append(n)
 
-def apply_list(rows):
+def list_zhuyin(py, trad, made, whole):
+    """a list's own 拼音 of a word ("yuètái") -> [(注音, 拼音, tone)], or None when it can't be told apart into one
+    syllable a character. made: the word's reading put together from the dictionary's words (or None); whole: the
+    list is Taiwan's, so its tones count too, not only its letters"""
+    hs = [c for c in trad if is_han(c)]
+    if "兒" in trad: return None
+    MARK = {"\u0304": 1, "\u0301": 2, "\u030c": 3, "\u0300": 4}
+    parts = [[]]                               # runs of [letter, tone]; a space or ' is always between syllables
+    for ch in unicodedata.normalize("NFD", py.lower()):
+        if ch in MARK and parts[-1]: parts[-1][-1][1] = MARK[ch]
+        elif ch == "\u0308" and parts[-1]: parts[-1][-1][0] = "v"
+        elif ch.isalpha(): parts[-1].append([ch, 0])
+        elif parts[-1]: parts.append([])
+    def splits(run):
+        if not run: return [[]]
+        out = []
+        for n in range(1, min(6, len(run)) + 1):
+            s = "".join(x[0] for x in run[:n])
+            ts = [x[1] for x in run[:n] if x[1]]
+            if s in py2zy and len(ts) < 2:
+                out += [[s + str(ts[0] if ts else 5)] + r for r in splits(run[n:])]
+        return out
+    ways = [[]]
+    for run in parts: ways = [w + r for w in ways for r in splits(run)][:200]
+    best = None
+    for w in ways:
+        z = ced_zhuyin(w) if len(w) == len(hs) else None
+        if not z: continue
+        same = sum(1 for a, b in zip(z, made) if letters_tones(a[1])[0] == letters_tones(b[1])[0]) if made else 0
+        if best is None or same > best[0]: best = (same, z)
+    if best is None: return None
+    if not made or len(made) != len(hs): return best[1]
+    out = []
+    for c, a, b in zip(hs, best[1], made):
+        letters = letters_tones(a[1])[0] == letters_tones(b[1])[0]
+        out.append(b if letters and (not whole or c in "不一") else a)
+    return out
+
+# (words whose reading was once wrong here, 台 as ㄧˊ: their keys stay, so what you've learned stays with them)
+OLD_KEYS = {"月台": "ㄩㄝˋ ㄧˊ", "電台": "ㄉㄧㄢˋ ㄧˊ", "舞台": "ㄨˇ ㄧˊ", "台階": "ㄧˊ ㄐㄧㄝ"}
+by_alt = collections.defaultdict(list)          # another way of writing it (月台) -> the dictionary's own entries (月臺)
+for i, en in enumerate(entries):
+    if en["alt"] and en["alt"] != en["h"]: by_alt[en["alt"]].append(i)
+
+def apply_list(rows, taiwan=False):
     """[(traditional variants, simplified, 拼音, level)] -> {entry index: level}; words the dictionary doesn't
     have (打電話, 好吃, 北京…) are added, read by splitting them into the dictionary's words, with the English
     meaning from CC-CEDICT, and marked as not from the dictionary"""
@@ -450,8 +494,8 @@ def apply_list(rows):
             if found not in level_of or level_of[found] > lvl: level_of[found] = lvl
             add_pos(found, pos)
         else:
-            missing.append((trads, simp, lvl, pos))
-    for trads, simp, lvl, pos in missing:
+            missing.append((trads, simp, py, lvl, pos))
+    for trads, simp, py, lvl, pos in missing:
         trad = trads[0] if trads else ""
         if not trad: continue
         if trad in added:
@@ -471,19 +515,35 @@ def apply_list(rows):
                 tw = tws if tws and len(tws) == nh else main
                 if tws and len(tws) == nh and [x[0] for x in tws] != [x[0] for x in main]: lu = main
         if tw is None:
-            if any(not p[5] for p in pcs if any(is_han(c) for c in p[0])): continue
-            tw = []
-            for p in pcs:
-                if not p[5]: continue
-                for z in p[6].split(" "):
-                    if z == "-": tw.append(("", "", tw[-1][2] if tw else 1)); continue
-                    pr = zy_parse(z)
-                    tw.append((z, pr[0], pr[1]))
+            made = None
+            if all(p[5] for p in pcs if any(is_han(c) for c in p[0])):
+                made = []
+                for p in pcs:
+                    if not p[5]: continue
+                    for z in p[6].split(" "):
+                        if z == "-": made.append(("", "", made[-1][2] if made else 1)); continue
+                        pr = zy_parse(z)
+                        made.append((z, pr[0], pr[1]))
+            # (the list says how it's read: that, where it's not what its characters give)
+            tw = list_zhuyin(py, trad, made, taiwan) or made
+            if tw is None: continue
+            old = made
+        else: old = tw
         if len(tw) != nh: continue
+        # (another way of writing a word the dictionary has, 月台 = 月臺: that word's meanings)
+        same = next((entries[i] for i in by_alt[trad] if entry_lt(entries[i]["tw"]) in (entry_lt(tw), letters_tones(py))), None)
+        key = trad + "\t" + (OLD_KEYS.get(trad) or " ".join(s[0] for s in (old if old and len(old) == nh else tw) if s[0]))
+        if same:
+            entries.append(dict(k=key, h=trad, tw=same["tw"], lu=same["lu"], sp=same["sp"], alt=None, defs=same["defs"]))
+            added[trad] = len(entries) - 1
+            level_of[len(entries) - 1] = lvl
+            add_pos(len(entries) - 1, pos)
+            words[trad].append(entries[-1])
+            continue
         g = english({"h": trad, "tw": tw, "lu": lu})
         parts = "＋".join(p[0] for p in pcs if p[5])
         t = ("（英）" + g) if g else ("由「" + parts + "」組成。")
-        entries.append(dict(k=trad + "\t" + " ".join(s[0] for s in tw if s[0]), h=trad, tw=tw, lu=lu, sp=0,
+        entries.append(dict(k=key, h=trad, tw=tw, lu=lu, sp=0,
                             alt=simp if simp and simp != trad else None, defs=[(t, [])], extra=True))
         added[trad] = len(entries) - 1
         level_of[len(entries) - 1] = lvl
@@ -539,8 +599,12 @@ if TOCFL:
         if not trad: continue
         # (a word can be written several ways: 「/」 or 「|」 between them)
         ts = [t.strip() for t in re.split(r"[/|／]", trad) if t.strip()]
-        rows.append((ts[:1], first(row, "simplified"), first(row, "pinyin", "拼音"), lvl, first(row, "pos", "詞類")))
-    tocfl_of = apply_list(rows)
+        # (車(子): 車子, or 車)
+        ts = ts[:1]
+        if re.search(r"[(（]", ts[0]): ts = [re.sub(r"[()（）]", "", ts[0]), re.sub(r"[(（].*?[)）]", "", ts[0])]
+        bare = lambda s: re.sub(r"[()（）]", "", s)
+        rows.append((ts, bare(first(row, "simplified")), bare(first(row, "pinyin", "拼音")), lvl, first(row, "pos", "詞類")))
+    tocfl_of = apply_list(rows, True)
     if not tocfl_of:
         print("⚠ TOCFL 詞表讀不出詞的等級（檔案的格式可能改了）：" + ", ".join(next(csv.reader(open(TOCFL, encoding="utf-8-sig")), [])), file=sys.stderr)
     print("tocfl words", len(tocfl_of), collections.Counter(tocfl_of.values()))
@@ -851,7 +915,7 @@ if IDS and os.path.exists(IDS):
     rad_in = {r: "".join(t for _, _, t in sorted(v)) for r, v in by_rad.items()}
     print("radical combinations: characters per radical", sum(len(v) for v in rad_in.values()) // max(len(rad_in), 1))
 
-out = {"v": 3, "nc": nc, "e": out_entries}
+out = {"v": 4, "nc": nc, "e": out_entries}
 # "r": [[radical, its strokes, characters (fewest other strokes first, then the most common), [their other strokes]]]
 out["r"] = [[r, n, rad_chars[r], rad_res[r]] for r, n in rad_list]
 # "rx": {radical: every character with it anywhere inside, fewest strokes first}
