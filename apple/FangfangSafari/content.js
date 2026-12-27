@@ -135,6 +135,9 @@
         subsColours: true,
         // subsBar: the panel's buttons shown (the gear in its corner hides them, and brings them back)
         subsBar: true,
+        // subsBarFlow / subsBarSide: where the row of buttons was moved to (橫排 / 直排), "x,y", parts of the free
+        // room (empty: right over the subtitles). subsBarApart: a height dragged with the buttons still in it, made less once
+        subsBarFlow: "", subsBarSide: "", subsBarApart: false,
         // uiLang: the add-on's own words in 中文 ("zh") or English ("en")
         uiLang: "zh" };
     let prefs = { ...DEFAULTS };
@@ -293,6 +296,10 @@
         // (Firefox: the panel without its rows of buttons, only the gear and 生詞 beside the subtitles, once; the
         // gear's 面板上的按鈕 brings them back)
         if (/Firefox\//.test(navigator.userAgent) && !out.subsBarFx) { out.subsBar = false; out.subsBarFx = true; }
+        if (!out.subsBarApart) {
+            if (out.subsFlowH > 82 && out.subsBar !== false) out.subsFlowH -= 38;
+            out.subsBarApart = true;
+        }
         if (out.corner === true && (!p || !p.pos)) out.pos = "tl";      // (the older 左上角 setting)
         delete out.corner;
         // one language at a time: the first one on (none: 華語)
@@ -1453,7 +1460,7 @@
         // (a video full screen: only the words shown in it; the page behind it is hidden)
         const fs = document.fullscreenElement || document.webkitFullscreenElement || null;
         const nodes = textNodesInView().filter(n => {
-            if (n.parentElement && n.parentElement.closest("#ff-subs,#ff-anno,#ff-anno-fixed")) return false;
+            if (n.parentElement && n.parentElement.closest("#ff-subs,#ff-subs-bar,#ff-anno,#ff-anno-fixed")) return false;
             if (fs && !fs.contains(n)) return false;
             const r = document.createRange(); r.selectNodeContents(n);
             const b = r.getBoundingClientRect();
@@ -2264,7 +2271,7 @@
     const inCard = e => host && e.composedPath && e.composedPath().includes(host);
     /// the pointer over the subtitle panel (its words open with a tap or a click there, never by hovering)
     function overSubs(e) {
-        if (e.target && e.target.closest && e.target.closest("#ff-subs, #ff-mine, #ff-defs")) return true;
+        if (e.target && e.target.closest && e.target.closest("#ff-subs, #ff-subs-bar, #ff-mine, #ff-defs")) return true;
         const p = typeof subs !== "undefined" && subs && subs.panel;
         if (!p || p.classList.contains("hidden")) return false;
         const r = p.getBoundingClientRect();
@@ -2455,7 +2462,7 @@
         // does, and not in the first moment after it opened)
         const t = e.target;
         const page = t === document || t === document.documentElement || t === document.body || t === document.scrollingElement;
-        const inSubs = t && t.nodeType === 1 && t.closest && t.closest("#ff-subs, #ff-mine, #ff-defs");
+        const inSubs = t && t.nodeType === 1 && t.closest && t.closest("#ff-subs, #ff-subs-bar, #ff-mine, #ff-defs");
         if (inSubs && !page) return;
         hitBox = null;
         if (subsCard() && (!page || Date.now() - shownAt < 600)) return;
@@ -2551,12 +2558,12 @@
     // and takes its panel away)
     function subsMine() {
         if (document.documentElement.dataset.ffSubsGen === SUBS_GEN) return true;
-        if (subs && subs.panel) { subs.panel.remove(); subs.panel = null; subs.cues = []; }
+        if (subs && subs.panel) { subs.panel.remove(); subs.bar.remove(); subs.panel = null; subs.cues = []; }
         return false;
     }
     function subsStart() {
         document.documentElement.dataset.ffSubsGen = SUBS_GEN;
-        for (const old of document.querySelectorAll("#ff-subs, #ff-subs-pill")) old.remove();
+        for (const old of document.querySelectorAll("#ff-subs, #ff-subs-bar, #ff-subs-pill")) old.remove();
         const st = {
             files: new Map(),       // key → { cues: [{s, e, t}], han: the share of 漢字, at: when it came }
             key: "",                // the file shown
@@ -2689,7 +2696,8 @@
     function subsTick() {
         const st = subs;
         if (!subsMine()) return;
-        if (!prefs.subs) { if (st.panel) st.panel.style.display = "none"; subsDefs(false); return; }
+        if (!prefs.subs) { if (st.panel) { st.panel.style.display = "none"; st.bar.style.display = "none"; } subsDefs(false); return; }
+        if (st.panel && st.panel.style.display === "none") { st.panel.style.display = ""; st.bar.style.display = ""; subsLayout(); }
         subsTint();
         if (subsAir() !== !!st.air) subsLayout();
         subsPageVid();
@@ -2784,7 +2792,7 @@
             const s = capN(n.nodeValue);
             if (s.length < 2 || !near.includes(s)) continue;
             let e = n.parentElement;
-            if (!e || e.closest("#ff-subs, #ff-defs, #ff-subs-sheet, script, style, button, a, select, h1, h2, h3")) continue;
+            if (!e || e.closest("#ff-subs, #ff-subs-bar, #ff-defs, #ff-subs-sheet, script, style, button, a, select, h1, h2, h3")) continue;
             if ([...cap.hid].some(h => h.contains(e))) continue;
             const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
             if (!r.width || x < box.left || x > box.right || y < box.top + box.height * 0.04 || y > box.bottom + 4) continue;
@@ -2980,8 +2988,11 @@
         box.classList.toggle("air", !!st.air);
         box.style.height = st.air ? Math.max(120, Math.round(window.innerHeight * 0.42) - 96) + "px" : st.panel.offsetHeight + "px";
         // (the subtitles moved up to where the cards are: the cards at the bottom)
-        const up = !st.air && st.panel.getBoundingClientRect().top < st.panel.offsetHeight + 20;
-        box.style.top = up ? "auto" : ""; box.style.bottom = up ? "12px" : "";
+        const up = !st.air && st.panel.offsetTop - subsBarRoom() < st.panel.offsetHeight + 20;
+        // (the row of buttons moved up there: the cards under it)
+        const br = !up && !st.air && prefs.subsBar !== false && prefs[subsBarKey()] ? st.bar.getBoundingClientRect() : null;
+        const under = br && br.top < 12 + st.panel.offsetHeight ? Math.round(br.bottom + 8) : 0;
+        box.style.top = up ? "auto" : under && under + st.panel.offsetHeight < st.panel.offsetTop ? under + "px" : ""; box.style.bottom = up ? "12px" : "";
         box.style.setProperty("--ff-defs-font", Math.round(18 * subsScale()) + "px");
         // (the line being said; before the first one, the first)
         const at = st.now >= 0 ? st.now : 0;
@@ -3046,7 +3057,7 @@
     function subsTint() {
         const st = subs;
         const mode = subsBgMode();
-        for (const el of [st && st.panel, document.getElementById("ff-defs")]) {
+        for (const el of [st && st.panel, st && st.bar, document.getElementById("ff-defs")]) {
             if (!el) continue;
             el.classList.toggle("clear", mode === "clear");
             const c = mode === "tint" ? tintUnder(el) : null;
@@ -3065,7 +3076,7 @@
         let stack = [];
         try { stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2); } catch (e) { return null; }
         for (const x of stack) {
-            if (x.closest && x.closest("#ff-subs, #ff-defs, #ff-mine")) continue;
+            if (x.closest && x.closest("#ff-subs, #ff-subs-bar, #ff-defs, #ff-mine")) continue;
             if (x.tagName === "VIDEO") return videoTint(x, r);
             const m = (getComputedStyle(x).backgroundColor || "").match(/rgba?\(([^)]+)\)/);
             if (!m) continue;
@@ -3388,31 +3399,42 @@
 #ff-subs.narrow { left: 8px; right: 8px; bottom: 8px; height: 40vh; }
 /* (no background: only the lines, the buttons and the cards, each in a box of its own) */
 #ff-subs.clear { background: transparent !important; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-#ff-subs.clear .top, #ff-subs.clear .study { border-bottom-color: transparent; }
-#ff-subs.clear .top b, #ff-subs.clear .meter { text-shadow: 0 1px 4px rgba(0,0,0,.9); }
-#ff-subs.clear .btn, #ff-subs.clear select { background: rgba(16,18,28,.82); }
 #ff-subs.clear .line { background: rgba(16,18,28,.8); }
 #ff-subs.clear .line.now { background: rgba(28,32,50,.94); }
 #ff-subs.hidden { opacity: 0; transform: translateY(12px); pointer-events: none; }
-#ff-subs .top { position: absolute; left: 0; right: 0; top: 0; height: 38px; display: flex; align-items: center; gap: 8px;
-  padding: 0 10px 0 14px; box-sizing: border-box; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 13px; color: #a7abc0; }
-#ff-subs .top b { font-weight: 600; color: #e9eaf2; margin-right: auto; font-size: 13px; white-space: nowrap; flex: none; }
-#ff-subs select { all: revert; font: 12px -apple-system, system-ui; background: rgba(255,255,255,0.08); color: #e9eaf2;
-  border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 2px 4px; max-width: 150px; min-width: 0; flex: 0 1 auto; }
-#ff-subs.narrow select, #ff-subs.flow select { max-width: 96px; }
-#ff-subs .top .btn { flex: none; }
-#ff-subs .top { overflow: hidden; }
-#ff-subs .btn { all: unset; cursor: pointer; padding: 3px 8px; border-radius: 7px; font-size: 12px; color: #c9cce0;
+/* the row of buttons: a bar of its own, over the subtitles unless it's moved */
+#ff-subs-bar { all: initial; position: fixed; z-index: 2147483642; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+  max-width: calc(100vw - 16px); padding: 5px 6px; user-select: none; -webkit-user-select: none; cursor: default;
+  background: var(--ff-bg, rgba(0, 0, 0, 0.88)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  color: #a7abc0; font: 13px/1.4 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif;
+  transition: opacity .3s ease, background-color 1.2s ease; }
+#ff-subs-bar.fx { -webkit-backdrop-filter: none; backdrop-filter: none; }
+#ff-subs-bar.hidden { opacity: 0; pointer-events: none; }
+#ff-subs-bar.clear { background: transparent !important; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#ff-subs-bar.clear .btn, #ff-subs-bar.clear select, #ff-subs-bar.clear .gear, #ff-subs-bar.clear .bgrip { background: rgba(16,18,28,.82); }
+#ff-subs-bar.clear .meter { text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+#ff-subs-bar .top { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+#ff-subs-bar .top::-webkit-scrollbar { display: none; }
+#ff-subs-bar .top, #ff-subs-bar .top * { touch-action: pan-x; }
+#ff-subs-bar .study { display: contents; }
+#ff-subs-bar select { all: revert; flex: none; font: 12px -apple-system, system-ui; background: rgba(255,255,255,0.08); color: #e9eaf2;
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 2px 4px; max-width: 96px; margin: 0; }
+#ff-subs-bar .btn { all: unset; flex: none; cursor: pointer; padding: 4px 8px; border-radius: 7px; font-size: 12px; white-space: nowrap; color: #c9cce0;
   background: rgba(255,255,255,0.08); }
-#ff-subs .study { position: absolute; left: 0; right: 0; top: 38px; height: 34px; display: flex; align-items: center; gap: 6px;
-  padding: 0 10px; box-sizing: border-box; overflow-x: auto; border-bottom: 1px solid rgba(255,255,255,0.07); scrollbar-width: none; }
-#ff-subs .study::-webkit-scrollbar { display: none; }
-#ff-subs .study .btn { flex: none; }
-#ff-subs .study select { flex: none; max-width: 120px; }
-#ff-subs .study .btn.on { background: rgba(120,200,255,0.25); color: #e9f6ff; box-shadow: inset 0 0 0 1px rgba(150,215,255,0.55); }
-#ff-subs .study .meter { flex: none; margin-left: auto; font-size: 12px; color: #a7abc0; padding-left: 6px; }
-#ff-subs.mini .study { display: none; }
-#ff-subs .view { position: absolute; left: 0; right: 0; top: 72px; bottom: 0; overflow: hidden; touch-action: none;
+#ff-subs-bar .study .btn.on { background: rgba(120,200,255,0.25); color: #e9f6ff; box-shadow: inset 0 0 0 1px rgba(150,215,255,0.55); }
+#ff-subs-bar .meter { flex: none; margin: 0 2px; font-size: 12px; white-space: nowrap; color: #a7abc0; }
+#ff-subs-bar .meter:empty { display: none; }
+/* (直排: as wide as the subtitles, its buttons on as many rows as they need) */
+#ff-subs-bar.wide { align-items: flex-start; }
+#ff-subs-bar.wide .top { flex-wrap: wrap; overflow: visible; }
+#ff-subs-bar.wide select { max-width: 130px; }
+#ff-subs-bar .gear, #ff-subs-bar .bgrip { flex: none; width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #c9cce0; background: rgba(255,255,255,0.08); }
+#ff-subs-bar .gear svg, #ff-subs-bar .bgrip svg { width: 18px; height: 18px; display: block; pointer-events: none; }
+#ff-subs-bar .bgrip { cursor: move; touch-action: none; background: none; color: rgba(255,255,255,0.5); }
+#ff-subs-bar .bgrip:hover { color: rgba(255,255,255,0.85); }
+#ff-subs .view { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; touch-action: none;
   -webkit-mask-image: linear-gradient(transparent 0, #000 14%, #000 84%, transparent 100%);
   mask-image: linear-gradient(transparent 0, #000 14%, #000 84%, transparent 100%); }
 #ff-subs .rail { position: absolute; left: 0; right: 0; top: 0; padding: 0 12px; will-change: transform;
@@ -3441,27 +3463,16 @@
 /* (a word hopping or swelling as it's said: its meaning under it lights up purple with it, fading in and out) */
 #ff-subs .gl { transition: color .35s ease, text-shadow .35s ease; }
 #ff-subs.swell .w:has(.sw2) .gl { color: #c9a2ff; text-shadow: 0 0 6px rgba(178, 120, 255, 0.55); }
-#ff-subs.flow .view { top: 0; bottom: 38px; }
-/* (the row at the bottom: its buttons under the lines, at the very bottom of the screen) */
-#ff-subs.flow .top { top: auto; bottom: 0; border-bottom: none; border-top: 1px solid rgba(255,255,255,0.07); }
-#ff-subs.flow.mini .top, #ff-subs.flow.clear .top { border-top-color: transparent; }
-#ff-subs.flow .top b { margin-right: 2px; }
-#ff-subs.flow .top .study { position: static; flex: 1 1 auto; min-width: 0; height: 38px; border-bottom: none; padding: 0 4px; }
 #ff-subs .t2 { display: block; font-size: .58em; line-height: 1.3; color: #9a9fb5; margin-top: 3px; white-space: normal;
   font-family: -apple-system, system-ui, "PingFang TC", sans-serif; }
 #ff-subs .t2:empty { display: none; }
 #ff-subs.flow .t2 { white-space: nowrap; }
-/* the gear: the buttons hidden or shown (in the corner of the button row; with the buttons hidden, alone there) */
+/* the gear and 生詞 (all the words of the video you don't know yet): in the row of buttons; with the buttons hidden,
+   alone in the subtitles' corner */
 #ff-subs .gear { position: absolute; z-index: 3; left: 8px; top: 5px; width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; color: #c9cce0; background: rgba(255,255,255,0.08); }
 #ff-subs .gear svg { width: 18px; height: 18px; display: block; }
-#ff-subs.flow .gear { top: auto; bottom: 5px; }
-#ff-subs .top { padding-left: 78px; }
-/* 生詞, next to the gear: all the words of the video you don't know yet */
 #ff-subs .gear.words { left: 42px; }
-#ff-subs.bare .top, #ff-subs.bare .study { display: none; }
-#ff-subs.bare .view { top: 0; }
-#ff-subs.bare.flow .view { bottom: 0; }
 #ff-subs.bare .gear { opacity: .55; background: rgba(16,18,28,.7); }
 #ff-subs.bare .gear:hover { opacity: 1; }
 /* (橫排 without the buttons: the gear and 生詞 one above the other at the left, beside the subtitles, not over them) */
@@ -3486,15 +3497,14 @@
   white-space: nowrap; transition: none; right: auto; width: max-content; }
 #ff-subs.flow .line.far { display: none; }
 #ff-subs.flow .line { flex: none; margin: 0; padding: 8px 14px; }
-#ff-subs.mini { height: 38px !important; }
+#ff-subs.mini { display: none; }
 #ff-subs .vgrip { display: none; }
 #ff-subs.flow:not(.mini):not(.air) .vgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
   width: 72px; height: 16px; cursor: ns-resize; touch-action: none; }
 #ff-subs.narrow:not(.air) .hgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
-  width: 72px; height: 10px; cursor: ns-resize; touch-action: none; }
+  width: 90px; height: 18px; cursor: ns-resize; touch-action: none; }
 #ff-subs.narrow .hgrip svg { display: none; }
-#ff-subs.narrow .hgrip::after { content: ""; position: absolute; left: 18px; right: 18px; top: 2px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.28); }
-#ff-subs .top, #ff-subs .top * { touch-action: pan-x; }
+#ff-subs.narrow .hgrip::after { content: ""; position: absolute; left: 27px; right: 27px; top: 4px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.28); }
 #ff-subs .hgrip { display: none; }
 #ff-subs.flow:not(.mini):not(.air) .hgrip { display: block; position: absolute; z-index: 4; top: 0; right: 0; width: 46px; height: 38px;
   cursor: ns-resize; touch-action: none; }
@@ -3505,9 +3515,8 @@
 #ff-subs .vgrip:hover::after { background: rgba(255,255,255,0.55); }
 #ff-subs.air { left: 0 !important; right: 0 !important; top: 0 !important; bottom: 0 !important; width: auto !important;
   height: auto !important; border-radius: 0; border: none; background: #000 !important; }
-#ff-subs.air.mini { top: auto !important; height: 38px !important; }
-#ff-subs.air.flow .view { top: 42%; bottom: 38px; }
-#ff-subs.air.flow.bare .view { bottom: 0; }
+#ff-subs.air:not(.flow):not(.bare) .view { top: 64px; }
+#ff-subs.air.flow .view { top: 42%; }
 #ff-subs.air.clear .line { background: transparent; }
 #ff-subs.air .line { padding: .35em .6em; }
 #ff-subs.air:not(.flow) .rail { padding: 0 6vw; }
@@ -3533,9 +3542,6 @@
 #ff-defs .h { font-size: var(--ff-defs-font, 18px); font-weight: 600; line-height: 1.25; white-space: nowrap; text-shadow: 0 0 7px currentColor; }
 #ff-defs .gl { font-size: 13px; color: #c3c7d9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #ff-defs .none { margin: auto; color: #8b90a8; font-size: 14px; }
-#ff-subs.wide.mini { bottom: auto; }
-#ff-subs.mini .view { display: none; }
-#ff-subs.mini .top { border-bottom: none; }
 /* 一句一句往上換: the line being said, the next one small under it; a new line comes up into its place */
 #ff-subs .swapbox { display: none; }
 #ff-subs.flow.swap .rail { visibility: hidden; }
@@ -3571,6 +3577,7 @@
         // with the row moving made the moving words stutter; the panel's colour is nearly opaque, so it looks the same)
         if (/Firefox\//.test(navigator.userAgent)) p.classList.add("fx");
         const top = document.createElement("div"); top.className = "top";
+        const bar = document.createElement("div"); bar.id = "ff-subs-bar"; bar.className = "hidden" + (p.classList.contains("fx") ? " fx" : "");
         const view = document.createElement("div"); view.className = "view";
         const rail = document.createElement("div"); rail.className = "rail";
         view.appendChild(rail);
@@ -3653,13 +3660,64 @@
             el.addEventListener("pointerup", end);
             el.addEventListener("pointercancel", end);
         };
-        mStart(mover, 0); mStart(top, 10);
+        mStart(mover, 0);
         mover.addEventListener("dblclick", e => { e.stopPropagation(); prefs.subsY = 0; savePrefs(); subsPlaceY(); subsDefs(true); });
         // (let go over a button after moving: not a press of it)
         p.addEventListener("click", e => { if (Date.now() - movedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
-        p.append(top, study, view, gear, words, vgrip, mover);
+        p.append(view, vgrip, mover);
+        // the row of buttons: moved anywhere by the arrows at its end (or up and down by the row itself); a double click
+        // (or double tap) on the arrows, or let go near the subtitles' top edge, puts it back over them
+        const grip = document.createElement("div"); grip.className = "bgrip";
+        grip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>';
+        grip.title = ffT("拖拉移動（點兩下還原）");
+        let bDrag = null, bTap = 0, bMoved = 0;
+        const barBack = () => { bTap = 0; prefs[subsBarKey()] = ""; savePrefs(); subsLayout(); };
+        const bStart = (el, slack) => {
+            el.addEventListener("pointerdown", e => {
+                if (e.pointerType === "mouse" && e.button !== 0) return;
+                if (slack && e.target.closest && e.target.closest("select")) return;
+                if (!slack) { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); }
+                const b = bar.getBoundingClientRect();
+                bDrag = { x: e.clientX, y: e.clientY, l: b.left, t: b.top, on: false, id: e.pointerId };
+            });
+            el.addEventListener("pointermove", e => {
+                if (!bDrag || bDrag.id !== e.pointerId) return;
+                const dx = e.clientX - bDrag.x, dy = e.clientY - bDrag.y;
+                if (!bDrag.on) {
+                    if (slack ? Math.abs(dy) < slack || Math.abs(dy) < Math.abs(dx) * 1.3 : Math.hypot(dx, dy) < 4) return;
+                    bDrag.on = true;
+                    if (slack) try { el.setPointerCapture(e.pointerId); } catch (err) {}
+                }
+                const w = window.innerWidth - bar.offsetWidth, h = window.innerHeight - bar.offsetHeight;
+                const part = (v, room) => room > 0 ? Math.max(0, Math.min(1, v / room)) : 0;
+                prefs[subsBarKey()] = part(bDrag.l + (slack ? 0 : dx), w).toFixed(4) + "," + part(bDrag.t + dy, h).toFixed(4);
+                subsBarPlace();
+            });
+            const end = e => {
+                if (!bDrag || bDrag.id !== e.pointerId) return;
+                const on = bDrag.on; bDrag = null;
+                if (!on) {
+                    if (slack || e.pointerType === "mouse" || e.type !== "pointerup") return;
+                    if (Date.now() - bTap < 400) barBack(); else bTap = Date.now();
+                    return;
+                }
+                bMoved = Date.now();
+                const home = subsBarHome(), b = bar.getBoundingClientRect();
+                if (Math.abs(b.top - home.y) < 16 && Math.abs(b.left - home.x) < 40) prefs[subsBarKey()] = "";
+                savePrefs(); subsLayout();
+            };
+            el.addEventListener("pointerup", end);
+            el.addEventListener("pointercancel", end);
+        };
+        bStart(grip, 0); bStart(top, 10);
+        grip.addEventListener("dblclick", e => { e.stopPropagation(); barBack(); });
+        bar.addEventListener("click", e => { if (Date.now() - bMoved < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+        // (not a press on the video under it)
+        for (const ev of ["click", "dblclick"]) bar.addEventListener(ev, e => e.stopPropagation());
+        bar.append(gear, words, top, grip);
+        st.bar = bar;
         st.study = study; st.gear = gear; st.wordsBtn = words;
-        document.documentElement.appendChild(p);
+        document.documentElement.append(p, bar);
         st.panel = p; st.rail = rail; st.view = view; st.top = top;
 
         // a word: looked up with a tap (a finger); the time: the video goes there
@@ -3719,19 +3777,47 @@
         return p;
     }
 
+    /// the row of buttons: its place kept for 橫排 and 直排 each
+    const subsBarKey = () => subs.flow ? "subsBarFlow" : "subsBarSide";
+    /// room kept over the subtitles for the row of buttons (none when it was moved somewhere else, or hidden)
+    function subsBarRoom() {
+        const st = subs;
+        return !st.bar || st.air || prefs.subsBar === false || prefs[subsBarKey()] ? 0 : st.bar.offsetHeight + 6;
+    }
+    /// its usual place: right over the subtitles (folded away: where they were)
+    function subsBarHome() {
+        const st = subs, p = st.panel, b = st.bar, W = window.innerWidth, H = window.innerHeight;
+        const w = b.offsetWidth, h = b.offsetHeight, wide = p.classList.contains("wide") && !st.air;
+        const x = wide ? W - 12 - w : (W - w) / 2;
+        if (st.air) return { x, y: 12 };
+        if (wide) return { x, y: 72 };
+        if (st.collapsed) return { x, y: H - h - Math.max(12, prefs.subsY > 0 ? prefs.subsY * H : 0) };
+        return { x, y: p.offsetTop - h - 6 };
+    }
+    function subsBarPlace() {
+        const st = subs, b = st.bar;
+        if (!b) return;
+        const at = /^([\d.]+),([\d.]+)$/.exec(prefs[subsBarKey()] || ""), home = subsBarHome();
+        const w = window.innerWidth - b.offsetWidth, h = window.innerHeight - b.offsetHeight;
+        b.style.left = Math.round(Math.max(0, Math.min(at ? +at[1] * w : home.x, w))) + "px";
+        b.style.top = Math.round(Math.max(0, Math.min(at ? +at[2] * h : home.y, h))) + "px";
+    }
     /// how far up the panel is (moved by its handle): never past the window's top or bottom
     function subsPlaceY() {
         const st = subs, p = st.panel;
         if (!p) return;
-        if (st.air || p.classList.contains("wide") || !(prefs.subsY > 0)) { p.style.bottom = ""; return; }
-        const room = window.innerHeight - p.offsetHeight - 6;
+        const over = subsBarRoom();
+        p.style.top = p.classList.contains("wide") && !st.air && over ? 72 + over + "px" : "";
+        if (st.air || p.classList.contains("wide") || !(prefs.subsY > 0)) { p.style.bottom = ""; subsBarPlace(); return; }
+        const room = window.innerHeight - p.offsetHeight - 6 - over;
         p.style.bottom = Math.round(Math.max(4, Math.min(prefs.subsY * window.innerHeight, room))) + "px";
+        subsBarPlace();
     }
     function subsLayout() {
         const st = subs;
         if (!st.panel) return;
         const fsT = fsTarget();
-        if (st.panel.parentNode !== fsT) fsT.appendChild(st.panel);
+        if (st.panel.parentNode !== fsT) fsT.append(st.panel, st.bar);
         // (AirPlay: the whole screen, 直排 or 橫排 as chosen)
         const air = subsAir();
         const airChanged = air !== !!st.air;
@@ -3744,6 +3830,8 @@
         st.panel.classList.toggle("flow", flow);
         st.panel.classList.toggle("wide", !flow && wide);
         st.panel.classList.toggle("narrow", !flow && !wide);
+        // (the buttons hidden: nothing left to unfold the subtitles with, so they aren't folded away)
+        if (prefs.subsBar === false) st.collapsed = false;
         st.panel.classList.toggle("mini", st.collapsed);
         // (下面一行: one line at a time, or moving all the time)
         const swap = flow && prefs.subsFlowStyle === "swap";
@@ -3754,6 +3842,10 @@
         st.panel.classList.toggle("light", prefs.subsLight !== false);
         const bare = prefs.subsBar === false;
         st.panel.classList.toggle("bare", bare);
+        if (bare && st.gear.parentNode !== st.panel) st.panel.append(st.gear, st.wordsBtn);
+        else if (!bare && st.gear.parentNode !== st.bar) st.bar.prepend(st.gear, st.wordsBtn);
+        st.bar.classList.toggle("wide", !flow && wide && !air);
+        st.bar.style.width = !flow && wide && !air ? st.panel.offsetWidth ? st.panel.offsetWidth + "px" : "min(380px, 34vw)" : "";
         if (st.gear) st.gear.title = ffT("字幕設定");
         if (st.wordsBtn) { st.wordsBtn.title = ffT("生詞：這部影片裡還不認識的詞"); st.wordsBtn.setAttribute("aria-label", ffT("生詞")); }
         st.panel.classList.toggle("clear", subsBgMode() === "clear");
@@ -3764,14 +3856,15 @@
         const two = st.sec && st.sec.cues.length ? fs * 0.58 * 1.3 * 2 + 3 : 0;
         // (一句一句往上換: room for the next line, small, under the one being said)
         const nextRoom = swap && prefs.subsSwapNext !== false ? fs * 0.75 + 8 : 0;
-        const autoH = Math.round((bare ? 0 : 38) + two + nextRoom + Math.max(76, fs * (anno ? 2.9 + 1.25 * ((prefs.subsRd ? prefs.subsRdSize || 0.56 : 0) + (prefs.subsGl ? prefs.subsGlSize || 0.5 : 0)) : 3)));
+        const autoH = Math.round(two + nextRoom + Math.max(76, fs * (anno ? 2.9 + 1.25 * ((prefs.subsRd ? prefs.subsRdSize || 0.56 : 0) + (prefs.subsGl ? prefs.subsGlSize || 0.5 : 0)) : 3)));
         // (dragged taller or lower by its top edge: as dragged, between a little room for one line and most of the screen)
-        const flowH = prefs.subsFlowH > 0 ? Math.round(Math.min(Math.max(prefs.subsFlowH, (bare ? 0 : 38) + 44), window.innerHeight * 0.85)) : autoH;
+        const flowH = prefs.subsFlowH > 0 ? Math.round(Math.min(Math.max(prefs.subsFlowH, 44), window.innerHeight * 0.85, window.innerHeight - subsBarRoom() - 12)) : autoH;
         st.panel.style.height = flow && !st.collapsed && !air ? flowH + "px" : "";
-        subsPlaceY();
         const has = st.cues.length > 0 && prefs.subs;
         st.panel.classList.toggle("hidden", !has);
+        st.bar.classList.toggle("hidden", !has || bare);
         if (changed) { st.manual = 0; st.manualUntil = 0; subsHeader(); }
+        subsPlaceY();
         if (swap && (swapChanged || changed)) subsSwapShow(st.now, false);
         else if (swap) subsSwapPlace();
         if (airChanged) { subsSize(); return; }
@@ -3922,8 +4015,7 @@
         const st = subs;
         if (!st.top) return;
         st.top.replaceChildren();
-        const title = document.createElement("b"); title.textContent = ffT("字幕");
-        st.top.appendChild(title);
+        if (st.study) st.top.appendChild(st.study);
         // (YouTube: the video's languages, its automatic ones, and YouTube's translations of them)
         if (st.ytTracks.length > 1 || st.ytTrans.length) {
             const sel = document.createElement("select");
@@ -3981,11 +4073,6 @@
         rom.title = ffT("華語讀音：拼音或注音");
         rom.addEventListener("click", e => { e.stopPropagation(); prefs.zhRom = prefs.zhRom === 1 ? 0 : 1; savePrefs(); subsHeader(); });
         st.top.append(rom, smaller, bigger, eye, lay, min);
-        // (the row at the bottom: one line on top, the study buttons and 懂 % in it, after 字幕; at the side: their own line)
-        if (st.study) {
-            if (st.flow) title.after(st.study);
-            else if (st.study.parentNode !== st.panel) st.panel.insertBefore(st.study, st.view);
-        }
         subsStudy();
     }
 
@@ -5216,6 +5303,8 @@
         m.textContent = st.known != null ? ffT("懂 ") + st.known + "%" : "";
         m.title = ffT("這部影片的字幕裡，你認識的詞佔多少");
         st.study.appendChild(m);
+        // (its buttons wider or on more rows now: put in its place again)
+        subsPlaceY();
     }
 
     // ── 生詞: the words of the video you don't know yet, all in one big window ──────────────────

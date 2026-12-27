@@ -490,6 +490,7 @@ var FF_EN = {
     "詞跟著時間發光（英語、瑞典語…）": "Words light up as they're said (English, Swedish…)",
     "正在說的詞亮起來": "The word being said lights up",
     "拖拉上下移動（點兩下還原）": "Drag to move up or down (double-click to reset)",
+    "拖拉移動（點兩下還原）": "Drag to move (double-click to reset)",
     "字跟著時間變大": "Words grow as they're said",
     "下面一行": "One row at the bottom",
     "面板上的按鈕": "Panel buttons",
