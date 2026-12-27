@@ -1242,6 +1242,32 @@ final class Dict: @unchecked Sendable {
 
     // MARK: 方言詞 and 各地講法
 
+    private var usageCache: [String: (said: Set<Int>, other: [Int: String])?] = [:]
+    /// where a usual word is the one said (詞彙比較: 讀書 in 鹿港, 三峽, 臺北 …), and what the other places say instead
+    /// (宜蘭 → 讀冊); nil: said everywhere, or the dictionary doesn't compare it
+    func usage(_ key: String) -> (said: Set<Int>, other: [Int: String])? {
+        if let c = usageCache[key] { return c }
+        let han = Dict.hanOf(key)
+        var said: Set<Int> = [], other: [Int: String] = [:], zhs: [String] = []
+        if raw.loc?[key] == nil {
+            for e in raw.cmp where e.rows.contains(where: { $0.han == han }) {
+                let mine = e.rows.filter { r in
+                    r.han == han && keyOf(Opt(han: r.han, codes: r.codes.split(separator: " ").map(String.init))) == key
+                }
+                if mine.isEmpty { continue }
+                zhs.append(e.zh)
+                said.formUnion(mine.map(\.place))
+                for r in e.rows where r.han != han && !r.han.isEmpty && other[r.place] == nil { other[r.place] = r.han }
+            }
+            for p in said { other[p] = nil }
+            // (a word of several meanings, compared only for one that isn't its first: said everywhere for the rest)
+            let ss = other.isEmpty ? [] : senses(key)
+            if ss.count > 1, let first = ss.first?.text, !zhs.contains(where: { first.contains($0) }) { other = [:] }
+        }
+        let u: (said: Set<Int>, other: [Int: String])? = said.isEmpty || other.isEmpty ? nil : (said, other)
+        usageCache[key] = .some(u)
+        return u
+    }
     /// a 方言詞's places, short (金門, 臺南・高雄); nil: not one
     func placeLabel(_ key: String) -> String? {
         guard let ps = raw.loc?[key], !ps.isEmpty else { return nil }

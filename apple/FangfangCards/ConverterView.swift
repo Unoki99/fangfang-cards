@@ -4469,12 +4469,14 @@ struct TwPlaceRows: View {
     @ViewBuilder private func cell(_ p: Int) -> some View {
         let mine = picked.map { $0 == p } ?? (p == place)
         // (a place in its 腔's colour: all of them with 通行 chosen, else only the one chosen)
-        let lit = TwGroup.lit(p, picked ?? place) ? TwGroup.color(dict.raw.places, p) : nil
+        let lit = TwGroup.lit(p, picked ?? place) && !(onPick == nil && dict.usage(key)?.other[p] != nil) ? TwGroup.color(dict.raw.places, p) : nil
         let one = syl.map { dict.sylAt(key, $0, p) }
         // (a word 轉換 put together from its 字: each 字 as the place says it)
         let made = syl == nil && onPick != nil ? dict.composedCodes(key, p) : nil
         let guessed = one?.guessed ?? (p >= 0 && !dict.guessedSyllables(key, p).isEmpty)
         let name = p < 0 ? trs("通行") : String(dict.raw.places[p].prefix(2))
+        // (a word's own page: a place that says another word for it, faint)
+        let away = onPick == nil && p >= 0 && dict.usage(key)?.other[p] != nil
         let v = VStack(alignment: .center, spacing: 2) {
             HStack(spacing: 3) {
                 if let lit {
@@ -4519,7 +4521,7 @@ struct TwPlaceRows: View {
             .onHover { h in if p >= 0 { TwMapHover.shared.point(h ? p : nil, from: p) } }
             .animation(.easeInOut(duration: 0.25), value: hot)
         } else {
-            v.padding(4)
+            v.opacity(away ? 0.4 : 1).padding(4)
                 .background(RoundedRectangle(cornerRadius: 10).fill(glow.opacity(hot ? 0.2 : 0)))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(glow.opacity(hot ? 0.85 : 0), lineWidth: 1.5))
                 .shadow(color: glow.opacity(hot ? 0.5 : 0), radius: hot ? 8 : 0)
@@ -4794,7 +4796,9 @@ struct TaiwanMap: View {
 
     var body: some View {
         let local = dict.raw.loc?[key]?.filter { $0 < dict.raw.places.count }
-        let shown = Set(local ?? Array(dict.raw.places.indices))
+        // (another word said there: its dot faint, with that word in place of the reading)
+        let other = dict.usage(key)?.other ?? [:]
+        let shown = Set(local ?? dict.raw.places.indices.filter { other[$0] == nil })
         let places = dict.raw.places
         GeometryReader { geo in
             // (the map as big as fits, at the top)
@@ -4826,7 +4830,7 @@ struct TaiwanMap: View {
                 ForEach(places.indices, id: \.self) { p in
                     let name = String(places[p].prefix(2))
                     if let s = Self.spots[name] {
-                        spot(p, name, side: s.2, on: shown.contains(p), places: places)
+                        spot(p, name, side: s.2, on: shown.contains(p), other: other[p] ?? "", places: places)
                             .position(pt(s.0, s.1))
                     }
                 }
@@ -4835,7 +4839,7 @@ struct TaiwanMap: View {
         .aspectRatio(Self.aspect, contentMode: .fit)
     }
 
-    private func spot(_ p: Int, _ name: String, side: Int, on: Bool, places: [String]) -> some View {
+    private func spot(_ p: Int, _ name: String, side: Int, on: Bool, other: String, places: [String]) -> some View {
         let mine = p == place
         let hot = hover.place == p
         // (the dot in its 腔's colour: every place's with 通行 in 設定, else only the place chosen)
@@ -4849,8 +4853,8 @@ struct TaiwanMap: View {
         let texts = VStack(alignment: side < 0 ? .trailing : (side > 0 ? .leading : .center), spacing: 1) {
             Text(trs(name)).font(.system(size: 11, weight: .bold))
                 .foregroundStyle(mine ? (lit ?? T.twInk) : (on ? T.glyph : T.muted.opacity(0.6)))
-            Text(on ? String(dict.wordText(key, min(rom, 2), p).characters) : "").font(.system(size: 11, weight: hot ? .semibold : .regular))
-                .foregroundStyle(mine ? (lit ?? T.twInk) : T.readingInk)
+            Text(on ? String(dict.wordText(key, min(rom, 2), p).characters) : other).font(.system(size: 11, weight: hot ? .semibold : .regular))
+                .foregroundStyle(on ? (mine ? (lit ?? T.twInk) : T.readingInk) : T.muted)
                 .brightness(hot ? 0.15 : 0)
         }
         .fixedSize()
