@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unoki99.fangfang.Store
+import com.unoki99.fangfang.engine.AbbWords
 import com.unoki99.fangfang.engine.Dict
 import com.unoki99.fangfang.engine.Interleave
 import com.unoki99.fangfang.engine.ZhDict
@@ -23,7 +24,7 @@ import com.unoki99.fangfang.engine.cps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// MARK: - 結合鑲嵌 (ABAB), 疊字 (AABB)
+// MARK: - 結合鑲嵌 (ABAB), 疊字 (AABB, ABB)
 
 object InterleaveUI {
     /** each part's colour (the first word's characters, the second's, the third's) */
@@ -31,8 +32,10 @@ object InterleaveUI {
     fun kindName(kind: Int): String = when (kind) {
         1 -> tr("兩個詞交錯（ABAB）"); 2 -> tr("一個詞嵌兩個字（ABAC）"); else -> tr("每個字說兩次（AABB）")
     }
-    /** a list's title: 結合鑲嵌 (ABAB), 疊字 (AABB) */
-    fun title(kind: Int): String = if (kind == 3) tr("疊字 AABB") else tr("結合鑲嵌")
+    /** a list's title: 結合鑲嵌 (ABAB), 疊字 (AABB), 疊字 (ABB) */
+    fun title(kind: Int): String = when (kind) { 4 -> tr("疊字 ABB"); 3 -> tr("疊字 AABB"); else -> tr("結合鑲嵌") }
+    /** the lists of 依詞類列出, in order */
+    val lists = listOf(1, 3, 4)
 }
 
 /** an expression's characters, each in the colour of the word it comes from */
@@ -73,19 +76,23 @@ fun LazyListScope.interleaveItem(word: String, split: Interleave.Split?) {
 /** the example at the top of a list */
 @Composable
 private fun InterleaveExplain(kind: Int) {
-    val (w, s) = if (kind == 3) Pair("迂迂曲曲", Interleave.Split(3, listOf("迂曲"))) else Pair("生龍活虎", Interleave.Split(1, listOf("生活", "龍虎")))
+    val (w, s) = when (kind) {
+        4 -> Pair("毛茸茸", AbbWords.split("毛茸茸"))
+        3 -> Pair("迂迂曲曲", Interleave.Split(3, listOf("迂曲")))
+        else -> Pair("生龍活虎", Interleave.Split(1, listOf("生活", "龍虎")))
+    }
     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         InterleaveWord(w, s, 20f)
         InterleaveParts(s.parts, 14f)
     }
 }
 
-/** 依詞類列出: the two lists, after the word classes */
+/** 依詞類列出: the three lists, after the word classes */
 @Composable
 fun InterleaveListLinks(zh: Boolean) {
     val nav = LocalNav.current
     ListCard(Modifier.padding(top = 12.dp)) {
-        for ((i, k) in listOf(1, 3).withIndex()) {
+        for ((i, k) in InterleaveUI.lists.withIndex()) {
             if (i > 0) RowDivider()
             Row(Modifier.fillMaxWidth().clickable { nav.push(Route.Interleave(zh, k)) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(InterleaveUI.title(k), ff(FF.Body), T.pinkInk, Modifier.weight(1f))
