@@ -1368,6 +1368,25 @@ final class ZhDict: @unchecked Sendable {
         return out
     }
 
+    /// 瑞典語: a word that ends in -n and, with neuter words, -t (ingen, inget; öppen, öppet): its forms say so
+    func svHasNT(_ e: ZhEntry) -> Bool {
+        guard isSv, !isEn, e.h.hasSuffix("n"), e.pos.contains(where: { ["形容詞", "代名詞", "冠詞"].contains($0) }) else { return false }
+        return e.eq.contains(String(e.h.dropLast()) + "t")
+    }
+    /// the n and the t as one letter, like ½
+    static let svNT = "ⁿ⁄ₜ"
+    /// an entry's word as a headword: 瑞典語's -n / -t ending as one letter (ingeⁿ⁄ₜ), in the colour of the n
+    func headText(_ e: ZhEntry, _ syl: [String], base: Color?) -> AttributedString {
+        var a = hanText(e.h, syl, base: base)
+        guard svHasNT(e), let last = a.characters.indices.last else { return a }
+        var x = AttributedString(Self.svNT)
+        x.swiftUI.foregroundColor = a[last..<a.endIndex].swiftUI.foregroundColor
+        a.replaceSubrange(last..<a.endIndex, with: x)
+        return a
+    }
+    /// the same without colours
+    func headPlain(_ e: ZhEntry) -> String { svHasNT(e) ? String(e.h.dropLast()) + Self.svNT : e.h }
+
     // MARK: sentences
 
     static func pieces(_ x: ZhEx) -> [ZhPiece] { pieces(x.h, x.code) }
@@ -1825,7 +1844,7 @@ final class ZhDict: @unchecked Sendable {
         DispatchQueue.main.async { SvVia.found = [:] }
         if han {
             // 華語 / Chinese: the words with it in their Chinese meanings (the ones that are just it first)
-            var exact: [Int] = [], inside: [Int] = []
+            var exact: [Int] = [], inside: [Int] = [], more: [Int] = []
             // (英語: the Chinese lines start with the class, "n. 跑、賽跑")
             let cls = try? NSRegularExpression(pattern: "^\\s*([a-z]+\\.\\s*)+")
             func bare(_ p: String) -> String {
@@ -1836,7 +1855,9 @@ final class ZhDict: @unchecked Sendable {
             for (i, e) in entries.enumerated() where e.svZhAll.contains(where: { $0.contains(q) }) {
                 if e.svZhAll.contains(where: { $0 == q || $0.components(separatedBy: CharacterSet(charactersIn: "、，,；;")).contains { bare($0) == q } }) { exact.append(i) } else if inside.count < 200 { inside.append(i) }
             }
-            f.english = take(exact) + take(inside)
+            // (瑞典語: the words it's one of the further synonyms of, 更多, after the ones that mean it first of all)
+            if isSv && !isEn { for (i, e) in entries.enumerated() where e.svZhMore.contains(q) { more.append(i) } }
+            f.english = take(exact) + take(more) + take(inside)
             f.englishFirst = true
             // 華語 → English → 瑞典語 (汽車 → car → bil): marked as guessed
             if let en = svCE[q] {

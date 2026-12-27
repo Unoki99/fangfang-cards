@@ -473,7 +473,7 @@ var ffShards = (() => {
         // o- that isn't "not"
         const B = "(?<![\\p{L}\\p{N}_])", A = "(?![\\p{L}\\p{N}_])", W = "[\\p{L}\\p{N}_]";
         const NEG = new RegExp(B + "(un|in|im|ir|il|non|dis|mis)" + W + "|" + B + "not" + A + "|" + B + "without" + A + "|" + B + "no" + A + "|" + B + "bad|不|非|無|沒|未|失", "iu");
-        const negated = e => NEG.test([e.n || "", ...(e.jp || [])].join(" "));
+        const negated = e => NEG.test([e.n || "", ...(e.jp || []).filter(x => !x.startsWith("＋"))].join(" "));
         const bothWays = w => {
             const hs = plain(w).map(i => es[i]).filter(x => lower(x.h) === lower(w));
             return hs.some(x => !negated(x)) && hs.some(x => negated(x));
@@ -542,7 +542,8 @@ var ffShards = (() => {
         }
         const byWord = new Map();
         for (const e of es) { const l = lower(e.h); if (!byWord.has(l)) byWord.set(l, []); byWord.get(l).push(e); }
-        const real = e => (e.jp || []).filter(x => !x.startsWith("≈"));
+        // (＋: more words for the same meanings, the app's 更多)
+        const real = e => (e.jp || []).filter(x => !x.startsWith("≈") && !x.startsWith("＋"));
         const guessed = e => (e.jp || []).filter(x => x.startsWith("≈")).map(x => x.slice(1));
         const svGloss = e => real(e).length ? real(e)[0] : (guessed(e).length ? "≈" + guessed(e)[0] : short((e.n || "").split(";")[0].trim(), 30));
         let count = 0;

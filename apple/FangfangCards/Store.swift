@@ -1503,7 +1503,11 @@ final class Store: ObservableObject {
 
     /// a card's 漢字: in tone colours when 聲調顏色 is on
     func cardHan(_ card: Card, _ place: Int, base: Color) -> AttributedString {
-        if let s = card.zhSyl(Lang.zhPlace), let d = zh { return d.hanText(card.h, s, base: base) }
+        if let s = card.zhSyl(Lang.zhPlace), let d = zh {
+            // (瑞典語: -n / -t as one letter)
+            if d.isSv, !d.isEn, Lang.charOf(card.k) == nil, let e = d.entry(card.k) { return d.headText(e, s, base: base) }
+            return d.hanText(card.h, s, base: base)
+        }
         if ToneColors.system != 0, let d = dict { return d.hanText(card.k, place, base: base) }
         var a = AttributedString(card.h); a.swiftUI.foregroundColor = base
         return a

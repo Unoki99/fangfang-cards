@@ -113,6 +113,9 @@ struct MeaningsOverview: View {
     var enNote: String? = nil
     /// 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     var sv: [String] = []
+    /// 瑞典語: more Chinese words, shown after 更多 is pressed
+    var more: [String] = []
+    @State private var expanded = false
     /// (in an entry: the words named in 【】 or 「」 can be tapped)
     var me = ""
     var find: ((String) -> String?)? = nil
@@ -167,6 +170,15 @@ struct MeaningsOverview: View {
                             .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                     }
                 }
+                if expanded {
+                    Text(more.joined(separator: "、")).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                }
+            }
+            if !more.isEmpty {
+                Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                    Label(expanded ? tr("收起") : tr("更多"), systemImage: expanded ? "chevron.up" : "chevron.down").ffFont(.caption, .semibold)
+                }
+                .softButton()
             }
         }
     }

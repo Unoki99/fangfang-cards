@@ -861,6 +861,8 @@ function svEcdict(path, wanted) {
         const m = new Map();
         for (const l of (cells[3] || "").split("\\n")) {
             const x = /^([a-z]+)\.\s*(.*)$/.exec(l.trim());
+            // (a phrase, "kick up a fuss", has no class: 大吵大鬧, 起鬨, 滋事)
+            if (!x && w.indexOf(" ") > 0 && l.indexOf("网络") < 0) { m.set("*", unique((m.get("*") || []).concat(svShort(l.split(/[;；]/)[0])))); continue; }
             if (!x || !CLS[x[1]]) continue;
             const c = CLS[x[1]];
             m.set(c, unique((m.get(c) || []).concat(svShort(x[2]))));
@@ -875,6 +877,56 @@ function svTerm(t) { return t.replace(/\([^)]*\)/g, "").trim().toLowerCase().rep
 /// a word's English meanings one by one, each once
 function svTerms(all) { return unique(all.flatMap(x => x.replace(/\([^)]*\)/g, "").split(/[,;]\s*/)).map(svTerm).filter(x => x)); }
 
+/// the Chinese each dictionary has for an English word: the Chinese Wiktionary (w), ECDICT (e), CC-CEDICT the other way
+/// round (back; first: the ones that mean it first of all)
+function svChineseOf(cls, t, d) {
+    const ec = d.ec.get(t) || new Map();
+    const w = ((d.wikt.get(t) || new Map()).get(cls) || []).map(d.trad), e = (ec.get(cls) || ec.get("*") || []).map(d.trad);
+    // (CC-CEDICT the other way round: the commoner words first, 表情 before 情色)
+    const f = x => 4 * Math.log10((d.freq.get(x[0]) || 0) + 1);
+    const list = (d.idx.get((cls === "vb" ? "v:" : "n:") + t) || []).slice().sort((x, y) => (x[1] - f(x)) - (y[1] - f(y)));
+    return { w, e, back: list.map(x => x[0]), first: new Set(list.filter(x => x[1] <= 1).map(x => x[0])) };
+}
+
+/// a word without its 的 (高興的, 高興: the same word)
+function svStem(x) { return [...x].length > 2 ? x.replace(/的$/, "") : x; }
+
+/// more Chinese words for the same English meanings (shown with 更多, and all of them found when searching). An
+/// English word means several things (dog: 狗, 壞蛋), so only the words two dictionaries give, those that say it as
+/// their first meaning, those for a whole phrase (cause trouble), and those with a character of a word that's
+/// certain (打架, 打鬥); not rare ones, nor single characters hardly used alone
+function svMore(cls, terms, have, d) {
+    const split = have.flatMap(x => [x, ...x.replace(/[（(][^）)]*[）)]/g, "").split(/[、，,；;]/)]).filter(x => x);
+    const seen = new Set(split.map(svStem));
+    const freq = x => Math.max(d.freq.get(x) || 0, d.freq.get(svStem(x)) || 0);
+    const usable = x => [...x].length <= 5 && !/^(使|被|把)./.test(x) && (!d.freq.size || freq(x) >= ([...x].length === 1 ? 20000 : 300));
+    const sure = [], maybe = [];
+    for (const t of terms.slice(0, 6)) {
+        const { w, e, back, first } = svChineseOf(cls, t, d);
+        const count = new Map();
+        for (const l of [w, e, back]) for (const x of new Set(l.map(svStem))) count.set(x, (count.get(x) || 0) + 1);
+        const a = [], b = [];
+        for (const x of unique(w.concat(e, back))) {
+            if (!usable(x)) continue;
+            (count.get(svStem(x)) > 1 || first.has(x) || t.indexOf(" ") > 0 ? a : b).push(x);
+        }
+        // (the English word in its other classes, fight n. 爭吵 for a verb: only with a character in common)
+        for (const m of [d.wikt.get(t), d.ec.get(t)]) if (m) for (const [c, l] of m) if (c !== cls) for (const x of l.map(d.trad)) if (usable(x) && b.indexOf(x) < 0) b.push(x);
+        sure.push(a); maybe.push(b);
+    }
+    const out = [];
+    const take = (l, ok) => {
+        for (let i = 0; i < 12; i++) for (const p of l) {
+            const x = p[i];
+            if (x && !seen.has(svStem(x)) && out.length < 12 && ok(x)) { seen.add(svStem(x)); out.push(x); }
+        }
+    };
+    take(sure, () => true);
+    const chars = new Set(split.concat(out).join("").replace(/[的了人大小不上下一有（）、，]/g, ""));
+    take(maybe, x => [...svStem(x)].some(c => chars.has(c)));
+    return out;
+}
+
 /// the Chinese of a word's English meanings, one meaning after another: from the Chinese Wiktionary's English words;
 /// a meaning it doesn't have, from ECDICT; and one neither has, from CC-CEDICT the other way round. One English word
 /// often means several things (dog: 狗, 壞蛋), so after a dictionary's first word come only those another of them
@@ -884,12 +936,11 @@ function svTranslate(cls, terms, have, d) {
     const same = x => have.concat(out).some(y => y === x || y.indexOf(x) >= 0 || (x.indexOf(y) >= 0 && [...y].length > 1));
     const per = terms.length === 1 ? 3 : terms.length === 2 ? 2 : 1;
     for (const t of terms.slice(0, 5)) {
-        const w = ((d.wikt.get(t) || new Map()).get(cls) || []).map(d.trad), e = ((d.ec.get(t) || new Map()).get(cls) || []).map(d.trad);
-        const back = (d.idx.get((cls === "vb" ? "v:" : "n:") + t) || []).map(x => x[0]);
-        const main = w.length ? w : e, other = new Set((w.length ? e : []).concat(back));
-        let got = main.filter((x, i) => i === 0 || other.has(x));
+        const { w, e, back } = svChineseOf(cls, t, d);
+        const main = w.length ? w : e, other = new Set((w.length ? e : []).concat(back).map(svStem));
+        let got = main.filter((x, i) => i === 0 || other.has(svStem(x)));
         // (the first one checked too: one that nobody else gives, after one that others do)
-        if (got.length > 1 && !other.has(got[0]) && !w.length) got = got.slice(1).concat(got[0]);
+        if (got.length > 1 && !other.has(svStem(got[0])) && !w.length) got = got.slice(1).concat(got[0]);
         if (!got.length && d.idx.size) got = svGuessChinese(d.idx, cls, [t], d.freq);
         let n = 0;
         for (const x of got) if (n < per && !same(x)) { out.push(x); n++; }
@@ -1025,7 +1076,10 @@ function buildSwedish(a) {
         // (as many as it has English meanings without a Chinese one)
         const terms = svTerms(all);
         const more = svTranslate(cls, terms, own, tr).slice(0, own.length ? Math.max(0, Math.min(terms.length, 5) - own.length) : 6);
-        const jp = own.concat(more.map(x => "≈" + x), names.slice(0, 2));
+        // (＋: more words for the same meanings, shown with 更多)
+        const extra = names.length && cls === "pm" ? [] : svMore(cls, terms, own.concat(more, names), tr);
+        if (!own.length && !more.length) more.push(...extra.splice(0, 2));
+        const jp = own.concat(more.map(x => "≈" + x), names.slice(0, 2), extra.map(x => "＋" + x));
         if (jp.length) o.jp = jp;
         // (the most common of the word and its forms)
         let r = rank.get(low) || 0;
@@ -1039,7 +1093,7 @@ function buildSwedish(a) {
     const GROUP = 500;
     ranked.forEach((e, i) => { e.x = e.y = Math.floor(i / GROUP) + 1; });
     const outEntries = ranked.concat(rest).map(e => { delete e._r; return e; });
-    const head = { v: 7, lang: "sv", nc: ranked.length, c: [], tags: {} };
+    const head = { v: 8, lang: "sv", nc: ranked.length, c: [], tags: {} };
     const ce = svChineseEnglish(a.cedict, essay);
     if (Object.keys(ce).length) head.ce = ce;
     host.progress(0.95, "寫入…");

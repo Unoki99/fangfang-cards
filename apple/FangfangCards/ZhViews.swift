@@ -338,7 +338,7 @@ struct ZhWordRow: View {
     private var rowText: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(dict.hanText(entry.h, entry.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
+                Text(dict.headText(entry, entry.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
                 Text(dict.reading(entry.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
                 if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
                 if entry.own { OwnChip() }
@@ -419,7 +419,7 @@ struct ZhEntryView: View {
             }
         }
         .appBackground()
-        .navigationTitle(dict.entry(key)?.h ?? "")
+        .navigationTitle(dict.entry(key).map { dict.headPlain($0) } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         // (a 華語 word opened from a 台語 entry: not 台語's spelling)
         .toolbar { if store.isZh { ToolbarItem(placement: .topBarTrailing) { RomButton() } } }
@@ -495,7 +495,7 @@ struct ZhEntryBody: View {
 
     private var scrollModel: ScrollEntryModel {
         let syl = entry.syl(store.zhPlace)
-        var m = ScrollEntryModel(head: dict.hanText(entry.h, syl, base: T.glyph), reading: dict.reading(syl, store.zhRom))
+        var m = ScrollEntryModel(head: dict.headText(entry, syl, base: T.glyph), reading: dict.reading(syl, store.zhRom))
         m.audio = entry.audio ?? "tts:" + entry.h
         m.tags = entry.pos
         m.senses = entry.senses.map { s in
@@ -514,7 +514,7 @@ struct ZhEntryBody: View {
                 if dict.isSv {
                     // 瑞典語: the word, and its morphemes right under it (long words don't fit side by side)
                     HStack(alignment: .center, spacing: 12) {
-                        Text(dict.hanText(entry.h, syl, base: T.glyph)).toneGlow().latFont(34).fontWeight(.semibold)
+                        Text(dict.headText(entry, syl, base: T.glyph)).toneGlow().latFont(34).fontWeight(.semibold)
                             .textSelection(.enabled)
                         PlayButton(path: entry.audio ?? "tts:" + entry.h)
                         Spacer()
@@ -632,7 +632,7 @@ struct ZhEntryBody: View {
                 // (英語: its Swedish words a third column, when 設定 shows them)
                 let svs = dict.isEn ? entry.enSv : []
                 if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
-                    MeaningsOverview(zh: zhShort, zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs,
+                    MeaningsOverview(zh: zhShort, zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [],
                                      me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
                 }
                 // 華語: a character of the word that has several readings (多音字): each reading and what it means
@@ -1029,7 +1029,7 @@ struct ZhSavedPane: View {
     private func senseRow(_ e: ZhEntry, _ m: ZhSense) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(dict.hanText(e.h, e.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
+                Text(dict.headText(e, e.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
                 Text(dict.reading(e.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
                 Spacer(minLength: 0)
                 Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.blueInk)

@@ -358,7 +358,7 @@ extension ZhDict {
         // (ovan|på "on top of"). olycka, olycklig, ovanlig keep their o-
         let negative = try? NSRegularExpression(pattern: "\\b(un|in|im|ir|il|non|dis|mis)\\w|\\bnot\\b|\\bwithout\\b|\\bno\\b|\\bbad|不|非|無|沒|未|失", options: .caseInsensitive)
         func negated(_ e: ZhEntry) -> Bool {
-            let text = ([e.en ?? ""] + e.jp).joined(separator: " ")
+            let text = ([e.en ?? ""] + e.jp.filter { !$0.hasPrefix("＋") }).joined(separator: " ")
             guard let negative else { return false }
             return negative.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
         }
@@ -933,7 +933,7 @@ struct SvMorphemeSheet: View {
     private func meaning(_ e: ZhEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(dict.hanText(e.h, e.tw, base: T.glyph)).latFont(20).fontWeight(.semibold)
+                Text(dict.headText(e, e.tw, base: T.glyph)).latFont(20).fontWeight(.semibold)
                 if let p = e.pos.first { InfoChip.yellow(p) }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
@@ -984,7 +984,7 @@ struct SvMorphemeSheet: View {
                     ForEach(ws, id: \.k) { e in
                         NavigationLink(value: ZhKey(k: e.k)) {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(dict.hanText(e.h, e.tw, base: T.glyph)).latFont(16).fontWeight(.medium)
+                                Text(dict.headText(e, e.tw, base: T.glyph)).latFont(16).fontWeight(.medium)
                                 if let g = e.svZh.first ?? e.en?.components(separatedBy: ";").first {
                                     Text(g).ffFont(.caption2).foregroundStyle(T.muted).lineLimit(1)
                                 }
@@ -1274,7 +1274,7 @@ struct SvConvertPane: View {
                     let e = item.1
                     Button { focused = false; tapped = ZhKey(k: e.k) } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(dict.hanText(e.h, e.tw, base: T.glyph)).latFont(17).fontWeight(.semibold).toneGlow()
+                            Text(dict.headText(e, e.tw, base: T.glyph)).latFont(17).fontWeight(.semibold).toneGlow()
                             if w.core.lowercased() != e.h.lowercased() {
                                 Text(w.core).latFont(13).foregroundStyle(T.muted)
                             }
@@ -1770,7 +1770,7 @@ struct SvCompoundBlock: View {
                     let e = dict.entries[i]
                     NavigationLink(value: ZhKey(k: e.k)) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(dict.hanText(e.h, e.tw, base: T.glyph)).latFont(18).fontWeight(.semibold).toneGlow()
+                            Text(dict.headText(e, e.tw, base: T.glyph)).latFont(18).fontWeight(.semibold).toneGlow()
                             if p.text.lowercased() != e.h.lowercased() { Text(p.text).latFont(13).foregroundStyle(T.muted) }
                             if let pos = e.pos.first { InfoChip.yellow(pos) }
                             Text(dict.svGloss(e)).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(1)
@@ -1850,7 +1850,13 @@ extension ZhEntry {
     /// 瑞典語: the Chinese meanings (the guessed ones only when 設定 says), searched whether shown or not
     var svZhAll: [String] {
         let g = SvGuess.on
-        return jp.compactMap { $0.hasPrefix("≈") ? (g ? String($0.dropFirst()) : nil) : $0 }
+        return jp.compactMap { $0.hasPrefix("＋") ? nil : $0.hasPrefix("≈") ? (g ? String($0.dropFirst()) : nil) : $0 }
+    }
+    /// 瑞典語: more Chinese words for the same meanings (guessed from the English): shown with 更多, and found when
+    /// searching
+    var svZhMore: [String] {
+        guard !isEnWord, SvGuess.on else { return [] }
+        return jp.compactMap { $0.hasPrefix("＋") ? String($0.dropFirst()) : nil }
     }
     /// 瑞典語: the Chinese meanings shown (none: 設定 says English only). 英語: when 設定 → 英語 shows 中文
     var svZh: [String] {
@@ -1858,7 +1864,7 @@ extension ZhEntry {
         if SvGuess.show == 2 { return [] }
         // (real ones first, then guessed ones: those keep their ≈, as the label above them only says 中)
         guard let f = jp.first, !f.hasPrefix("≈"), SvGuess.on else { return svZhAll }
-        return jp
+        return jp.filter { !$0.hasPrefix("＋") }
     }
     /// (they're guessed from the English)
     var svZhGuessed: Bool { !isEnWord && SvGuess.show != 2 && SvGuess.on && (jp.first?.hasPrefix("≈") ?? false) }
