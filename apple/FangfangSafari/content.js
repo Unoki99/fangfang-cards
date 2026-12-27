@@ -3019,6 +3019,7 @@
     }
     /// a word's meaning on its card: more than under the word (the first two senses), English or 中文 as 英文 is set
     function subsGlossLong(e) {
+        if (!e.m && e.q && prefs.svGuess && !prefs.en) return "≈ " + e.q;
         const en = () => e.e ? e.e.split(";").slice(0, 3).map(x => x.trim()).filter(Boolean).join("; ") : "";
         const zh = () => {
             if (!e.m) return "";
@@ -4412,7 +4413,7 @@
                         if (hit && (mode === "rare" ? rare : mode === "both" ? (!known && rare) : !known)) {
                             const learn = learnIn(hit.w, "sv") || learnIn(head, "sv");
                             if (!unk.some(u => u.w === hit.w)) unk.push({ w: hit.w, e: hit.e, L: "sv", learn });
-                            const g = prefs.subsGl ? subsGloss(hit.e) : "";
+                            const g = prefs.subsGl ? subsSvGloss(hit.e) : "";
                             if (g) st.hasEn = true;
                             let box = g ? subsEnBox(frag, g) : annoOn ? subsAnnotate(frag, null, null) : frag;
                             if (knownSet && !known) {
@@ -4577,8 +4578,8 @@
         "them my your his its our their this that these those in on at for with by from as not no do does did have has had will would " +
         "can could shall should may might must just oh ok okay yeah yes uh um ah hey hi what who how why when where there here than " +
         "then too very all any some").split(" "));
-    // (the word, then without its ending the same way as on the page, then shorter a letter at a time down to about
-    // two thirds of it; all in the same part of the list, which goes by the first two letters)
+    // (the word, then without its ending the same way as on the page; all in the same part of the list, which goes by the
+    // first two letters. Not shorter than that: pappa isn't pap)
     function subsEnForms(w) {
         const out = [w];
         const add = b => { if (b.length >= 3 && !out.includes(b)) out.push(b); };
@@ -4588,7 +4589,6 @@
             for (const a of adds) add(st + a);
             if (st.length > 3 && st[st.length - 1] === st[st.length - 2] && !/[aeiouls]/.test(st[st.length - 1])) add(st.slice(0, -1));
         }
-        for (let n = w.length - 1; n >= Math.max(3, Math.ceil(w.length * 0.6)); n--) add(w.slice(0, n));
         return out;
     }
     function subsEnGloss(token, SL, files, meta) {
@@ -4652,6 +4652,16 @@
             for (const x of tries) { const k = has(x); const e = k && k.find(y => svHeadOf(y).toLowerCase() === x); if (e) return { e, w }; }
         }
         return null;
+    }
+    /// 瑞典語: a word's meaning, short: the dictionary's Chinese, else the one guessed from the English (設定 says so), else
+    /// the English
+    function subsSvGloss(e) {
+        const en = e.e ? e.e.split(/[;,]/)[0].replace(/\([^)]*\)/g, "").trim() : "";
+        if (prefs.en && en) return en;
+        const zh = String(e.m || (prefs.svGuess && e.q) || "").replace(/[（(\[][^）)\]]*[）)\]]+/g, "");
+        const l = zh.split(/[、，,；;。]/).map(x => x.trim()).filter(Boolean);
+        const t = l.length > 1 && [...(l[0] + l[1])].length <= 7 ? l[0] + "、" + l[1] : l[0] || "";
+        return [...t].length > 10 ? [...t].slice(0, 9).join("") + "…" : t || en;
     }
     /// 英語: a word's Chinese, short (its first meaning, without the word class)
     function subsEngZh(e) {

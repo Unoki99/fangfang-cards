@@ -277,8 +277,9 @@ struct DictPack: Identifiable {
         from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、ECDICT（MIT）和 CC-CEDICT（CC BY-SA）的由英文推測的中文解釋；詞素依規則推算",
         download: "約 180 MB（中文解釋佔大部分）",
         // (5: each word's morphemes weighed whole, and kept as they are; 6: a verb's -a where it belongs, be|visa|d;
-        // 7: the Chinese of the English meanings, 姓氏 last; 8: more words for the same meanings, for 更多 and searching)
-        dataVersion: 8)
+        // 7: the Chinese of the English meanings, 姓氏 last; 8: more words for the same meanings, for 更多 and searching;
+        // 9: the commonest words' Chinese written by hand)
+        dataVersion: 9)
 
     /// 英語: ECDICT (English–Chinese with English definitions, frequencies and word lists, MIT), CMUdict for the
     /// American readings (BSD), Folkets lexikon the other way round for the Swedish words and example sentences

@@ -114,12 +114,13 @@ if [ "$SAFARI" = "1" ]; then
     bash "$DEST/build-data.sh" sc || echo "（沒辦法建立四川話讀音，先跳過）"
   fi
   # 瑞典語 data (Folkets lexikon), for the Safari pop-up's Swedish words; made again when it was made by an older
-  # version (without the 華語 guessed from the English)
+  # version (without the commonest words' 華語 written by hand); the old one put back when that didn't work
   SV="$DEST/FangfangCards/sv.json"
-  if [ -f "$SV" ] && ! head -c 40 "$SV" | grep -q '"v":3'; then rm -f "$SV"; fi
+  if [ -f "$SV" ] && ! head -c 40 "$SV" | grep -q '"v":4'; then echo "（瑞典語資料是舊版做的，重新建立）"; mv -f "$SV" "$SV.old"; fi
   if [ ! -f "$DEST/FangfangCards/sv.json" ]; then
-    bash "$DEST/build-data.sh" sv || echo "（沒辦法建立瑞典語資料，先跳過：Safari 查詞不會查瑞典語）"
+    bash "$DEST/build-data.sh" sv || { rm -f "$SV"; [ -f "$SV.old" ] && mv -f "$SV.old" "$SV"; echo "（沒辦法建立瑞典語資料，先跳過）"; }
   fi
+  rm -f "$SV.old"
   # 英語 data (ECDICT), for the Safari pop-up's English words
   if [ ! -f "$DEST/FangfangCards/en.json" ]; then
     bash "$DEST/build-data.sh" en || echo "（沒辦法建立英語資料，先跳過：Safari 查詞不會查英語）"

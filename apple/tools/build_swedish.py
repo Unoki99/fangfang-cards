@@ -7,6 +7,7 @@ Kept the same as swedish.js (see there for what each part does)."""
 import html
 import json
 import math
+import os
 import re
 import sys
 
@@ -370,6 +371,22 @@ def chinese_english(path, freq):
     return out
 
 
+def by_hand():
+    """the commonest words' Chinese written by hand (SV_OWN in swedish.js): (word, class) → [meanings]"""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FangfangCards", "Install", "swedish.js")
+    out = {}
+    try:
+        with open(p, encoding="utf-8") as f:
+            m = re.search(r"const SV_OWN = `\n(.*?)\n`;", f.read(), re.S)
+    except OSError:
+        return out
+    for l in (m.group(1).split("\n") if m else []):
+        k, v = l.split(" ", 1)
+        w, _, c = k.partition(":")
+        out[(w, c)] = v.split("、")
+    return out
+
+
 def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
     xml = open(folkets, encoding="utf-8").read()
     words = words_of(xml)
@@ -384,6 +401,7 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
                 i += 1
                 rank[w] = i
     zh = chinese(zhwikt)
+    hand = by_hand()
     en_zh = english_index(cedict)
     ess = essay_counts(essay) if en_zh else {}
     groups, order = {}, []
@@ -435,6 +453,8 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
             c = z.get(cls) or z.get("") or (list(z.values())[0] if len(z) == 1 else None)
             if c:
                 o["jp"] = c
+        if (h, cls) in hand:
+            o["jp"] = hand[(h, cls)]
         if "jp" not in o and en_zh:
             g = guess_chinese(en_zh, cls, al, ess)
             if g:
@@ -455,7 +475,7 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
     for e in ranked + rest:
         del e["_r"]
         outs.append(e)
-    head = {"v": 3, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
+    head = {"v": 4, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
     ce = chinese_english(cedict, ess)
     if ce:
         head["ce"] = ce
