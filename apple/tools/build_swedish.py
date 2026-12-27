@@ -2,7 +2,7 @@
 """瑞典語 on the Mac (for the Safari pop-up; the app makes its own with FangfangCards/Install/swedish.js, the same
 way): Folkets lexikon (KTH, CC BY-SA 2.5) → sv.json, with each word's morphemes, how common it is (FrequencyWords,
 CC BY-SA 4.0) and the Chinese Wiktionary's Chinese meanings (kaikki.org, CC BY-SA) when they were downloaded.
-    python3 build_swedish.py folkets_sv_en_public.xml sv_50k.txt|- kaikki.org-dictionary-瑞典語.jsonl|- sv.json [cedict_ts.u8|- [essay.txt]]
+    python3 build_swedish.py folkets_sv_en_public.xml sv_50k.txt|- kaikki.org-dictionary-瑞典語.jsonl|- sv.json [cedict_ts.u8|- [essay.txt|- [en-sv-enwiktionary.txt|- [en-cmn-enwiktionary.txt|- [ecdict.csv]]]]]
 Kept the same as swedish.js (see there for what each part does)."""
 import html
 import json
@@ -10,6 +10,8 @@ import math
 import os
 import re
 import sys
+
+import sv_meanings
 
 SV_CLASS = {
     "nn": "名詞", "vb": "動詞", "jj": "形容詞", "ab": "副詞", "pn": "代名詞", "pp": "介詞", "kn": "連詞", "sn": "從屬連詞",
@@ -275,39 +277,6 @@ def unique(xs):
     return out
 
 
-def english_index(path):
-    out = {}
-    if not path:
-        return out
-    with open(path, encoding="utf-8") as f:
-        for line in f.read().split("\n"):
-            line = re.sub(r"\r$", "", line)
-            if not line or line[0] == "#":
-                continue
-            m = re.match(r"^(\S+) (\S+) \[[^\]]*\] /(.*)/$", line)
-            if not m:
-                continue
-            trad = m.group(1)
-            if re.search(r"[A-Za-z0-9]", trad) or len(trad) > 4:
-                continue
-            for i, d0 in enumerate(m.group(3).split("/")):
-                if i > 2:
-                    continue
-                d = re.sub(r"\([^)]*\)", "", d0).strip().lower()
-                narrow = 5 if "(" in d0 else 0
-                if not d or re.match(r"(surname|variant of|old variant|see |used in|abbr|cl:|erhua|japanese|taiwan pr|also pr|classifier)", d):
-                    continue
-                for piece in re.split(r";\s*", d):
-                    t = piece.strip()
-                    if not t:
-                        continue
-                    key = "v:" + t[3:] if t.startswith("to ") else "n:" + t
-                    lst = out.setdefault(key, [])
-                    if not any(x[0] == trad for x in lst):
-                        lst.append([trad, i * 3 + narrow + abs(len(trad) - 2)])
-    return out
-
-
 def essay_counts(path):
     out = {}
     if not path:
@@ -321,22 +290,6 @@ def essay_counts(path):
                 except ValueError:
                     out[p[0]] = 0
     return out
-
-
-def guess_chinese(idx, cls, terms, freq):
-    got = []
-    for t0 in [y for x in terms for y in re.split(r",\s*", x)][:2]:
-        t = re.sub(r"^(to|a|an|the) ", "", re.sub(r"\([^)]*\)", "", t0).strip().lower())
-        if not t:
-            continue
-        lst = idx.get(("v:" if cls == "vb" else "n:") + t, [])
-        if freq:
-            lst = [x for x in lst if freq.get(x[0], 0) >= 1000]
-        lst = sorted(lst, key=lambda x: x[1] - 4 * math.log10(freq.get(x[0], 0) + 1))
-        for w, _ in lst[:2]:
-            if w not in got:
-                got.append(w)
-    return got[:3]
 
 
 def chinese_english(path, freq):
@@ -371,6 +324,56 @@ def chinese_english(path, freq):
     return out
 
 
+def cedict_rows(path):
+    out = []
+    if path:
+        with open(path, encoding="utf-8") as f:
+            for l in f:
+                m = re.match(r"(\S+) (\S+) \[[^\]]*\] /(.*)/", l)
+                if m and l[0] != "#":
+                    out.append((m.group(1), m.group(3)))
+    return out
+
+
+def traditional(path):
+    """簡體 → 正體 (traditionalWith in common.js: whole words first, then character by character)"""
+    words, votes, kept = {}, {}, {}
+    with open(path, encoding="utf-8") as f:
+        for l in f:
+            m = re.match(r"(\S+) (\S+) \[", l)
+            if not m or l[0] == "#" or len(m.group(1)) != len(m.group(2)):
+                continue
+            t, s = m.group(1), m.group(2)
+            if t != s and 1 < len(t) <= 4:
+                words.setdefault(s, t)
+            for a, b in zip(s, t):
+                if a == b:
+                    kept[a] = kept.get(a, 0) + 1
+                else:
+                    v = votes.setdefault(a, {})
+                    v[b] = v.get(b, 0) + 1
+    chars = {}
+    for a, v in votes.items():
+        b = max(v, key=lambda k: v[k])
+        if v[b] > kept.get(a, 0):
+            chars[a] = b
+
+    def conv(text):
+        out, i = "", 0
+        while i < len(text):
+            for n in (4, 3, 2):
+                w = text[i:i + n]
+                if len(w) == n and w in words:
+                    out += words[w]
+                    i += n
+                    break
+            else:
+                out += chars.get(text[i], text[i])
+                i += 1
+        return out
+    return conv
+
+
 def by_hand():
     """the commonest words' Chinese written by hand (SV_OWN in swedish.js): (word, class) → [meanings]"""
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FangfangCards", "Install", "swedish.js")
@@ -381,13 +384,14 @@ def by_hand():
     except OSError:
         return out
     for l in (m.group(1).split("\n") if m else []):
-        k, v = l.split(" ", 1)
+        i = l.index(" ", l.index(":"))
+        k, v = l[:i], l[i + 1:]
         w, _, c = k.partition(":")
         out[(w, c)] = v.split("、")
     return out
 
 
-def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
+def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None, sv_table=None, zh_table=None, ecdict=None):
     xml = open(folkets, encoding="utf-8").read()
     words = words_of(xml)
     print("Folkets lexikon:", len(words), "words", file=sys.stderr)
@@ -402,8 +406,9 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
                 rank[w] = i
     zh = chinese(zhwikt)
     hand = by_hand()
-    en_zh = english_index(cedict)
-    ess = essay_counts(essay) if en_zh else {}
+    ess = essay_counts(essay) if cedict else {}
+    all_terms = {t for w in words for t in sv_meanings.english({"n": "; ".join(w["tr"]) or w["def"]})}
+    weigh = sv_meanings.Meanings(sv_table, zh_table, ecdict, cedict_rows(cedict), ess, traditional(cedict), all_terms) if cedict else None
     groups, order = {}, []
     for w in words:
         if w["cls"] in ("prefix", "suffix"):
@@ -452,11 +457,12 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
         if z:
             c = z.get(cls) or z.get("") or (list(z.values())[0] if len(z) == 1 else None)
             if c:
-                o["jp"] = c
+                o["jp"] = [weigh.trad(x) if weigh else x for x in c]
         if (h, cls) in hand:
             o["jp"] = hand[(h, cls)]
-        if "jp" not in o and en_zh:
-            g = guess_chinese(en_zh, cls, al, ess)
+        if "jp" not in o and weigh:
+            # (weighed: sv_meanings.py)
+            g = weigh.best(h, cls, sv_meanings.english(o))
             if g:
                 o["jp"] = ["≈" + x for x in g]
         r = rank.get(low, 0)
@@ -466,6 +472,16 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
                 r = x
         o["_r"] = r
         entries.append(o)
+    # (a form with an entry of its own, flöt "flowed": the Chinese of its word, flyta)
+    base = {}
+    for e in entries:
+        if "w" in e and e.get("jp"):
+            for x in e.get("m", []):
+                base.setdefault(x.lower(), e)
+    for e in entries:
+        b = base.get(e["h"].lower())
+        if b and "w" not in e and (e["h"], "") not in hand:
+            e["jp"] = [x if x[0] == "≈" else "≈" + x for x in b["jp"][:3]]
     ranked = sorted([e for e in entries if 0 < e["_r"] <= 30000], key=lambda e: e["_r"])
     rest = [e for e in entries if not (0 < e["_r"] <= 30000)]
     for n, e in enumerate(ranked):
@@ -475,7 +491,7 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
     for e in ranked + rest:
         del e["_r"]
         outs.append(e)
-    head = {"v": 5, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
+    head = {"v": 6, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
     ce = chinese_english(cedict, ess)
     if ce:
         head["ce"] = ce
@@ -488,4 +504,4 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None):
 if __name__ == "__main__":
     opt = lambda x: x if x and x != "-" else None
     main(sys.argv[1], opt(sys.argv[2]), opt(sys.argv[3]), sys.argv[4], opt(sys.argv[5]) if len(sys.argv) > 5 else None,
-         opt(sys.argv[6]) if len(sys.argv) > 6 else None)
+         *[opt(x) for x in sys.argv[6:10]])

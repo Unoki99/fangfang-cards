@@ -4,7 +4,7 @@
 // device, like the other dictionaries.
 //   buildSwedish({folkets: folkets_sv_en_public.xml, folkets2: (the same, from a copy on GitHub) | null,
 //                 freq: sv_50k.txt | null, zhwikt: kaikki.org-dictionary-瑞典語.jsonl | null,
-//                 zhwikten: kaikki.org-dictionary-英语.jsonl (the Chinese Wiktionary's English words) | null,
+//                 svtable, zhtable: English Wiktionary's translation tables (en-sv-, en-cmn-enwiktionary.txt) | null,
 //                 ecdict: ecdict.csv | null, cedict, essay, out: sv.json})
 //
 // sv.json has the same shape as zh.json ("lang": "sv"), so 瑞典語 uses the same pages:
@@ -776,80 +776,17 @@ function svChinese(path) {
     return out;
 }
 
-/// English → 華語 (CC-CEDICT the other way round): for a word without Chinese meanings, the 華語 words whose
-/// meaning is its English one (shown marked as guessed, and only when 設定 says so). "v:pay" (CC-CEDICT's "to pay"),
-/// "n:hand"; each with how good a match it is (a word's first meaning, two characters, first)
-function svEnglishIndex(path) {
-    const out = new Map();
-    if (!path) return out;
-    host.readLines(path, line0 => {
-        const line = line0.replace(/\r$/, "");
-        if (!line || line[0] === "#") return;
-        const m = /^(\S+) (\S+) \[[^\]]*\] \/(.*)\/$/.exec(line);
-        if (!m) return;
-        const trad = m[1];
-        if (/[A-Za-z0-9]/.test(trad) || [...trad].length > 4) return;
-        m[3].split("/").forEach((d0, i) => {
-            if (i > 2) return;
-            const d = d0.replace(/\([^)]*\)/g, "").trim().toLowerCase();
-            // (a meaning narrowed in brackets, "hand (in card games)": a worse match)
-            const narrow = d0.indexOf("(") >= 0 ? 5 : 0;
-            if (!d || /^(surname|variant of|old variant|see |used in|abbr|cl:|erhua|japanese|taiwan pr|also pr|classifier)/.test(d)) return;
-            for (const piece of d.split(/;\s*/)) {
-                const t = piece.trim();
-                if (!t) continue;
-                const key = t.startsWith("to ") ? "v:" + t.slice(3) : "n:" + t;
-                const list = out.get(key) || [];
-                if (!list.some(x => x[0] === trad)) { list.push([trad, i * 3 + narrow + Math.abs([...trad].length - 2)]); out.set(key, list); }
-            }
-        });
-    });
-    return out;
-}
-
-/// English → 華語 from the Chinese Wiktionary's English words: word → class → [short meanings, in its order]
-function svWiktEnglish(path) {
-    const out = new Map();
-    if (!path) return out;
-    const POS = { noun: "nn", verb: "vb", adj: "jj", adv: "ab", pron: "pn", prep: "pp", conj: "kn", intj: "in", num: "rg" };
-    host.readLines(path, line => {
-        if (line.length < 10 || line.indexOf("\"en\"") < 0) return;
-        let e;
-        try { e = JSON.parse(line); } catch (x) { return; }
-        const c = POS[e.pos];
-        if (e.lang_code !== "en" || !e.word || !e.senses || !c) return;
-        const gl = [];
-        for (const s of e.senses) {
-            const tags = (s.tags || []).concat(s.raw_tags || []);
-            if (s.form_of || s.alt_of || tags.some(t => /form-of|alt-of|obsolete|archaic|dated|rare|dialect|slang|vulgar|舊|廢|古|俚/.test(t))) continue;
-            for (const g of s.glosses || []) for (const t of svShort(String(g))) if (gl.indexOf(t) < 0) gl.push(t);
-        }
-        if (!gl.length) return;
-        const w = e.word.toLowerCase();
-        if (!out.has(w)) out.set(w, new Map());
-        const m = out.get(w);
-        m.set(c, (m.get(c) || []).concat(gl).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8));
-    });
-    return out;
-}
-
 /// a dictionary's Chinese explanation as its short words: "山，山脈（高的）" → 山, 山脈; none when it's a sentence
 function svShort(t) {
     return t.replace(/[（(［\[【][^）)］\]】]*[）)］\]】]/g, "").split(/[，,；;、。／/]/).map(x => x.trim())
         .filter(x => x && [...x].length <= 6 && [...x].every(isHan) && !/的(複數|过去|過去|現在|现在|比較|比较|最高)/.test(x));
 }
 
-/// ECDICT's English → Chinese: word → class → [words, in its order] (only the English words asked for)
-function svEcdict(path, wanted) {
-    const out = new Map();
-    if (!path) return out;
-    const CLS = { n: "nn", v: "vb", vt: "vb", vi: "vb", a: "jj", adj: "jj", ad: "ab", adv: "ab", pron: "pn", prep: "pp", conj: "kn", int: "in", interj: "in", num: "rg" };
+/// ECDICT's lines for the English words wanted (word,phonetic,definition,translation,…; a cell with commas in quotes)
+function svCsv(path, wanted, each) {
     host.readLines(path, line => {
         const k = line.indexOf(",");
-        if (k <= 0) return;
-        const w = line.slice(0, k).toLowerCase();
-        if (!wanted.has(w) || out.has(w)) return;
-        // (word,phonetic,definition,translation,…; a cell with commas in quotes)
+        if (k <= 0 || !wanted.has(line.slice(0, k).replace(/^"|"$/g, "").toLowerCase())) return;
         const cells = [];
         let cur = "", q = false;
         for (let i = 0; i < line.length && cells.length < 4; i++) {
@@ -858,18 +795,8 @@ function svEcdict(path, wanted) {
             else if (ch === "," && !q) { cells.push(cur); cur = ""; }
             else cur += ch;
         }
-        const m = new Map();
-        for (const l of (cells[3] || "").split("\\n")) {
-            const x = /^([a-z]+)\.\s*(.*)$/.exec(l.trim());
-            // (a phrase, "kick up a fuss", has no class: 大吵大鬧, 起鬨, 滋事)
-            if (!x && w.indexOf(" ") > 0 && l.indexOf("网络") < 0) { m.set("*", unique((m.get("*") || []).concat(svShort(l.split(/[;；]/)[0])))); continue; }
-            if (!x || !CLS[x[1]]) continue;
-            const c = CLS[x[1]];
-            m.set(c, unique((m.get(c) || []).concat(svShort(x[2]))));
-        }
-        if (m.size) out.set(w, m);
+        each(cells);
     });
-    return out;
 }
 
 /// an English meaning as the word looked up: "climb (up)" → climb, "to pay" → pay
@@ -877,15 +804,15 @@ function svTerm(t) { return t.replace(/\([^)]*\)/g, "").trim().toLowerCase().rep
 /// a word's English meanings one by one, each once
 function svTerms(all) { return unique(all.flatMap(x => x.replace(/\([^)]*\)/g, "").split(/[,;]\s*/)).map(svTerm).filter(x => x)); }
 
-/// the Chinese each dictionary has for an English word: the Chinese Wiktionary (w), ECDICT (e), CC-CEDICT the other way
-/// round (back; first: the ones that mean it first of all)
+/// the Chinese each dictionary has for an English word: English Wiktionary's table (w), ECDICT (e), CC-CEDICT the other
+/// way round (back; first: the ones that mean it first of all)
 function svChineseOf(cls, t, d) {
-    const ec = d.ec.get(t) || new Map();
-    const w = ((d.wikt.get(t) || new Map()).get(cls) || []).map(d.trad), e = (ec.get(cls) || ec.get("*") || []).map(d.trad);
+    const ec = d.weigh.ec.get(t) || new Map();
+    const w = Array.from((d.weigh.en.get(t + "\t" + cls) || new Map()).keys()), e = ec.get(cls) || ec.get("*") || [];
     // (CC-CEDICT the other way round: the commoner words first, 表情 before 情色)
     const f = x => 4 * Math.log10((d.freq.get(x[0]) || 0) + 1);
-    const list = (d.idx.get((cls === "vb" ? "v:" : "n:") + t) || []).slice().sort((x, y) => (x[1] - f(x)) - (y[1] - f(y)));
-    return { w, e, back: list.map(x => x[0]), first: new Set(list.filter(x => x[1] <= 1).map(x => x[0])) };
+    const list = (d.weigh.back.get(t + "\t" + (cls === "vb")) || []).slice().sort((x, y) => (3 * x[1] - f(x)) - (3 * y[1] - f(y)));
+    return { w, e, back: list.map(x => x[0]), first: new Set(list.filter(x => x[1] === 0).map(x => x[0])) };
 }
 
 /// a word without its 的 (高興的, 高興: the same word)
@@ -911,7 +838,7 @@ function svMore(cls, terms, have, d) {
             (count.get(svStem(x)) > 1 || first.has(x) || t.indexOf(" ") > 0 ? a : b).push(x);
         }
         // (the English word in its other classes, fight n. 爭吵 for a verb: only with a character in common)
-        for (const m of [d.wikt.get(t), d.ec.get(t)]) if (m) for (const [c, l] of m) if (c !== cls) for (const x of l.map(d.trad)) if (usable(x) && b.indexOf(x) < 0) b.push(x);
+        for (const m of [d.weigh.ec.get(t)]) if (m) for (const [c, l] of m) if (c !== cls) for (const x of l.map(d.trad)) if (usable(x) && b.indexOf(x) < 0) b.push(x);
         sure.push(a); maybe.push(b);
     }
     const out = [];
@@ -1455,7 +1382,7 @@ bra:jj 好的
 bra:ab 很好
 dålig:jj 不好的、壞的
 liten:jj 小的
-hel:jj 整個的
+hel:jj 整個的、完整的
 vän:nn 朋友
 år:nn 年
 öga:nn 眼睛
@@ -1497,7 +1424,7 @@ trycka:vb 按、壓
 tryck:nn 壓力
 lek:nn 遊戲
 håll:nn 方向、距離
-kasta:vb 丟、扔
+kasta:vb 丟
 boll:nn 球
 heta:vb 叫（名字）
 visst: 當然、沒錯
@@ -1527,27 +1454,1267 @@ era:nn 時代
 åt:pp 給、為
 än:kn 比
 än:ab 還、仍然
+jag:nn 自我
+i:pp 在…裡、在
+i:ab 進去
+var:pn 每個
+min:abbrev 分鐘
+vara:nn 商品
+UT:abbrev 居留證
+bar:jj 光著的、裸露的
+bara:kn 只要
+får:nn 羊、綿羊
+går:nn （i går 昨天）
+behöva:vb 需要
+efter:ab 後面、之後
+efter:kn 在…之後
+efter:pp 在…之後、在…後面
+hela:nn 整瓶（酒）
+såg:nn 鋸子
+hit:nn 熱門歌曲
+fel:jj 錯的
+fel:ab 錯、弄錯
+fel:nn 錯誤
+döda:vb 殺死
+helt:ab 完全
+död:nn 死亡
+enda:jj 唯一的
+väga:vb 秤、重（多少）
+vart:vb 變成了
+vart:nn 哪裡
+kväll:nn 晚上、傍晚
+kör:nn 合唱團
+först:ab 先、首先
+slut:jj 結束了、用完了
+slut:nn 結尾、結束
+ingenting:pn 什麼都沒有
+visa:nn 歌、民謠
+sina:vb 乾涸、枯竭
+rädd:jj 害怕的
+sista:jj 最後的
+även:ab 也、甚至
+värld:nn 世界
+skit:nn 屎、垃圾
+minut:nn 分鐘
+runt:ab 四處、繞著
+runt:pp 圍繞
+fall:nn 掉落、情況、案件
+fyra:nn 四
+nästan:ab 幾乎、差不多
+ensam:jj 孤單的、一個人
+inne:jj 流行的
+lika:ab 一樣、同樣
+lägg: 放（命令式）
+redo:jj 準備好的
+båda:vb 預示
+svårt: 難、困難
+emot:ab 迎著、反對
+tillsammans:ab 一起
+öppna:vb 打開
+släpp: 放開（命令式）
+senare: 後來、稍後
+ringa:vb 打電話、響
+ringa:jj 微小的
+rör:nn 管子
+ibland: 在…之中
+ifrån: 從、離開
+ifrån:ab 離開
+igenom: 穿過、通過
+fatta:vb 懂、抓住
+slå:vb 打
+timme:nn 小時
+leva:vb 活著、生活
+ord:nn 字、詞
+dags:nn 是…的時候了
+tyst:jj 安靜的
+galen:jj 瘋狂的
+stan: 城裡
+ring:nn 戒指、圓圈
+fint:nn 假動作
+lätt:jj 簡單的、輕的
+lätt:ab 輕鬆地、容易地
+jack:nn 插座、插孔
+lova:vb 答應、保證
+flera:pn 好幾個
+försök:nn 嘗試
+mest:jj 最多的
+mest:ab 最、大部分
+sanning:nn 真相、實話
+stämma:vb 沒錯、相符
+killa:vb 搔癢
+perfekt:nn 完成式
+lära:nn 學說
+hata:vb 恨、討厭
+kalla:vb 叫、稱呼
+vidare:ab 繼續、進一步
+vidare:jj 進一步的
+före:nn 路面（雪況）
+gälla:vb 適用、關於
+ond:jj 邪惡的、壞的
+önska:vb 希望、祝願
+sent: 晚、遲
+kärlek:nn 愛、愛情
+kall:jj 冷的
+satt: 坐著（過去式）
+satt:jj 矮胖的
+tja:in 嗯、嗨
+skriva:vb 寫
+snabb:jj 快的
+snabbt: 很快
+gifta: 結婚
+tänkt:jj 設想的
+hjärta:nn 心、心臟
+låg: 躺著、位於（過去式）
+låg:jj 低的
+välkommen:jj 受歡迎的
+sköt: 開槍了、推了
+lugna:vb 使…冷靜
+hårt: 用力、努力
+topp:nn 頂端
+toppen:jj 太棒了
+lycka:nn 幸福、好運
+historia:nn 故事、歷史
+skrev: 寫了
+skrev:nn 胯部
+stod: 站著（過去式）
+stod:nn 雕像
+fix:jj 固定的
+fixa:vb 弄好、搞定
+kropp:nn 身體
+sjuk:jj 生病的
+stick:nn 刺、叮咬
+gift:nn 毒藥
+dåligt:ab 不好、很糟
+inför:pp 在…面前
+middag:nn 晚餐、中午
+oj:in 哎呀、哇
+dess:ab 越…（ju … dess）
+synd:nn 可惜、罪
+förbi:ab 經過、過去
+förbi:jj 累壞了、結束了
+åtta:nn 八
+order:nn 命令、訂單
+någonting:pn 某事、什麼
+igång:ab 開始、進行中
+strax:ab 馬上、等一下
+framföra:vb 表演、轉達
+skall: 將要、應該
+annorlunda:jj 不一樣的
+annorlunda:ab 不一樣地
+läge:nn 位置、情況
+ofta:ab 常常
+sam: 游泳（過去式）
+dricka:nn 飲料
+tjänst:nn 服務、幫忙、職務
+chef:nn 老闆、主管
+jord:nn 地球、泥土
+början:nn 開始
+la: 放了
+olika:ab 不同地
+arbete:nn 工作
+resa:vb 旅行
+skickad:jj 適合的
+eget: 自己的
+egna: 自己的
+sticka:vb 走掉、刺、編織
+råda:vb 建議、盛行
+funka:vb 行得通、運作
+tvungen:jj 被迫的、必須
+krig:nn 戰爭
+överallt:ab 到處
+smart:jj 聰明的
+herre:nn 先生、主人
+beklaga:vb 遺憾、抱歉
+ställa:vb 放、擺
+allvar:nn 認真、嚴肅
+svar:nn 答案、回答
+slåss:vb 打架
+LANDET: 鄉下
+största: 最大的
+förr:ab 以前
+nånting: 某事、什麼
+vinna:vb 贏
+körde: 開了（車）
+satte: 放了、設了
+fantastisk:jj 很棒的
+fantastiskt:ab 太棒了、非常
+trots:nn 倔強、反抗
+omkring:ab 四處、大約
+omkring:pp 在…周圍
+förlora:vb 輸、失去
+information:nn 資訊
+passa:vb 適合、小心、照顧
+äntligen:ab 終於
+stark:jj 強壯的
+nånstans: 某個地方
+skaffa:vb 弄到、取得
+rätta:nn 法庭
+rätta:vb 改正
+allvarligt: 認真地、嚴重
+röra:nn 混亂、一團糟
+kallas: 被叫做
+max:abbrev 最多
+fart:nn 速度
+istället: 代替、反而
+rakt: 直直地
+allting:pn 一切
+gett: 給了（完成式）
+fred:nn 和平
+svart:jj 黑的
+bära:vb 搬、抱、穿戴
+lycklig:jj 幸福的、開心的
+koll:nn 檢查、掌握
+jösses:in 天啊
+levande:jj 活的
+arbeta:vb 工作
+Pågår: 進行中
+fallen:jj 有天分的
+tacka:nn 母羊、金屬錠
+tacka:vb 感謝
+mördare:nn 殺人兇手
+javisst:in 當然
+beslut:nn 決定
+flesta: 大多數
+raring:nn 親愛的、小可愛
+mark:nn 地面、土地
+vänster:jj 左邊的
+tidig:jj 早的
+tidigt: 早、很早
+vaken:jj 醒著的
+film:nn 電影、影片
+jättebra:jj 超棒的
+snygg:jj 好看的、帥的
+knappt:ab 幾乎不、勉強
+sluten:jj 封閉的
+försvann: 不見了、消失了
+möte:nn 會議、見面
+eld:nn 火
+snacka:vb 聊天
+underbar:jj 美妙的
+känt: 感覺到、認識（完成式）
+tredje:rg 第三
+dam:nn 女士
+bok:nn 書
+djur:nn 動物
+både:kn 既…又…
+skön:jj 舒服的、美好的
+ordna:vb 安排、整理
+duktig:jj 能幹的、厲害的
+dela:vb 分享、分開
+delar: 部分（複數）
+farligt: 危險
+träff:nn 約會、命中
+höger:nn 右邊
+höger:jj 右邊的
+spel:nn 遊戲
+mål:nn 目標、進球、餐
+låtsas om:vb 裝作知道
+känsla:nn 感覺
+ändra:vb 改變
+led:nn 關節、路線
+leda:vb 帶領、通往
+sov: 睡了
+sticka:nn 織針、木刺
+hög:jj 高的
+högt: 高、大聲
+stopp:in 停
+fullt: 滿滿地
+stal: 偷了
+ända:ab 一直（到）
+ända:nn 屁股、末端
+grej:nn 東西、事情
+meter:nn 公尺
+dröm:nn 夢
+drömma:vb 做夢
+sönder:jj 壞掉
+hungrig:jj 餓的
+o:abbrev 和
+ljög: 說謊了
+steg: 上升了
+stiga:vb 上升、踏
+förstöra:vb 弄壞、破壞
+slags: 某種
+fly:vb 逃跑
+hellre: 寧願
+uppdrag:nn 任務
+speciellt: 特別、尤其
+vackert: 很美
+värd:jj 值得
+skog:nn 森林
+lösa:vb 解決
+bild:nn 圖片、照片
+sist:ab 最後
+upptagen:jj 忙的
+säkerhet:nn 安全
+äkta:jj 真的、真正的
+hette: 名叫（過去式）
+drog: 拉了、離開了
+drog:nn 毒品、藥物
+lärd:jj 有學問的
+hög:nn 一堆
+varenda:pn 每一個
+brott:nn 犯罪、斷裂
+bar: 抱著、穿著（過去式）
+byta:vb 換
+valde: 選了
+vann: 贏了
+nick:nn 點頭
+åk:nn 滑行（一趟）
+orden:nn 勳章、騎士團
+fröken:nn 小姐、老師
+make:nn 丈夫
+spår:nn 痕跡、軌道
+stör:nn 鱘魚、竿子
+störa:vb 打擾
+hänga:vb 掛
+ljus:jj 明亮的、淺色的
+ljus:nn 光、蠟燭
+hinna:vb 來得及
+närmare:jj 更近的
+närmare:ab 更靠近
+förstått: 懂了（完成式）
+velat: 想要（完成式）
+vanlig:jj 普通的、平常的
+vanligt: 平常、常見
+drink:nn 飲料、調酒
+detsamma:pn 一樣、你也是
+överens:ab 意見一致
+å:in 哦
+å:pp 在
+å:nn 小河
+någonstans:ab 某個地方
+akta:vb 小心、注意
+ombord:ab 在船上、上船
+själ:nn 靈魂
+lägenhet:nn 公寓
+försiktigt: 小心地
+kontroll:nn 控制、檢查
+utmärka:vb 突出、標示
+uppskatta:vb 感激、欣賞、估計
+gill:jj 有效的
+tanke:nn 想法
+bygga:vb 蓋、建造
+dött: 死了（完成式）
+liksom:ab 就是、好像
+liksom:kn 就像
+utom:pp 除了
+sällskap:nn 陪伴、同伴
+förresten:ab 對了、順便說
+minst:jj 最小的
+minst:ab 至少
+unge:nn 小孩、幼獸
+ren:jj 乾淨的、純的
+rena:vb 淨化
+tal:nn 演講、數字
+stack: 走掉了、刺了
+inse:vb 明白、意識到
+kunnat: 能（完成式）
+offer:nn 受害者、祭品
+skepp:nn 船
+lyckas:vb 成功
+van:jj 習慣的
+lista:nn 清單
+ren:nn 馴鹿
+hopp:nn 希望、跳躍
+skapa:vb 創造
+kyrka:nn 教堂
+prova:vb 試試
+bredvid:pp 在…旁邊
+tecken:nn 記號、手勢
+förstod: 懂了
+äldre: 比較老的
+insåg: 明白了
+makt:nn 權力、力量
+räkna:vb 數、計算
+skäl:nn 理由
+hemlighet:nn 祕密
+båt:nn 船
+sade: 說了
+lag:nn 法律、隊伍
+oavsett:pp 不管
+kraft:nn 力量
+bjuda:vb 請客、邀請
+falla:vb 掉下、跌倒
+föll: 掉下了、跌倒了
+hav:nn 海
+innebära:vb 意味著
+stilla:jj 安靜的、不動的
+stilla:ab 不動、靜靜地
+stilla:vb 緩和、止住
+tjäna:vb 賺（錢）、服務
+bero:vb 取決於（bero på）
+tråkig:jj 無聊的
+kosta:vb 花（錢）
+himmel:nn 天空、天堂
+högre: 更高的、更大聲
+hjälte:nn 英雄
+antingen:kn 或者（antingen … eller）
+djup:jj 深的
+djupt:ab 很深
+överraskning:nn 驚喜
+våg:nn 波浪、秤
+bit:nn 一塊、一段
+bita:vb 咬
+hamna:vb 落到、結果到了
+tank:nn 油箱、坦克
+tanka:vb 加油
+upprörd:jj 生氣的、難過的
+grupp:nn 團體、一組
+engelsk:jj 英國的、英語的
+engelska:nn 英語
+förstås:ab 當然
+band:vb 綁了
+band:nn 樂團、帶子
+binda:vb 綁
+mening:nn 意思、句子
+bryta:vb 折斷、打破
+bröt: 折斷了、打破了
+företag:nn 公司
+fånga:vb 抓住
+fånga:nn （ta till fånga 俘虜）
+endast:ab 只
+sprang: 跑了
+blå:jj 藍色的
+röd:jj 紅色的
+tagen:jj 感動的
+normalt:ab 通常
+baby:nn 寶寶
+laga:jj 合法的
+laga:vb 煮（飯）、修理
+vända:vb 轉身、翻
+knulla:vb 性交（粗話）
+monster:nn 怪物
+led:jj 厭煩的、邪惡的
+poäng:nn 分數、重點
+hjärna:nn 大腦
+varm:jj 溫暖的、熱的
+ära:vb 尊敬
+dar: 天（複數）
+smärt:jj 苗條的
+smärta:nn 疼痛
+smärta:vb 使痛苦
+rent:ab 簡直、乾淨地
+lagd:jj 傾向於…的
+lagt: 放了（完成式）
+nåd:nn 恩典、慈悲
+backa:vb 倒車、後退
+springa:nn 縫隙
+skrivit: 寫了（完成式）
+definitivt:ab 絕對、肯定
+papper:nn 紙
+ordning:nn 秩序、順序
+kämpa:vb 奮鬥、努力
+samtidigt:ab 同時
+använd: 用過的、使用（命令式）
+ihjäl:ab （弄）死
+ärligt: 老實說
+tappa:vb 弄掉、掉
+dyka:vb 潛水、跳水
+dök: 潛入了、出現了
+öde:jj 荒涼的
+regel:nn 規則
+pris:nn 價格、獎
+kusin:nn 堂（表）兄弟姊妹
+amerikansk:jj 美國的
+knappast:ab 幾乎不
+fann: 找到了
+härlig:jj 美好的
+hot:nn 威脅
+hål:nn 洞
+skjuten: 中槍的
+häftig:jj 很酷的、激烈的
+häftigt: 好酷
+gäng:nn 一群、幫派
+styrka:nn 力量
+styrka:vb 證實
+sko:vb 釘馬蹄鐵
+framme:ab 到了、在前面
+möta:vb 遇見、迎接
+kört: 開過（完成式）、沒救了
+jäkla: 該死的
+slag:nn 打擊、種類、戰役
+inblandad:jj 牽涉的
+bila:vb 開車旅行
+ordentlig:jj 整齊的、像樣的
+ordentligt: 好好地
+snabbare: 更快
+vända:nn 一趟、轉彎
+presentera:vb 介紹
+regering:nn 政府
+rik:jj 有錢的、豐富的
+amerika:pm 美國、美洲
+bestämd:jj 確定的、堅決的
+bestämt:ab 堅決地
+guld:nn 金、黃金
+minne:nn 記憶、回憶
+förhållande:nn 關係、情況
+bett: 請求了（完成式）
+bett:nn 咬、咬傷
+stycke:nn 一塊、段落
+slippa:vb 不必、免於
+driva:vb 經營、漂流
+frisk:jj 健康的
+vägg:nn 牆壁
+bröllop:nn 婚禮
+ena:pn 其中一個
+ena:vb 統一
+hals:nn 脖子、喉嚨
+city:nn 市中心
+desto:ab 越…（ju … desto）
+tand:nn 牙齒
+tända:vb 點燃、開（燈）
+färdig:jj 完成的、好了
+kött:nn 肉
+lov:nn 假期、許可
+karl:nn 男人
+levde: 活著（過去式）
+tusan:in 該死
+bak:ab 後面
+bak:nn 屁股、烘焙
+gifte:nn 婚姻
+mobil:nn 手機
+matt:jj 虛弱的、無光澤的
+sålde: 賣了
+mun:nn 嘴
+strunta:vb 不管（strunta i）
+fria:vb 求婚
+rya:nn 長毛地毯
+hantera:vb 處理
+cool:jj 酷的
+syssla:vb 忙於
+tåg:nn 火車
+skott:nn 槍聲、射門
+umgås:vb 來往、相處
+strid:jj 湍急的
+strid:nn 戰鬥
+strida:vb 戰鬥
+medicin:nn 藥、醫學
+noga:jj 仔細的
+noga:ab 仔細地
+vak:nn 冰洞
+sakta:ab 慢慢地
+sakta:vb 放慢
+skola: 應該、將要
+skola:vb 訓練
+red: 騎了
+rida:vb 騎（馬）
+match:nn 比賽
+fira:vb 慶祝
+likna:vb 像
+koppla:vb 連接、放鬆（koppla av）
+text:nn 文字、歌詞
+träda:vb 踏、走
+trä:vb 穿（線）
+bjöd: 請了、邀請了
+helg:nn 週末
+skrämma:vb 嚇
+klä:vb 穿衣服、適合
+flod:nn 河
+anse:vb 認為
+station:nn 車站
+omedelbar:jj 立即的
+omedelbart:ab 馬上
+privat:jj 私人的
+loss:ab 鬆開
+taxi:nn 計程車
+glada: 開心的
+jobbig:jj 麻煩的、累人的
+jobbigt: 很煩、累人
+väska:nn 包包
+halva:nn 一半
+fars:nn 鬧劇
+lura:vb 騙
+synas:vb 看得見
+vetat: 知道（完成式）
+sheriff:nn 警長
+bråttom:ab 趕時間
+sötnos:nn 小可愛
+hindra:vb 阻止
+sådana: 這樣的
+gråta:vb 哭
+skalle:nn 頭、頭骨
+present:nn 禮物
+rom:nn 蘭姆酒、魚卵
+Närmar: 靠近
+mil:nn 十公里（瑞典哩）
+bank:nn 銀行
+skuld:nn 債、過錯
+stöda:vb 支持
+misstänkt:jj 可疑的、有嫌疑的
+tillfälle:nn 機會、時機
+nämna:vb 提到
+jäklar: 可惡
+ed:nn 誓言
+samla:vb 收集、聚集
+tillbaks:ab 回來、回去
+troligen:ab 可能、大概
+påminna:vb 提醒
+kontakta:vb 聯絡
+fötter: 腳（複數）
+ifall:kn 如果、萬一
+klass:nn 班級、等級
+kuk:nn 陰莖（粗話）
+drack: 喝了
+don:nn 工具、用具
+stång:nn 桿子
+stänger: 關（stänga）
+skär:jj 粉紅色的
+skära:vb 切、割
+vis:nn 方式
+tuff:jj 酷的、強悍的
+orka:vb 有力氣（做）
+tyckas:vb 似乎
+tillgång:nn 資產、使用權
+hållit: 拿著、保持（完成式）
+rädsla:nn 恐懼
+duga:vb 夠好、可以
+begär:nn 渴望
+nöje:nn 樂趣、娛樂
+mörk:jj 黑暗的
+öppet: 開著、公開地
+sådär:ab 還好、那樣
+and:nn 鴨子
+plocka:vb 摘、撿
+lisa:nn 慰藉
+föreställa:vb 想像、代表
+majestät:nn 陛下
+försvara:vb 保衛
+styr:nn 控制
+styra:vb 控制、駕駛
+arm:jj 可憐的
+hemlig:jj 祕密的
+arbetet:nn 工作
+domare:nn 裁判、法官
+st:abbrev 個、件
+smaka:vb 嚐、有…的味道
+fälla:nn 陷阱
+fälla:vb 弄倒、砍倒
+stil:nn 風格
+städa:vb 打掃
+pass:nn 護照、班次
+klient:nn 客戶
+flög: 飛了
+fokusera:vb 專注
+tysta:vb 使安靜
+drottning:nn 女王、王后
+relation:nn 關係
+el:abbrev 電
+bröst:nn 胸、乳房
+hann: 來得及（過去式）
+sjuka:nn 病
+rättvis:jj 公平的
+spara:vb 存、節省
+råk:nn 冰縫
+råka:vb 碰巧、不小心
+franska:nn 法語
+packa:vb 打包
+kniv:nn 刀子
+fylla:vb 裝滿、滿（幾歲）
+fylla:nn 酒醉
+döende: 垂死的
+källare:nn 地下室
+skrika:vb 尖叫、大叫
+mästare:nn 冠軍、大師
+färg:nn 顏色、油漆
+påstå:vb 聲稱
+vilse:jj 迷路的
+vakt:nn 警衛
+valt: 選了（完成式）
+operation:nn 手術、行動
+mage:nn 肚子
+märka:vb 注意到、標記
+nått: 到達了（完成式）
+alternativ:nn 選擇
+tyska:nn 德語
+vind:nn 風、閣樓
+inuti:pp 在…裡面
+still: 不動
+bilderna: 圖片、照片
+ryka:vb 冒煙
+rykte:nn 謠言、名聲
+röka:vb 抽菸
+förbannad:jj 氣炸的、該死的
+klänning:nn 洋裝
+bråka:vb 吵架、鬧
+kall:nn 天職
+stig:nn 小路
+tomt:nn 土地（一塊）
+långsamt: 慢慢地
+vitt:ab 廣泛地
+skära:nn 鐮刀
+m:abbrev 公尺
+program:nn 節目、程式
+legat: 躺著、位於（完成式）
+scen:nn 舞台、場景
+bud:nn 出價、訊息、快遞
+slagit: 打了（完成式）
+låda:nn 箱子、抽屜
+snarare:ab 倒不如說、更確切地說
+for: 去了（過去式）
+syn:nn 視力、景象
+rosa:jj 粉紅色的
+paus:nn 休息、暫停
+upptäcka:vb 發現
+stryk:nn 挨打
+stryka:vb 撫摸、熨、刪掉
+lade: 放了
+imponerande:jj 令人佩服的
+druckit: 喝了（完成式）
+uppför:pp 往上
+uppföra:vb 表現、建造
+söta:vb 加甜
+gisslan:nn 人質
+ligg:nn 性伴侶、一夜情
+elva:nn 十一
+vunnit: 贏了（完成式）
+lust:nn 興致、想（做）
+knäpp:jj 瘋瘋的、怪的
+knäpp:nn 喀噠聲
+knäppa:vb 扣上、按
+press:nn 壓力、媒體
+mera: 更多
+tydlig:jj 清楚的
+bög:nn 男同性戀（粗話）
+rock:nn 大衣、搖滾
+snut:nn 警察（俗）
+ytterligare:ab 更進一步、再
+ledig:jj 有空的、放假的
+suttit: 坐著（完成式）
+fruktansvärt: 可怕、非常
+starkt: 強烈地
+yngre: 更年輕的
+svärd:nn 劍
+totalt: 完全、總共
+hörn:nn 角落
+mirakel:nn 奇蹟
+krossa:vb 壓碎、打碎
+sur:jj 酸的、生氣的
+längst: 最遠、最久
+radio:nn 收音機、廣播
+kvinnorna: 女人們
+märke:nn 記號、牌子
+favorit:nn 最愛
+snygga:vb 整理打扮
+labb:nn 實驗室
+elak:jj 壞心的、惡劣的
+rättvist: 公平
+jävlas:vb 找碴
+äcklig:jj 噁心的
+undersöka:vb 調查、檢查
+kula:nn 球、子彈
+mänsklig:jj 人的、人性的
+meddela:vb 通知
+ende: 唯一的
+glädje:nn 快樂、喜悅
+humör:nn 心情
+befinna:vb 處在（befinna sig）
+linda:nn 襁褓
+skämmas:vb 感到丟臉
+flyg:nn 飛機、航空
+utredning:nn 調查
+räknas:vb 算數
+ana:vb 預感、猜到
+tapp:nn 塞子
+detalj:nn 細節
+besatt:jj 著迷的、被附身的
+besätta:vb 佔領、填補
+träna:vb 訓練、運動
+skjuts:nn 搭便車、載一程
+livs:nn 食品
+kar:nn 浴缸
+våran:pn 我們的
+tålamod:nn 耐心
+släkt:nn 親戚
+gubbe:nn 老頭、老爺爺
+rad:nn 排、行
+tyskarna: 德國人
+lysande:jj 發亮的、出色的
+resultat:nn 結果
+gräs:nn 草
+sistone:nn 最近（på sistone）
+verklighet:nn 現實
+drag:nn 特徵、一口、（下棋）一步
+ro:nn 平靜
+ro:vb 划船
+bråk:nn 吵架、麻煩
+berg:nn 山
+sinne:nn 感官、心
+levt: 活過（完成式）
+strunt:nn 廢話、垃圾
+lida:vb 受苦
+lider: 受苦
+klok:jj 聰明的、有智慧的
+kostym:nn 西裝、戲服
+falsk:jj 假的
+behandla:vb 對待、治療
+godis:nn 糖果
+sjö:nn 湖
+anfall:nn 攻擊、發作
+rymd:nn 太空
+beroende:jj 上癮的、依賴的
+beroende:nn 上癮、依賴
+högst: 最高、最多
+rysk:jj 俄羅斯的
+ryska:nn 俄語
+svek: 背叛了
+svika:vb 背叛、讓人失望
+staten:nn 國家、政府
+delta:nn 三角洲
+bröd:nn 麵包
+dock:ab 不過、然而
+lyft:nn 舉起、提升
+lyfta:vb 舉起、起飛
+försvunnen:jj 失蹤的
+pinsam:jj 尷尬的
+pinsamt: 好尷尬
+frid:nn 平靜、安寧
+prov:nn 考試、測試
+sväng:nn 轉彎
+svänga:vb 轉彎、搖擺
+kommissarie:nn 警長
+Internet:nn 網路
+stämma:nn 聲音、聲部
+trivas:vb 過得舒服自在
+övertyga:vb 說服
+tystnad:nn 安靜、沉默
+het:jj 熱的
+sprit:nn 酒精、烈酒
+talang:nn 才華
+driva:nn 雪堆
+otrogen:jj 不忠的
+filma:vb 拍片
+ordförande:nn 主席
+restaurang:nn 餐廳
+kvarter:nn 街區
+erbjudande:nn 提議、優惠
+inre:jj 內部的
+inre:nn 內心、內部
+grät: 哭了
+itu:ab 裂成兩半
+skönhet:nn 美麗、美人
+bas:nn 基礎、貝斯
+seger:nn 勝利
+syfte:nn 目的
+ful:jj 醜的
+rök: 抽菸（命令式）
+rök:nn 煙
+ex:abbrev 例、例如
+bortom:pp 在…的那一邊
+lyda:vb 聽話、服從
+baksida:nn 背面
+black:nn （en black om foten）累贅
+paket:nn 包裹、一包
+stulit: 偷了（完成式）
+sorg:nn 悲傷、哀悼
+schyst: 公平、夠意思
+led: 受苦了
+förhör:nn 審問
+förhöra:vb 審問
+skar: 切了、割了
+sena:nn 筋、肌腱
+avgöra:vb 決定
+skaka:vb 搖、發抖
+försvunnit: 不見了（完成式）
+hyra:vb 租
+enbart:ab 只、僅僅
+examen:nn 考試、學位
+trick:nn 把戲、訣竅
+spränga:vb 炸
+utföra:vb 執行、做
+söner: 兒子（複數）
+insida:nn 裡面、內側
+svartsjuk:jj 吃醋的、嫉妒的
+bränna:vb 燒
+gård:nn 院子、農場
+täcka:vb 蓋住
+seriös:jj 認真的
+frysa:vb 覺得冷、結冰、冷凍
+nåväl:in 好吧
+lur:nn 小睡、耳機、話筒
+strålande:jj 燦爛的、極好的
+oskuld:nn 處女（男）、清白
+medveten:jj 意識到的
+fantasi:nn 想像力、幻想
+döma:vb 判決、評斷
+såld:jj 賣掉的
+sålt: 賣了（完成式）
+stinka:vb 發臭
+innehålla:vb 包含
+föda:vb 生（小孩）
+föda:nn 食物
+slogs: 打架了、戰鬥了
+höghet:nn 殿下、高貴
+ställd:jj 不知所措的
+fingra:vb 用手指摸弄
+inbrott:nn 闖空門
+dyr:jj 貴的
+klippa:nn 岩石、懸崖
+klippa:vb 剪
+tyda:vb 解讀
+g:abbrev 公克
+ordnad:jj 整齊的
+allra:ab （allra bäst 最最…）
+foton:nn 照片
+kliv:nn 大步
+kliva:vb 跨、踏
+hitåt:ab 往這邊
+brutit: 折斷了、打破了（完成式）
+däck:nn 甲板、輪胎
+spelare:nn 選手、玩家
+ost:nn 起司、乳酪
+förälskad:jj 愛上的
+vika:vb 摺
+vikt:nn 重量
+raka:vb 刮（鬍子）
+raka:nn 耙子
+katten:nn （för katten 該死）
+linje:nn 線、路線
+förbereda:vb 準備
+natur:nn 大自然
+arsel: 屁股（粗話）
+arsle:nn 混蛋、屁股
+jakt:nn 打獵、追捕
+avsnitt:nn 一集、段落
+läskig:jj 可怕的
+läskigt: 好可怕
+skum:jj 可疑的、昏暗的
+grav:jj 嚴重的
+björn:nn 熊
+hurså:ab 為什麼這樣問
+nacke:nn 後頸
+mors:in 嗨
+dåre:nn 瘋子
+rån:nn 搶劫、威化餅
+satsa:vb 下注、投入
+bete:nn 誘餌
+ström:nn 水流、電流
+post:nn 郵件、郵局
+ton:nn 音調、噸
+ingå:vb 包含在內
+imponerad: 佩服的
+barnbarn:nn 孫子女
+cell:nn 細胞、牢房
+slänga:vb 丟
+andras: 別人的
+nä: 不
+förtroende:nn 信任
+kontanter:nn 現金
+klättra:vb 爬
+hiss:nn 電梯
+tåla:vb 忍受
+stilig:jj 帥氣的
+grann:jj 華麗的
+hinna:nn 薄膜
+tjänare:in 嗨、你好
+stått: 站著（完成式）
+förstärkning:nn 增援、加強
+sända:vb 播出、寄送
+främling:nn 陌生人
+hemifrån:ab 從家裡
+ledtråd:nn 線索
+orsaka:vb 造成
+bäbis:nn 寶寶
+längta:vb 想念、渴望
+vild:jj 野生的、狂野的
+blunda:vb 閉上眼睛
+artikel:nn 文章、商品
+tomte:nn 聖誕老人、小精靈
+yta:nn 表面、面積
+rymma:vb 逃走、容納
+politik:nn 政治、政策
+måla:vb 畫畫、塗油漆
+torka:vb 擦乾、弄乾
+ande:nn 精靈、靈魂
+trasig:jj 壞掉的、破的
+spänn:nn 克朗（俗）
+spänna:vb 拉緊、扣上
+ladda:vb 充電、裝彈
+slita:vb 扯、努力工作
+hall:nn 玄關、大廳
+klädd: 穿著…的
+vittna:vb 作證
+dygn:nn 一天一夜（24小時）
+sjutton:rg 十七
+föremål:nn 物品
+åter:ab 再次、回來
+video:nn 影片、錄影機
+japan:nn 日本人
+jodå: 是啊、當然
+spanska:nn 西班牙語
+sorglig:jj 令人難過的
+sorgligt: 很悲傷
+främmande:jj 陌生的
+gripen:jj 感動的、被捕的
+förste: 第一個
+tips:nn 建議、提示
+pröva:vb 試試
+skatt:nn 稅、寶藏、寶貝
+sök:vb 找、搜尋（命令式）
+kvart:nn 一刻鐘、四分之一
+värst:ab 最糟
+värst: 最糟的
+stormen:nn 暴風雨
+apa:nn 猴子
+as:nn 死屍、混蛋
+skilja:vb 分開、區別
+skiljer sig: 不同、離婚
+koppling:nn 連結、離合器
+lokal:jj 當地的
+lätta:vb 減輕、起飛
+förhoppningsvis:ab 希望如此、但願
+vakta:vb 看守
+säsong:nn 季、季節
+handling:nn 行動、劇情
+norr:ab 在北邊
+medel:nn 方法、藥劑、資金
+fördel:nn 優點、好處
+besvär:nn 麻煩
+usel:jj 很爛的、糟糕的
+inbjudan:nn 邀請
+olja:vb 上油
+beställa:vb 點（餐）、訂購
+halvt: 一半、半
+f:abbrev 出生於
+söderut:ab 往南
+norrut:ab 往北
+rensa:vb 清理
+maj:nn 五月
+tillbringa:vb 度過（時間）
+art:nn 種類、物種
+mötas:vb 見面、相遇
+dragit: 拉了、離開了（完成式）
+Godmorgon: 早安
+godnatt:nn 晚安
+grann:nn 一點點
+korkad:jj 笨的
+rörelse:nn 動作、運動
+bana:nn 跑道、軌道
+närvarande:jj 在場的、目前的
+bekymmer:nn 擔心、煩惱
+knipa:nn 困境
+knipa:vb 夾、捏
+skoj:nn 好玩、玩笑
+skoj:jj 好玩的
+gråt:nn 哭聲
+jättekul: 超好玩
+tant:nn 阿姨、老太太
+landa:vb 降落
+fång:nn 一大把
+fången: 被關的、囚犯
+anmäla:vb 報案、報名
+behandling:nn 治療、對待
+bluff:nn 騙局、虛張聲勢
+utför:ab 往下
+bada:vb 游泳、洗澡
+stöta:vb 撞、碰
+beväpnad: 有武器的
+fartyg:nn 船
+avdelning:nn 部門
+VD:abbrev 執行長
+kamrat:nn 朋友、同伴
+såra:vb 傷害
+blåsa:nn 水泡、膀胱
+blåsa:vb 吹、颳風
+puss:nn 親一下
+skrivbord:nn 書桌
+Italien: 義大利
+kina: 中國
+kock:nn 廚師
+tull:nn 海關
+gunga:nn 鞦韆
+montera:vb 組裝
+ertappa:vb 當場抓到
+syfta:vb 指的是、目的是
+fortgå:vb 繼續
+bet: 咬了
+jour:nn 值班
+finkänslig:jj 體貼的
+spänner: 拉緊
+livsfarlig:jj 有生命危險的
+knuffas:vb 推擠
+underlätta:vb 使…更容易
+planet:nn 行星
+bord:nn 桌子
+kommission:nn 委員會、佣金
+omvårdnad:nn 照顧、護理
+soptipp:nn 垃圾場
+förrätt:nn 前菜
+bransch:nn 行業
+föreståndare:nn 主管、負責人
+gruppera:vb 分組
+hävda:vb 聲稱、主張
+enskild:jj 個別的、私人的
+basera:vb 以…為基礎
+baserad: 以…為基礎的
+indikation:nn 跡象、指示
+skolår:nn 學年
+lätthet:nn 輕鬆、容易
+motorstopp:nn （車）拋錨、熄火
+vett:nn 理智、常識
+mestadels:ab 大多、大部分
+konventionell:jj 傳統的、常規的
+återstå:vb 剩下、還有
+återstod:nn 剩餘的部分
+återstod: 剩下了
+mums:in 好吃！
+framförallt: 尤其、最重要的是
+förarga:vb 惹惱
+naturbegåvning:nn 天才、天生的人才
 `;
 
-/// the Chinese of a word's English meanings, one meaning after another: from the Chinese Wiktionary's English words;
-/// a meaning it doesn't have, from ECDICT; and one neither has, from CC-CEDICT the other way round. One English word
-/// often means several things (dog: 狗, 壞蛋), so after a dictionary's first word come only those another of them
-/// gives too.
-function svTranslate(cls, terms, have, d) {
+// The Chinese of a Swedish word, chosen by weighing everything known about each candidate (the same as
+// tools/sv_meanings.py; see there). Candidates: English Wiktionary's translation tables, where a Swedish and a Chinese
+// word stand under the same MEANING of an English one (mummy "mother": mamma, 媽媽), and the Chinese of the word's
+// English meanings in the same tables, in ECDICT and in CC-CEDICT the other way round. The weights were learned from
+// 3,153 Swedish words whose Chinese people wrote in the Chinese Wiktionary.
+const SV_WEIGHTS = {wsense: -0.2731, wsenseN: 0.8185, wfirst: 1.1715, en1: 0.0007, ec1: 1.0971, ecother: 0.5699, back1: 0.8087, nterm: 0.8528, nsrc: 0.4087, t1: 0.1624, tpos: 1.2704, freq: 0.5238, len1: -0.1097, len2: 0.1732, len34: -0.0868, long: -0.9355, onlyback: -1.0568, vb1: -0.0984, jj1: -0.9898, share: 2.7113};
+const SV_POS = { n: "nn", v: "vb", adj: "jj", adv: "ab", prep: "pp", conj: "kn", interj: "in", pron: "pn", num: "rg", determiner: "pn",
+    prop: "pm", article: "pn", "cardinal num": "rg", "ordinal num": "ro", particle: "ab" };
+const SV_EC = { n: "nn", v: "vb", vt: "vb", vi: "vb", a: "jj", adj: "jj", ad: "ab", adv: "ab", prep: "pp", conj: "kn", pron: "pn",
+    int: "in", num: "rg", art: "pn" };
+const SV_ANY = ["", "pn", "rg", "ps", "hp", "article", "abbrev"];
+const SV_HAN = /^[\u3400-\u9fff]+$/;
+const SV_TW = { "爲": "為", "裏": "裡", "着": "著", "麪": "麵", "衆": "眾", "羣": "群", "啓": "啟", "牀": "床", "綫": "線", "鈎": "鉤", "喫": "吃" };
+const svTw = x => Array.from(x).map(c => SV_TW[c] || c).join("");
+const svNoNotes = x => x.replace(/[（(\[][^）)\]]*[）)\]]+/g, "");
+function svTidy(x) {
+    x = svTw(svNoNotes(x).replace(/^[ 。，、.…]+|[ 。，、.…]+$/g, ""));
+    const c = Array.from(x);
+    return c.length > 2 && (c[c.length - 1] === "的" || c[c.length - 1] === "地") ? c.slice(0, -1).join("") : x;
+}
+/// a word's English meanings one by one, each once
+function svEnglish(n) {
     const out = [];
-    const same = x => have.concat(out).some(y => y === x || y.indexOf(x) >= 0 || (x.indexOf(y) >= 0 && [...y].length > 1));
-    const per = terms.length === 1 ? 3 : terms.length === 2 ? 2 : 1;
-    for (const t of terms.slice(0, 5)) {
-        const { w, e, back } = svChineseOf(cls, t, d);
-        const main = w.length ? w : e, other = new Set((w.length ? e : []).concat(back).map(svStem));
-        let got = main.filter((x, i) => i === 0 || other.has(svStem(x)));
-        // (the first one checked too: one that nobody else gives, after one that others do)
-        if (got.length > 1 && !other.has(svStem(got[0])) && !w.length) got = got.slice(1).concat(got[0]);
-        if (!got.length && d.idx.size) got = svGuessChinese(d.idx, cls, [t], d.freq);
-        let n = 0;
-        for (const x of got) if (n < per && !same(x)) { out.push(x); n++; }
+    // (notes in notes: the inner ones first)
+    for (let u; (u = n.replace(/\([^()]*\)|\[[^\[\]]*\]/g, "")) !== n;) n = u;
+    for (let x of n.split(/[,;]\s*/)) {
+        x = x.trim().toLowerCase().replace(/^(to|a|an|the|be) /, "");
+        if (x && out.indexOf(x) < 0) out.push(x);
     }
     return out;
+}
+function svTable(path, each) {
+    if (!path) return;
+    host.readLines(path, l => {
+        l = l.replace(/\r$/, "");
+        const c = l.indexOf(" :: ");
+        if (l[0] === "#" || c < 0) return;
+        const m = /^(.*?) \{([^}]*)\}\s*(.*)$/.exec(l.slice(0, c));
+        if (!m) return;
+        const p = m[2].split(",")[0].trim();
+        each(m[1].toLowerCase(), SV_POS[p] || p, m[3].replace(/ SEE:.*/, "").trim(), l.slice(c + 4));
+    });
+}
+function svWeigh(a, freq, trad, wanted) {
+    const sense = new Map(), zh = new Map(), order = new Map(), en = new Map(), ec = new Map(), back = new Map();
+    svTable(a.svtable, (w, p, g, b) => {
+        for (let t of b.split(/,(?![^(\[]*[)\]])/)) {
+            t = t.replace(/\{[^}]*\}|\([^)]*\)|\[[^\]]*\]|\/[^\/]*\//g, "").trim().toLowerCase();
+            if (!t) continue;
+            const l = sense.get(t) || []; sense.set(t, l);
+            if (!l.some(x => x[0] === w && x[1] === p && x[2] === g)) l.push([w, p, g]);
+        }
+    });
+    svTable(a.zhtable, (w, p, g, b) => {
+        const out = [];
+        for (let t of b.replace(/\/[^\/]*\/|\[[^\]]*\]|\([^)]*\)|\{[^}]*\}/g, "").split(/[,;]/)) {
+            t = t.replace(/ /g, "");
+            if (SV_HAN.test(t) && Array.from(t).length <= 6) { t = trad(t); if (out.indexOf(t) < 0) out.push(t); }
+        }
+        if (!out.length) return;
+        zh.set(w + "\t" + p + "\t" + g, out);
+        const k = w + "\t" + p, o = order.get(k) || [], d = en.get(k) || new Map();
+        order.set(k, o); en.set(k, d);
+        o.push(g);
+        out.forEach((t, i) => { if (!d.has(t)) d.set(t, [o.length - 1, i]); });
+    });
+    if (a.ecdict) svCsv(a.ecdict, wanted, r => {
+        const w = (r[0] || "").toLowerCase();
+        if (!r[3]) return;
+        const d = new Map();
+        // ("[經] 保管箱", a trade's word: only when there's no other)
+        const ls = r[3].replace(/\\n/g, "\n").split("\n"), main = ls.filter(l => l[0] !== "[");
+        for (const l of main.length ? main : ls.map(x => x.replace(/^\[[^\]]*\]\s*/, ""))) {
+            const m = /^\s*([a-z]+)\.\s*(.*)/.exec(l), c = m ? SV_EC[m[1]] || "*" : "*";
+            for (let x of svNoNotes(m ? m[2] : l).split(/[、，,；;\/。]/)) {
+                x = svTidy(x);
+                if (!SV_HAN.test(x) || Array.from(x).length > 6) continue;
+                x = trad(x);
+                const o = d.get(c) || []; d.set(c, o);
+                if (o.indexOf(x) < 0) o.push(x);
+            }
+        }
+        // (admiral, not Admiral the name)
+        if (d.size && (r[0] === w || !ec.has(w))) ec.set(w, d);
+    });
+    if (a.cedict) host.readLines(a.cedict, l => {
+        const m = /^(\S+) (\S+) \[[^\]]*\] \/(.*)\//.exec(l);
+        if (!m || l[0] === "#" || (freq.get(m[1]) || 0) < 50) return;
+        m[3].split("/").forEach((g, i) => g.replace(/\([^)]*\)/g, "").split(/;\s*/).forEach((x, j) => {
+            x = x.trim().toLowerCase();
+            const v = x.startsWith("to ");
+            x = x.replace(/^(to|a|an|the) /, "");
+            if (!wanted.has(x) || /^(surname|variant|see )/.test(x)) return;
+            const k = x + "\t" + v, o = back.get(k) || []; back.set(k, o);
+            o.push([m[1], i + j]);
+        }));
+    });
+    function candidates(h, cls, terms) {
+        const T = new Set(terms), F = new Map(), src = new Map(), by = new Map();
+        const add = (x, f, v, s, t, top) => {
+            x = svTidy(x);
+            if (!SV_HAN.test(x) || Array.from(x).length > 6) return;
+            let d = F.get(x);
+            if (!d) { d = {}; for (const k in SV_WEIGHTS) d[k] = 0; F.set(x, d); src.set(x, new Set()); by.set(x, new Set()); }
+            d[f] = top ? Math.max(d[f], v) : d[f] + v;
+            src.get(x).add(s);
+            if (t != null) by.get(x).add(t);
+        };
+        for (const [ew, p, g] of sense.get(h.toLowerCase()) || []) {
+            const z = zh.get(ew + "\t" + p + "\t" + g);
+            if (!z || !(p === cls || (SV_ANY.includes(cls) && p !== "nn" && p !== "vb") || (cls === "pm" && p === "nn"))) continue;
+            const w = T.has(ew) ? 1 : 0.35, rk = order.get(ew + "\t" + p).indexOf(g);
+            z.forEach((x, i) => {
+                add(x, "wsense", w / (1 + 0.3 * i), "w", T.has(ew) ? ew : null);
+                add(x, "wsenseN", 1, "w");
+                add(x, "wfirst", w / (1 + rk + i), "w", null, true);
+            });
+        }
+        const some = terms.slice(0, 6);
+        some.forEach((t, i) => {
+            const dec = 1 / (1 + i);
+            const z = en.get(t + "\t" + cls) || (cls === "" || cls === "pm" ? en.get(t + "\tnn") : null);
+            if (z) for (const [x, [r, j]] of z) add(x, "en1", dec / (1 + r + 0.3 * j), "e", t);
+            const d = ec.get(t) || new Map(), own = d.get(cls);
+            (own || d.get("*") || []).slice(0, 12).forEach((x, j) => add(x, own ? "ec1" : "ecother", dec / (1 + j), "c", t));
+            if (!own) for (const l of d.values()) l.slice(0, 4).forEach((x, j) => add(x, "ecother", 0.5 * dec / (1 + j), "c", t));
+            for (const [x, j] of back.get(t + "\t" + (cls === "vb")) || []) add(x, "back1", dec / (1 + j), "b", t);
+        });
+        const xs = Array.from(F.keys()), chars = new Map(xs.map(x => [x, new Set(x)]));
+        const all = xs.reduce((n, x) => n + src.get(x).size, 0), tot = Math.max(1, some.length);
+        for (const x of xs) {
+            const f = F.get(x), n = Array.from(x).length, b = by.get(x), s = src.get(x);
+            f.nterm = b.size / tot; f.nsrc = s.size;
+            f.t1 = terms.length && b.has(terms[0]) ? 1 : 0;
+            const at = terms.findIndex(t => b.has(t));
+            f.tpos = (at < 0 ? 6 : at) / 6;
+            f.freq = Math.log10((freq.get(x) || 0) + (cls === "jj" ? freq.get(x + "的") || 0 : 0) + 1);
+            f.len1 = +(n === 1); f.len2 = +(n === 2); f.len34 = +(n === 3 || n === 4); f.long = +(n > 4);
+            f.onlyback = +(s.size === 1 && s.has("b"));
+            f.vb1 = +(cls === "vb" && n === 1); f.jj1 = +(cls === "jj" && n === 1);
+            let sh = 0;
+            for (const y of xs) if (y !== x && Array.from(chars.get(x)).some(c => chars.get(y).has(c))) sh += src.get(y).size;
+            f.share = sh / Math.max(1, all - s.size);
+        }
+        return F;
+    }
+    /// its Chinese, the likeliest first: only the ones about as likely as the first
+    function best(h, cls, terms, most) {
+        const l = Array.from(candidates(h, cls, terms)).map(([x, f], i) => { let v = 0; for (const k in SV_WEIGHTS) v += SV_WEIGHTS[k] * f[k]; return [v, i, x]; });
+        l.sort((p, q) => q[0] - p[0] || p[1] - q[1]);
+        return l.filter(x => x[0] >= l[0][0] - 1.6).slice(0, most || 3).map(x => x[2]);
+    }
+    return { best, en, ec, back };
 }
 
 /// how common each 華語 word is (rime-essay): word → count
@@ -1556,21 +2723,6 @@ function svEssay(path) {
     if (!path) return out;
     host.readLines(path, l => { const p = l.replace(/\r$/, "").split("\t"); if (p.length === 2) out.set(p[0], parseInt(p[1], 10) || 0); });
     return out;
-}
-
-/// (with rime-essay: only words used at least 1000 times there, the more common the better)
-function svGuessChinese(idx, cls, terms, freq) {
-    const got = [];
-    for (const t0 of terms.flatMap(x => x.split(/,\s*/)).slice(0, 2)) {
-        const t = t0.replace(/\([^)]*\)/g, "").trim().toLowerCase().replace(/^(to|a|an|the) /, "");
-        if (!t) continue;
-        let list = idx.get((cls === "vb" ? "v:" : "n:") + t) || [];
-        if (freq.size) list = list.filter(x => (freq.get(x[0]) || 0) >= 1000);
-        const key = x => x[1] - 4 * Math.log10((freq.get(x[0]) || 0) + 1);
-        list = list.slice().sort((x, y) => key(x) - key(y));
-        for (const [w] of list.slice(0, 2)) if (got.indexOf(w) < 0) got.push(w);
-    }
-    return got.slice(0, 3);
 }
 
 /// 華語 → English (CC-CEDICT), for looking Swedish words up in Chinese through the English: the 華語 words used at
@@ -1620,12 +2772,12 @@ function buildSwedish(a) {
     host.progress(0.6, "中文意思…");
     const zh = svChinese(a.zhwikt);
     host.log("Chinese meanings: " + zh.size + " words");
-    const enZh = svEnglishIndex(a.cedict);
-    const essay = enZh.size ? svEssay(a.essay) : new Map();
+    const essay = a.cedict ? svEssay(a.essay) : new Map();
     // (the Chinese of the English meanings: which English words are needed first)
-    const wanted = new Set(words.flatMap(w => svTerms(w.tr)));
-    const tr = { wikt: svWiktEnglish(a.zhwikten), ec: svEcdict(a.ecdict, wanted), idx: enZh, freq: essay, trad: traditionalWith(a.cedict) };
-    host.log("English → Chinese: Wiktionary " + tr.wikt.size + ", ECDICT " + tr.ec.size + " words");
+    const wanted = new Set(words.flatMap(w => svEnglish(w.tr.join("; ") || w.def).concat(svTerms(w.tr))));
+    const plain = traditionalWith(a.cedict), trad = x => svTw(plain(x));
+    const tr = { freq: essay, trad, weigh: svWeigh(a, essay, trad, wanted) };
+    host.log("English → Chinese: Wiktionary " + tr.weigh.en.size + ", ECDICT " + tr.weigh.ec.size + " words");
     host.progress(0.8, "整理…");
     // one entry for each word and class: its <word>s are its meanings
     const groups = new Map(), order = [];
@@ -1636,7 +2788,7 @@ function buildSwedish(a) {
         if (!groups.has(id)) { groups.set(id, []); order.push(id); }
         groups.get(id).push(w);
     }
-    const hand = new Map(SV_OWN.trim().split("\n").map(l => { const i = l.indexOf(" "); return [l.slice(0, i).replace(":", "\t"), l.slice(i + 1).split("、")]; }));
+    const hand = new Map(SV_OWN.trim().split("\n").map(l => { const i = l.indexOf(" ", l.indexOf(":")); return [l.slice(0, i).replace(":", "\t"), l.slice(i + 1).split("、")]; }));
     const entries = [];
     const keys = new Set();
     for (const id of order) {
@@ -1678,13 +2830,18 @@ function buildSwedish(a) {
         own = own.filter(x => names.indexOf(x) < 0);
         // (as many as it has English meanings without a Chinese one)
         const terms = svTerms(all);
-        const more = svTranslate(cls, terms, own, tr).slice(0, own.length ? Math.max(0, Math.min(terms.length, 5) - own.length) : 6);
+        const said = x => own.some(y => y.indexOf(x) >= 0 || (x.indexOf(y) >= 0 && Array.from(y).length > 1));
+        const more = tr.weigh.best(h, cls, svEnglish(all.join("; ") || d[0][0]), own.length ? 3 : 4).filter(x => !said(x))
+            .slice(0, own.length ? Math.max(0, Math.min(terms.length, 5) - own.length) : 4);
         // (＋: more words for the same meanings, shown with 更多)
         const extra = names.length && cls === "pm" ? [] : svMore(cls, terms, own.concat(more, names), tr);
         if (!own.length && !more.length) more.push(...extra.splice(0, 2));
         // (written by hand: only that, and the other words for the same meanings with 更多)
         const mine = hand.get(h + "\t" + cls);
-        if (mine) { own = mine; more.length = 0; names = []; for (let i = extra.length - 1; i >= 0; i--) if (mine.indexOf(extra[i]) >= 0) extra.splice(i, 1); }
+        if (mine) { own = mine; more.length = 0; names = [];
+            // (of the other words, the ones with a character in common: 老媽, not 木乃伊)
+            const cs = new Set(svNoNotes(mine.join("")).replace(/[的了…]/g, ""));
+            for (let i = extra.length - 1; i >= 0; i--) if (mine.indexOf(extra[i]) >= 0 || !Array.from(extra[i]).some(c => cs.has(c))) extra.splice(i, 1); }
         const jp = own.concat(more.map(x => "≈" + x), names.slice(0, 2), extra.map(x => "＋" + x));
         if (jp.length) o.jp = jp;
         // (the most common of the word and its forms)
@@ -1693,13 +2850,20 @@ function buildSwedish(a) {
         o._r = r;
         entries.push(o);
     }
+    // (a form with an entry of its own, flöt "flowed": the Chinese of its word, flyta)
+    const base = new Map();
+    for (const e of entries) if (e.w && e.jp && e.jp[0][0] !== "＋") for (const x of e.m || []) if (!base.has(x.toLowerCase())) base.set(x.toLowerCase(), e);
+    for (const e of entries) {
+        const b = !e.w && !hand.has(e.h + "\t") && base.get(e.h.toLowerCase());
+        if (b) e.jp = b.jp.filter(x => x[0] !== "＋").slice(0, 3).map(x => x[0] === "≈" ? x : "≈" + x).concat(b.jp.filter(x => x[0] === "＋"));
+    }
     // the common words first (by how common), then the rest in the dictionary's order
     const ranked = entries.filter(e => e._r > 0 && e._r <= 30000).sort((x, y) => x._r - y._r);
     const rest = entries.filter(e => !(e._r > 0 && e._r <= 30000));
     const GROUP = 500;
     ranked.forEach((e, i) => { e.x = e.y = Math.floor(i / GROUP) + 1; });
     const outEntries = ranked.concat(rest).map(e => { delete e._r; return e; });
-    const head = { v: 9, lang: "sv", nc: ranked.length, c: [], tags: {} };
+    const head = { v: 10, lang: "sv", nc: ranked.length, c: [], tags: {} };
     const ce = svChineseEnglish(a.cedict, essay);
     if (Object.keys(ce).length) head.ce = ce;
     host.progress(0.95, "寫入…");

@@ -726,6 +726,9 @@
             if (spot && spot.startsWith("subs:")) { show(rect, spot, message(ffT("詞典裡沒有「") + [...text].slice(0, 4).join("") + ffT("」。"))); return; }
             hide(); return;
         }
+        // (Swedish subtitles: the word's entry that fits the line first)
+        const cue0 = sv === "sv" && res.sv && at ? subsCueOf(at.node) : null, want = cue0 && cue0.svPick && cue0.svPick.get(text.toLowerCase());
+        if (want) res.sv.list = [...res.sv.list].sort((a, b) => (b.k === want) - (a.k === want));
         last = { res, rect, spot };
         show(rect, spot, render(res));
         // the word on the page, marked in light blue (the longer of the 華語 and the 台語 word found)
@@ -4406,22 +4409,27 @@
             const annoOn = !!(prefs.subsRd || prefs.subsGl);
             const flush = () => {
                 if (!plain) return;
+                const sv = svMode ? subsSvLine(plain, files, meta) : null;
+                let svAt = 0;
                 if (!annoOn && !enOn && !engMode && !svMode) frag.appendChild(document.createTextNode(plain));
                 else for (const t of plain.split(/(\s+)/)) {
                     if (!t) continue;
                     if (/^\s+$/.test(t)) { frag.appendChild(document.createTextNode(t)); continue; }
                     // 瑞典語: a word you don't know, a line under it and its meaning
                     if (svMode) {
-                        const hit = subsSvEntry(t, files, meta);
+                        const got = sv[svAt++];
+                        const hit = got && got.e && (got.zh || !SUBS_SV_SKIP.has(got.w)) ? got : null;
                         const head = hit ? svHeadOf(hit.e) : "";
+                        // (for its card, tapped: this entry first)
+                        if (got && got.e) (st.cues[li].svPick = st.cues[li].svPick || new Map()).set(got.w, got.e.k);
                         const known = !!hit && (isKnownIn(hit.w, "sv") || isKnownIn(head, "sv") || isKnownIn(head.toLowerCase(), "sv"));
                         const rare = !!hit && (hit.e.f == null || hit.e.f >= (prefs.subsRare || 3000));
                         const mode = prefs.subsMark || "new";
                         if (hit && knownSet) { total++; if (known) knownN++; }
-                        if (hit && (mode === "rare" ? rare : mode === "both" ? (!known && rare) : !known)) {
+                        if (hit && (hit.zh ? true : mode === "rare" ? rare : mode === "both" ? (!known && rare) : !known)) {
                             const learn = learnIn(hit.w, "sv") || learnIn(head, "sv");
                             if (!unk.some(u => u.w === hit.w)) unk.push({ w: hit.w, e: hit.e, L: "sv", learn });
-                            const g = prefs.subsGl ? subsSvGloss(hit.e) : "";
+                            const g = prefs.subsGl ? hit.zh || subsSvGloss(hit.e) : "";
                             if (g) st.hasEn = true;
                             let box = g ? subsEnBox(frag, g) : annoOn ? subsAnnotate(frag, null, null) : frag;
                             if (knownSet && !known) {
@@ -4431,6 +4439,8 @@
                             }
                             box.appendChild(document.createTextNode(t));
                         }
+                        // (an expression starting with a word the dictionary doesn't have: i går)
+                        else if (got && got.zh && prefs.subsGl) { st.hasEn = true; subsEnBox(frag, got.zh).appendChild(document.createTextNode(t)); }
                         else if (annoOn) subsAnnotate(frag, null, null).appendChild(document.createTextNode(t));
                         else frag.appendChild(document.createTextNode(t));
                         continue;
@@ -4637,23 +4647,14 @@
     }
     // (the smallest words, left as they are, as in English)
     const SUBS_SV_SKIP = new Set(("en ett den det de dem och eller men så om är var vara i på av för med till från att som inte jag du han hon vi ni mig dig " +
-        "honom henne oss er sin sitt sina min mitt mina din ditt dina har hade ska skulle kan kunde vill ja nej jo nu här där vad vem hur när ju åh oj hej okej").split(" "));
-    /// a Swedish word of the subtitles in the dictionary (as it is or a form of it): {e: its entry, w: as looked up}
-    function subsSvEntry(token, files, meta) {
-        const m = token.match(/^[^\p{L}]*(\p{L}[\p{L}'-]*)[^\p{L}]*$/u);
-        if (!m) return null;
-        const w = m[1].toLowerCase();
-        if (w.length < 2 || SUBS_SV_SKIP.has(w)) return null;
-        const sh = files.get(svShard(w, meta));
-        if (!sh) return null;
+        "honom henne hans hennes deras vår vårt våra oss er sin sitt sina min mitt mina din ditt dina har hade ska skulle kan kunde vill ja nej jo nu här där vad vem hur när ju åh oj hej okej").split(" "));
+    /// a Swedish word's entries in the dictionary (as it is or a form of it)
+    function subsSvList(w, files, meta) {
+        const sh = w.length > 1 && files.get(svShard(w, meta));
+        if (!sh) return [];
         const has = x => Object.prototype.hasOwnProperty.call(sh, x) && sh[x].length ? sh[x] : null;
-        const best = l => l.reduce((a, b) => (b.f != null && (a.f == null || b.f < a.f)) ? b : a);
         const l = has(w);
-        if (l) {
-            // (a bare word starting a sentence, a verb as well as a noun: told to do it, "Tryck på spaken")
-            const b = best(l), vb = /^\p{Lu}/u.test(m[1]) && /瑞nn/.test(b.k) && l.find(x => /瑞vb/.test(x.k));
-            return { e: vb || b, w };
-        }
+        if (l) return l;
         // (an ending off; the first two letters, and so the part of the dictionary, stay the same)
         for (const end of SV_ENDS) {
             if (!w.endsWith(end) || w.length - end.length < 2) continue;
@@ -4661,9 +4662,28 @@
             const tries = [b];
             if (b.length > 2 && b[b.length - 1] === b[b.length - 2]) tries.push(b.slice(0, -1));
             if (end === "n") tries.push(b + "e");
-            for (const x of tries) { const k = has(x); const e = k && k.find(y => svHeadOf(y).toLowerCase() === x); if (e) return { e, w }; }
+            for (const x of tries) { const k = has(x); const e = k && k.filter(y => svHeadOf(y).toLowerCase() === x); if (e && e.length) return e; }
         }
-        return null;
+        return [];
+    }
+    /// a line of Swedish, word by word (svpos.js): for each of its pieces between spaces, the entry that fits the
+    /// sentence, or the expression it starts (zh) or is a part of
+    function subsSvLine(text, files, meta) {
+        const toks = text.split(/\s+/).filter(Boolean), words = [], at = [];
+        toks.forEach((t, i) => { for (const p of t.match(/\p{L}[\p{L}'-]*|\p{N}+|[^\p{L}\p{N}\s]+/gu) || []) { words.push(p.toLowerCase()); at.push(i); } });
+        const lists = words.map(w => /^\p{L}/u.test(w) ? subsSvList(w, files, meta) : []);
+        const byWord = new Map(words.map((w, i) => [w, lists[i]]));
+        const best = l => l.reduce((a, b) => (b.f != null && (a.f == null || b.f < a.f)) ? b : a);
+        const tags = FFSvPos.tag(words, w => (byWord.get(w) || []).filter(e => e.k).map(e => FFSvPos.cls(e.k)));
+        const out = toks.map(() => null), used = new Set();
+        words.forEach((w, i) => {
+            if (used.has(i) || !/^\p{L}/u.test(w)) return;
+            const l = lists[i], ph = FFSvPos.phrase(words, i, [...new Set(l.map(e => svHeadOf(e).toLowerCase()))]);
+            const e = l.length ? FFSvPos.pick(l, tags[i], w) || best(l) : null;
+            if (ph) { ph.at.forEach((k, n) => { used.add(k); if (n && !(out[at[k]] && out[at[k]].zh)) out[at[k]] = { part: true, w: words[k], e: null }; }); out[at[i]] = { e, w, zh: ph.zh }; return; }
+            if (e && !out[at[i]]) out[at[i]] = { e, w };
+        });
+        return out;
     }
     /// 瑞典語: a word's meaning, short: the dictionary's Chinese, else the one guessed from the English (設定 says so), else
     /// the English
@@ -4713,6 +4733,12 @@
             return [...m].length > 10 ? [...m].slice(0, 9).join("") + "…" : m;
         };
         return prefs.en ? (en() || zh()) : (zh() || en());
+    }
+    /// the line of the subtitles a place in them is in
+    function subsCueOf(node) {
+        const line = node && node.parentElement && node.parentElement.closest("#ff-subs .line");
+        const tm = line && line.querySelector(".tm");
+        return tm && subs ? subs.cues[+tm.dataset.i] : null;
     }
     /// a character of the subtitles: the words from there on and its line (the sentence kept with a word)
     function subsCueAt(node, off) {

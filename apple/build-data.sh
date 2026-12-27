@@ -178,10 +178,18 @@ build_sv() {
   # (CC-CEDICT, for 華語 meanings guessed from the English ones)
   [ -f "$TMP/cedict_ts.u8" ] || fetch "$TMP/cedict_ts.u8" common/cedict_ts.u8 "https://raw.githubusercontent.com/cschiller/zhongwen/main/data/cedict_ts.u8" || true
   [ -f "$TMP/essay.txt" ] || fetch "$TMP/essay.txt" common/essay.txt "https://raw.githubusercontent.com/rime/rime-essay/master/essay.txt" || true
+  # (which Chinese a Swedish word means: the English Wiktionary's translations, sense by sense, and ECDICT)
+  WD="https://raw.githubusercontent.com/open-dsl-dict/wiktionary-dict/master/src"
+  fetch "$D/en-sv-enwiktionary.txt" sv/en-sv-enwiktionary.txt "$WD/en-sv-enwiktionary.txt" || rm -f "$D/en-sv-enwiktionary.txt"
+  fetch "$D/en-cmn-enwiktionary.txt" sv/en-cmn-enwiktionary.txt "$WD/en-cmn-enwiktionary.txt" || rm -f "$D/en-cmn-enwiktionary.txt"
+  mkdir -p "$TMP/en"
+  [ -f "$TMP/en/ecdict.csv" ] || fetch "$TMP/en/ecdict.csv" en/ecdict.csv "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv" big || rm -f "$TMP/en/ecdict.csv"
+  svopt() { [ -f "$1" ] && echo "$1" || echo -; }
   echo "整理瑞典語資料中…"
   /usr/bin/env python3 "$HERE/tools/build_swedish.py" "$D/folkets.xml" "$([ -f "$D/sv_50k.txt" ] && echo "$D/sv_50k.txt" || echo -)" \
     "$([ -f "$D/zh.jsonl" ] && echo "$D/zh.jsonl" || echo -)" "$HERE/FangfangCards/sv.json" "$([ -f "$TMP/cedict_ts.u8" ] && echo "$TMP/cedict_ts.u8" || echo -)" \
-    "$([ -f "$TMP/essay.txt" ] && echo "$TMP/essay.txt" || echo -)"
+    "$([ -f "$TMP/essay.txt" ] && echo "$TMP/essay.txt" || echo -)" \
+    "$(svopt "$D/en-sv-enwiktionary.txt")" "$(svopt "$D/en-cmn-enwiktionary.txt")" "$(svopt "$TMP/en/ecdict.csv")"
 }
 if [ "$ODS" = "sv" ]; then build_sv; echo "✓ 完成：FangfangCards/sv.json"; exit 0; fi
 # 英語: ECDICT (MIT), CMUdict (BSD), Folkets lexikon the other way round (CC BY-SA 2.5), FrequencyWords (CC BY-SA 4.0),

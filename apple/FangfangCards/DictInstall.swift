@@ -270,16 +270,19 @@ struct DictPack: Identifiable {
                   Source(file: cedict.file, url: cedict.url, optional: true, arg: "cedict"),
                   Source(file: essay.file, url: essay.url, optional: true, arg: "essay"),
                   Source(file: "zhwikt-sv.jsonl", url: "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", optional: true, arg: "zhwikt"),
-                  // (the Chinese of the English meanings: the Chinese Wiktionary's English words, then ECDICT)
-                  Source(file: "zhwikt-en.jsonl", url: "https://kaikki.org/zhwiktionary/%E8%8B%B1%E8%AF%AD/kaikki.org-dictionary-%E8%8B%B1%E8%AF%AD.jsonl", optional: true, arg: "zhwikten"),
+                  // (the Chinese of the English meanings: English Wiktionary's translation tables, where a Swedish and a
+                  // Chinese word stand under the same meaning, then ECDICT)
+                  Source(file: "en-sv-enwiktionary.txt", url: "https://raw.githubusercontent.com/open-dsl-dict/wiktionary-dict/master/src/en-sv-enwiktionary.txt", optional: true, arg: "svtable"),
+                  Source(file: "en-cmn-enwiktionary.txt", url: "https://raw.githubusercontent.com/open-dsl-dict/wiktionary-dict/master/src/en-cmn-enwiktionary.txt", optional: true, arg: "zhtable"),
                   Source(file: "ecdict.csv", url: "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv", optional: true, arg: "ecdict")],
         script: "swedish", function: "buildSwedish",
-        from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、ECDICT（MIT）和 CC-CEDICT（CC BY-SA）的由英文推測的中文解釋；詞素依規則推算",
-        download: "約 180 MB（中文解釋佔大部分）",
+        from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、由英文推測的中文解釋（英文版維基詞典的翻譯表，CC BY-SA；ECDICT，MIT；CC-CEDICT，CC BY-SA）；詞素依規則推算",
+        download: "約 150 MB（中文解釋佔大部分）",
         // (5: each word's morphemes weighed whole, and kept as they are; 6: a verb's -a where it belongs, be|visa|d;
         // 7: the Chinese of the English meanings, 姓氏 last; 8: more words for the same meanings, for 更多 and searching;
-        // 9: the commonest words' Chinese written by hand)
-        dataVersion: 9)
+        // 9: the commonest words' Chinese written by hand;
+        // 10: the Chinese weighed by where it's from, 1,674 words by hand)
+        dataVersion: 10)
 
     /// 英語: ECDICT (English–Chinese with English definitions, frequencies and word lists, MIT), CMUdict for the
     /// American readings (BSD), Folkets lexikon the other way round for the Swedish words and example sentences
