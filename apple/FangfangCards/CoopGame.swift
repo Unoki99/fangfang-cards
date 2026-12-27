@@ -210,6 +210,7 @@ final class CoopLink: NearbyLink {
 struct CoopView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var hSize
     @AppStorage("coopName") private var name = ""
     @AppStorage("coopMode") private var mode = 0
     @AppStorage("coopRounds") private var rounds = 5
@@ -264,7 +265,7 @@ struct CoopView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() } }
                 // (手寫 on my turn: the pen's settings, as in the other games)
-                if link.playing && link.myTurn && myMode == 0 { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
+                if hSize != .compact && link.playing && link.myTurn && myMode == 0 { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
                 ToolbarItem(placement: .topBarTrailing) { RomButton() }
             }
         }

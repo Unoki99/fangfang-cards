@@ -109,6 +109,7 @@ final class DragonLink: NearbyLink {
 struct WordDragonView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var hSize
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
     @AppStorage("coopName") private var name = ""
@@ -184,7 +185,7 @@ struct WordDragonView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() } }
-                if hand { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
+                if hand && hSize != .compact { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Toggle(tr("手寫"), isOn: $hand)

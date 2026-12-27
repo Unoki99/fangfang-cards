@@ -1670,6 +1670,8 @@ struct WordWriteArea: View {
             Image(systemName: "square.resize.down").foregroundStyle(T.muted)
             Slider(value: $fixedSize, in: 140...640).tint(T.btnEdge).accessibilityLabel(tr("格子大小"))
             Image(systemName: "square.resize.up").foregroundStyle(T.muted)
+            // (a phone: no room at the top for the pen's buttons)
+            if !wide { PenButton() }
         }
         .frame(maxWidth: 420)
     }
@@ -1799,6 +1801,7 @@ struct WordWriteSheet: View {
     let card: Card
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var hSize
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
     @AppStorage(ZhMeaning.key) private var zhEnglish = false
@@ -1842,7 +1845,7 @@ struct WordWriteSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
                 }
-                ToolbarItem(placement: .topBarTrailing) { PenTools() }
+                if hSize != .compact { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     // 藏字: write it from memory
                     Button { withAnimation(.snappy) { hidden.toggle() } } label: {
@@ -1857,12 +1860,24 @@ struct WordWriteSheet: View {
 
 
 /// the writing tools of the top bar: 字體 (楷體, 文楷 or 芫荽), 筆 (which pen, how thick, 筆畫編號) and 顏色 (the dark
-/// ink, the rainbow or a colour of its own); the same in every place that's written in
+/// ink, the rainbow or a colour of its own); the same in every place that's written in. On a phone one button for all
+/// three: the three didn't fit at the top, and iOS put them away in its ⋯ menu, where they couldn't open anything
 struct PenTools: View {
     @AppStorage(Kaiti.styleKey) private var fontStyle = 0
     @State private var penOpen = false
     @State private var colorOpen = false
+    @State private var allOpen = false
+    @Environment(\.horizontalSizeClass) private var hSize
     var body: some View {
+        if hSize == .compact {
+            Button { allOpen = true } label: { Label(tr("筆"), systemImage: "pencil.tip") }
+                .sheet(isPresented: $allOpen) { PenSheet() }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack {
             Menu {
                 Picker(tr("字體"), selection: $fontStyle) {
@@ -1885,6 +1900,53 @@ struct PenTools: View {
             }
             .accessibilityLabel(tr("筆的顏色"))
         }
+    }
+}
+
+/// a phone: the pen's button beside 格子大小, under the square
+struct PenButton: View {
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: {
+            Image(systemName: "pencil.tip").font(.system(size: 16, weight: .semibold)).frame(width: 28, height: 28)
+        }
+        .softButton()
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(tr("筆"))
+        .sheet(isPresented: $open) { PenSheet() }
+    }
+}
+
+/// 筆, 顏色 and 字體 together, from the bottom of a phone's screen
+private struct PenSheet: View {
+    @AppStorage(Kaiti.styleKey) private var fontStyle = 0
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    PenSettings(compact: true)
+                    InkColorPicker(compact: true)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(tr("字體")).ffFont(.caption, .bold).foregroundStyle(T.muted)
+                        Picker(tr("字體"), selection: $fontStyle) {
+                            ForEach(Kaiti.styles.indices, id: \.self) { Text(trs(Kaiti.styles[$0].name)).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    .padding(18)
+                    .frame(width: 330)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .appBackground()
+            .navigationTitle(tr("筆"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationContentInteraction(.scrolls)
+        .presentationDragIndicator(.visible)
     }
 }
 
@@ -2113,6 +2175,7 @@ enum IdiomList {
 struct IdiomWriteView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var hSize
     @AppStorage("idiomSource") private var source = "mine"
     @AppStorage("idiomCount") private var count = 10
     @AppStorage("idiomReading") private var showReading = true
@@ -2148,7 +2211,7 @@ struct IdiomWriteView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
                 }
-                if queue != nil {
+                if queue != nil && hSize != .compact {
                     ToolbarItem(placement: .topBarTrailing) { PenTools() }
                 }
             }
@@ -2414,6 +2477,7 @@ struct GameWriteSquares: View {
                 Image(systemName: "square.resize.down").foregroundStyle(T.muted)
                 Slider(value: $fixedSize, in: 140...640).tint(T.btnEdge).accessibilityLabel(tr("格子大小"))
                 Image(systemName: "square.resize.up").foregroundStyle(T.muted)
+                if !wide { PenButton() }
             }
             .frame(maxWidth: 420)
         }
