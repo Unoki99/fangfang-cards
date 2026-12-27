@@ -151,7 +151,11 @@ extension View {
     func prominentButton(_ tint: Color = T.btnEdge) -> some View { modifier(ProminentButton(tint: tint)).hoverGlow() }
     func softButton() -> some View { modifier(SoftButton()).hoverGlow() }
     /// the moving colour background that the glass refracts
-    func appBackground() -> some View { background { AppBackground() } }
+    /// (file, line: where the page is in the code, filled in by itself, for 開發者模式's notes: DevNotes.swift)
+    func appBackground(file: String = #fileID, line: Int = #line) -> some View {
+        background { AppBackground() }
+            .modifier(PageMark(place: (file.split(separator: "/").last.map(String.init) ?? file) + ":\(line)"))
+    }
 }
 
 /// Soft, slowly drifting colour light behind everything, in the 方方 key colours.

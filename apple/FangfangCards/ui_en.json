@@ -2688,5 +2688,9 @@
  "亮起來": "Lights up",
  "正在唱的字": "Word being sung",
  "歌詞頁正在唱的詞": "Word being sung, lyrics page",
- "歌詞條正在唱的詞": "Word being sung, lyrics bar"
+ "歌詞條正在唱的詞": "Word being sung, lyrics bar",
+ "開發者模式": "Developer mode",
+ "複製全部": "Copy all",
+ "全部刪除": "Delete all",
+ "記一則筆記": "Write a note"
 }

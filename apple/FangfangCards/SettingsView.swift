@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(CustomColors.key) private var customColors = ""
     /// (the pages here are written again in the other language right away)
     @AppStorage(UILang.key) private var uiLangNow = 0
+    @AppStorage(DevNotes.key) private var devMode = false
     @AppStorage("goal") private var goal = 3
     @AppStorage("sessionSize") private var sessionSize = 10
     @AppStorage("autoPlay") private var autoPlay = false
@@ -61,6 +62,7 @@ struct SettingsView: View {
             Topic(id: 8, title: tr("詞典資料"), icon: "arrow.down.circle", summary: tr("安裝、移除詞典")),
             Topic(id: 6, title: tr("匯出與匯入"), icon: "square.and.arrow.up", summary: tr("CSV・備份檔・Anki・Safari 查詞")),
             Topic(id: 7, title: tr("用法及資料來源"), icon: "info.circle", summary: tr("每個部分能做什麼・資料、授權")),
+            Topic(id: 9, title: tr("開發者模式"), icon: "hammer", summary: devMode ? trs("開") : trs("關")),
         ]
     }
 
@@ -92,6 +94,7 @@ struct SettingsView: View {
         case 5: BackupSettings()
         case 6: ExportSettings()
         case 8: DictDataSettings()
+        case 9: DevSettings()
         default: AboutSettings()
         }
     }
@@ -104,6 +107,7 @@ struct SettingsView: View {
         case 8: return Color(hex: 0xffe066)
         case 6: return Color(hex: 0xff8cc6)
         case 7: return Color(hex: 0xa3a3a8)
+        case 9: return Color(hex: 0xffa94d)
         default: break
         }
         return ToneColors.color([1, 2, 3, 4, 5, 6, 7, 8][id % 8], 7)
