@@ -199,6 +199,7 @@ final class Profiles: ObservableObject {
         NoteVersions.shared.reload()
         GrammarPoints.shared.reload()
         VideoWords.shared.reload()
+        LookupHistory.shared.reload()
         store.reloadForProfile()
         version += 1
         store.syncSoon()

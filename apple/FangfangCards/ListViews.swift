@@ -98,7 +98,7 @@ struct UnknownView: View {
                     Text(query.isEmpty ? trs("在「新詞」往左滑的詞會出現在這裡。") : trs("找不到。"))
                         .foregroundStyle(T.muted)
                 }
-                ForEach(list) { c in
+                LongRows(list) { c in
                     Button { detail = c } label: {
                         HStack(spacing: 8) {
                             if store.isInToday(c.k) { Image(systemName: "calendar").ffFont(.caption).foregroundStyle(T.blueInk) }
@@ -254,7 +254,7 @@ struct KnownView: View {
             // the search under 卡片複習 / 列表 (not above them, where .searchable puts it)
             SearchSection(query: $query)
             Section(tr("熟悉的詞（\(all.count)）")) {
-                ForEach(cards) { c in
+                LongRows(cards) { c in
                     Button { detail = c } label: {
                         WordRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
@@ -287,7 +287,7 @@ struct KnownView: View {
                 if all.isEmpty {
                     Text(tr("在「不熟」練習學會的詞會先放在這裡，複習幾次、記熟了，就會到「熟悉」。")).foregroundStyle(T.muted)
                 }
-                ForEach(cards) { c in
+                LongRows(cards) { c in
                     Button { detail = c } label: {
                         HStack {
                             WordRow(card: c).frame(maxWidth: .infinity, alignment: .leading)

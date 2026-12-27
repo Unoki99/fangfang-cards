@@ -89,7 +89,7 @@
     tile(swG, ffT("網頁查詞"), ffT("游標或 Apple Pencil 停在一個詞上，就跳出那個詞的卡片"), webSw);
     const subSw = ffSwitch(prefs, "subs", () => { subPart.classList.toggle("dim", !prefs.subs); paintNeeds(); });
     subSw.style.setProperty("--c", v("--subs"));
-    tile(swG, ffT("影片字幕"), ffT("YouTube、Viki：影片的字幕在旁邊的面板捲動，點一下字幕裡的詞查詞（停在上面不會跳出來）"), subSw);
+    tile(swG, ffT("影片字幕"), ffT("YouTube、Viki、Disney+ 等：影片的字幕在旁邊的面板捲動，點一下字幕裡的詞查詞（停在上面不會跳出來）"), subSw);
     // (介面語言: the add-on's own words in 中文 or English)
     tile(swG, ffT("介面語言"), "中文 / English", choice("uiLang", [["zh", "中文"], ["en", "English"]], v("--web"), () => location.reload()));
     tip(sw, "how", ffT("iPad 用 Apple Pencil 懸停在字上面（不要碰到螢幕），Mac 用觸控板或滑鼠的游標停在字上。沒有懸停的 iPad 和 iPhone：用手指選取一個詞。"));
@@ -203,7 +203,7 @@
     tip(kb, "warn", ffT("預設是 A、S 和 D，因為 YouTube 用 K、J、L 和數字鍵。游標不在詞上時，按鍵照網站原本的用法。"));
 
     // ── 影片字幕 ──
-    const subPart = part("subs", ffT("影片字幕"), v("--subs"), ffT("YouTube 和 Viki 的字幕放在面板裡，正在說的那一句會亮。"));
+    const subPart = part("subs", ffT("影片字幕"), v("--subs"), ffT("YouTube、Viki、Disney+ 等的字幕放在面板裡，正在說的那一句會亮。"));
     if (!prefs.subs) subPart.classList.add("dim");
     const sc = (k, o, f) => choice(k, o, v("--subs"), f);
     // (the panel: where, how big, how it looks)

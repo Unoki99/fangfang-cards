@@ -132,17 +132,24 @@ struct LookupWaiting: View {
             EntrySplit {
             List {
                 Section {
-                    TextField(look?.placeholder ?? trs("查詞"), text: $query)
-                        .scaledFont(18)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        .clearButton($query)
-                        .focused($typing)
-                        .onChange(of: typing) { _, v in
-                            LookupFocus.carry = v
-                            if !v { LookupFocus.lostAt = Date() }
+                    HStack(spacing: 8) {
+                        TextField(look?.placeholder ?? trs("查詞"), text: $query)
+                            .scaledFont(18)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .submitLabel(.search)
+                            .clearButton($query)
+                            .focused($typing)
+                            .onChange(of: typing) { _, v in
+                                LookupFocus.carry = v
+                                if !v { LookupFocus.lostAt = Date() }
+                            }
+                        if query.isEmpty {
+                            Button {} label: { HistoryClock() }
+                                .softButton().buttonBorderShape(.circle)
+                                .allowsHitTesting(false).accessibilityHidden(true)
                         }
+                    }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
                 if let look {
@@ -279,6 +286,7 @@ struct DictTabs: View {
                     } detail: { p in
                         if let k = p.base as? DictKey {
                             ScrollView { DictEntryBody(dict: dict, key: k.k).dictFontArea().padding().frame(maxWidth: 760).frame(maxWidth: .infinity) }
+                                .lookedUp(k.k)
                         }
                     }
                 }
@@ -1302,6 +1310,7 @@ struct DictEntryView: View {
     var body: some View {
         ScrollView { DictEntryBody(dict: dict, key: key).dictFontArea().padding().frame(maxWidth: 760).frame(maxWidth: .infinity) }
             .appBackground()
+            .lookedUp(key)
             .navigationTitle(Dict.hanOf(key))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { RomButton() } }
@@ -2487,12 +2496,20 @@ struct LookupPane: View {
     var body: some View {
         List {
             Section {
-                TextField(placeholder, text: $query)
-                    .focused($typing)
-                    .scaledFont(18)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .clearButton($query)
+                HStack(spacing: 8) {
+                    TextField(placeholder, text: $query)
+                        .focused($typing)
+                        .scaledFont(18)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .clearButton($query)
+                    if query.isEmpty {
+                        LookupHistoryButton(lang: 0, has: { dict.gl[$0] != nil || dict.defText($0) != nil || dict.isUser($0) },
+                                            pages: TwHistoryPages(dict: dict)) { k in
+                            NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }
+                        }
+                    }
+                }
             }
             .listRowBackground(T.fn.opacity(0.7))
             // the tiles (as a header: a row's rounded corners would cut them off)
@@ -2741,7 +2758,7 @@ struct KeyListSection: View {
     var body: some View {
         if !keys.isEmpty {
             Section(title) {
-                ForEach(keys, id: \.self) { k in
+                LongRows(keys, id: \.self) { k in
                     EntryLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k, englishQuery: englishQuery) }
                         .swipeActions(edge: .leading) {
                             if store.cardStatus(k) == 0 {
@@ -3332,9 +3349,11 @@ struct CategoryWordsView: View {
     @EnvironmentObject var store: Store
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
+    /// the words, the most common first (put in order once, not each time the page is drawn)
+    @State private var sorted: [String]?
 
     var body: some View {
-        let keys = dict.catWords[cat, default: []].sorted { store.rankOf($0) < store.rankOf($1) }
+        let keys = sorted ?? []
         let newOnes = keys.filter { store.cardStatus($0) == 0 }
         List {
             Section {
@@ -3348,7 +3367,7 @@ struct CategoryWordsView: View {
             }
             .listRowBackground(T.fn.opacity(0.7))
             Section(tr("\(keys.count) 個詞")) {
-                ForEach(keys, id: \.self) { k in
+                LongRows(keys, id: \.self) { k in
                     NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }
                         .swipeActions(edge: .leading) {
                             if store.cardStatus(k) == 0 {
@@ -3368,6 +3387,7 @@ struct CategoryWordsView: View {
         }
         .scrollContentBackground(.hidden)
         .appBackground()
+        .onAppear { if sorted == nil { sorted = dict.catWords[cat, default: []].sorted { store.rankOf($0) < store.rankOf($1) } } }
         .navigationTitle(dict.raw.cats.map { cat < $0.count ? $0[cat] : "" } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { RomButton() } }
@@ -3790,28 +3810,25 @@ enum Haptics {
 
 // MARK: - 依詞類列出
 
-/// all the words of one word class (any of their meanings), most common first: 300, then all
+/// all the words of one word class (any of their meanings), most common first
 struct WordClassPage: View {
     let dict: Dict
     let cls: String
     @EnvironmentObject var store: Store
-    @State private var all = false
+    /// (put in order once, not each time the page is drawn)
+    @State private var sorted: [String]?
     /// the word classes in the dictionary, plus 離合詞 (verbs that end in a noun: 洗身軀, 食飯)
     static let classes = ["名詞", "動詞", "離合詞", "形容詞", "副詞", "量詞", "時間詞", "代詞", "數詞", "方位詞",
                           "介詞", "連詞", "助詞", "疑問詞", "嘆詞", "擬聲詞", "擬態詞", "熟語"]
 
     var body: some View {
-        let keys = dict.wordsOfClass(cls).sorted { store.rankOf($0) < store.rankOf($1) }
         List {
+            if let keys = sorted {
             KeyListSection(dict: dict, title: cls == "離合詞" ? "動詞裡面有名詞（\(keys.count)）" : "\(keys.count) 個詞",
-                           keys: all ? keys : Array(keys.prefix(300)))
-            if !all && keys.count > 300 {
-                Button { all = true } label: {
-                    Label(tr("顯示全部（\(keys.count)）"), systemImage: "list.bullet").foregroundStyle(T.oliveInk)
-                }
-                .listRowBackground(T.fn.opacity(0.7))
+                           keys: keys)
             }
         }
+        .onAppear { if sorted == nil { sorted = dict.wordsOfClass(cls).sorted { store.rankOf($0) < store.rankOf($1) } } }
         .scrollContentBackground(.hidden)
         .appBackground()
         .navigationTitle(cls)

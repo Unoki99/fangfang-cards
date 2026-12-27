@@ -548,10 +548,10 @@ enum EnClass {
 
 extension ZhEntry {
     /// the meanings in the order they're shown, with the numbers shown. 華語: those with a word class first (`n`, the
-    /// meaning's own number, stays what 收藏 keeps)
+    /// meaning's own number, stays what 收藏 keeps); a word on the lists has a class for each meaning (ZhPos): as they are
     var shownSenses: [(no: Int, s: ZhSense)] {
         let ss = senses
-        guard Lang.kind(k) == 1 else { return ss.map { (no: $0.n, s: $0) } }
+        guard Lang.kind(k) == 1, pos.isEmpty else { return ss.map { (no: $0.n, s: $0) } }
         let tagged = ss.filter { !$0.pos.isEmpty }
         guard !tagged.isEmpty, tagged.count < ss.count else { return ss.map { (no: $0.n, s: $0) } }
         return (tagged + ss.filter { $0.pos.isEmpty }).enumerated().map { (no: $0.offset + 1, s: $0.element) }
@@ -647,7 +647,9 @@ struct ZhEntry {
         else if let sql, row >= 0 { ss = sql.senses(row) }
         else { ss = sensesMem }
         // (英語: "n. …" as a tag)
-        return Lang.isEnKey(k) ? ss.map { EnClass.tagged($0) } : ss
+        if Lang.isEnKey(k) { return ss.map { EnClass.tagged($0) } }
+        // (華語, 粵語, 客語: "連詞。用於…" the same)
+        return (1...3).contains(Lang.kind(k)) ? ss.map { ZhClassLead.tagged($0) } : ss
     }
     /// the meanings' texts only (searching the meanings: their sentences not read)
     var senseTexts: [String] {

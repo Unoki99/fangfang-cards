@@ -170,7 +170,7 @@ struct LevelWordsView: View {
                 .listRowBackground(Color.clear)
             } else {
             Section(tr("\(shown.count) 個詞（往右滑 = 熟悉，往左滑 = 不熟）")) {
-                ForEach(shown) { c in
+                LongRows(shown) { c in
                     Button { detail = c } label: {
                         HStack {
                             statusIcon(c)

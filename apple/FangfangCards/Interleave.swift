@@ -255,7 +255,7 @@ struct ZhInterleavePage: View {
     @State private var query = ""
 
     private func rows(_ list: [Interleave.ZhItem]) -> some View {
-        ForEach(list.prefix(1500), id: \.i) { x in
+        LongRows(list, id: \.i) { x in
             NavigationLink(value: ZhKey(k: dict.entries[x.i].k)) {
                 VStack(alignment: .leading, spacing: 4) {
                     ZhWordRow(dict: dict, entry: dict.entries[x.i])
@@ -332,7 +332,7 @@ struct TwInterleavePage: View {
                 HStack { Spacer(); ProgressView(); Spacer() }.listRowBackground(Color.clear)
             } else {
                 Section(tr("\(list.count) 個詞")) {
-                    ForEach(list.prefix(1500), id: \.k) { x in
+                    LongRows(list, id: \.k) { x in
                         EntryLink(value: DictKey(k: x.k)) {
                             VStack(alignment: .leading, spacing: 4) {
                                 DictRow(dict: dict, key: x.k)

@@ -163,7 +163,10 @@ struct HomeCardFace: View {
             MeaningsOverview(zh: m.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: $0.element) },
                              zhLabel: m.zhLabel, en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // (cut a little outside its place: the tags' rims are drawn over their edges)
+            .padding(4)
             .clipped()
+            .padding(-4)
             HStack {
                 CardChips(card: card, place: place)
                 Spacer()

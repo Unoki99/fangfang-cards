@@ -77,6 +77,7 @@ struct ZhDictTabs: View {
                             ScrollView {
                                 ZhEntryBody(dict: dict, entry: e).dictFontArea().padding().frame(maxWidth: 760).frame(maxWidth: .infinity)
                             }
+                            .lookedUp(k.k)
                         }
                     }
                 }
@@ -180,13 +181,20 @@ struct ZhLookupPane: View {
     var body: some View {
         List {
             Section {
-                TextField(placeholder, text: $query)
-                    .focused($typing)
-                    .scaledFont(18)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .submitLabel(.search)
-                    .clearButton($query)
+                HStack(spacing: 8) {
+                    TextField(placeholder, text: $query)
+                        .focused($typing)
+                        .scaledFont(18)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
+                        .clearButton($query)
+                    if query.isEmpty {
+                        LookupHistoryButton(lang: dict.lang, has: { dict.index[$0] != nil }, pages: ZhHistoryPages(dict: dict)) { k in
+                            if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) } }
+                        }
+                    }
+                }
             }
             .listRowBackground(T.fn.opacity(0.7))
             // the tiles, as in the 台語 dictionary (a header: a row's rounded corners would cut them off)
@@ -419,6 +427,7 @@ struct ZhEntryView: View {
             }
         }
         .appBackground()
+        .lookedUp(key)
         .navigationTitle(dict.entry(key).map { dict.headPlain($0) } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         // (a 華語 word opened from a 台語 entry: not 台語's spelling)
@@ -493,12 +502,26 @@ struct ZhEntryBody: View {
         }
     }
 
+    /// the meanings, each with its own word class (華語: worked out where the dictionary doesn't say: ZhPos)
+    private var shown: [(no: Int, s: ZhSense)] { ZhPos.shown(dict, entry) }
+
+    /// (華語, at the bottom: the classes worked out)
+    private var guessNote: String { dict.lang == 1 && !entry.pos.isEmpty ? trs("有些解釋的詞類是推測的。") : "" }
+
+    /// the word's classes: the lists', then any other its meanings have
+    private var classTags: [String] {
+        var out = entry.pos
+        guard dict.lang == 1, !out.isEmpty else { return out }
+        for x in shown where !x.s.pos.isEmpty && !out.contains(x.s.pos) { out.append(x.s.pos) }
+        return out
+    }
+
     private var scrollModel: ScrollEntryModel {
         let syl = entry.syl(store.zhPlace)
         var m = ScrollEntryModel(head: dict.headText(entry, syl, base: T.glyph), reading: dict.reading(syl, store.zhRom))
         m.audio = entry.audio ?? "tts:" + entry.h
-        m.tags = entry.pos
-        m.senses = entry.shownSenses.map { no, s in
+        m.tags = classTags
+        m.senses = shown.map { no, s in
             ScrollEntryModel.Sense(n: no, pos: s.pos, text: s.text, ex: s.ex.map { e in
                 ScrollEntryModel.Ex(text: e.h, trans: e.src.isEmpty ? nil : e.src)
             })
@@ -645,7 +668,7 @@ struct ZhEntryBody: View {
                     if entry.tocfl > 0 && dict.lang == 1 { InfoChip.blue(UILang.label(Lang.levelName(1, entry.tocfl))) }
                     if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
                     if entry.own { OwnChip() }
-                    ForEach(entry.pos, id: \.self) { p in
+                    ForEach(classTags, id: \.self) { p in
                         NavigationLink(value: ZhClassRef(cls: p)) { InfoChip.yellow(p) }
                             .buttonStyle(.fangPlain)
                     }
@@ -698,7 +721,7 @@ struct ZhEntryBody: View {
                  ? tr("資料：教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT（華語寫法相同的詞）。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
                  : dict.isYue
                  ? tr("資料：CC-Canto、CC-CEDICT（CC BY-SA）、維基詞典（CC BY-SA）、rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
-                 : tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。"))
+                 : tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + guessNote)
                 .ffFont(.caption2).foregroundStyle(T.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -714,7 +737,7 @@ struct ZhEntryBody: View {
         if dict.isSv { return entry.svZh.enumerated().map { (n: $0.offset + 1, t: $0.element) } }
         if dict.isJa || dict.isYue { return [] }
         var out: [(n: Int, t: String)] = []
-        for x in entry.shownSenses {
+        for x in shown {
             var t = x.s.text.components(separatedBy: "\n").first ?? x.s.text
             if let r = t.range(of: "。") { t = String(t[..<r.lowerBound]) }
             t = t.trimmingCharacters(in: .whitespaces)
@@ -768,7 +791,7 @@ struct ZhEntryBody: View {
                     ForEach(entry.senses, id: \.n) { s in jaSense(s) }
                 }
             } else {
-                ForEach(entry.shownSenses, id: \.s.n) { x in sense(x.s, no: x.no) }
+                ForEach(shown, id: \.s.n) { x in sense(x.s, no: x.no) }
             }
             // 近義詞 / 反義詞 (《重編國語辭典修訂本》), the ones this dictionary has
             let ln = dict.links(entry)
@@ -1513,14 +1536,11 @@ struct ZhSpecWordsPage: View {
     let spec: Int
     @EnvironmentObject var store: Store
     @State private var query = ""
+    /// (the words of the spec, and of them the ones typed for: searched once, not each time the page is drawn)
+    @State private var found: [Int]?
     private var title: String { spec == 1 ? tr("國語用詞") : spec == 2 ? tr("普通話用詞") : tr("四川話的詞") }
     var body: some View {
-        let all = dict.specWords(spec)
-        let list = query.isEmpty ? all : all.filter { i in
-            let e = dict.entries[i]
-            return e.h.contains(query) || (e.alt?.contains(query) ?? false) || e.eq.contains { $0.contains(query) }
-                || e.senses.contains { $0.text.contains(query) } || (e.en?.localizedCaseInsensitiveContains(query) ?? false)
-        }
+        let list = query.isEmpty ? dict.specWords(spec) : (found ?? [])
         List {
             Section {
                 HStack(spacing: 8) {
@@ -1533,7 +1553,7 @@ struct ZhSpecWordsPage: View {
             }
             .listRowBackground(T.fn.opacity(0.7))
             Section(tr("\(list.count) 個詞")) {
-                ForEach(list, id: \.self) { i in
+                LongRows(list, id: \.self) { i in
                     NavigationLink(value: ZhKey(k: dict.entries[i].k)) { ZhWordRow(dict: dict, entry: dict.entries[i]) }
                 }
             }
@@ -1544,6 +1564,18 @@ struct ZhSpecWordsPage: View {
         .appBackground()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: query) {
+            guard !query.isEmpty else { found = nil; return }
+            let d = dict, all = dict.specWords(spec), q = query
+            let r = await Task.detached(priority: .userInitiated) {
+                all.filter { i in
+                    let e = d.entries[i]
+                    return e.h.contains(q) || (e.alt?.contains(q) ?? false) || e.eq.contains { $0.contains(q) }
+                        || e.senses.contains { $0.text.contains(q) } || (e.en?.localizedCaseInsensitiveContains(q) ?? false)
+                }
+            }.value
+            if !Task.isCancelled { found = r }
+        }
     }
 }
 

@@ -289,7 +289,7 @@ struct ZhWordClassPage: View {
         List {
             if let list {
                 Section(tr("\(list.count) 個詞")) {
-                    ForEach(list, id: \.self) { i in
+                    LongRows(list, id: \.self) { i in
                         let e = dict.entries[i]
                         NavigationLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e) }
                             .swipeActions(edge: .leading) {

@@ -85,7 +85,7 @@ enum AppUsage {
         Group(title: "在 App 外面", items: [
             Item(title: "捷徑和 Siri", text: "「在方方詞卡查詞」「方方查詞（小視窗）」「方方快速查詞」：在其他 App 裡也能查詞，不用離開。"),
             Item(title: "Safari 查詞", text: "在 Safari（或電腦和 Android 的 Firefox）用 Apple Pencil 或游標停在一個詞上，就跳出它的卡片；選好的詞按「傳到 App」連同那一句話傳回來。"),
-            Item(title: "影片字幕", text: "YouTube、Viki 的字幕在旁邊的面板：不認識的詞標讀音和意思、這部影片你懂多少 %、生詞清單、重複和慢速；選的詞照影片分成影片詞組。"),
+            Item(title: "影片字幕", text: "YouTube、Viki、Disney+ 等的字幕在旁邊的面板：不認識的詞標讀音和意思、這部影片你懂多少 %、生詞清單、重複和慢速；選的詞照影片分成影片詞組。"),
         ]),
         Group(title: "進度和資料", items: [
             Item(title: "備份與同步", text: "進度存在你選的資料夾（例如 iCloud 雲碟），其他 iPhone、iPad、Mac 也接得上；備份檔在 Android 版也能匯入。"),

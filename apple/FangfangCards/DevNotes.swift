@@ -45,6 +45,8 @@ struct DevNote: Codable, Identifiable {
     /// the spot marked on the picture (0…1 across and down)
     var markX: Double?
     var markY: Double?
+    /// moved to 完成 (when); nil: a new one
+    var done: Date?
 }
 
 @MainActor
@@ -86,9 +88,23 @@ final class DevNotes: ObservableObject {
         save()
     }
 
-    func clear() {
-        for n in notes { try? FileManager.default.removeItem(at: Self.pictureFile(n.id)) }
-        notes = []
+    func clear(_ list: [DevNote]) {
+        for n in list { try? FileManager.default.removeItem(at: Self.pictureFile(n.id)) }
+        let ids = Set(list.map(\.id))
+        notes.removeAll { ids.contains($0.id) }
+        save()
+    }
+
+    /// 新的 (the first written first), or 完成 (the last finished first)
+    func list(done: Bool) -> [DevNote] {
+        done ? notes.filter { $0.done != nil }.reversed().sorted { ($0.done ?? $0.date) > ($1.done ?? $1.date) }
+             : notes.filter { $0.done == nil }
+    }
+
+    /// moved to 完成, or back to the new ones
+    func finish(_ ids: Set<UUID>, _ yes: Bool) {
+        let now = Date()
+        for i in notes.indices where ids.contains(notes[i].id) { notes[i].done = yes ? now : nil }
         save()
     }
 
@@ -164,19 +180,19 @@ final class DevNotes: ObservableObject {
         return s + "\n\n" + n.text
     }
 
-    var allText: String {
-        ([Self.device] + notes.enumerated().map { Self.lines($1, $0) }).joined(separator: "\n\n")
+    func allText(_ list: [DevNote]) -> String {
+        ([Self.device] + list.enumerated().map { Self.lines($1, $0) }).joined(separator: "\n\n")
     }
 
     /// one PDF, a page for each note: its words, then its picture with the spot marked
-    func pdf() -> URL? {
+    func pdf(_ list: [DevNote]) -> URL? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("方方筆記.pdf")
         let W: CGFloat = 595, pad: CGFloat = 32
         let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.black]
         let r = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: W, height: 842))
         do {
             try r.writePDF(to: url) { c in
-                for (i, n) in notes.enumerated() {
+                for (i, n) in list.enumerated() {
                     let s = NSAttributedString(string: (i == 0 ? Self.device + "\n\n" : "") + Self.lines(n, i), attributes: attrs)
                     let opts: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
                     let h = ceil(s.boundingRect(with: CGSize(width: W - 2 * pad, height: .greatestFiniteMagnitude), options: opts, context: nil).height) + 2
@@ -400,28 +416,48 @@ struct DevSettings: View {
     @State private var share: ShareItem?
     @State private var asking = false
     @State private var editing: DevDraft?
+    /// 0 新的, 1 完成
+    @State private var part = 0
 
     var body: some View {
+        let list = dev.list(done: part == 1)
         SettingsPage(title: tr("開發者模式")) {
             Section { Toggle(tr("開發者模式"), isOn: $on) }
             if !dev.notes.isEmpty {
                 Section {
+                    Picker("", selection: $part) {
+                        Text(tr("新的")).tag(0)
+                        Text(tr("完成")).tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+            }
+            if !list.isEmpty {
+                Section {
                     HStack(spacing: 10) {
                         Button {
-                            UIPasteboard.general.string = dev.allText
+                            UIPasteboard.general.string = dev.allText(list)
                             copied = true
                         } label: { Label(copied ? tr("已複製") : tr("複製全部"), systemImage: copied ? "checkmark" : "doc.on.doc") }
                         .softButton()
-                        Button { if let u = dev.pdf() { share = ShareItem(url: u) } } label: {
+                        Button { if let u = dev.pdf(list) { share = ShareItem(url: u) } } label: {
                             Label(tr("分享"), systemImage: "square.and.arrow.up")
                         }
                         .softButton()
                         Spacer(minLength: 0)
+                        // (all of them to 完成, or all of 完成 back)
+                        Button { withAnimation(.snappy) { dev.finish(Set(list.map(\.id)), part == 0) } } label: {
+                            Image(systemName: part == 0 ? "checkmark" : "arrow.uturn.backward").foregroundStyle(T.greenInk)
+                        }
+                        .softButton()
+                        .accessibilityLabel(part == 0 ? tr("全部完成") : tr("全部移回"))
                         Button { asking = true } label: { Image(systemName: "trash").foregroundStyle(T.rustInk) }
                             .softButton()
                             .accessibilityLabel(tr("全部刪除"))
                             .confirmationDialog(tr("全部刪除"), isPresented: $asking, titleVisibility: .visible) {
-                                Button(tr("刪除"), role: .destructive) { dev.clear() }
+                                Button(tr("刪除"), role: .destructive) { dev.clear(list) }
                             }
                     }
                     .lineLimit(1)
@@ -429,7 +465,7 @@ struct DevSettings: View {
                     .listRowInsets(EdgeInsets())
                 }
                 Section {
-                    ForEach(dev.notes) { n in
+                    ForEach(list) { n in
                         Button { editing = DevDraft(note: n, picture: dev.picture(n)) } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(n.text.isEmpty ? "—" : n.text).foregroundStyle(T.glyph).lineLimit(3)
@@ -439,13 +475,21 @@ struct DevSettings: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.fangPlain)
+                        .swipeActions(edge: .leading) {
+                            Button { withAnimation(.snappy) { dev.finish([n.id], part == 0) } } label: {
+                                Label(part == 0 ? tr("完成") : tr("移回"), systemImage: part == 0 ? "checkmark" : "arrow.uturn.backward")
+                            }
+                            .tint(T.btnEdge)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { dev.remove(n.id) } label: { Label(tr("刪除"), systemImage: "trash") }
+                        }
                     }
-                    .onDelete { ix in for id in ix.map({ dev.notes[$0].id }) { dev.remove(id) } }
                 }
             }
         }
         .onChange(of: on) { DevOverlay.sync() }
-        .onChange(of: dev.notes.count) { copied = false }
+        .onChange(of: list.map(\.id)) { copied = false }
         .sheet(item: $share) { ShareSheet(url: $0.url) }
         .sheet(item: $editing) { d in
             NavigationStack { DevNoteEditor(note: d.note, picture: d.picture) }

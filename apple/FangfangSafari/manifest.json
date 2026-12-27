@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
     "name": "方方詞卡 查詞",
-    "description": "Hover over a word with the Apple Pencil (or a trackpad) to see it in the dictionaries of 方方詞卡, and send it to the app. On YouTube and Viki, the video's subtitles in a panel beside it.",
-    "version": "1.88",
+    "description": "Hover over a word with the Apple Pencil (or a trackpad) to see it in the dictionaries of 方方詞卡, and send it to the app. On YouTube, Viki, Disney+ and other video sites, the video's subtitles in a panel beside it.",
+    "version": "1.89",
     "icons": {
         "48": "icon-48.png",
         "64": "icon-64.png",
@@ -36,7 +36,22 @@
             ],
             "matches": [
                 "*://*.youtube.com/*",
-                "*://*.viki.com/*"
+                "*://*.viki.com/*",
+                "*://*.disneyplus.com/*",
+                "*://*.netflix.com/*",
+                "*://*.primevideo.com/*",
+                "*://*.max.com/*",
+                "*://*.hbomax.com/*",
+                "*://*.hulu.com/*",
+                "*://*.paramountplus.com/*",
+                "*://*.svtplay.se/*",
+                "*://*.tv4play.se/*",
+                "*://*.viaplay.se/*",
+                "*://*.viaplay.com/*",
+                "*://*.crunchyroll.com/*",
+                "*://*.iq.com/*",
+                "*://*.wetv.vip/*",
+                "*://*.bilibili.tv/*"
             ],
             "run_at": "document_start",
             "world": "MAIN"
@@ -64,7 +79,22 @@
             ],
             "matches": [
                 "*://*.youtube.com/*",
-                "*://*.viki.com/*"
+                "*://*.viki.com/*",
+                "*://*.disneyplus.com/*",
+                "*://*.netflix.com/*",
+                "*://*.primevideo.com/*",
+                "*://*.max.com/*",
+                "*://*.hbomax.com/*",
+                "*://*.hulu.com/*",
+                "*://*.paramountplus.com/*",
+                "*://*.svtplay.se/*",
+                "*://*.tv4play.se/*",
+                "*://*.viaplay.se/*",
+                "*://*.viaplay.com/*",
+                "*://*.crunchyroll.com/*",
+                "*://*.iq.com/*",
+                "*://*.wetv.vip/*",
+                "*://*.bilibili.tv/*"
             ]
         }
     ],

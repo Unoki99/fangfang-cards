@@ -2494,9 +2494,24 @@
     // The lines before and after the one being said are there too; the panel glides up as the video plays. Words
     // in it are looked up with a tap or a click (not by hovering, as elsewhere on the page), and when one is
     // saved, its line is kept with it as its sentence. The subtitles are the ones the site itself has: on YouTube
-    // the video's own (or YouTube's automatic ones), on Viki the ones its player loads, and on any site whose
+    // the video's own (or YouTube's automatic ones), on Viki, Disney+ and the like the ones their player loads, and on any site whose
     // player has subtitle tracks Safari can read.
-    const SUBS_SITE = /(^|\.)youtube\.com$|(^|\.)viki\.com$/.test(location.hostname);
+    const SUBS_SITE = /(^|\.)(youtube\.com|viki\.com|disneyplus\.com|netflix\.com|primevideo\.com|max\.com|hbomax\.com|hulu\.com|paramountplus\.com|svtplay\.se|tv4play\.se|viaplay\.se|viaplay\.com|crunchyroll\.com|iq\.com|wetv\.vip|bilibili\.tv)$/.test(location.hostname);
+    // the sites whose player writes its subtitles on the page: where they are. When a site's subtitle file can't be seen,
+    // the lines are taken from there as they're said (the panel then has the lines so far, not the ones to come); when
+    // it can, they tell how far the file's clock is off the video's
+    const SUBS_LIVE = (() => {
+        const h = location.hostname;
+        const at = (d, sel) => new RegExp("(^|\\.)" + d.replace(".", "\\.") + "$").test(h) ? sel : "";
+        return at("disneyplus.com", ".hive-subtitle-renderer-line, .dss-subtitle-renderer-line, .dss-hls-subtitle-overlay span") ||
+            at("netflix.com", ".player-timedtext-text-container") ||
+            at("primevideo.com", ".atvwebplayersdk-captions-text") ||
+            at("max.com", "[data-testid='cueBoxRowTextCue']") || at("hbomax.com", "[data-testid='cueBoxRowTextCue']") ||
+            at("hulu.com", ".CaptionBox .caption-text-box, .ClosedCaption__outband") ||
+            at("viki.com", ".vjs-text-track-cue") || at("crunchyroll.com", ".vjs-text-track-cue") ||
+            at("viaplay.se", ".sdk-subtitles-text, .vjs-text-track-cue") || at("viaplay.com", ".sdk-subtitles-text, .vjs-text-track-cue");
+    })();
+    let liveLast = "", liveHits = [];
     let subs = null;                // the panel's state, once a video with subtitles is there
     // (set before the panel starts below: the copy of the add-on the panel belongs to)
     const SUBS_GEN = String(Math.random()).slice(2);
@@ -2563,6 +2578,57 @@
         }, 1500);
         // (another video on the same page, as YouTube does; subtitle tracks Safari reads itself)
         setInterval(subsTick, 1000);
+        if (SUBS_LIVE) setInterval(() => { try { subsLive(); } catch (e) {} }, 200);
+    }
+
+    /// (a player inside an element of its own, as Disney+'s: looked for in there too)
+    function subsRoots() {
+        const out = [document];
+        for (const x of document.querySelectorAll("disney-web-player, disney-web-player-ui, hive-player, video-player")) if (x.shadowRoot) out.push(x.shadowRoot);
+        return out;
+    }
+    function subsLive() {
+        const st = subs;
+        if (!st || !prefs.subs || !subsMine()) return;
+        const v = subsVideo();
+        if (!v || v.seeking) return;
+        const seen = [];
+        for (const r of subsRoots()) for (const x of r.querySelectorAll(SUBS_LIVE)) {
+            const t = (x.innerText || x.textContent || "").replace(/\s+/g, " ").trim();
+            if (t && !seen.includes(t)) seen.push(t);
+        }
+        const text = seen.join(" ");
+        if (text === liveLast) return;
+        liveLast = text;
+        if (!text) return;
+        const now = v.currentTime;
+        const key = String(st.key || "");
+        if (key && !key.startsWith("live:")) {
+            // (the file's line that was just written on the video: the same difference twice, and the lines move by it)
+            const n = t => String(t || "").replace(/\s+/g, "");
+            const w = n(text);
+            const same = st.cues.filter(c => n(c.o != null ? c.o : c.t) === w || n(c.t) === w);
+            if (!same.length || w.length < 2) return;
+            const cur = now + (st.autoShift || 0);
+            const c = same.reduce((a, b) => Math.abs(b.s - cur) < Math.abs(a.s - cur) ? b : a);
+            liveHits.push(c.s - now);
+            if (liveHits.length > 3) liveHits.shift();
+            const l = liveHits.length;
+            if (l >= 2 && Math.abs(liveHits[l - 1] - liveHits[l - 2]) < 0.4) {
+                const d = liveHits[l - 1];
+                if (Math.abs(d - (st.autoShift || 0)) > 0.5) st.autoShift = d;
+            }
+            return;
+        }
+        // (gone back in the video: the lines already there stay as they are)
+        const old = (st.files.get(key) || { cues: [] }).cues;
+        if (old.some(c => c.t === text && Math.abs(c.s - now) < 4)) return;
+        const cues = [...old, { s: Math.max(0, now - 0.1), e: now + 8, t: text }].sort((a, b) => a.s - b.s).slice(-120);
+        const k = "live:" + st.vid;
+        st.files.clear();
+        st.files.set(k, { cues, at: Date.now() });
+        st.key = k;
+        subsShow(cues);
     }
 
     /// where the panel and the card go: inside the element shown full screen (not a bare <video>: iOS's own player)
@@ -2573,7 +2639,9 @@
 
     function subsVideo() {
         let best = null, area = 0;
-        for (const v of document.querySelectorAll("video")) {
+        const all = [...document.querySelectorAll("video")];
+        if (SUBS_LIVE && !all.length) for (const r of subsRoots().slice(1)) all.push(...r.querySelectorAll("video"));
+        for (const v of all) {
             const r = v.getBoundingClientRect(), a = r.width * r.height;
             if (a > area) { area = a; best = v; }
         }
@@ -2593,20 +2661,26 @@
     }
 
     // every second: a new video? subtitle tracks Safari has (sites without a file to see)?
+    /// another video on the same page: started afresh (also before a file is taken, which can come before the clock's
+    /// next look: a site that loads its subtitles once, as Netflix, wouldn't send them again)
+    function subsPageVid() {
+        const st = subs;
+        const vid = ytVideoId() || (SUBS_SITE ? location.pathname : "");
+        if (vid !== st.vid) {
+            st.vid = vid; st.files.clear(); st.key = ""; st.ytTracks = []; st.ytTrans = []; st.cur = ""; st.tried.clear();
+            st.fullTracks = []; st.fullUrl = ""; st.fullFailed = new Set(); st.hlsSrc = ""; st.fullShift = 0; st.autoShift = 0; liveLast = ""; liveHits = []; st.asked = 0;
+            st.ytTransAll = []; st.sec = null; st.secWant = ""; st.secFailed = new Set();
+            subsShow([]);
+            if (ytVideoId()) subsAskTracks(0);
+        }
+    }
     function subsTick() {
         const st = subs;
         if (!subsMine()) return;
         if (!prefs.subs) { if (st.panel) st.panel.style.display = "none"; subsDefs(false); return; }
         subsTint();
         if (subsAir() !== !!st.air) subsLayout();
-        const vid = ytVideoId() || (SUBS_SITE ? location.pathname : "");
-        if (vid !== st.vid) {
-            st.vid = vid; st.files.clear(); st.key = ""; st.ytTracks = []; st.ytTrans = []; st.cur = ""; st.tried.clear();
-            st.fullTracks = []; st.fullUrl = ""; st.fullFailed = new Set(); st.hlsSrc = ""; st.fullShift = 0;
-            st.ytTransAll = []; st.sec = null; st.secWant = ""; st.secFailed = new Set();
-            subsShow([]);
-            if (ytVideoId()) subsAskTracks(0);
-        }
+        subsPageVid();
         // tracks the browser itself loads (<track>, Safari's own HLS subtitles): only the one the site is showing
         // (the language chosen in its player); other languages are never turned on. (Not on YouTube: its own way.)
         const v = subsVideo();
@@ -2642,7 +2716,8 @@
         if (want && !hid) {
             hid = document.createElement("style"); hid.id = "ff-subs-hide";
             hid.textContent = ".ytp-caption-window-container, .caption-window, .ytp-caption-segment, .captions-text, " +
-                ".ytm-captions-container, .vjs-text-track-display, .shaka-text-container, video::cue, video::-webkit-media-text-track-container " +
+                ".ytm-captions-container, .vjs-text-track-display, .shaka-text-container, .player-timedtext, .hive-subtitle-renderer-wrapper, " +
+                ".dss-hls-subtitle-overlay, .atvwebplayersdk-captions-overlay, [data-testid='caption_renderer_overlay'], video::cue, video::-webkit-media-text-track-container " +
                 "{ opacity: 0 !important; visibility: hidden !important; }";
             (document.head || document.documentElement).appendChild(hid);
         } else if (!want && hid) hid.remove();
@@ -2671,6 +2746,23 @@
         if (i < 0) i = /^zh/i.test(t.lang) ? 8 : 99;
         return i * 2 + (t.kind === "asr" ? 1 : 0);
     }
+    /// 自動翻譯 into Chinese instead of the subtitles there are: none are in a language wanted (or, looking words up in
+    /// a Chinese language, none are in Chinese: not Japanese or Swedish ones then either)
+    function subsTransWanted(pick) {
+        const r = subsRank(pick);
+        if (r >= 198) return true;
+        if (subsWantEnglish()) return false;
+        const want = (prefs.subsLang || "auto") === "auto" ? activeLang() : prefs.subsLang;
+        return ["zh", "tw", "yue", "hak"].includes(want) && !/^(zh|yue|nan|hak)/i.test(pick.lang);
+    }
+    /// 繁體中文 in YouTube's list (a video whose list hasn't come: asked for all the same, when it can be translated)
+    function subsTransZh() {
+        const ts = subs.ytTrans || [];
+        const zh = ts.find(t => t.lang === "zh-Hant") || ts.find(t => t.lang === "zh-TW");
+        if (zh) return zh;
+        const b = subs.ytTracks.length && subsBase();
+        return b && b.tr !== false && !(subs.ytTransAll || []).length ? { lang: "zh-Hant", name: "中文（繁體）" } : null;
+    }
     // (a language's name: the track, and 自動翻譯 into another one)
     const subsId = (lang, kind, tl) => lang + "|" + (kind || "") + (tl ? ">" + tl : "");
     // 自動翻譯 offered into these (the add-on's languages)
@@ -2688,8 +2780,8 @@
         // language of the add-on: YouTube's translation of them into 繁體中文
         if (first && !subs.key) {
             const pick = [...j.tracks].sort((a, b) => subsRank(a) - subsRank(b))[0];
-            const zh = subs.ytTrans.find(t => t.lang === "zh-Hant") || subs.ytTrans.find(t => t.lang === "zh-TW");
-            if (pick && subsRank(pick) >= 198 && zh) subsUseTrack(subsBase(), zh);
+            const zh = subsTransZh();
+            if (pick && zh && subsTransWanted(pick)) subsUseTrack(subsBase(), zh);
             else if (pick) subsUseTrack(pick);
         }
         subsHeader();
@@ -2699,9 +2791,9 @@
         const st = subs;
         if (!st || !st.ytTracks || !st.ytTracks.length) return;
         const pick = [...st.ytTracks].sort((a, b) => subsRank(a) - subsRank(b))[0];
-        const zh = (st.ytTrans || []).find(t => t.lang === "zh-Hant") || (st.ytTrans || []).find(t => t.lang === "zh-TW");
+        const zh = subsTransZh();
         let id = "";
-        if (pick && subsRank(pick) >= 198 && zh) { const b = subsBase(); id = subsId(b.lang, b.kind, zh.lang); if (id !== st.cur) subsUseTrack(b, zh); }
+        if (pick && zh && subsTransWanted(pick)) { const b = subsBase(); id = subsId(b.lang, b.kind, zh.lang); if (id !== st.cur) subsUseTrack(b, zh); }
         else if (pick) { id = subsId(pick.lang, pick.kind); if (id !== st.cur) subsUseTrack(pick); }
         setTimeout(() => subs2Pick(true), 400);
     }
@@ -2718,7 +2810,13 @@
         st.cur = id;
         st.want = id;
         subsDrop();                                  // (the old language: gone at once)
-        window.postMessage({ __ffSubsAsk: "use", lang: t.lang, kind: t.kind || "", tl: tr ? tr.lang : "", tlName: tr ? tr.name : "" }, "*");
+        const vid0 = st.vid;
+        const ask = () => window.postMessage({ __ffSubsAsk: "use", lang: t.lang, kind: t.kind || "", tl: tr ? tr.lang : "", tlName: tr ? tr.name : "" }, "*");
+        ask();
+        // (the player's subtitles weren't ready to be told yet, as often right after a video opens: told again. A
+        // translation that never comes: the subtitles it would be made from)
+        for (const ms of [1500, 3500, 7000]) setTimeout(() => { if (st.want === id && !st.key && st.vid === vid0) ask(); }, ms);
+        if (tr) setTimeout(() => { if (st.want === id && !st.key && st.vid === vid0) subsUseTrack(t); }, 12000);
         clearTimeout(st.wantTimer);
         st.wantTimer = setTimeout(async () => {
             if (st.want !== id || st.key) return;
@@ -2743,6 +2841,7 @@
     // a subtitle file the page downloaded
     function subsFile(url, text) {
         if (!prefs.subs || !text || !subsMine()) return;
+        subsPageVid();
         // (the whole subtitles already loaded from the stream's list: the player's own pieces aren't needed)
         if (String(subs.key).startsWith("full:") && !/timedtext/.test(url)) return;
         const cues = subsParse(text);
@@ -2759,6 +2858,8 @@
                 key = "yt:" + v + ":" + id;
                 if (subs.cur !== id) { subs.cur = id; subsHeader(); }
                 subs.want = "";
+            } else if (/nflxvideo\.net$/.test(u.hostname)) {
+                key = "f:" + url;           // (Netflix: a whole file for each language, only their addresses' ends differ)
             } else {
                 // (a file in pieces, as streams send them: the pieces of one language go together)
                 key = "f:" + u.hostname + u.pathname.replace(/[^/]*$/, "").replace(/\d{2,}/g, "#") + (u.pathname.match(/[a-z]{2}(-[A-Za-z]{2,4})?(?=[._/-])/g) || []).slice(-1)[0];
@@ -2925,7 +3026,7 @@
         if (!st || !st.cues || !st.cues.length) return null;
         const yt = ytVideoId();
         const id = yt ? "yt:" + yt : (/viki\./.test(location.hostname) ? "viki:" : location.hostname + ":") + location.pathname;
-        const name = (document.title || "").replace(/^\(\d+\)\s*/, "").replace(/\s*[-|｜]\s*(YouTube|Viki|Rakuten Viki)\s*$/i, "").trim() || id;
+        const name = (document.title || "").replace(/^\(\d+\)\s*/, "").replace(/\s*[-|｜]\s*(YouTube|Viki|Rakuten Viki|Disney\+|Netflix|Prime Video|Max|HBO Max|Hulu|SVT Play|TV4 Play|Viaplay|Crunchyroll|iQIYI|WeTV)\s*$/i, "").trim() || id;
         const u = yt ? "https://www.youtube.com/watch?v=" + yt : location.origin + location.pathname;
         return { id, name, u };
     }
@@ -2973,12 +3074,13 @@
     function subsManifest(url, text) {
         const st = subs;
         if (!st || !text || !subsMine()) return;
+        subsPageVid();
         st.fullTracks = st.fullTracks || [];
         const found = [];
         try {
             if (text.trim().startsWith("#EXTM3U")) {
                 for (const line of text.split(/\r?\n/)) {
-                    if (!/^#EXT-X-MEDIA:/.test(line) || !/TYPE=SUBTITLES/.test(line)) continue;
+                    if (!/^#EXT-X-MEDIA:/.test(line) || !/TYPE=SUBTITLES/.test(line) || /FORCED=YES/.test(line)) continue;
                     const at = k => (line.match(new RegExp(k + '="([^"]*)"')) || [])[1] || "";
                     const uri = at("URI");
                     if (uri) found.push({ lang: at("LANGUAGE") || at("NAME"), name: at("NAME"), url: new URL(uri, url).href, kind: "hls" });
@@ -3104,13 +3206,28 @@
                     t: e.segs.map(g => g.utf8 || "").join("") })));
             }
             if (text.startsWith("<")) {
-                const x = new DOMParser().parseFromString(text, "text/xml");
+                // (TTML, as Netflix's and Prime Video's: a line's words over several rows)
+                const x = new DOMParser().parseFromString(text.replace(/<(\w+:)?br\b[^>]*>/g, " "), "text/xml");
                 const out = [];
+                const rate = parseFloat([...x.documentElement.attributes].filter(a => a.localName === "tickRate").map(a => a.value)[0]) || 1e7;
+                const fps = parseFloat([...x.documentElement.attributes].filter(a => a.localName === "frameRate").map(a => a.value)[0]) || 25;
+                const tt = v => {
+                    let m = /^([\d.]+)(t|ms|s|m|h|f)$/.exec(v || "");
+                    if (m) return m[1] * { t: 1 / rate, ms: 0.001, s: 1, m: 60, h: 3600, f: 1 / fps }[m[2]];
+                    m = /^(\d+):(\d+):(\d+(?:\.\d+)?)(?::(\d+))?$/.exec(v || "");
+                    return m ? m[1] * 3600 + m[2] * 60 + +m[3] + (m[4] ? m[4] / fps : 0) : NaN;
+                };
                 for (const n of x.querySelectorAll("text")) {
                     const s = parseFloat(n.getAttribute("start")) || 0;
                     out.push({ s, e: s + (parseFloat(n.getAttribute("dur")) || 0), t: n.textContent });
                 }
                 for (const n of x.querySelectorAll("p")) {
+                    if (n.hasAttribute("begin")) {
+                        const s = tt(n.getAttribute("begin")), d = tt(n.getAttribute("dur"));
+                        const e = isNaN(d) ? tt(n.getAttribute("end")) : s + d;
+                        if (!isNaN(s)) out.push({ s, e: isNaN(e) ? s + 2 : e, t: n.textContent });
+                        continue;
+                    }
                     const s = (parseFloat(n.getAttribute("t")) || 0) / 1000;
                     out.push({ s, e: s + (parseFloat(n.getAttribute("d")) || 0) / 1000, t: n.textContent });
                 }
@@ -3407,7 +3524,7 @@
             if (tm) {
                 const v = subsVideo(); const i = +tm.dataset.i;
                 if (v && st.cues[i]) {
-                    v.currentTime = Math.max(0, st.cues[i].s - subsOff() + 0.01); st.manual = 0; st.manualUntil = 0;
+                    v.currentTime = Math.max(0, st.cues[i].s - subsClock() + 0.01); st.manual = 0; st.manualUntil = 0;
                     if (st.loop >= 0) { st.loop = i; subsStudy(); }        // (repeating: now this line)
                     st.stopped = -1;
                 }
@@ -4395,7 +4512,7 @@
         if (!v) return;
         subsClock(v);
         // (字幕時間: earlier or later, the same for every video)
-        const off = subsOff();
+        const off = subsClock();
         const t = v.currentTime + off;
         // (the last line that has started)
         let lo = 0, hi = st.cues.length - 1, at = -1;
@@ -4771,6 +4888,8 @@
     }
 
     /// 字幕時間: how many seconds earlier (+) the subtitles are shown, at most 5 either way
+    /// from the video's time to the subtitles': 字幕早晚, and how far off the file's own clock is (subsLive)
+    function subsClock() { return subsOff() + ((subs && subs.autoShift) || 0); }
     function subsOff() { const o = +prefs.subsOffset; return isFinite(o) ? Math.max(-5, Math.min(5, o)) : 0; }
 
     /// where a line ends: its own end, or the next line's start when that comes first
@@ -4793,7 +4912,7 @@
         const go = d => {
             const vv = v(); if (!vv || !st.cues.length) return;
             const i = Math.max(0, Math.min(st.cues.length - 1, (st.now < 0 ? 0 : st.now) + d));
-            vv.currentTime = Math.max(0, st.cues[i].s - subsOff() + 0.01); st.stopped = -1; st.manual = 0; st.manualUntil = 0;
+            vv.currentTime = Math.max(0, st.cues[i].s - subsClock() + 0.01); st.stopped = -1; st.manual = 0; st.manualUntil = 0;
             if (st.loop >= 0) st.loop = i;
             if (vv.paused) vv.play().catch(() => {});
         };
@@ -5103,7 +5222,7 @@
                 const c = st.centers.length ? st.centers : (subsMeasure(), st.centers);
                 const i = Math.max(0, st.now);
                 if (c[i] != null) flowTo(st.view.clientWidth / 2 - c[i] + st.manual);
-            } else if (v) subsFlowAt(v.currentTime, st.now);
+            } else if (v) subsFlowAt(v.currentTime + subsClock(), st.now);
             return;
         }
         const h = st.view.clientHeight;

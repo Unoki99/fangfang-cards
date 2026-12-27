@@ -207,7 +207,7 @@ struct FreqBandPage: View {
             .listRowBackground(Color.clear)
             if let list {
                 Section(tr("\(list.count) 個詞")) {
-                    ForEach(list.prefix(3000), id: \.self) { k in row(k) }
+                    LongRows(list, id: \.self) { k in row(k) }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
             } else {

@@ -1500,7 +1500,7 @@
  "在 Safari 用 Apple Pencil 或游標停在一個詞上，就跳出它的卡片；選好的詞按「傳到 App」連同那一句話傳回來。": "In Safari, hover the Apple Pencil or pointer over a word to see its card; send the words you pick back to the app, with their sentences.",
  "瀏覽器查詞（Firefox）": "Browser lookup (Firefox)",
  "在 Firefox 用游標停在一個詞上（或選取它），就跳出它的卡片；選好的詞按「傳到 App」連同那一句話傳回來。": "In Firefox, hover over a word (or select it) to see its card; send the words you pick back to the app, with their sentences.",
- "YouTube、Viki 的字幕在旁邊的面板：不認識的詞標讀音和意思、這部影片你懂多少 %、生詞清單、重複和慢速；選的詞照影片分成影片詞組。": "YouTube and Viki subtitles in a panel beside the video: readings and meanings over the words you don't know, how much of the video you understand, its new words, repeat and slow; the words you pick are grouped by video.",
+ "YouTube、Viki、Disney+ 等的字幕在旁邊的面板：不認識的詞標讀音和意思、這部影片你懂多少 %、生詞清單、重複和慢速；選的詞照影片分成影片詞組。": "YouTube, Viki, Disney+ and other subtitles in a panel beside the video: readings and meanings over the words you don't know, how much of the video you understand, its new words, repeat and slow; the words you pick are grouped by video.",
  "電台和歌詞": "Radio and lyrics",
  "一邊練習一邊聽各個語言的廣播（背景和鎖定畫面也繼續播）；電台有送歌名的話顯示歌詞，點詞就查。": "Listen to radio in each language while you practise (it keeps playing in the background and on the lock screen); when a station sends the song's name, its lyrics are shown, tap a word to look it up.",
  "進度和資料": "Progress and data",
@@ -2712,5 +2712,12 @@
  "今天學會 {0} 個": "{0} learned today",
  "每天 {0} 個": "{0} a day",
  "及物動詞": "transitive verb",
- "不及物動詞": "intransitive verb"
+ "不及物動詞": "intransitive verb",
+ "查過的詞": "Words looked up",
+ "昨天": "Yesterday",
+ "新的": "New",
+ "全部完成": "All done",
+ "全部移回": "Move all back",
+ "移回": "Move back",
+ "有些解釋的詞類是推測的。": " The word classes of some meanings are guessed."
 }

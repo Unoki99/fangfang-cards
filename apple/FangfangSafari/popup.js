@@ -49,7 +49,7 @@
         box.appendChild(r);
     };
     row(ffT("網頁查詞"), ffT("停在詞上跳出卡片"), "on", "#6eaaff");
-    row(ffT("影片字幕"), ffT("YouTube、Viki 的字幕面板"), "subs", "#c39bff");
+    row(ffT("影片字幕"), ffT("YouTube、Viki、Disney+ 等的字幕面板"), "subs", "#c39bff");
     {   // (介面語言)
         const r = el("div", null, "row");
         const w = el("div"); w.append(el("b", ffT("介面語言")), el("small", "中文 / English"));

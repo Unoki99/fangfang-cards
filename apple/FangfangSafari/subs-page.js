@@ -1,4 +1,4 @@
-// 方方詞卡 查詞 → 影片字幕, the part that runs in the page itself (YouTube, Viki): it sees the subtitles the video
+// 方方詞卡 查詞 → 影片字幕, the part that runs in the page itself (YouTube, Viki, Disney+ …): it sees the subtitles the video
 // player downloads and hands a copy to the extension, which shows them in its subtitle panel. On YouTube it also
 // lists the video's subtitle languages and, when asked, has the player load the one wanted.
 // (It reads nothing else and sends nothing anywhere: window.postMessage stays inside the page.)
@@ -9,7 +9,9 @@
     window.__ffSubsPage = true;
 
     const post = (kind, url, text, id) => { try { window.postMessage({ __ffSubs: 1, kind, url, text, id }, "*"); } catch (e) {} };
-    const looks = url => /timedtext|\.vtt\b|\.srt\b|subtitle|caption/i.test(url || "");
+    // (Netflix's subtitle files have no name: "https://….nflxvideo.net/?o=…"; the video's own pieces are /range/…)
+    const looks = url => /timedtext|\.(web)?vtt\b|\.srt\b|\.ttml2?\b|\.dfxp\b|subtitle|caption/i.test(url || "") ||
+        (/(^|\.)netflix\.com$/.test(location.hostname) && /nflxvideo\.net\/\?o=/i.test(url || ""));
     // (a stream's list of its parts, e.g. Viki's manifest.mpd or an .m3u8: where the whole subtitle file of each
     // language is, when the player itself only loads it piece by piece)
     const manifest = url => /\.m3u8\b|\.mpd\b/i.test(url || "");
@@ -61,8 +63,13 @@
         const trans = ((pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer &&
             pr.captions.playerCaptionsTracklistRenderer.translationLanguages) || []).map(t => ({
             lang: t.languageCode, name: (t.languageName && (t.languageName.simpleText || (t.languageName.runs && t.languageName.runs.map(r => r.text).join("")))) || t.languageCode }));
+        // (not in the page's own data: the player's list, once its subtitles are loaded)
+        if (!trans.length) try {
+            for (const t of (p && p.getOption && p.getOption("captions", "translationLanguages")) || [])
+                if (t.languageCode) trans.push({ lang: t.languageCode, name: typeof t.languageName === "string" ? t.languageName : t.languageCode });
+        } catch (e) {}
         post("tracks", location.href, JSON.stringify({ vid, trans, tracks: list.map(t => ({
-            lang: t.languageCode, kind: t.kind || "", url: t.baseUrl,
+            lang: t.languageCode, kind: t.kind || "", url: t.baseUrl, tr: t.isTranslatable !== false,
             name: (t.name && (t.name.simpleText || (t.name.runs && t.name.runs.map(r => r.text).join("")))) || t.languageCode,
         })) }));
     }
