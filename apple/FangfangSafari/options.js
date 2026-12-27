@@ -211,6 +211,7 @@
     const pG = grid(subPart);
     tile(pG, ffT("位置"), ffT("旁邊：一句一句往上捲。下面：一行字幕（全螢幕時都在下面）"), sc("subsFlow", [[false, ffT("旁邊")], [true, ffT("下面")]]));
     tile(pG, ffT("下面一行的字幕"), ffT("一直往旁邊移，或一句說完往上換下一句（下一句小小的在下面）"), sc("subsFlowStyle", [["scroll", ffT("一直往旁邊移")], ["swap", ffT("一句一句往上換")]]));
+    tile(pG, ffT("詞跟著時間發光（英語、瑞典語…）"), ffT("正在說的詞亮起來"), sc("subsLight", onOff));
     tile(pG, ffT("字跟著時間變大"), ffT("正在說的字變大，像歌詞一樣"), sc("subsSwell", onOff));
     tile(pG, ffT("大小"), ffT("面板上的 A− A+ 也可以調"), sc("subsFont", FF_SIZES));
     // 字幕時間: −/+ a tenth of a second, for every video

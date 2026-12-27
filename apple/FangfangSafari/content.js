@@ -97,12 +97,16 @@
         // subsSwell: the words of the line being said get bigger as it goes, as if timed like the lyrics (the line's
         // time shared out over its characters)
         subsSwell: false,
+        // subsLight: the words in letters (English, Swedish…) light up one after another as the line is said (timed the same way)
+        subsLight: true,
         // subsSwapNext: 一句一句往上換 shows the next line, small, at the bottom (off: more room for the line being said)
         subsSwapNext: true,
         // subsOffset: the subtitles shown this many seconds earlier (+) or later (−), for every video
         subsOffset: 0,
         // that row's height as dragged by its top edge (0 = as its words need); it keeps the whole width, centred
         subsFlowH: 0,
+        // subsY: how far up the panel was moved: its bottom's height, as a part of the window's (0 = at the bottom)
+        subsY: 0,
         // over / under the words you don't know in the subtitles: their reading, and their meaning (English or 中文, as 英文 is set)
         subsRd: true, subsGl: true,
         // the reading's size, against the characters'
@@ -2721,6 +2725,83 @@
                 "{ opacity: 0 !important; visibility: hidden !important; }";
             (document.head || document.documentElement).appendChild(hid);
         } else if (!want && hid) hid.remove();
+        subsCapWatch(want && !ytVideoId() ? v : null);
+    }
+
+    // the subtitles a site's own player writes over the video (SVT Play…), whatever they're called there: found by their
+    // words, the ones of the line being said, and hidden before they're drawn (a watcher on the player's part of the page)
+    const cap = { root: null, obs: null, hid: new Set(), all: "", cues: null };
+    const capN = t => String(t || "").replace(/[\s\u00ad\u200b-\u200f\u2060\ufeff]+/g, "");
+    const capOf = c => capN(c.o != null ? c.o : c.t);
+    function subsCapWatch(v) {
+        // (as far out as the player goes: the parts around the video that aren't much bigger than it)
+        let root = null;
+        if (v) {
+            const r = v.getBoundingClientRect(), area = r.width * r.height;
+            root = v.parentElement;
+            for (let e = root; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+                const b = e.getBoundingClientRect();
+                if (b.width * b.height > area * 2.2) break;
+                root = e;
+            }
+        }
+        if (root !== cap.root) {
+            if (cap.obs) { cap.obs.disconnect(); cap.obs = null; }
+            cap.root = root;
+            if (root) {
+                cap.obs = new MutationObserver(() => { try { subsCapHide(); } catch (e) {} });
+                cap.obs.observe(root, { childList: true, characterData: true, subtree: true });
+            }
+        }
+        if (!root) { for (const e of [...cap.hid]) capShow(e); return; }
+        try { subsCapHide(); } catch (e) {}
+    }
+    function capShow(e) { cap.hid.delete(e); e.style.removeProperty("opacity"); }
+    function subsCapHide() {
+        const st = subs, v = subsVideo();
+        if (!cap.root || !v || !st || !st.cues.length) return;
+        if (cap.cues !== st.cues) { cap.cues = st.cues; cap.all = st.cues.map(capOf).join("\n"); }
+        // (hidden before, and something else in it now, not a line of these subtitles: shown again)
+        for (const e of [...cap.hid]) {
+            const t = capN(e.textContent);
+            if (!e.isConnected || (t && !capIn(t, cap.all))) capShow(e);
+        }
+        const t = v.currentTime + subsShift();
+        const near = st.cues.filter(c => c.s < t + 4 && c.e > t - 4).map(capOf).join("\n");
+        if (!near) return;
+        const box = v.getBoundingClientRect();
+        const w = document.createTreeWalker(cap.root, NodeFilter.SHOW_TEXT);
+        let n, seen = 0;
+        while ((n = w.nextNode()) && seen++ < 3000) {
+            const s = capN(n.nodeValue);
+            if (s.length < 2 || !near.includes(s)) continue;
+            let e = n.parentElement;
+            if (!e || e.closest("#ff-subs, #ff-defs, #ff-subs-sheet, script, style, button, a, select, h1, h2, h3")) continue;
+            if ([...cap.hid].some(h => h.contains(e))) continue;
+            const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            if (!r.width || x < box.left || x > box.right || y < box.top + box.height * 0.04 || y > box.bottom + 4) continue;
+            // (with the box drawn around its rows, as long as there's nothing but these words in it)
+            while (e.parentElement && e !== cap.root && e.parentElement !== cap.root) {
+                const q = e.parentElement;
+                if (q.contains(v) || q.querySelector("video, button, input, svg, img, canvas, select") || !capIn(capN(q.textContent), near)) break;
+                e = q;
+            }
+            if (e === cap.root) continue;
+            e.style.setProperty("opacity", "0", "important");
+            cap.hid.add(e);
+        }
+    }
+    /// all of it lines of these subtitles (rows and lines after one another: taken off from the front, piece by piece)
+    function capIn(t, all) {
+        if (all.includes(t)) return true;
+        let rest = t, k = 0;
+        while (rest && k++ < 12) {
+            let n = rest.length;
+            while (n > 1 && !all.includes(rest.slice(0, n))) n--;
+            if (n < 2) return false;
+            rest = rest.slice(n);
+        }
+        return !rest;
     }
 
     // YouTube: the video's subtitle languages (asked of the page; the player takes a moment to have them)
@@ -2890,6 +2971,9 @@
         // (AirPlay: the top part of the screen, the subtitles under it)
         box.classList.toggle("air", !!st.air);
         box.style.height = st.air ? Math.max(120, Math.round(window.innerHeight * 0.42) - 96) + "px" : st.panel.offsetHeight + "px";
+        // (the subtitles moved up to where the cards are: the cards at the bottom)
+        const up = !st.air && st.panel.getBoundingClientRect().top < st.panel.offsetHeight + 20;
+        box.style.top = up ? "auto" : ""; box.style.bottom = up ? "12px" : "";
         box.style.setProperty("--ff-defs-font", Math.round(18 * subsScale()) + "px");
         // (the line being said; before the first one, the first)
         const at = st.now >= 0 ? st.now : 0;
@@ -3397,6 +3481,16 @@
 #ff-subs .vgrip { display: none; }
 #ff-subs.flow:not(.mini):not(.air) .vgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
   width: 72px; height: 16px; cursor: ns-resize; touch-action: none; }
+#ff-subs.narrow:not(.air) .vgrip { display: block; position: absolute; z-index: 4; top: 0; left: 50%; transform: translateX(-50%);
+  width: 72px; height: 10px; cursor: ns-resize; touch-action: none; }
+#ff-subs.narrow .vgrip::after { top: 2px; height: 3px; }
+#ff-subs .top, #ff-subs .top * { touch-action: pan-x; }
+#ff-subs .hgrip { display: none; }
+#ff-subs.flow:not(.mini):not(.air) .hgrip { display: block; position: absolute; z-index: 4; top: 0; right: 0; width: 34px; height: 30px;
+  cursor: ns-resize; touch-action: none; }
+#ff-subs .hgrip::after { content: ""; position: absolute; right: 7px; top: 7px; width: 11px; height: 11px; box-sizing: border-box;
+  border: 0 solid rgba(255,255,255,0.35); border-top-width: 2.5px; border-right-width: 2.5px; border-top-right-radius: 9px; }
+#ff-subs .hgrip:hover::after { border-color: rgba(255,255,255,0.6); }
 #ff-subs .vgrip::after { content: ""; position: absolute; left: 18px; right: 18px; top: 5px; height: 4px; border-radius: 2px;
   background: rgba(255,255,255,0.28); }
 #ff-subs .vgrip:hover::after { background: rgba(255,255,255,0.55); }
@@ -3455,6 +3549,10 @@
 #ff-subs.swell .tx .su { transform-origin: 50% 100%; transition: transform .5s cubic-bezier(.33, 1.25, .55, 1); }
 #ff-subs.swell .tx .su.sw1 { transform: none; }
 #ff-subs.swell .tx .su.sw2 { transform: translateY(-.18em); }
+/* 跟著時間發光: the word being said (in letters: English, Swedish…) lit up, instead of the hop */
+#ff-subs.light .tx .su { transform: none; transition: color .16s ease-out, text-shadow .3s ease-out; }
+#ff-subs.light .tx .su.sw2 { transform: none; color: #ead6ff; text-shadow: 0 0 .3em rgba(196, 140, 255, 1), 0 0 .75em rgba(178, 120, 255, .75); }
+#ff-subs.light .w:has(.su.sw2) .gl { color: #c9a2ff; text-shadow: 0 0 6px rgba(178, 120, 255, 0.55); }
 @media (prefers-reduced-motion: reduce) { #ff-subs .rail, #ff-subs .swapbox .line { transition: none; } }`;
         (document.head || document.documentElement).appendChild(css);
         const p = document.createElement("div");
@@ -3479,9 +3577,9 @@
         words.setAttribute("role", "button");
         words.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5.5h2.2v2.2H4zM8.5 5.6h11.5v2H8.5zM4 10.9h2.2v2.2H4zM8.5 11h11.5v2H8.5zM4 16.3h2.2v2.2H4zM8.5 16.4h11.5v2H8.5z"/></svg>';
         words.addEventListener("click", e => { e.stopPropagation(); subsWordList(); });
-        // 橫排: its top edge dragged up or down makes the row taller or lower (the width stays the screen's, centred);
-        // a double click (or double tap) back to the height its words need
-        const vgrip = document.createElement("div"); vgrip.className = "vgrip";
+        // 橫排: its top right corner dragged up or down makes the row taller or lower (the width stays the screen's,
+        // centred); a double click (or double tap) back to the height its words need
+        const vgrip = document.createElement("div"); vgrip.className = "hgrip";
         vgrip.title = ffT("拖拉改高度（點兩下還原）");
         let hDrag = null, hRaf = 0;
         vgrip.addEventListener("pointerdown", e => {
@@ -3509,7 +3607,47 @@
         vgrip.addEventListener("pointercancel", hEnd);
         vgrip.addEventListener("dblclick", e => { e.stopPropagation(); prefs.subsFlowH = 0; savePrefs(); subsLayout(); });
         vgrip.addEventListener("click", e => e.stopPropagation());
-        p.append(top, study, view, gear, words, vgrip);
+        // the handle in the middle of its top edge (or its row of buttons): the panel moved up or down, never sideways;
+        // a double click (or double tap) on the handle puts it back at the bottom
+        const mover = document.createElement("div"); mover.className = "vgrip";
+        mover.title = ffT("拖拉上下移動（點兩下還原）");
+        let mDrag = null, mRaf = 0, mTap = 0, movedAt = 0;
+        const mStart = (el, slack) => {
+            el.addEventListener("pointerdown", e => {
+                if (st.air || (e.pointerType === "mouse" && e.button !== 0) || p.classList.contains("wide")) return;
+                if (slack && e.target.closest && e.target.closest("select")) return;
+                if (!slack) { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); }
+                mDrag = { y: e.clientY, x: e.clientX, b: window.innerHeight - p.getBoundingClientRect().bottom, on: false, id: e.pointerId };
+            });
+            el.addEventListener("pointermove", e => {
+                if (!mDrag || mDrag.id !== e.pointerId) return;
+                const dy = e.clientY - mDrag.y;
+                if (!mDrag.on) {
+                    if (Math.abs(dy) < (slack || 4) || (slack && Math.abs(dy) < Math.abs(e.clientX - mDrag.x) * 1.3)) return;
+                    mDrag.on = true;
+                    if (slack) try { el.setPointerCapture(e.pointerId); } catch (err) {}
+                }
+                const b = Math.max(1, mDrag.b - dy);
+                prefs.subsY = b < 18 ? 0 : Math.min(1, b / window.innerHeight);      // (near the bottom: its usual place)
+                if (!mRaf) mRaf = requestAnimationFrame(() => { mRaf = 0; subsPlaceY(); });
+            });
+            const end = e => {
+                if (!mDrag || mDrag.id !== e.pointerId) return;
+                const on = mDrag.on; mDrag = null;
+                if (on) movedAt = Date.now();
+                else if (!slack && e.pointerType !== "mouse" && e.type === "pointerup") {
+                    if (Date.now() - mTap < 400) { prefs.subsY = 0; mTap = 0; } else { mTap = Date.now(); return; }
+                } else return;
+                savePrefs(); subsPlaceY(); subsDefs(true);
+            };
+            el.addEventListener("pointerup", end);
+            el.addEventListener("pointercancel", end);
+        };
+        mStart(mover, 0); mStart(top, 10);
+        mover.addEventListener("dblclick", e => { e.stopPropagation(); prefs.subsY = 0; savePrefs(); subsPlaceY(); subsDefs(true); });
+        // (let go over a button after moving: not a press of it)
+        p.addEventListener("click", e => { if (Date.now() - movedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+        p.append(top, study, view, gear, words, vgrip, mover);
         st.study = study; st.gear = gear; st.wordsBtn = words;
         document.documentElement.appendChild(p);
         st.panel = p; st.rail = rail; st.view = view; st.top = top;
@@ -3524,7 +3662,7 @@
             if (tm) {
                 const v = subsVideo(); const i = +tm.dataset.i;
                 if (v && st.cues[i]) {
-                    v.currentTime = Math.max(0, st.cues[i].s - subsClock() + 0.01); st.manual = 0; st.manualUntil = 0;
+                    v.currentTime = Math.max(0, st.cues[i].s - subsShift() + 0.01); st.manual = 0; st.manualUntil = 0;
                     if (st.loop >= 0) { st.loop = i; subsStudy(); }        // (repeating: now this line)
                     st.stopped = -1;
                 }
@@ -3571,6 +3709,14 @@
         return p;
     }
 
+    /// how far up the panel is (moved by its handle): never past the window's top or bottom
+    function subsPlaceY() {
+        const st = subs, p = st.panel;
+        if (!p) return;
+        if (st.air || p.classList.contains("wide") || !(prefs.subsY > 0)) { p.style.bottom = ""; return; }
+        const room = window.innerHeight - p.offsetHeight - 6;
+        p.style.bottom = Math.round(Math.max(4, Math.min(prefs.subsY * window.innerHeight, room))) + "px";
+    }
     function subsLayout() {
         const st = subs;
         if (!st.panel) return;
@@ -3595,6 +3741,7 @@
         st.swap = swap;
         st.panel.classList.toggle("swap", swap);
         st.panel.classList.toggle("swell", !!prefs.subsSwell);
+        st.panel.classList.toggle("light", prefs.subsLight !== false);
         const bare = prefs.subsBar === false;
         st.panel.classList.toggle("bare", bare);
         if (st.gear) st.gear.title = ffT("字幕設定");
@@ -3611,6 +3758,7 @@
         // (dragged taller or lower by its top edge: as dragged, between a little room for one line and most of the screen)
         const flowH = prefs.subsFlowH > 0 ? Math.round(Math.min(Math.max(prefs.subsFlowH, (bare ? 0 : 38) + 44), window.innerHeight * 0.85)) : autoH;
         st.panel.style.height = flow && !st.collapsed && !air ? flowH + "px" : "";
+        subsPlaceY();
         const has = st.cues.length > 0 && prefs.subs;
         st.panel.classList.toggle("hidden", !has);
         if (changed) { st.manual = 0; st.manualUntil = 0; subsHeader(); }
@@ -3739,6 +3887,7 @@
         row(ffT("英文字幕下面標中文"), choice("subsEnZh", onOff, relay));
         sec(ffT("其他"));
         row(ffT("下一句（一句一句往上換）"), choice("subsSwapNext", [[true, ffT("小小的顯示在下面")], [false, ffT("不顯示（字更大）")]], () => subsLayout()));
+        row(ffT("詞跟著時間發光（英語、瑞典語…）"), choice("subsLight", onOff, () => subsLayout()));
         row(ffT("字跟著時間變大"), choice("subsSwell", [[false, ffT("關")], [true, ffT("開")]], () => subsLayout()));
         row(ffT("標哪些詞（加讀音和意思）"), choice("subsMark", [["new", ffT("不認識的詞")], ["rare", ffT("不常用的詞")], ["both", ffT("不認識又不常用的詞")]], relay));
         row(ffT("多不常用才標"), choice("subsRare", [[1000, ffT("第 1001 個以後的詞")], [3000, ffT("第 3001 個以後的詞")], [8000, ffT("第 8001 個以後的詞")], [20000, ffT("第 20001 個以後的詞")]], relay));
@@ -4174,7 +4323,7 @@
     function subsParts(e, L, meta) {
         // (the subtitles' own tone-colour setting, while their words are made)
         colFor = subsCol();
-        try { return L === "eng" ? engParts(e) : L === "tw" ? twParts(e, meta) : L === "yue" ? yueParts(e) : L === "hak" ? hakParts(e, meta) : zhParts(e, meta); }
+        try { return L === "eng" ? engParts(e) : L === "sv" ? svParts(e) : L === "tw" ? twParts(e, meta) : L === "yue" ? yueParts(e) : L === "hak" ? hakParts(e, meta) : zhParts(e, meta); }
         finally { colFor = null; }
     }
     /// the entry to use of a word's entries (華語: not 四川話's own words, unless 四川話 is chosen)
@@ -4197,7 +4346,9 @@
         if (st.key !== key) return;
         st.meta = meta;
         const SL = subsLangNow(meta);
-        st.lang = SL;
+        // (Swedish subtitles: their words in the 瑞典語 dictionary, never read as English ones)
+        const isSv = subsIsSv(st.cues), svMode = isSv && !!meta.sv;
+        st.lang = isSv ? "sv" : SL;
         const cps = new Set();
         for (const c of st.cues) for (const ch of c.t) {
             const cp = ch.codePointAt(0);
@@ -4215,13 +4366,18 @@
         // English subtitles: the parts of the 英語 dictionary their words are in (each word, and without -s / -ing / -ed).
         // 英語 on: the words you don't know marked, with their Chinese over them (engMode); else, with 英文字幕下面標中文,
         // the Chinese under every English word (enOn)
-        const engMode = SL === "eng" && !!meta.eng;
-        const enOn = !engMode && !!(prefs.subsEnZh && meta.eng);
+        const engMode = !isSv && SL === "eng" && !!meta.eng;
+        const enOn = !isSv && !engMode && !!(prefs.subsEnZh && meta.eng);
         if (enOn || engMode) {
             const names = new Set();
             for (const c of st.cues) for (const m of String(c.t).matchAll(/[A-Za-z][A-Za-z'-]+/g)) {
                 for (const w of subsEnForms(m[0].toLowerCase())) names.add(engShard(w, meta));
             }
+            await Promise.all([...names].map(async nm => { if (!files.has(nm)) files.set(nm, await getFile(nm)); }));
+        }
+        if (svMode) {
+            const names = new Set();
+            for (const c of st.cues) for (const m of String(c.t).toLowerCase().matchAll(/\p{L}{2,}/gu)) names.add(svShard(m[0], meta));
             await Promise.all([...names].map(async nm => { if (!files.has(nm)) files.set(nm, await getFile(nm)); }));
         }
         st.hasEn = false;
@@ -4241,10 +4397,35 @@
             const annoOn = !!(prefs.subsRd || prefs.subsGl);
             const flush = () => {
                 if (!plain) return;
-                if (!annoOn && !enOn && !engMode) frag.appendChild(document.createTextNode(plain));
+                if (!annoOn && !enOn && !engMode && !svMode) frag.appendChild(document.createTextNode(plain));
                 else for (const t of plain.split(/(\s+)/)) {
                     if (!t) continue;
                     if (/^\s+$/.test(t)) { frag.appendChild(document.createTextNode(t)); continue; }
+                    // 瑞典語: a word you don't know, a line under it and its meaning
+                    if (svMode) {
+                        const hit = subsSvEntry(t, files, meta);
+                        const head = hit ? svHeadOf(hit.e) : "";
+                        const known = !!hit && (isKnownIn(hit.w, "sv") || isKnownIn(head, "sv") || isKnownIn(head.toLowerCase(), "sv"));
+                        const rare = !!hit && (hit.e.f == null || hit.e.f >= (prefs.subsRare || 3000));
+                        const mode = prefs.subsMark || "new";
+                        if (hit && knownSet) { total++; if (known) knownN++; }
+                        if (hit && (mode === "rare" ? rare : mode === "both" ? (!known && rare) : !known)) {
+                            const learn = learnIn(hit.w, "sv") || learnIn(head, "sv");
+                            if (!unk.some(u => u.w === hit.w)) unk.push({ w: hit.w, e: hit.e, L: "sv", learn });
+                            const g = prefs.subsGl ? subsGloss(hit.e) : "";
+                            if (g) st.hasEn = true;
+                            let box = g ? subsEnBox(frag, g) : annoOn ? subsAnnotate(frag, null, null) : frag;
+                            if (knownSet && !known) {
+                                const u = document.createElement("span");
+                                u.className = learn ? "learn" : "new";
+                                box.appendChild(u); box = u;
+                            }
+                            box.appendChild(document.createTextNode(t));
+                        }
+                        else if (annoOn) subsAnnotate(frag, null, null).appendChild(document.createTextNode(t));
+                        else frag.appendChild(document.createTextNode(t));
+                        continue;
+                    }
                     // 英語: a word you don't know (認識 ones as they are): its Chinese over it, a line under it
                     if (engMode) {
                         const hit = subsEngEntry(t, files, meta);
@@ -4434,6 +4615,44 @@
         }
         return null;
     }
+    /// Swedish subtitles, by their most common words (a site rarely says which language its file is in)
+    const SV_COMMON = new Set("och att det är jag inte som på för med har du vi den till om ett så kan ska men var här vad måste nu nej ja när hur från de dig mig bara också vill där skulle".split(" "));
+    const EN_COMMON = new Set("the and you to is it of that what we in this i i'm it's don't are be my your not do have was with for know just on but no so can".split(" "));
+    function subsIsSv(cues) {
+        let sv = 0, en = 0, han = 0;
+        for (const c of cues.slice(0, 400)) {
+            const t = String(c.t).toLowerCase();
+            if (/\p{Script=Han}/u.test(t)) { han++; continue; }
+            for (const m of t.matchAll(/[\p{L}']+/gu)) { if (SV_COMMON.has(m[0])) sv++; if (EN_COMMON.has(m[0])) en++; }
+        }
+        return sv >= 2 && sv > en * 1.3 && han < cues.length / 3;
+    }
+    // (the smallest words, left as they are, as in English)
+    const SUBS_SV_SKIP = new Set(("en ett den det de dem och eller men så om är var vara i på av för med till från att som inte jag du han hon vi ni mig dig " +
+        "honom henne oss er sin sitt sina min mitt mina din ditt dina har hade ska skulle kan kunde vill ja nej jo nu här där vad vem hur när ju åh oj hej okej").split(" "));
+    /// a Swedish word of the subtitles in the dictionary (as it is or a form of it): {e: its entry, w: as looked up}
+    function subsSvEntry(token, files, meta) {
+        const m = token.match(/^[^\p{L}]*(\p{L}[\p{L}'-]*)[^\p{L}]*$/u);
+        if (!m) return null;
+        const w = m[1].toLowerCase();
+        if (w.length < 2 || SUBS_SV_SKIP.has(w)) return null;
+        const sh = files.get(svShard(w, meta));
+        if (!sh) return null;
+        const has = x => Object.prototype.hasOwnProperty.call(sh, x) && sh[x].length ? sh[x] : null;
+        const best = l => l.reduce((a, b) => (b.f != null && (a.f == null || b.f < a.f)) ? b : a);
+        const l = has(w);
+        if (l) return { e: best(l), w };
+        // (an ending off; the first two letters, and so the part of the dictionary, stay the same)
+        for (const end of SV_ENDS) {
+            if (!w.endsWith(end) || w.length - end.length < 2) continue;
+            const b = w.slice(0, -end.length);
+            const tries = [b];
+            if (b.length > 2 && b[b.length - 1] === b[b.length - 2]) tries.push(b.slice(0, -1));
+            if (end === "n") tries.push(b + "e");
+            for (const x of tries) { const k = has(x); const e = k && k.find(y => svHeadOf(y).toLowerCase() === x); if (e) return { e, w }; }
+        }
+        return null;
+    }
     /// 英語: a word's Chinese, short (its first meaning, without the word class)
     function subsEngZh(e) {
         const zh = String(e.m || "").split("；")[0].replace(/^\s*([a-z]+\.\s*)+/, "").replace(/^(\s*[［\[（(][^］\]）)]*[］\]）)])+/, "");
@@ -4512,7 +4731,7 @@
         if (!v) return;
         subsClock(v);
         // (字幕時間: earlier or later, the same for every video)
-        const off = subsClock();
+        const off = subsShift();
         const t = v.currentTime + off;
         // (the last line that has started)
         let lo = 0, hi = st.cues.length - 1, at = -1;
@@ -4862,7 +5081,7 @@
     }
     function subsSwell(t, at) {
         const st = subs;
-        const target = !prefs.subsSwell || at < 0 ? null
+        const target = (!prefs.subsSwell && prefs.subsLight === false) || at < 0 ? null
             : st.swap ? (st.swapbox && st.swapbox.querySelector(".sw-cur")) : st.lines[at];
         if (st.swellEl && st.swellEl !== target) { subsSwellClear(st.swellEl); st.swellEl = null; st.swellK = -1; }
         if (!target) return;
@@ -4889,7 +5108,7 @@
 
     /// 字幕時間: how many seconds earlier (+) the subtitles are shown, at most 5 either way
     /// from the video's time to the subtitles': 字幕早晚, and how far off the file's own clock is (subsLive)
-    function subsClock() { return subsOff() + ((subs && subs.autoShift) || 0); }
+    function subsShift() { return subsOff() + ((subs && subs.autoShift) || 0); }
     function subsOff() { const o = +prefs.subsOffset; return isFinite(o) ? Math.max(-5, Math.min(5, o)) : 0; }
 
     /// where a line ends: its own end, or the next line's start when that comes first
@@ -4912,14 +5131,14 @@
         const go = d => {
             const vv = v(); if (!vv || !st.cues.length) return;
             const i = Math.max(0, Math.min(st.cues.length - 1, (st.now < 0 ? 0 : st.now) + d));
-            vv.currentTime = Math.max(0, st.cues[i].s - subsClock() + 0.01); st.stopped = -1; st.manual = 0; st.manualUntil = 0;
+            vv.currentTime = Math.max(0, st.cues[i].s - subsShift() + 0.01); st.stopped = -1; st.manual = 0; st.manualUntil = 0;
             if (st.loop >= 0) st.loop = i;
             if (vv.paused) vv.play().catch(() => {});
         };
         // (the language the subtitles are read in: 自動 follows the subtitles' own language)
         const ls = document.createElement("select");
         ls.className = "lang"; ls.title = ffT("字幕的讀音和意思用哪個語言");
-        const LN = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語") };
+        const LN = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語"), sv: ffT("瑞典語"), eng: ffT("英語") };
         const auto = document.createElement("option"); auto.value = "auto";
         auto.textContent = ffT("自動") + (st.lang ? ffT("（") + LN[st.lang] + ffT("）") : "");
         ls.appendChild(auto);
@@ -5059,7 +5278,7 @@
         let order = "at";
 
         const hd = el("div", "hd");
-        const LN = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語") };
+        const LN = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語"), sv: ffT("瑞典語"), eng: ffT("英語") };
         hd.appendChild(el("h2", null, ffT("這部影片的生詞") + (list[0] ? ffT("（") + LN[list[0].L] + ffT("）") : "")));
         const sub = el("div", "sub");
         hd.appendChild(sub);
@@ -5222,7 +5441,7 @@
                 const c = st.centers.length ? st.centers : (subsMeasure(), st.centers);
                 const i = Math.max(0, st.now);
                 if (c[i] != null) flowTo(st.view.clientWidth / 2 - c[i] + st.manual);
-            } else if (v) subsFlowAt(v.currentTime + subsClock(), st.now);
+            } else if (v) subsFlowAt(v.currentTime + subsShift(), st.now);
             return;
         }
         const h = st.view.clientHeight;
