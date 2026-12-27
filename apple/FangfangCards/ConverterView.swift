@@ -1413,6 +1413,7 @@ struct DictEntryBody: View {
         .sheet(item: $tappedZh) { k in
             if let z = ZhSynonyms.dict { ZhEntrySheet(dict: z, key: k.k).environmentObject(store) }
         }
+        .defWordsOpen()
     }
 
     // MARK: parts

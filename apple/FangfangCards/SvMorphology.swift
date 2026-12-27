@@ -788,7 +788,7 @@ struct SvWordExtras: View {
             }
         }
         .sheet(item: $open) { o in
-            SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store)
+            SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store).defWordsOpen()
         }
     }
 
@@ -818,7 +818,7 @@ struct SvWordForms: View {
     var body: some View {
         forms(dict.isEn ? [] : SvMorpheme.parse(dict.svSyl(entry)))
             .sheet(item: $open) { o in
-                SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store)
+                SvMorphemeSheet(dict: dict, entry: entry, m: o.m, all: o.all, hint: o.hint).environmentObject(store).defWordsOpen()
             }
     }
 
@@ -969,7 +969,8 @@ struct SvMorphemeSheet: View {
     private func row(_ name: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(name).ffFont(.caption, .semibold).foregroundStyle(T.muted).frame(width: 40, alignment: .leading)
-            Text(text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+            SeeText(text: text, find: { _ in nil }, open: { _ in })
+                .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
         }
     }
 

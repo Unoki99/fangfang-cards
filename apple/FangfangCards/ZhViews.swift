@@ -658,14 +658,14 @@ struct ZhEntryBody: View {
                 TagGrid {
                     if dict.isEn {
                         // 英語: how common, Collins, the first exam list it's on, Oxford 3000
-                        if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk))) }
-                        if entry.tocfl > 0 { InfoChip.blue(Lang.levelName(1, entry.tocfl)) }
-                        if entry.exam > 0 { InfoChip.blue(UILang.label(Lang.levelName(2, entry.exam))) }
+                        if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk, en: true))) }
+                        if entry.tocfl > 0 { InfoChip.blue(Lang.levelName(1, entry.tocfl, en: true)) }
+                        if entry.exam > 0 { InfoChip.blue(UILang.label(Lang.levelName(2, entry.exam, en: true))) }
                         if entry.oxford { InfoChip.blue("Oxford 3000") }
                     } else if dict.lang != 1 {
                         if entry.hsk > 0 { InfoChip.blue(UILang.label(Lang.levelName(0, entry.hsk))) }
                     } else if entry.hsk > 0 { InfoChip.blue(Lang.hskName(entry.hsk)) }
-                    if entry.tocfl > 0 && dict.lang == 1 { InfoChip.blue(UILang.label(Lang.levelName(1, entry.tocfl))) }
+                    if entry.tocfl > 0 && dict.lang == 1 { InfoChip.blue(UILang.label("TOCFL " + Lang.tocflName(entry.tocfl))) }
                     if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
                     if entry.own { OwnChip() }
                     ForEach(classTags, id: \.self) { p in
@@ -727,6 +727,7 @@ struct ZhEntryBody: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
+        .defWordsOpen()
     }
 
     /// two pages, 解釋 and 組成・相關詞
@@ -884,7 +885,8 @@ struct ZhEntryBody: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             EnNum(n: s.n)
             VStack(alignment: .leading, spacing: 4) {
-                Text(s.text).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                SeeText(text: s.text, me: entry.h, find: { _ in nil }, open: { _ in })
+                    .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                 ForEach(Array(s.ex.enumerated()), id: \.offset) { _, x in
                     ZhExampleBlock(dict: dict, ex: x)
                 }

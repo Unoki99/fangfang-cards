@@ -82,7 +82,7 @@ struct ZhCharBody: View {
                 }
                 HStack(spacing: 6) {
                     if char.hsk > 0 { Chip(text: tr("漢字 ") + Lang.hskName(char.hsk), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
-                    if char.tocfl > 0 { Chip(text: tr("漢字 ") + UILang.label(Lang.levelName(1, char.tocfl)), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
+                    if char.tocfl > 0 { Chip(text: tr("漢字 ") + UILang.label("TOCFL " + Lang.tocflName(char.tocfl)), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                     if let r = char.radical { Text(tr("部首 \(r)")).ffFont(.footnote).foregroundStyle(T.muted) }
                     if let n = char.strokes { Text(tr("\(n) 畫")).ffFont(.footnote).foregroundStyle(T.muted) }
                 }
@@ -95,6 +95,7 @@ struct ZhCharBody: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $seeing) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
+        .defWordsOpen()
     }
 
     private func reading(_ r: ZhChar.Reading) -> some View {
@@ -171,7 +172,7 @@ struct ZhCharCardRow: View {
                 CardMarkButtons(key: key, charCard: true, keys: false)
                 HStack(spacing: 6) {
                     if char.hsk > 0 { Chip(text: tr("漢字 ") + Lang.hskName(char.hsk), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
-                    if char.tocfl > 0 { Chip(text: tr("漢字 ") + UILang.label(Lang.levelName(1, char.tocfl)), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
+                    if char.tocfl > 0 { Chip(text: tr("漢字 ") + UILang.label("TOCFL " + Lang.tocflName(char.tocfl)), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                     if let r = char.radical { Text(tr("部首 \(r)")).ffFont(.footnote).foregroundStyle(T.muted) }
                     if let n = char.strokes { Text(tr("\(n) 畫")).ffFont(.footnote).foregroundStyle(T.muted) }
                 }

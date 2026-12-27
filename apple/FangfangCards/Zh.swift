@@ -67,8 +67,9 @@ enum Lang {
     static var listNames: [String] { isEn ? ["常用度", "Collins", "考試"] : ["HSK", "TOCFL"] }
     static let tocflNames = ["", "準備一級", "準備二級", "入門級", "基礎級", "進階級", "高階級", "流利級"]
     static func tocflName(_ l: Int) -> String { l > 0 && l < tocflNames.count ? tocflNames[l] : "" }
-    static func levelName(_ list: Int, _ l: Int) -> String {
-        if isEn {
+    /// (en: an 英語 word's level, whatever language the dictionary is on)
+    static func levelName(_ list: Int, _ l: Int, en: Bool = false) -> String {
+        if en || isEn {
             if list == 0 { return "常用詞 \((l - 1) * yueGroup + 1)–\(l * yueGroup)" }
             if list == 2 { return l > 0 && l < enExamNames.count ? enExamNames[l] : "" }
             return l >= 1 && l <= 5 ? "Collins " + String(repeating: "★", count: 6 - l) : ""

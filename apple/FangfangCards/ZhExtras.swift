@@ -29,6 +29,10 @@ struct SeeText: View {
     /// (台語: its explanations are in 華語: every word of them opens its 華語 entry)
     var mandarin = false
     var openMandarin: (String) -> Void = { _ in }
+    /// the language its words in letters are in (6 英語, 5 瑞典語)
+    var latin = 6
+    /// (in an entry: every word opens its own entry, in its own language's dictionary)
+    @Environment(\.defOpener) private var opener
     /// a word's key in the dictionary, or nil
     let find: (String) -> String?
     let open: (String) -> Void
@@ -36,16 +40,19 @@ struct SeeText: View {
     var body: some View {
         let l = linked
         Text(l.text).environment(\.openURL, OpenURLAction { url in
-            if let i = Int(url.lastPathComponent), l.keys.indices.contains(i) {
+            if url.host == "def" {
+                let q = url.lastPathComponent.split(separator: "-", maxSplits: 1)
+                if q.count == 2, let i = Int(q[1]), let lang = Int(q[0]), l.keys.indices.contains(i) { opener?.word = DefWord(text: l.keys[i], lang: lang) }
+            } else if let i = Int(url.lastPathComponent), l.keys.indices.contains(i) {
                 if url.host == "zh" { openMandarin(l.keys[i]) } else { open(l.keys[i]) }
             }
             return .handled
         })
     }
 
-    private var linked: (text: AttributedString, keys: [String]) {
+    @MainActor private var linked: (text: AttributedString, keys: [String]) {
         let z = mandarin ? ZhSynonyms.dict : nil
-        guard z != nil || text.contains("【") || text.contains("「") else { return (AttributedString(text), []) }
+        guard z != nil || opener != nil || text.contains("【") || text.contains("「") else { return (AttributedString(text), []) }
         var out = AttributedString(), keys: [String] = [], plain = ""
         let cs = Array(text)
         var i = 0
@@ -70,7 +77,20 @@ struct SeeText: View {
     }
 
     /// the rest of the text: as it is, or (z) each 華語 word a link of its own, looking like the text around it
-    private func add(_ s: String, _ z: ZhDict?, _ out: inout AttributedString, _ keys: inout [String]) {
+    @MainActor private func add(_ s: String, _ z: ZhDict?, _ out: inout AttributedString, _ keys: inout [String]) {
+        // (every word a link: 華語 ones, and those in letters)
+        if z == nil, opener != nil, !s.isEmpty {
+            for p in DefWords.pieces(s, latin: latin) {
+                var a = AttributedString(p.text)
+                if let lang = p.lang, p.text != me {
+                    a.link = URL(string: "ff://def/\(lang)-\(keys.count)")
+                    a.foregroundColor = T.glyph.opacity(0.9)
+                    keys.append(p.text)
+                }
+                out += a
+            }
+            return
+        }
         guard let z, !s.isEmpty else { out += AttributedString(s); return }
         for line in s.components(separatedBy: "\n").enumerated() {
             if line.offset > 0 { out += AttributedString("\n") }
@@ -154,7 +174,8 @@ struct MeaningsOverview: View {
                 ForEach(Array(sv.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Chip(text: "\(i + 1)", fill: T.svFill, edge: T.svEdge, ink: T.svInk).monospacedDigit()
-                        Text(t).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                        SeeText(text: t, latin: 5, find: { _ in nil }, open: { _ in })
+                            .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                     }
                 }
             }
@@ -178,7 +199,7 @@ struct MeaningsOverview: View {
                     }
                 }
                 if expanded {
-                    Text(more.joined(separator: "、")).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
+                    SeeText(text: more.joined(separator: "、"), find: { _ in nil }, open: { _ in }).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                 }
             }
             if !more.isEmpty {
@@ -212,7 +233,7 @@ struct ZhEnglishList: View {
             ForEach(Array(shown.enumerated()), id: \.offset) { i, t in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     EnNum(n: i + 1)
-                    Text(t).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
+                    SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
                 }
             }
             if max > 0 && items.count > max {
