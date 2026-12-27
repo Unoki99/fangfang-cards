@@ -6,6 +6,24 @@ private func matches(_ c: Card, _ q: String) -> Bool {
     return c.h.contains(q) || c.r.contains { $0.lowercased().contains(l) } || c.d.contains { $0.t.contains(q) }
 }
 
+/// the search at the top of a list's page (不熟, 熟悉, 練習中): a row of the list, in the theme's own fill
+private struct SearchSection: View {
+    @Binding var query: String
+    var body: some View {
+        Section {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
+                TextField(tr("漢字、羅馬字或意思"), text: $query)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .clearButton($query)
+            }
+        }
+        .listRowBackground(T.fn.opacity(0.7))
+    }
+}
+
 /// 不熟: the words you swiped left. Study them here.
 struct UnknownView: View {
     @EnvironmentObject var store: Store
@@ -43,6 +61,7 @@ struct UnknownView: View {
         let list = store.practiceCards.filter { matches($0, query) }
         let due = store.dueCards
         List {
+            SearchSection(query: $query)
             Section {
             } header: {
                 // the ways to practise, two to a row, all in the same soft green.
@@ -106,8 +125,7 @@ struct UnknownView: View {
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        // (under the top bar, not in it: on an iPad it would push the reading and settings buttons out)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: trs("漢字、羅馬字或意思"))
+        .scrollDismissesKeyboard(.interactively)
 
         .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
         .fullScreenCover(isPresented: $studying) { StudyView().environmentObject(store) }
@@ -238,17 +256,7 @@ struct KnownView: View {
         let cards = all.filter { matches($0, query) }
         return List {
             // the search under 卡片複習 / 列表 (not above them, where .searchable puts it)
-            Section {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(tr("漢字、羅馬字或意思"), text: $query)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        .clearButton($query)
-                }
-            }
-            .listRowBackground(T.fn.opacity(0.7))
+            SearchSection(query: $query)
             Section(tr("熟悉的詞（\(all.count)）")) {
                 ForEach(cards) { c in
                     Button { detail = c } label: {
@@ -278,17 +286,7 @@ struct KnownView: View {
         let cards = all.filter { matches($0, query) }
         let now = Date().timeIntervalSince1970
         return List {
-            Section {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(tr("漢字、羅馬字或意思"), text: $query)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        .clearButton($query)
-                }
-            }
-            .listRowBackground(T.fn.opacity(0.7))
+            SearchSection(query: $query)
             Section {
                 if all.isEmpty {
                     Text(tr("在「不熟」練習學會的詞會先放在這裡，複習幾次、記熟了，就會到「熟悉」。")).foregroundStyle(T.muted)

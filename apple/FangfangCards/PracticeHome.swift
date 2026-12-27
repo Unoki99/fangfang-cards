@@ -222,6 +222,20 @@ struct PracticeStatsCard: View {
 /// where the words are: one bar in the five colours, the counts under it
 private struct WordSpread: View {
     let counts: PracticeNumbers.Counts
+
+    /// each part's width: a small one at least 6, the others sharing what's left, so together they're never wider
+    /// than the bar
+    static func widths(_ n: [Int], in width: CGFloat) -> [CGFloat] {
+        var small: Set<Int> = []
+        while true {
+            let left = max(0, width - 6 * CGFloat(small.count))
+            let total = CGFloat(max(1, n.indices.filter { !small.contains($0) }.reduce(0) { $0 + n[$1] }))
+            let more = n.indices.filter { !small.contains($0) && left * CGFloat(n[$0]) / total < 6 }
+            if more.isEmpty { return n.indices.map { small.contains($0) ? 6 : left * CGFloat(n[$0]) / total } }
+            small.formUnion(more)
+        }
+    }
+
     var body: some View {
         let parts: [(String, Int, Color)] = [
             (trs("不熟"), counts.unknown, T.rustInk),
@@ -230,14 +244,13 @@ private struct WordSpread: View {
             (trs("記熟了"), counts.mature, T.greenInk),
             (trs("滑過去的熟悉"), counts.swiped, T.purpleInk),
         ]
-        let total = max(1, parts.reduce(0) { $0 + $1.1 })
+        let shown = parts.filter { $0.1 > 0 }
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { g in
+                let widths = Self.widths(shown.map { $0.1 }, in: g.size.width - 2 * CGFloat(max(0, shown.count - 1)))
                 HStack(spacing: 2) {
-                    ForEach(parts.indices.filter { parts[$0].1 > 0 }, id: \.self) { i in
-                        Capsule()
-                            .fill(parts[i].2)
-                            .frame(width: max(6, (g.size.width - 8) * CGFloat(parts[i].1) / CGFloat(total)))
+                    ForEach(shown.indices, id: \.self) { i in
+                        Capsule().fill(shown[i].2).frame(width: widths[i])
                     }
                 }
             }
