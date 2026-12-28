@@ -157,7 +157,7 @@ bash build-data.sh yue                   # 粵語（含維基詞典）
 
 **練習做到一半**：關掉練習（或 App）再打開，會接著上次的題目做（每種練習各記一個，台語華語分開，兩個星期以後就不記了）。右上角的 ↺ 可以重新開始。
 
-**在 App 裡安裝詞典**：設定 → 詞典資料。詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在 iPhone／iPad 上自己整理（`FangfangCards/Install/*.js`，用 JavaScriptCore 跑，和 tools/ 裡的 Python 做出一樣的資料）。台語、華語（含倉頡、五筆碼）、粵語、客語、日語、瑞典語和說文解字都在 App 裡安裝。粵語在手機上不用維基詞典（2.5 GB 太大）：詞、粵拼、英文解釋和漢字都有，沒有維基詞典的例句、錄音和華語對照；台語詞的英文（依華語解釋用 CC-CEDICT 推測，沒有的用維基詞典）和四川話讀音也要用維基詞典，所以只有 `install.sh` 在 Mac 上建立的資料裡有（給 Safari 查詞用）；其中四川話讀音（`zh_sc.json`）和台語詞的英文（`tw_en.json`，台語的英文查詞要用）會放進 App，是 App 裡唯二的資料。電腦上也可以跑：`node tools/convert.js taigi|mandarin|inputcodes|hakka|cantonese|japanese …`（參數見檔案開頭）。安裝的檔案在 App 的 Application Support/Dictionaries 裡。
+**在 App 裡安裝詞典**：設定 → 詞典資料。詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在 iPhone／iPad 上自己整理（`FangfangCards/Install/*.js`，用 JavaScriptCore 跑，和 tools/ 裡的 Python 做出一樣的資料）。台語、華語（含倉頡、五筆碼）、粵語、客語、日語、瑞典語和說文解字都在 App 裡安裝。粵語在手機上不用維基詞典（2.5 GB 太大）：詞、粵拼、英文解釋和漢字都有，沒有維基詞典的例句、錄音和華語對照；台語詞的英文（照華語解釋翻譯：`tools/tw_hand.tsv`，其他用 CC-CEDICT 推測，沒有華語解釋的用維基詞典）和四川話讀音也要用維基詞典，所以只有 `install.sh` 在 Mac 上建立的資料裡有（給 Safari 查詞用）；其中四川話讀音（`zh_sc.json`）和台語詞的英文（`tw_en.json`，台語的英文查詞要用）會放進 App，是 App 裡唯二的資料。電腦上也可以跑：`node tools/convert.js taigi|mandarin|inputcodes|hakka|cantonese|japanese …`（參數見檔案開頭）。安裝的檔案在 App 的 Application Support/Dictionaries 裡。
 
 **新詞照常用度滑**：「新詞」右上角的選單多了「常用度（整本詞典）」：選很常用、常用、一般、不常用或少見，就從整本詞典裡那一級還沒看過的詞開始滑（最常用的先），每個語言都有。
 
@@ -229,6 +229,7 @@ bash build-data.sh yue                   # 粵語（含維基詞典）
   - 本儲存庫**不包含**辭典的內容；`build-data.sh` 在使用者自己的電腦上從教育部的原始檔案產生 App 用的資料。
   - 釋義、例句照原文顯示。讀音依規則由台羅轉成皓羅、方音、白話字顯示。華語對照詞是從辭典的釋義和例句華語翻譯擷取出來的。
   - **推算的內容**（不是教育部的資料）：辭典沒有寫的腔口讀音（依「/」並列讀音，以及單字的腔口讀音帶入同一個讀音的複合詞推算）、例句換成腔口讀音的結果。App 裡用**紅色**和「推測」標示。
+- **台語詞的英文解釋**：照上面辭典的華語解釋，一部分由 Claude（AI）翻譯（`tools/tw_hand.tsv`，裡面沒有辭典的內容），其他用 [CC-CEDICT](https://cc-cedict.org/wiki/)（[創用CC 姓名標示-相同方式分享 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）推測；沒有華語解釋的詞用維基詞典（經 [kaikki.org](https://kaikki.org/) 整理，同樣的授權）。App 裡每個詞最下面寫著它的英文是哪一種。
 - **讀音音檔、例句音檔**：教育部《臺灣台語常用詞辭典》，授權同上，原始音檔未經修改，由方方網站（unoki99.github.io/fangfang）提供下載。
 - **音節編碼**：YuRen-tw（Yu-Ren Pan）《rime-taigi-tps》的拼音系統，經作者同意使用 — [github.com/YuRen-tw/rime-taigi-tps](https://github.com/YuRen-tw/rime-taigi-tps)
 - **字頻**：Rime《八股文》 essay.txt（LGPL-3.0），`build-data.sh` 執行時下載 — [github.com/rime/rime-essay](https://github.com/rime/rime-essay)

@@ -1376,7 +1376,7 @@ struct DictEntryBody: View {
             })
         }
         m.english = TwEnglish.meanings(key)
-        m.source = trs("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT、維基詞典（CC BY-SA 4.0）")
+        m.source = TwEnglish.sourceLine(key)
         return m
     }
 
@@ -1709,7 +1709,7 @@ struct DictEntryBody: View {
             // the words with this one in them, read the same way
             TwRelatedWords(dict: dict, key: key)
             // (where each part of the entry comes from: the very bottom)
-            Text(tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW），讀音、例句和各地讀音；英文解釋：依華語解釋用 CC-CEDICT 推測（CC BY-SA 4.0），沒有的用維基詞典（CC BY-SA 4.0）。標「推測」的各地讀音是照規則推算的。"))
+            Text(TwEnglish.sourceLine(key) + trs("。標「推測」的各地讀音是照規則推算的。"))
                 .ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
@@ -2614,7 +2614,7 @@ struct LookupPane: View {
             if !result.synonyms.isEmpty {
                 group(tr("華語近義詞「\(result.synWords.prefix(4).joined(separator: "、"))」"), result.synonyms)
             }
-            KeyListSection(dict: dict, title: tr("英文「\(query)」（維基詞典）"), keys: result.english, englishQuery: query)
+            KeyListSection(dict: dict, title: tr("英文「\(query)」"), keys: result.english, englishQuery: query)
             if let s = result.interleave {
                 Section(tr("結合鑲嵌")) { InterleaveBlock(word: query, split: s) }
                     .listRowBackground(T.fn.opacity(0.7))

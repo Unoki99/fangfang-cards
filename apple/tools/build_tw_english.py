@@ -4,14 +4,15 @@
 #   python3 build_tw_english.py dict.json OUT [kaikki.org-dictionary-Chinese.jsonl|- [cedict_ts.u8 [zh.json [essay.txt]]]]
 #   (without the Wiktionary file: this project's copy in fangfang-data/common, else kaikki.org: wikt_lines.py)
 #
-# Each meaning's English is made from its 華語 definition with CC-CEDICT (CC BY-SA): tw_gloss.py. So the English says what
-# the dictionary says, one for each of its meanings. Wiktionary (kaikki.org, CC BY-SA) only helps choose among
+# Each meaning's English is the one translated from its 華語 definition for this project (tw_hand.tsv), else made from the
+# definition with CC-CEDICT (CC BY-SA): tw_gloss.py. So the English says what the dictionary says, one for each of its
+# meanings, and "s" says where each one is from (h: tw_hand.tsv, c: CC-CEDICT, w: Wiktionary; a word not there: all c). Wiktionary (kaikki.org, CC BY-SA) only helps choose among
 # CC-CEDICT's words, and is shown for the words whose definitions gave nothing.
 #
 # A Wiktionary page counts for a word only when it has the same 漢字 and gives a Hokkien reading (Tâi-lô) that is
 # the dictionary's reading without the tones: 行 kiânn and 行 hâng don't get each other's English. The meanings
 # Wiktionary marks as Hokkien come first; meanings marked as another variety's (Cantonese, Mandarin…) are left out.
-import io, json, os, re, sys, unicodedata, urllib.request
+import hashlib, io, json, os, re, sys, unicodedata, urllib.request
 sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import wikt_lines
 
@@ -144,6 +145,22 @@ for k, (h, g) in english.items():
     # (a leading "*" marks a word with meanings Wiktionary says are Hokkien's own: they come first in the search)
     out[k] = ("*" if h else "") + "; ".join(x.replace(";", ",") for x in gs)
 
+# the ones translated for this project: fingerprint → English (the file has none of the dictionary's words in it; a
+# meaning whose definition has changed since isn't found, and is left to CC-CEDICT)
+hand = {}
+HAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tw_hand.tsv")
+if os.path.isfile(HAND):
+    for line in open(HAND, encoding="utf-8"):
+        p = line.rstrip("\n").split("\t")
+        if len(p) == 2 and not line.startswith("#"): hand[p[0]] = p[1]
+
+
+def fingerprint(key, n, definition):
+    t = re.sub(r"\s+", "", re.sub(r"^\d+\. *", "", definition))
+    return hashlib.sha1(f"{key}\t{n}\t{t}".encode()).hexdigest()[:12]
+
+
+sources = {}                  # key → a letter for each of its meanings: h, c, w (left out when all are c)
 numbers = {}                  # key → which meaning each one is of, where not every meaning has one ([]: Wiktionary's, of none)
 if CEDICT:
     from tw_gloss import Gloss, content
@@ -160,21 +177,30 @@ if CEDICT:
     G = Gloss(CEDICT, zh, freq)
     wikt, out = out, {}
     gl = {k: [x.lstrip("~") for x in v.split("|") if x.lstrip("~")] for k, v in d.get("gl", [])}
-    made = 0
+    made = 0; count = {}
     for k, i in d["defs"]["m"].items():
         senses = [x for x in d["defs"]["t"][i].split("\n") if x.strip()]
         r = G.word(k.split("\t")[0], senses, (d["pos"].get(k) or "").split("|"), gl.get(k, []),
                    frozenset(content(wikt.get(k, ""))), d["typ"].get(k) == 1)
-        gs = [(n + 1, g.replace(";", ",")) for n, (g, _) in enumerate(r) if g]
+        gs = []
+        for n, s in enumerate(senses):
+            h = hand.get(fingerprint(k, n + 1, s))
+            if h: gs.append((n + 1, h, "h"))
+            elif n < len(r) and r[n][0]: gs.append((n + 1, r[n][0].replace(";", ","), "c"))
         if gs:
-            out[k] = "; ".join(g for _, g in gs); made += 1
-            if [n for n, _ in gs] != list(range(1, len(senses) + 1)): numbers[k] = [n for n, _ in gs]
+            out[k] = "; ".join(g for _, g, _ in gs); made += 1
+            src = "".join(x for _, _, x in gs)
+            for x in src: count[x] = count.get(x, 0) + 1
+            if "h" in src: sources[k] = src
+            if [n for n, _, _ in gs] != list(range(1, len(senses) + 1)): numbers[k] = [n for n, _, _ in gs]
     for k, v in wikt.items():
         if k not in out:
-            out[k] = v
+            out[k] = v; sources[k] = "w" * len(v.split("; "))
             # (Wiktionary's: not one for each of the dictionary's meanings)
             if k in d["defs"]["m"]: numbers[k] = []
-    print(f"English from the 華語 definitions: {made} words; from Wiktionary: {len(out) - made}", file=sys.stderr)
+    print(f"English from the 華語 definitions: {made} words (meanings: {count}); from Wiktionary: {len(out) - made}", file=sys.stderr)
+else:
+    for k, v in out.items(): sources[k] = "w" * len(v.split("; "))
 with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"v": 3, "e": out, "n": numbers}, f, ensure_ascii=False, separators=(",", ":"))
+    json.dump({"v": 4, "e": out, "n": numbers, "s": sources}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"English for {len(out)} 台語 words", file=sys.stderr)

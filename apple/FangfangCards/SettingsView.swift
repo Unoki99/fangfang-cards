@@ -980,7 +980,7 @@ private struct AboutSettings: View {
                     credit(tr("皓羅字型"), "DejaVu Sans")
                     credit(tr("手寫練習的字體"), "文楷：霞鶩文楷 TC（LXGW）；芫荽：Iansui（The Iansui Project Authors）。都是 SIL Open Font License 1.1。楷體：Apple 的華文楷體。")
                     credit(tr("詞頻"), "教育部辭典例句、Rime《八股文》（LGPL-3.0）")
-                    credit(tr("英文解釋"), "依每個解釋的華語，用 CC-CEDICT（CC BY-SA 4.0）推測；沒有的用維基詞典（Wiktionary，經 kaikki.org wiktextract 整理，CC BY-SA 4.0）。另外存，不改辭典的內容。")
+                    credit(tr("英文解釋"), "照每個解釋的華語翻譯：一部分是方方詞卡用 AI（Claude）翻譯的，其他用 CC-CEDICT（CC BY-SA 4.0）推測；沒有華語解釋的詞用維基詞典（Wiktionary，經 kaikki.org wiktextract 整理，CC BY-SA 4.0）。每個詞最下面寫著是哪一種。另外存，不改辭典的內容。")
                 }
                 InfoGrid(title: tr("資料來源・華語"), icon: "h.circle", tint: T.muted) {
                     credit(tr("詞條、注音、釋義、例句"), "中華文化總會《兩岸常用詞典》（CC BY-NC-ND），g0v 萌典整理。拼音依注音轉寫，例句讀音依詞推算。")

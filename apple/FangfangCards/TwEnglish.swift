@@ -3,7 +3,8 @@ import Foundation
 // MARK: - 台語 words' English
 //
 // tw_en.json (tools/build_tw_english.py): English for the 教育部 dictionary's words, one for each meaning, from its 華語
-// definition with CC-CEDICT; Wiktionary's for the words that gives nothing for. A file of its own: the dictionary's data and its search
+// definition: translated for this app (tools/tw_hand.tsv), else worked out with CC-CEDICT; Wiktionary's for the words
+// without one. Each word knows which of them its English is from. A file of its own: the dictionary's data and its search
 // results stay as they are; the English is only added (a line on a word's page, a section in the search).
 
 enum TwEnglish {
@@ -11,6 +12,10 @@ enum TwEnglish {
     nonisolated(unsafe) private static var table: [String: String]?
     /// (not every meaning has English: which ones these are)
     nonisolated(unsafe) private static var which: [String: [Int]] = [:]
+    /// where each meaning's English is from, a letter each (h: translated for this app, c: CC-CEDICT, w: Wiktionary)
+    nonisolated(unsafe) private static var from: [String: String] = [:]
+    /// (a file made before that was written down)
+    nonisolated(unsafe) private static var told = false
     /// words with meanings Wiktionary marks as Hokkien's own (they come first among equals)
     nonisolated(unsafe) private static var hokkien: Set<String> = []
 
@@ -24,6 +29,7 @@ enum TwEnglish {
            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
            let e = obj["e"] as? [String: String] {
             which = obj["n"] as? [String: [Int]] ?? [:]
+            if let s = obj["s"] as? [String: String] { from = s; told = true }
             for (k, v) in e {
                 if v.hasPrefix("*") { t[k] = String(v.dropFirst()); h.insert(k) } else { t[k] = v }
             }
@@ -45,6 +51,22 @@ enum TwEnglish {
         _ = all
         lock.lock(); defer { lock.unlock() }
         return which[key]
+    }
+
+    /// the entry's sources, with where this word's own English is from
+    static func sourceLine(_ key: String) -> String {
+        let en = meanings(key)
+        lock.lock()
+        let s = from[key], known = told
+        lock.unlock()
+        let moe = trs("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）")
+        guard !en.isEmpty else { return moe }
+        let l = known ? (s ?? "c") : "cw"
+        var names: [String] = []
+        if l.contains("h") { names.append(trs("方方詞卡照華語解釋翻譯（AI）")) }
+        if l.contains("c") { names.append("CC-CEDICT（CC BY-SA 4.0）") }
+        if l.contains("w") { names.append(trs("維基詞典（CC BY-SA 4.0）")) }
+        return moe + trs("；英文解釋：") + names.joined(separator: UILang.english ? ", " : "、")
     }
 
     /// the words whose English has the word(s): a meaning that is just the word first ("eat", "to eat"), then
