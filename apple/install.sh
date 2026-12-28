@@ -82,7 +82,7 @@ if [ "$SAFARI" = "1" ]; then
   for f in "$DEST"/data/safari/d-*.json; do [ -f "$f" ] && mv -f "$f" "$DEST/FangfangSafari/"; done
   # (台語 data made by an older version, without the 方言詞, or with 的 --ê and ê as one word: made again)
   D0="$DEST/FangfangCards/dict.json"
-  if [ -f "$D0" ] && ! head -c 40 "$D0" | grep -q '"v":8'; then echo "（台語資料是舊版做的，重新建立）"; rm -f "$D0" "$DEST/FangfangCards/cards.json"; fi
+  if [ -f "$D0" ] && ! head -c 40 "$D0" | grep -q '"v":9'; then echo "（台語資料是舊版做的，重新建立）"; rm -f "$D0" "$DEST/FangfangCards/cards.json"; fi
   if [ ! -f "$DEST/FangfangCards/dict.json" ] || [ ! -f "$DEST/FangfangCards/cards.json" ]; then
     bash "$DEST/build-data.sh" || { echo "✗ 沒辦法建立詞典資料。"; exit 1; }
   fi
@@ -104,7 +104,7 @@ if [ "$SAFARI" = "1" ]; then
   fi
   # 台語 words' English (from their 華語 definitions: tools/tw_hand.tsv, CC-CEDICT); made again when an older version made it
   TE="$DEST/FangfangCards/tw_en.json"
-  if [ -f "$TE" ] && ! head -c 20 "$TE" | grep -q '"v":4'; then echo "（台語詞的英文是舊版做的，重新建立）"; rm -f "$TE"; fi
+  if [ -f "$TE" ] && ! head -c 20 "$TE" | grep -q '"v":5'; then echo "（台語詞的英文是舊版做的，重新建立）"; rm -f "$TE"; fi
   if [ ! -f "$DEST/FangfangCards/tw_en.json" ]; then
     bash "$DEST/build-data.sh" twen || echo "（沒辦法建立台語詞的英文解釋，先跳過）"
   fi

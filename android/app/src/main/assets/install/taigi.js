@@ -941,6 +941,23 @@ function buildTaigi(a) {
             for (const k of ks) mainOf.set(k, main);
         }
         order.length = 0; order.push(...order2);
+        // (which of the usual words' meanings is this 華語: the one that gives it as a word of its own, 「妻子、太太。」.
+        // Having it somewhere in the text isn't enough: 是啦, 華語 是, isn't 是's 「～是～，毋過……」.
+        // Or the usual word is that 華語 and has one meaning, 西瓜. Neither: the 華語 itself)
+        const localMeaning = (zh0, ls, std) => {
+            const zh = ({ "是": "是的", "望遠境": "望遠鏡" })[zh0] ||
+                zh0.replace(/\(/g, "（").replace(/\)/g, "）").replace(/ /g, "").replace(/\s*（第\d筆）/g, "");
+            if (zh === "忌諱詞") return ls.find(l => l.includes("生殖器官")) || zh + "。";
+            const w1 = zh.replace(/（[^）]*）/g, "").split("、")[0];
+            const l1 = ls.find(l => l.split(/[、，,；;。：:]/).some(w => w.replace(/^[「」『』（） ]+|[「」『』（） ]+$/g, "") === w1));
+            if (l1) return l1;
+            for (const x of std) {
+                if (defsM[x] === undefined || x.split("\t")[0] !== w1) continue;
+                const t = defsT[defsM[x]];
+                if ((w1 === "桌頭" || w1 === "烏龜" || !t.includes("\n")) && !t.includes("看「")) return t.split("\n")[0].replace(/^\d+\.\s*/, "");
+            }
+            return zh + "。";
+        };
         for (const k of order) {
             const w = add.get(k);
             const [han, rc] = k.split("\t");
@@ -954,7 +971,7 @@ function buildTaigi(a) {
                     const m = l.replace(/^\d+\.\s*/, "");
                     if (m && !m.includes("看「")) ls.push(m);
                 }
-                const sd = ls.find(l => l.includes(zh)) || ls[0] || (zh + "。");
+                const sd = localMeaning(zh, ls, std);
                 const t = std.length ? sd + "看" + std.map(x => "「" + x.split("\t")[0] + "」").join("、") + "。"
                     : "華語：" + zh + "。" + (say.length ? "各地講法：" + say.join("、") + "。" : "");
                 if (lines.includes(t)) continue;
@@ -1122,7 +1139,7 @@ function buildTaigi(a) {
     }
     const mapObj = m => { const o = {}; for (const [k, v] of m) o[k] = v; return o; };
     const dict = {
-        v: 8, words, syl: sylT, tl, pj,
+        v: 9, words, syl: sylT, tl, pj,
         defs: { t: defsT, m: defsM }, pos: posM, ex, reg, own, au,
         gl: Array.from(gl), freq, dex, ctx, dia2, sdia,
         places: D.places, g1: D.g1, types: D.types, cats: D.cats,

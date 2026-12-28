@@ -292,6 +292,20 @@ for han, ks in by_h.items():
 order = order2
 main_of = {k: max(ks, key=lambda x: len(add[x]["places"])) for ks in by_h.values() for k in ks}
 TYPE_LOCAL = D["types"].index("方言詞")
+def local_meaning(zh, ls, std):
+    # (which of the usual words' meanings is this 華語: the one that gives it as a word of its own, 「妻子、太太。」. Having it
+    # somewhere in the text isn't enough: 是啦, 華語 是, isn't 是's 「～是～，毋過……」. Or the usual word is that 華語 and
+    # has one meaning, 西瓜. Neither: the 華語 itself)
+    zh = {"是": "是的", "望遠境": "望遠鏡"}.get(zh, re.sub(r"\s*（第\d筆）", "", zh.replace("(", "（").replace(")", "）").replace(" ", "")))
+    if zh == "忌諱詞": return next((l for l in ls if "生殖器官" in l), zh + "。")
+    w1 = re.sub(r"（[^）]*）", "", zh).split("、")[0]
+    for l in ls:
+        if w1 in {w.strip("「」『』（） ") for w in re.split("[、，,；;。：:]", l)}: return l
+    for x in std:
+        t = defs_t[defs_m[x]]
+        if x.split("\t")[0] == w1 and (w1 in ("桌頭", "烏龜") or "\n" not in t) and "看「" not in t:
+            return re.sub(r"^\d+\.\s*", "", t.split("\n")[0])
+    return zh + "。"
 for k in order:
     w = add[k]
     han, rc = k.split("\t")
@@ -301,7 +315,7 @@ for k in order:
         # words to see: 看「某」…)
         ls = [re.sub(r"^\d+\.\s*", "", l) for x in std if x in defs_m for l in defs_t[defs_m[x]].split("\n")]
         ls = [l for l in ls if l and "看「" not in l]
-        sd = next((l for l in ls if zh in l), ls[0] if ls else zh + "。")
+        sd = local_meaning(zh, ls, [x for x in std if x in defs_m])
         t = (sd + "看" + "、".join("「" + x.split("\t")[0] + "」" for x in std) + "。") if std else \
             "華語：" + zh + "。" + ("各地講法：" + "、".join(say) + "。" if say else "")
         if t in lines: continue
@@ -449,7 +463,7 @@ chars = {ch for h, _ in words for ch in h}
 freq = {ch: round(math.log(counts[ch]), 1) for ch in sorted(chars) if counts[ch] > 0}
 
 out = {
-    "v": 8, "words": words, "syl": syl, "tl": tl, "pj": pj,
+    "v": 9, "words": words, "syl": syl, "tl": tl, "pj": pj,
     "defs": {"t": defs_t, "m": defs_m}, "pos": pos, "ex": ex, "reg": reg, "own": own, "au": au,
     "gl": [[k, v] for k, v in gl.items()], "freq": freq, "dex": dex, "ctx": ctx, "dia2": dia2, "sdia": sdia,
     "places": D["places"], "g1": D["g1"], "types": D["types"], "cats": D["cats"],

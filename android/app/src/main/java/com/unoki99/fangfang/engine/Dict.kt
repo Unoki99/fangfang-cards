@@ -1210,8 +1210,9 @@ class Dict(val raw: DictRaw, private val prefs: KeyValue) {
      *  with the word's 華語 meaning (詞彙比較) in it, else their first */
     private fun localMeaning(key: String, text: String, see: List<String>): String {
         val before = text.substring(0, seeRe.find(text)?.range?.first ?: 0).trim().trimEnd('。')
-        val zh = before.ifEmpty { raw.cmp.firstOrNull { e -> e.rows.any { it.han == hanOf(key) } }?.zh ?: "" }
-        if (loopGuard.get() == true) return before.ifEmpty { text }
+        if (before.isNotEmpty()) return "$before。"
+        val zh = raw.cmp.firstOrNull { e -> e.rows.any { it.han == hanOf(key) } }?.zh ?: ""
+        if (loopGuard.get() == true) return text
         loopGuard.set(true)
         try {
             val all = see.flatMap { k -> senses(k).map { it.text } }.filter { it.isNotEmpty() && !seeRe.containsMatchIn(it) }

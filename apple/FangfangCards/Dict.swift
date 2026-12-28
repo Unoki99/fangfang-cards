@@ -1210,8 +1210,9 @@ final class Dict: @unchecked Sendable {
         let at = Dict.seeRe.firstMatch(in: text, range: NSRange(location: 0, length: ns.length))?.range.location ?? 0
         var before = ns.substring(to: at).trimmingCharacters(in: .whitespaces)
         while before.hasSuffix("。") { before.removeLast() }
+        if !before.isEmpty { return before + "。" }
         let han = Dict.hanOf(key)
-        let zh = before.isEmpty ? (raw.cmp.first { $0.rows.contains { $0.han == han } }?.zh ?? "") : before
+        let zh = raw.cmp.first { $0.rows.contains { $0.han == han } }?.zh ?? ""
         var all: [String] = []
         for k in see {
             guard let di = raw.defs.m[k] else { continue }

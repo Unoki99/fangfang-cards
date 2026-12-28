@@ -202,5 +202,5 @@ if CEDICT:
 else:
     for k, v in out.items(): sources[k] = "w" * len(v.split("; "))
 with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"v": 4, "e": out, "n": numbers, "s": sources}, f, ensure_ascii=False, separators=(",", ":"))
+    json.dump({"v": 5, "e": out, "n": numbers, "s": sources}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"English for {len(out)} 台語 words", file=sys.stderr)
