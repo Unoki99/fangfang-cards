@@ -166,13 +166,37 @@ struct MediaTabs: View {
     var body: some View {
         // (the main page in tiles: what is playing, YouTube, Apple Music, 歌詞, 卡拉 OK, the microphones, the radios)
         MediaHome()
-            .navigationDestination(isPresented: $lyrics.pageOpen) {
+            .navigationDestination(isPresented: Binding(get: { lyrics.pageOpen && !LyricsBridge.fullPage }, set: { if !LyricsBridge.fullPage { lyrics.pageOpen = $0 } })) {
                 LyricsWindow(inConvert: true).appBackground().navigationTitle(tr("歌詞")).navigationBarTitleDisplayMode(.inline)
             }
             .navigationDestination(isPresented: $lyrics.musicOpen) {
                 MusicView().appBackground().navigationTitle("Apple Music").navigationBarTitleDisplayMode(.inline)
             }
             .appBackground()
+    }
+}
+
+/// 歌詞 on iPad and Mac: the whole screen, over the 電台與音樂 window or straight over the app
+struct LyricsFullPage: View {
+    @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
+    var body: some View {
+        NavigationStack {
+            LyricsWindow(inConvert: true)
+                .navigationTitle(tr("歌詞"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { LyricsBridge.shared.pageOpen = false } label: { Image(systemName: "chevron.left") }
+                            .keyboardShortcut(.cancelAction)
+                            .accessibilityLabel(tr("返回"))
+                    }
+                }
+        }
+        .environmentObject(Store.shared)
+        .macTextSize()
+        .fontDesign((AppTheme(rawValue: theme) ?? .night).fontDesign)
+        .preferredColorScheme(AppTheme.scheme)
+        .tint(AppTint.accent)
     }
 }
 

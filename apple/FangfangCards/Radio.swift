@@ -912,12 +912,24 @@ struct RadioButton: View {
 /// 電台, shown from the app itself (like 設定), so it stays open while the pages behind change
 struct RadioSheetModifier: ViewModifier {
     @ObservedObject private var radio = RadioPlayer.shared
+    @ObservedObject private var lyrics = LyricsBridge.shared
     @AppStorage(AppTheme.key) private var theme = AppTheme.night.rawValue
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $radio.sheetOpen) {
+        content
+        // (歌詞 on iPad and Mac, opened from the lyrics bar or YouTube: over the app itself)
+        .fullScreenCover(isPresented: Binding(get: { lyrics.pageOpen && LyricsBridge.fullPage && !radio.sheetOpen },
+                                              set: { if !$0 && !radio.sheetOpen { lyrics.pageOpen = false } })) {
+            LyricsFullPage()
+        }
+        .sheet(isPresented: $radio.sheetOpen) {
             NavigationStack {
                 MediaTabs()
                     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { radio.sheetOpen = false } } }
+            }
+            // (…and from this window: over it)
+            .fullScreenCover(isPresented: Binding(get: { lyrics.pageOpen && LyricsBridge.fullPage },
+                                                  set: { if LyricsBridge.fullPage { lyrics.pageOpen = $0 } })) {
+                LyricsFullPage()
             }
             .environmentObject(Store.shared)
             .macTextSize()

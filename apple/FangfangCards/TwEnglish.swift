@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 // MARK: - 台語 words' English
 //
@@ -51,6 +51,34 @@ enum TwEnglish {
         _ = all
         lock.lock(); defer { lock.unlock() }
         return which[key]
+    }
+
+    /// where each of a word's English meanings is from (nil: a file that doesn't say)
+    static func sources(_ key: String) -> [Character]? {
+        let n = meanings(key).count
+        lock.lock(); defer { lock.unlock() }
+        guard told else { return nil }
+        guard let s = from[key] else { return Array(repeating: "c", count: n) }
+        return Array(s)
+    }
+
+    /// a source's colour, on the number of its meanings and its name at the bottom of the entry: Wiktionary blue,
+    /// CC-CEDICT green, translated for this app (AI) purple. (Yellow is the 華語 meanings'.)
+    static func colors(_ c: Character) -> (fill: Color, edge: Color, ink: Color) {
+        switch c {
+        case "c": return (T.green, T.greenEdge, T.greenInk)
+        case "h": return (T.own, T.ownEdge, T.ownInk)
+        default: return (T.blue, T.blueEdge, T.blueInk)
+        }
+    }
+
+    /// the entry's sources as they're shown at its bottom, each English one's name in its colour
+    static func sourceText(_ key: String) -> AttributedString {
+        var a = AttributedString(sourceLine(key))
+        for (c, name) in [("h", trs("方方詞卡照華語解釋翻譯（AI）")), ("c", "CC-CEDICT（CC BY-SA 4.0）"), ("w", trs("維基詞典（CC BY-SA 4.0）"))] as [(Character, String)] {
+            if let r = a.range(of: name) { a[r].foregroundColor = colors(c).ink }
+        }
+        return a
     }
 
     /// the entry's sources, with where this word's own English is from

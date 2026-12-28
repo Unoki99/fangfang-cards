@@ -120,7 +120,12 @@ extension Dict {
 /// a blue square with a number, the shape of the 詞類 chips (the English meanings)
 struct EnNum: View {
     let n: Int
-    var body: some View { Chip(text: "\(n)", fill: T.blue, edge: T.blueEdge, ink: T.blueInk).monospacedDigit() }
+    /// (台語: where this meaning's English is from: TwEnglish's letter)
+    var from: Character = "w"
+    var body: some View {
+        let c = TwEnglish.colors(from)
+        Chip(text: "\(n)", fill: c.fill, edge: c.edge, ink: c.ink).monospacedDigit()
+    }
 }
 
 /// the English meanings (CC-CEDICT separates them with ;), numbered
@@ -226,6 +231,8 @@ struct ZhEnglishList: View {
     let items: [String]
     /// (台語: the meaning each one is of, when not every one has English)
     var numbers: [Int]? = nil
+    /// (台語: where each one is from, in its colour)
+    var sources: [Character]? = nil
     var max = 0                 // 0 = all of them
     var lineLimit: Int? = nil
     var font: FFStyle = .subheadline
@@ -234,7 +241,8 @@ struct ZhEnglishList: View {
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(shown.enumerated()), id: \.offset) { i, t in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    EnNum(n: numbers.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? i + 1)
+                    EnNum(n: numbers.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? i + 1,
+                          from: sources.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? "w")
                     SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
                 }
             }

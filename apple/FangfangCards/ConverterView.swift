@@ -1709,7 +1709,7 @@ struct DictEntryBody: View {
             // the words with this one in them, read the same way
             TwRelatedWords(dict: dict, key: key)
             // (where each part of the entry comes from: the very bottom)
-            Text(TwEnglish.sourceLine(key) + trs("。標「推測」的各地讀音是照規則推算的。"))
+            Text(TwEnglish.sourceText(key) + AttributedString(trs("。標「推測」的各地讀音是照規則推算的。")))
                 .ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
@@ -1748,8 +1748,8 @@ struct DictEntryBody: View {
             }
         }
         let enCol = VStack(alignment: .leading, spacing: 3) {
-            // (where the English is from: 設定 → 資料來源 → 台語 → 英文解釋)
-            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), max: 12)
+            // (each number in the colour of where its English is from, the same as the names at the bottom of the entry)
+            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), sources: TwEnglish.sources(key), max: 12)
         }
         // (always two columns side by side, also on a phone: each column's label above it, so they have room)
         if !zh.isEmpty || !en.isEmpty {

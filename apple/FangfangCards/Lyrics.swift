@@ -509,14 +509,22 @@ final class LyricsBridge: ObservableObject {
 
     /// 歌詞, the whole page: in the 電台與音樂 window (opened if it isn't), over the radios. (It was 轉換's third tab.)
     @Published var pageOpen = false
+    /// (iPad, Mac: 歌詞 takes the whole screen; iPhone: a page of the 電台與音樂 window)
+    static let fullPage = UIDevice.current.userInterfaceIdiom != .phone
     static func showInConvert() {
-        RadioPlayer.shared.sheetOpen = true
+        if !fullPage { RadioPlayer.shared.sheetOpen = true }
         shared.pageOpen = true
     }
 
     /// Apple Music's page (the 歌單, 找歌) in the 電台與音樂 window: the lyrics page closed first if it's open
     @Published var musicOpen = false
     static func showMusic() {
+        // (the lyrics straight over the app: closed first, then the window opened)
+        if fullPage && shared.pageOpen && !RadioPlayer.shared.sheetOpen {
+            shared.pageOpen = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showMusic() }
+            return
+        }
         let wait = !RadioPlayer.shared.sheetOpen || shared.pageOpen
         RadioPlayer.shared.sheetOpen = true
         shared.pageOpen = false
