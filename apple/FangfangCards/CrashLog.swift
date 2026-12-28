@@ -114,6 +114,12 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             UserDefaults.standard.set(false, forKey: CrashLog.runningKey)
         }
+        // (the Mac: a scroll that would have ended the app: ScrollGuard.m)
+        NotificationCenter.default.addObserver(forName: Notification.Name("ffScrollCaught"), object: nil, queue: .main) { n in
+            let text = n.userInfo?["text"] as? String ?? ""
+            CrashLog.shared.note("捲動的例外")
+            CrashLog.shared.add(Entry(date: Date(), kind: "caught", title: trs("捲動時擋下的當機"), text: text))
+        }
         NSSetUncaughtExceptionHandler { e in
             CrashLog.shared.note("例外：" + e.name.rawValue + " " + (e.reason ?? ""))
         }
