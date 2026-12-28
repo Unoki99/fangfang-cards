@@ -115,8 +115,8 @@ class DictPack(
             "中華文化總會《兩岸常用詞典》（CC BY-NC-ND，g0v 萌典整理）、教育部《重編國語辭典修訂本》（補上兩岸詞典沒有的詞）、CC-CEDICT、HSK 3.0 和 TOCFL 詞表、倉頡和五筆碼表（Rime）",
             "約 60 MB",
             // (2: the words the 兩岸 dictionary doesn't have, from 《重編國語辭典修訂本》; 3: its quotations from old books;
-            // 4: each meaning's word class)
-            dataVersion = 4)
+            // 4: each meaning's word class; 5: 台 read ㄊㄞˊ, 車(子) as 車子)
+            dataVersion = 5)
 
         val cantonese = run {
             val jd = G + "aaronhktan/jyut-dict/main/src/dictionaries/cedict/data/"
@@ -157,10 +157,14 @@ class DictPack(
                 Source("sv_50k.txt", G + "hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt", optional = true, arg = "freq"),
                 Source(cedict.file, cedict.url, optional = true, arg = "cedict"),
                 Source(essay.file, essay.url, optional = true, arg = "essay"),
-                Source("zhwikt-sv.jsonl", "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", optional = true, arg = "zhwikt")),
+                Source("zhwikt-sv.jsonl", "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", optional = true, arg = "zhwikt"),
+                // (the Chinese of the English meanings: English Wiktionary's translation tables, then ECDICT)
+                Source("en-sv-enwiktionary.txt", G + "open-dsl-dict/wiktionary-dict/master/src/en-sv-enwiktionary.txt", optional = true, arg = "svtable"),
+                Source("en-cmn-enwiktionary.txt", G + "open-dsl-dict/wiktionary-dict/master/src/en-cmn-enwiktionary.txt", optional = true, arg = "zhtable"),
+                Source("ecdict.csv", G + "skywind3000/ECDICT/master/ecdict.csv", optional = true, arg = "ecdict")),
             "swedish", "buildSwedish",
-            "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、CC-CEDICT（由英文推測的中文解釋，CC BY-SA）；詞素依規則推算",
-            "約 95 MB（中文解釋佔大部分）", dataVersion = 6)
+            "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、由英文推測的中文解釋（英文版維基詞典的翻譯表，CC BY-SA；ECDICT，MIT；CC-CEDICT，CC BY-SA）；詞素依規則推算",
+            "約 150 MB（中文解釋佔大部分）", dataVersion = 10)
 
         /** 英語 (the computer version only): ECDICT (MIT: English and Chinese meanings, frequencies, word lists), CMUdict
          *  (BSD) for the American readings, Folkets lexikon the other way round (CC BY-SA 2.5) for the Swedish words

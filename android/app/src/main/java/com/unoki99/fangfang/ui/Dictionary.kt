@@ -72,7 +72,11 @@ fun EntrySheetRoot(d: Dict, key: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DictEntryBody(d: Dict, key: String) {
+fun DictEntryBody(d: Dict, key: String) = CompositionLocalProvider(LocalDefWords provides true) { DictEntry(d, key) }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DictEntry(d: Dict, key: String) {
     val nav = LocalNav.current
     // (單詞比較: a 近義 / 反義 word opens in the second window)
     val compareOpen = LocalCompareOpen.current
@@ -80,28 +84,18 @@ fun DictEntryBody(d: Dict, key: String) {
     val tk = textKey()
     val han = Dict.hanOf(key)
     Store.rev
+    LookedUp(key)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // header
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EntryHeader(key, head = {
                 val h = remember(key, tk) { d.hanText(key, place, (if (d.isUser(key)) T.ownInk else T.glyph).argbInt()).annotated() }
                 // tap a character to see it on its own (the entry with the same reading)
                 val targets = remember(key) { charKeys(d, key) }
-                TappableHeadword(h, targets) { k -> nav.push(Route.Entry(k)) }
-                d.raw.au[key]?.let { PlayButton(Audio.wordPath(it)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val on = Store.isSaved(key)
-                CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, on,
-                    T.saveFill, T.saveEdge, T.saveInk) { Store.toggleSaved(key) }
-                MarkButtons(key)
-            }
-            val r = remember(key, tk) { (d.wordText(key, rom, place) + styled(d.otherSpellings(key, rom, place))).annotated() }
-            Txt(r, lat(22f), T.readingInk)
-            val z = remember(key, tk) { d.wordText(key, 3, place).annotated() }
-            if (TwRom.line) Txt(z, sz(19f), T.purpleInk)
-            InputCodesRow(han)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TappableHeadword(h, targets, size = if (han.cpCount > 6) 30f else 44f) { k -> nav.push(Route.Entry(k)) }
+            }, reading = {
+                Txt(remember(key, tk) { (d.wordText(key, rom, place) + styled(d.otherSpellings(key, rom, place))).annotated() }, lat(22f), T.readingInk)
+            }, play = { d.raw.au[key]?.let { PlayButton(Audio.wordPath(it)) } }) {
                 d.raw.reg[key]?.let { RegChip(it) }
                 if (d.subst.contains(key)) Chip(tr("替"), T.rust, T.rustEdge, T.rustInk)
                 val t = d.raw.typ[key]; val types = d.raw.types
@@ -114,6 +108,15 @@ fun DictEntryBody(d: Dict, key: String) {
                     if (!d.isStated(key, place) || d.guessedSyllables(key, place).isNotEmpty()) Chip(tr("推測"), T.fn, T.fnEdge, T.muted)
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val on = Store.isSaved(key)
+                CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, on,
+                    T.saveFill, T.saveEdge, T.saveInk) { Store.toggleSaved(key) }
+                MarkButtons(key)
+            }
+            val z = remember(key, tk) { d.wordText(key, 3, place).annotated() }
+            if (TwRom.line) Txt(z, sz(19f), T.purpleInk)
+            InputCodesRow(han)
         }
         val oth = remember(key, tk) { d.others(key, place) }
         if (oth.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -178,15 +181,15 @@ fun DictEntryBody(d: Dict, key: String) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 for ((n, t) in zhShort) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (zhShort.size > 1) Chip("$n", T.olive, T.oliveEdge, T.oliveInk)
-                    Txt(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f))
+                    SeeText(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f), me = han)
                 }
             }
         }
         @Composable fun enCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(tr("英"), T.fn, T.fnEdge, T.muted)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // (where the English is from: 設定 → 資料來源 → 台語：英文解釋)
-                EnglishList(en, max = 8)
+                // (numbered as the meanings below; where the English is from: the bottom of the entry)
+                EnglishList(en, max = 12, numbers = remember(key) { TwEnglish.numbers(key) })
             }
         }
         @Composable fun meanings() {
@@ -244,9 +247,10 @@ fun DictEntryBody(d: Dict, key: String) {
                 val s = listOfNotNull(part("人名", d.raw.names[han]), part("姓", d.raw.sur[han])).joinToString("　")
                 if (s.isNotEmpty()) Txt(s, lat(14f), T.muted)
             }
+            // the words with this one in them, read the same way
+            TwRelatedWords(d, key)
             // (where each part of the entry comes from: the very bottom)
-            Txt(tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW），讀音、例句和各地讀音；英文解釋：維基詞典（CC BY-SA 4.0）。標「推測」的各地讀音是照規則推算的。"),
-                ff(FF.Caption2), T.muted)
+            Txt(remember(key, com.unoki99.fangfang.UILang.english) { twSourceLine(key) }, ff(FF.Caption2), T.muted)
         }
         if (d.raw.places.isEmpty()) meaningsAndSentences()
         else SwipePages(listOf(tr("解釋"), tr("各地讀音")), "entry.page") { page ->
@@ -254,6 +258,14 @@ fun DictEntryBody(d: Dict, key: String) {
             else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { TwPlacesAndMap(d, key) }
         }
     }
+}
+
+/** where a 台語 entry is from, its English too */
+private fun twSourceLine(key: String): String {
+    val from = TwEnglish.from(key)
+    val en = listOf('h' to "方方詞卡照華語解釋翻譯（AI）", 'c' to "CC-CEDICT（CC BY-SA 4.0）", 'w' to "維基詞典（CC BY-SA 4.0）").filter { it.first in from }
+    return tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）") + (if (en.isEmpty()) "" else tr("；英文解釋：") + en.joinToString(if (com.unoki99.fangfang.UILang.english) ", " else "、") { tr(it.second) }) +
+        tr("。標「推測」的各地讀音是照規則推算的。")
 }
 
 @Composable
@@ -276,7 +288,7 @@ private fun SenseBlock(d: Dict, key: String, s: DictSense) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Txt("${s.n}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
             if (s.pos.isNotEmpty()) Chip(s.pos, T.fn, T.fnEdge, T.muted)
-            Txt(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f))
+            SeeText(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f), me = Dict.hanOf(key))
             CopyIconButton {
                 SenseCopy.text(d, key, s.n - 1, rom, place, Prefs.copyTpl.value, Prefs.copyEx.value, Prefs.copySep.value)
             }
@@ -512,6 +524,8 @@ fun TwPlaceRows(d: Dict, key: String, onPick: ((Int) -> Unit)? = null, picked: I
         val one = if (syl != null) d.sylAt(key, syl, p) else null
         // (a word 轉換 put together from its 字: each 字 as the place says it)
         val made = if (syl == null && onPick != null) d.composedCodes(key, p) else null
+        // (讀書: a place that says 讀冊 instead)
+        val instead = if (syl == null && p >= 0) d.usage(key)?.other?.get(p) else null
         val guessed = one?.guessed ?: (p >= 0 && d.guessedSyllables(key, p).isNotEmpty())
         val name = if (p < 0) tr("通行") else tr(d.raw.places[p].take(2))
         // (as wide as its widest line: the name and the readings are never squeezed or broken onto two lines; a cell
@@ -545,6 +559,7 @@ fun TwPlaceRows(d: Dict, key: String, onPick: ((Int) -> Unit)? = null, picked: I
             Txt(remember(key, p, tk) { d.wordText(key, rom, p).annotated() }, lat(15f), T.readingInk, maxLines = 1)
             if (TwRom.line) Txt(remember(key, p, tk) { d.wordText(key, 3, p).annotated() }, ff(FF.Caption), T.purpleInk, maxLines = 1)
             if (p >= 0) for (x in d.alsoSaid(key, p)) Txt(tr("也講") + " " + d.codes(x, rom, p) + (if (d.isContraction(x, key)) tr("（合音）") else ""), ff(FF.Caption2), T.muted, maxLines = 1)
+            if (instead != null) Txt(tr("講「{0}」", instead), ff(FF.Caption2), T.muted, maxLines = 1)
             }
         }
     }
@@ -643,12 +658,7 @@ fun DictRow(d: Dict, key: String, modifier: Modifier = Modifier, englishQuery: S
             Spacer(Modifier.weight(0.01f))
             d.placeLabel(key)?.let { PlaceChip(it) }
             if (d.isUser(key)) OwnChip()
-            if (Store.isSaved(key)) Icon(Icons.Rounded.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
-            when (Store.cardStatus(key)) {
-                2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
-                1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
-                else -> {}
-            }
+            EntryMarks(key)
             FrequencyBars(key)
         }
         // found by its English (Wiktionary): that English (the meanings with the word first) above the 華語 meaning
@@ -695,7 +705,25 @@ fun SwipeRow(
 fun LazyListScope.keyItems(d: Dict, title: String, keys: List<String>, englishQuery: String? = null) {
     if (keys.isEmpty()) return
     if (title.isNotEmpty()) item { SectionTitle(title) }
-    items(keys, key = { "k|$title|$it" }) { k -> KeyRow(d, k, englishQuery) }
+    if (Prefs.entryBoxes.value) boxItems("k|$title", keys, { it }) { k, m -> DictBox(d, k, m, englishQuery) }
+    else items(keys, key = { "k|$title|$it" }) { k -> KeyRow(d, k, englishQuery) }
+}
+
+/** a 台語 word as a box (設定 → 詞典 → 一行顯示兩個詞) */
+@Composable
+private fun DictBox(d: Dict, key: String, modifier: Modifier, englishQuery: String?) {
+    val rom = Prefs.rom.value; val place = Prefs.place.value
+    val tk = textKey()
+    val meaning = remember(key, englishQuery) {
+        (if (englishQuery != null) EnglishMatch.first(TwEnglish.meanings(key), englishQuery).take(3).joinToString("; ") else "").ifEmpty {
+            d.gl[key]?.takeIf { it.isNotEmpty() }?.joinToString("、") { it.t } ?: d.defText(key)?.replace("\n", " ") ?: "" }
+    }
+    EntryBox(key, modifier, remember(key, tk) { d.hanText(key, place, (if (d.isUser(key)) T.ownInk else T.glyph).argbInt()).annotated() },
+        remember(key, tk) { d.wordText(key, rom, place).annotated() },
+        if (TwRom.line) remember(key, tk) { d.wordText(key, 3, place).annotated() } else null, meaning) {
+        d.placeLabel(key)?.let { PlaceChip(it) }
+        if (d.isUser(key)) OwnChip()
+    }
 }
 
 /** a 台語 word in a list, as keyItems shows it: tap to open, swipe to 不熟 / 收藏 */
@@ -984,7 +1012,7 @@ private fun LookupList(d: Dict) {
     HomeCardHost(query.isEmpty()) { tilesAt ->
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SearchField(query, { query = it }, tr("華語、台語漢字、羅馬字或方音"))
+            SearchField(query, { query = it }, tr("華語、台語漢字、羅馬字或方音"), whenEmpty = { HistoryClock(0) })
             Spacer(Modifier.height(8.dp))
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own (日語借詞), 依常用度列出
             // (a 腔口 chosen: its own words too)
@@ -1014,7 +1042,7 @@ private fun LookupList(d: Dict) {
         keyItems(d, tr("台語講法"), r.exact)
         // (華語 近義詞: 幫忙 → the 台語 words explained as 幫助)
         if (r.synonyms.isNotEmpty()) keyItems(d, tr("華語近義詞「{0}」", r.synWords.take(4).joinToString("、")), r.synonyms)
-        keyItems(d, tr("英文「{0}」（維基詞典）", query), r.english, englishQuery = query)
+        keyItems(d, tr("英文「{0}」", query), r.english, englishQuery = query)
         // 結合鑲嵌 the dictionary doesn't have: its parts, each in its colour (their words below)
         interleaveItem(query, r.interleave)
         // several words searched at once: each word's words, then a capsule for each to see its 更多

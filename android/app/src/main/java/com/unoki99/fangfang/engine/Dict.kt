@@ -1251,6 +1251,30 @@ class Dict(val raw: DictRaw, private val prefs: KeyValue) {
     fun isContraction(codes: String, key: String): Boolean =
         codes.split(' ').count { isCode(it) } < Dict.hanOf(key).codePointCount(0, Dict.hanOf(key).length)
 
+    class Usage(val said: Set<Int>, val other: Map<Int, String>)
+    private val usageCache = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<Usage>>()
+    /** where a usual word is the one said (詞彙比較: 讀書 in 鹿港, 三峽, 臺北 …), and what the other places say instead
+     *  (宜蘭 → 讀冊); null: said everywhere, or the dictionary doesn't compare it */
+    fun usage(key: String): Usage? = usageCache.getOrPut(key) {
+        val han = hanOf(key)
+        val said = HashSet<Int>(); var other = HashMap<Int, String>(); val zhs = ArrayList<String>()
+        if (raw.loc?.get(key) == null) {
+            for (e in raw.cmp) {
+                if (e.rows.none { it.han == han }) continue
+                val mine = e.rows.filter { it.han == han && keyOf(Opt(it.han, it.codes.split(' ').filter { c -> c.isNotEmpty() })) == key }
+                if (mine.isEmpty()) continue
+                zhs.add(e.zh)
+                for (r in mine) said.add(r.place)
+                for (r in e.rows) if (r.han != han && r.han.isNotEmpty() && r.place !in other) other[r.place] = r.han
+            }
+            for (p in said) other.remove(p)
+            // (a word of several meanings, compared only for one that isn't its first: said everywhere for the rest)
+            val ss = if (other.isEmpty()) emptyList() else senses(key)
+            if (ss.size > 1 && zhs.none { ss[0].text.contains(it) }) other = HashMap()
+        }
+        java.util.Optional.ofNullable(if (said.isEmpty() || other.isEmpty()) null else Usage(said, other))
+    }.orElse(null)
+
     fun placeNames(ps: List<Int>, most: Int = 3): String =
         ps.take(most).joinToString("・") { if (it < raw.places.size) com.unoki99.fangfang.tr(raw.places[it].take(2)) else "" } +
             (if (ps.size > most) "…" else "")

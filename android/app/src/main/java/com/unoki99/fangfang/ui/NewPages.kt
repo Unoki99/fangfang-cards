@@ -71,12 +71,13 @@ fun EnNum(n: Int) = Chip("$n", T.blue, T.blueEdge, T.blueInk)
 
 /** the English meanings (CC-CEDICT separates them with ;), numbered; max = 0: all of them */
 @Composable
-fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE, style: TextStyle = ff(FF.Subheadline)) {
+fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE, style: TextStyle = ff(FF.Subheadline), numbers: List<Int>? = null) {
     val shown = if (max > 0) items.take(max) else items
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         for ((i, t) in shown.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (items.size > 1) EnNum(i + 1)
-            Txt(t, style, T.glyph.copy(alpha = 0.9f), maxLines = maxLines)
+            // (台語: the meaning each one is of, when not every one has English)
+            if (items.size > 1 || (numbers != null && numbers.isNotEmpty())) EnNum(numbers?.getOrNull(i) ?: (i + 1))
+            SeeText(t, style, T.glyph.copy(alpha = 0.9f), maxLines = maxLines)
         }
         if (max > 0 && items.size > max) Txt(tr("還有 {0} 個意思", items.size - max), ff(FF.Caption), T.muted)
     }
@@ -85,7 +86,10 @@ fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE
 /** a word's meanings at a glance: its own language's, short and numbered as its meanings below (whose example sentences
  *  go with those numbers), beside the English ones; one under the other when there's no room */
 @Composable
-fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<String>, enNote: String? = null, sv: List<String> = emptyList()) {
+fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<String>, enNote: String? = null, sv: List<String> = emptyList(),
+                     zhPos: List<String> = emptyList(), more: List<String> = emptyList(), me: String = "", find: ((String) -> String?)? = null, open: (String) -> Unit = {}) {
+    // (瑞典語: more Chinese words for the same meanings, after 更多)
+    var expanded by remember(zh, more) { mutableStateOf(false) }
     if (zh.isEmpty() && en.isEmpty() && sv.isEmpty()) return
     // 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     @Composable fun svCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,17 +97,22 @@ fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<Stri
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             for ((i, t) in sv.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sv.size > 1) Chip("${i + 1}", SV_FILL, SV_EDGE, SV_INK)
-                Txt(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f))
+                SeeText(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f), latin = 5)
             }
         }
     }
     @Composable fun zhCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(zhLabel, T.fn, T.fnEdge, T.muted)
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            for ((n, t) in zh) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (zh.size > 1) Chip("$n", T.olive, T.oliveEdge, T.oliveInk)
-                Txt(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f))
+            for ((i, x) in zh.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (zh.size > 1) Chip("${x.first}", T.olive, T.oliveEdge, T.oliveInk)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    zhPos.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { Chip(it, T.fn, T.fnEdge, T.muted) }
+                    SeeText(x.second, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f), me = me, find = find, open = open)
+                }
             }
+            if (expanded) SeeText(more.joinToString("、"), ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f))
+            if (more.isNotEmpty()) SoftButton(onClick = { expanded = !expanded }) { Txt(if (expanded) tr("收起") else tr("更多"), ff(FF.Caption, FontWeight.SemiBold), T.glyph) }
         }
     }
     @Composable fun enCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

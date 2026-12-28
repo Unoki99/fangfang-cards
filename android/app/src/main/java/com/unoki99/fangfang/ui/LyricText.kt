@@ -112,6 +112,8 @@ object LyricDicts {
         }
         return null
     }
+    /** the one kept, when it's this language's (nothing read) */
+    fun held(lang: Int): ZhDict? = held?.takeIf { it.lang == lang }
     /** the dictionary a word's key is of, when it's the lyrics' one and not the app's */
     fun forKey(k: String): ZhDict? {
         val kind = Lang.kind(k)

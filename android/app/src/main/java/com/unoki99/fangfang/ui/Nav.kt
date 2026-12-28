@@ -70,6 +70,9 @@ sealed class Sheet {
     data class ConvWord(val index: Int) : Sheet()
     data class CardSheet(val card: Card) : Sheet()
     data class ZhWord(val key: String) : Sheet()
+    /** a word tapped in an explanation (lang: 1 華語, 5 瑞典語, 6 英語); the words looked up */
+    data class DefWord(val text: String, val lang: Int) : Sheet()
+    data class History(val lang: Int) : Sheet()
     /** 手寫練習: the words with a character */
     data class CharWords(val ch: String) : Sheet()
 }

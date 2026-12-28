@@ -142,7 +142,7 @@ private fun ZhLookupList(z: ZhDict) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             val nav = LocalNav.current
-            SearchField(query, { query = it }, if (z.isEn) tr("英文、中文或瑞典文，例如：run、ran、跑步、springa") else if (z.isSv) tr("瑞典文、英文或中文，例如：läsa、bilarna、read、汽車") else if (z.isJa) tr("漢字、假名、羅馬字或英文，例如：食べる、たべる、taberu、eat、食べなかった") else if (z.isHak) tr("漢字、客語拼音、華語意思、英文或聲調，例如：食飯、*仔、siid fan、吃飯、eat、8-3") else if (z.isYue) tr("漢字、粵拼、英文或聲調，例如：食飯、唔*、sikfaan、sik6 faan6、eat、6-6") else tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、eat、1-4"))
+            SearchField(query, { query = it }, if (z.isEn) tr("英文、中文或瑞典文，例如：run、ran、跑步、springa") else if (z.isSv) tr("瑞典文、英文或中文，例如：läsa、bilarna、read、汽車") else if (z.isJa) tr("漢字、假名、羅馬字或英文，例如：食べる、たべる、taberu、eat、食べなかった") else if (z.isHak) tr("漢字、客語拼音、華語意思、英文或聲調，例如：食飯、*仔、siid fan、吃飯、eat、8-3") else if (z.isYue) tr("漢字、粵拼、英文或聲調，例如：食飯、唔*、sikfaan、sik6 faan6、eat、6-6") else tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、eat、1-4"), whenEmpty = { HistoryClock(z.lang) })
             Spacer(Modifier.height(8.dp))
             // 日語: 助詞 and 實驗室 (no 部首查字: the radicals are the 華語 data's)
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own, 依常用度列出
@@ -203,9 +203,50 @@ private fun ZhLookupList(z: ZhDict) {
 internal fun LazyListScope.zhItems(z: ZhDict, title: String, list: List<Int>, english: Boolean = false, query: String? = null, limit: Int = 0) {
     if (list.isEmpty()) return
     item { SectionTitle(title) }
-    items(list.take(if (limit > 0) limit else if (english) 250 else 500).filter { it < z.entries.size }, key = { "z|$title|$it" }) { i ->
-        ZhListRow(z, i, english, query)
+    val shown = list.take(if (limit > 0) limit else if (english) 250 else 500).filter { it < z.entries.size }
+    if (Prefs.entryBoxes.value) boxItems("z|$title", shown, { it }) { i, m -> ZhBox(z, z.entries[i], m, english, query) }
+    else items(shown, key = { "z|$title|$it" }) { i -> ZhListRow(z, i, english, query) }
+}
+
+/** a word as a box (設定 → 詞典 → 一行顯示兩個詞) */
+@Composable
+private fun ZhBox(z: ZhDict, e: ZhEntry, modifier: Modifier, english: Boolean, query: String?) {
+    val zk = zhKey()
+    val place = Prefs.zhPlace.value; val rom = Prefs.zhRom.value; val list = Prefs.listNow
+    val en = e.enList
+    val meaning = when {
+        english && query != null -> EnglishMatch.first(if (z.isYue) EnglishMatch.unique(e.senses.map { it.text } + en) else en, query).take(3).joinToString("; ")
+        z.isSv -> z.svGloss(e)
+        (english || Prefs.zhEnglish.value) && en.isNotEmpty() -> en.take(3).joinToString("; ")
+        else -> e.shownSenses.firstOrNull()?.s?.text ?: en.take(3).joinToString("; ")
     }
+    EntryBox(e.k, modifier, remember(e.k, zk) { z.headText(e, e.syl(place), T.glyph.argbInt()).annotated() },
+        remember(e.k, zk) { z.reading(e.syl(place), rom).annotated() }, null, meaning) {
+        if (e.level(list) > 0) Txt(UILang.label(Lang.levelName(list, e.level(list))), ff(FF.Caption2, FontWeight.Bold), T.greenInk)
+        if (e.spec != 0) ZhSpecChip(e.spec)
+        if (e.own) OwnChip()
+        if (z.lang == 1 && place == 2) sichuanKind(e)?.let { SichuanChip(it, small = true) }
+    }
+}
+
+/** the short meanings, numbered as the ones below, beside the English (英語: its Swedish a third column) */
+@Composable
+private fun ZhOverview(z: ZhDict, e: ZhEntry, shown: List<ShownSense>) {
+    // (日語: the meanings are English already)
+    if (z.isJa) return
+    val nav = LocalNav.current
+    val lines = if (z.isEn && EngineSettings.enShowZh) e.enZhLines else emptyList()
+    val zhShort = when {
+        z.isEn -> lines.mapIndexed { i, x -> (i + 1) to x.second }
+        z.isSv -> e.svZh.mapIndexed { i, t -> (i + 1) to t }
+        z.isYue -> emptyList()
+        else -> shown.mapNotNull { x -> shortMeaning(x.s.text).takeIf { it.isNotEmpty() }?.let { x.no to it } }
+    }
+    // (瑞典語, 只有中文: no English)
+    MeaningsOverview(zhShort, if (z.isSv) (if (e.svZhGuessed) tr("中（由英文推測）") else tr("中")) else if (z.isHak) tr("客") else tr("華"),
+        if (z.isSv && e.svHideEnglish) emptyList() else e.enList, sv = if (z.isEn) e.enSv else emptyList(), zhPos = lines.map { it.first },
+        more = if (z.isSv && !z.isEn && Prefs.svMeanings.value != 2) e.svZhMore else emptyList(),
+        me = e.h, find = if (z.isSv) null else ({ z.seeKey(it) }), open = { nav.push(Route.ZhEntry(it)) })
 }
 
 /** a word in a list, as zhItems shows it: tap to open, swipe to 不熟 / 收藏 */
@@ -233,19 +274,14 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
     Store.rev
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt(remember(e.k, zk) { z.hanText(e.h, e.syl(place), T.glyph.argbInt()).annotated() }, sz(20f, FontWeight.SemiBold))
+            Txt(remember(e.k, zk) { z.headText(e, e.syl(place), T.glyph.argbInt()).annotated() }, sz(20f, FontWeight.SemiBold))
             Txt(remember(e.k, zk) { z.reading(e.syl(place), rom).annotated() }, lat(16f), T.readingInk, Modifier.weight(1f, fill = false), maxLines = 1)
             if (e.spec != 0) ZhSpecChip(e.spec)
             if (e.own) OwnChip()
             if (z.lang == 1 && place == 2) sichuanKind(e)?.let { SichuanChip(it, small = true) }
             if (e.level(list) > 0) Txt(UILang.label(Lang.levelName(list, e.level(list))), ff(FF.Caption2, FontWeight.Bold), T.greenInk)
             Spacer(Modifier.weight(0.01f))
-            if (Store.isSaved(e.k)) Icon(Icons.Rounded.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
-            when (Store.wordStatus(e.k)) {
-                2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
-                1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
-                else -> {}
-            }
+            EntryMarks(e.k)
             FrequencyBars(e.k)
         }
         // found by its English meaning, or 設定 → 主要解釋: English
@@ -253,7 +289,7 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
         if (meanings > 1) {
             // 1–2 meanings, one a line (手寫練習's words)
             val useEn = ((english || Prefs.zhEnglish.value) && en != null) || e.senses.isEmpty()
-            val ms = if (useEn) e.enList.take(meanings) else e.senses.take(meanings).map { it.text }
+            val ms = if (useEn) e.enList.take(meanings) else e.shownSenses.take(meanings).map { it.s.text }
             for ((i, m) in ms.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (ms.size > 1) Txt("${i + 1}.", ff(FF.Caption, FontWeight.Bold), T.muted)
                 Txt(m, ff(FF.Footnote), T.muted, maxLines = 2)
@@ -263,7 +299,7 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
             // (粵語: Wiktionary's meanings are English already)
             val ens = EnglishMatch.first(if (z.isYue) EnglishMatch.unique(e.senses.map { it.text } + e.enList) else e.enList, query)
             if (ens.isNotEmpty()) Txt(ens.take(3).joinToString("; "), ff(FF.Footnote), T.glyph.copy(alpha = 0.85f), maxLines = 2)
-            if (!z.isYue && !Prefs.zhEnglish.value) e.senses.firstOrNull()?.let { Txt(it.text, ff(FF.Footnote), T.muted, maxLines = 1) }
+            if (!z.isYue && !Prefs.zhEnglish.value) e.shownSenses.firstOrNull()?.s?.let { Txt(it.text, ff(FF.Footnote), T.muted, maxLines = 1) }
         } else if (z.isSv) {
             // (瑞典語: the meaning in the language 設定 says; both: 中文 · English)
             // (your own word: its meaning once, not as both 中文 and English)
@@ -276,7 +312,7 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
             }
             if (m.isNotEmpty()) Txt(m, ff(FF.Footnote), T.muted, maxLines = 2)
         } else {
-            val m = if ((english || Prefs.zhEnglish.value) && en != null) en else e.senses.firstOrNull()?.text ?: en
+            val m = if ((english || Prefs.zhEnglish.value) && en != null) en else e.shownSenses.firstOrNull()?.s?.text ?: en
             if (m != null) Txt(m, ff(FF.Footnote), T.muted, maxLines = 2)
         }
     }
@@ -360,29 +396,59 @@ private fun zhCharKeys(z: ZhDict, e: ZhEntry, syl: List<String>): List<String?> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
+fun ZhEntryBody(z: ZhDict, e: ZhEntry) = CompositionLocalProvider(LocalDefWords provides true) { ZhEntryIn(z, e) }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ZhEntryIn(z: ZhDict, e: ZhEntry) {
     val nav = LocalNav.current
     val zk = zhKey()
     val place = Prefs.zhPlace.value; val rom = Prefs.zhRom.value
     val syl = remember(e.k, place) { if (z.isSv) z.svSyl(e) else e.syl(place) }
     Store.rev
+    LookedUp(e.k)
+    // (the meanings, each with its word class; two pages: 解釋 and 組成・相關詞)
+    val shown = remember(e) { ZhPos.shown(z, e) }
+    val paged = zhComponentsShown(z, e)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EntryHeader(e.k, head = {
                 // tap a character to see it on its own (the entry with the same reading)
-                val h = remember(e.k, zk) { z.hanText(e.h, syl, T.glyph.argbInt()).annotated() }
+                val h = remember(e.k, zk) { z.headText(e, syl, T.glyph.argbInt()).annotated() }
                 // (瑞典語: the word in its morphemes' colours; its parts are below)
-                if (z.isSv) Txt(h, lat(34f).copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f, fill = false))
-                else TappableHeadword(h, remember(e.k, place) { zhCharKeys(z, e, syl) }) { k -> nav.push(Route.ZhEntry(k)) }
-                PlayButton(e.audio ?: ("tts:" + e.h))
+                if (z.isSv) Txt(h, lat(34f).copy(fontWeight = FontWeight.SemiBold))
+                else TappableHeadword(h, remember(e.k, place) { zhCharKeys(z, e, syl) }, size = if (e.h.cpCount > 6) 30f else 44f) { k -> nav.push(Route.ZhEntry(k)) }
+            }, reading = {
+                val r = remember(e.k, zk) { z.reading(syl, rom).annotated() }
+                if (r.text.isNotEmpty()) Txt(r, lat(22f), T.readingInk)
+            }, play = { PlayButton(e.audio ?: ("tts:" + e.h)) }) {
+                // the tags, always in the same order of colours: blue (levels), green (where it's said), 詞類 (tap one for
+                // the words of that class), grey (簡化字)
+                if (z.isEn) {
+                    // 英語: how common, Collins, the first exam list it's on, Oxford 3000
+                    if (e.hsk > 0) Chip(UILang.label(Lang.yueLevelName(e.hsk)), T.blue, T.blueEdge, T.blueInk)
+                    if (e.tocfl > 0) Chip(Lang.levelName(1, e.tocfl), T.blue, T.blueEdge, T.blueInk)
+                    if (e.exam > 0) Chip(UILang.label(Lang.levelName(2, e.exam)), T.blue, T.blueEdge, T.blueInk)
+                    if (e.oxford) Chip("Oxford 3000", T.blue, T.blueEdge, T.blueInk)
+                } else if (z.lang != 1) { if (e.hsk > 0) Chip(UILang.label(Lang.yueLevelName(e.hsk)), T.blue, T.blueEdge, T.blueInk) }
+                else {
+                    if (e.hsk > 0) Chip(Lang.hskName(e.hsk), T.blue, T.blueEdge, T.blueInk)
+                    if (e.tocfl > 0) Chip(UILang.label(Lang.levelName(1, e.tocfl)), T.blue, T.blueEdge, T.blueInk)
+                }
+                if (e.spec != 0) ZhSpecChip(e.spec)
+                if (e.own) OwnChip()
+                for (p in ZhPos.tags(z, e, shown)) Box(Modifier.clip(RoundedCornerShape(8.dp)).hand().clickable { nav.push(Route.ZhClass(p)) }) { Chip(p) }
+                val a = e.alt
+                if (a != null && a != e.h) Chip(tr("簡") + "　" + a, T.fn, T.fnEdge, T.muted)
             }
+            // 瑞典語: its forms right under the word
+            if (z.isSv) SvWordForms(z, e)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val on = Store.isSaved(e.k)
                 CapsuleButton(if (on) tr("已收藏") else tr("收藏"), if (on) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, on,
                     T.saveFill, T.saveEdge, T.saveInk) { Store.toggleSaved(e.k) }
                 MarkButtons(e.k)
             }
-            Txt(remember(e.k, zk) { z.reading(syl, rom).annotated() }, lat(22f), T.readingInk)
             // the other reading system, small (瑞典語: none)
             if (!z.isSv) Txt(remember(e.k, zk) { z.reading(syl, if (rom == 0) 1 else 0).annotated() }, ff(FF.Subheadline), T.purpleInk)
             // 客語: how the other accents say it
@@ -403,15 +469,8 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
             if (!z.isJa && !z.isSv) InputCodesRow(e.h)
             // the English meanings, one per line (日語: the meanings are English already)
             // (華語 / 客語: its own meanings, short and numbered as the meanings below, beside the English)
-            if (!z.isJa) {
-                // (瑞典語: its Chinese meanings in the 中 column, beside the English)
-                val zhShort = if (z.isSv) e.svZh.mapIndexed { i, t -> (i + 1) to t }
-                    else if (z.isYue) emptyList() else e.senses.mapNotNull { s -> shortMeaning(s.text).takeIf { it.isNotEmpty() }?.let { s.n to it } }
-                // (瑞典語, 只有中文: no English)
-                MeaningsOverview(zhShort, if (z.isSv) (if (e.svZhGuessed) tr("中（由英文推測）") else tr("中")) else if (z.isHak) tr("客") else tr("華"),
-                    if (z.isEn) (if (e.svHideEnglish) emptyList() else e.enList) else if (z.isSv && Prefs.svMeanings.value == 1 && e.svHideEnglish) emptyList() else e.enList,
-                    sv = if (z.isEn) e.enSv else emptyList())
-            }
+            // (with two pages: on the first one, 解釋)
+            if (!paged) ZhOverview(z, e, shown)
             // 華語: a character of the word that has several readings (多音字): each reading and what it means
             if (z.lang == 1 && e.h.cps().size >= 2) {
                 val multi = remember(e.k) { z.multiReadings(e) }
@@ -424,34 +483,17 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
                 Chip(if (z.isJa) tr("也寫") else tr("華"), T.blue, T.blueEdge, T.blueInk)
                 Txt(e.eq.joinToString("、"), ff(FF.Body), T.glyph)
             }
-            // 詞類: tap one for the words of that class
-            if (e.pos.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (p in e.pos) Box(Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.push(Route.ZhClass(p)) }) { Chip(p, T.fn, T.fnEdge, T.muted) }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (z.isEn) {
-                    // 英語: how common, Collins, the first exam list it's on, Oxford 3000
-                    if (e.hsk > 0) Chip(UILang.label(Lang.yueLevelName(e.hsk)), T.green, T.greenEdge, T.greenInk)
-                    if (e.tocfl > 0) Chip(Lang.levelName(1, e.tocfl), T.blue, T.blueEdge, T.blueInk)
-                    if (e.exam > 0) Chip(UILang.label(Lang.levelName(2, e.exam)), T.blue, T.blueEdge, T.blueInk)
-                    if (e.oxford) Chip("Oxford 3000", T.blue, T.blueEdge, T.blueInk)
-                } else if (z.lang != 1) { if (e.hsk > 0) Chip(UILang.label(Lang.yueLevelName(e.hsk)), T.green, T.greenEdge, T.greenInk) }
-                else {
-                    if (e.hsk > 0) Chip(Lang.hskName(e.hsk), T.green, T.greenEdge, T.greenInk)
-                    if (e.tocfl > 0) Chip(UILang.label(Lang.levelName(1, e.tocfl)), T.blue, T.blueEdge, T.blueInk)
-                }
-                if (e.spec != 0) ZhSpecChip(e.spec)
-                if (e.own) OwnChip()
-                val a = e.alt
-                if (a != null && a != e.h) { Chip(tr("簡"), T.fn, T.fnEdge, T.muted); Txt(a, ff(FF.Subheadline), T.glyph.copy(alpha = 0.85f)) }
-            }
         }
         // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
         // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
-        if (zhComponentsShown(z, e)) SwipePages(listOf(tr("解釋"), tr("字的組成")), "entry.page") { page ->
-            if (page == 0) ZhMeaningsPage(z, e) else ZhComponentsPage(z, e.h)
+        if (paged) SwipePages(listOf(tr("解釋"), tr("組成・相關詞")), "entry.page") { page ->
+            if (page == 0) ZhMeaningsPage(z, e, shown, true) else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ZhComponentsPage(z, e.h)
+                // (the words with this one in them, to learn more around it)
+                ZhRelatedWords(z, e)
+            }
         }
-        else ZhMeaningsPage(z, e)
+        else ZhMeaningsPage(z, e, shown, false)
         // 日語: the kanji of the word, and its 活用
         if (z.isJa) JaWordExtras(z, e)
         FoundSentences(e.k)
@@ -471,7 +513,7 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
                 for ((n, d) in reading.defs.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Txt("${n + 1}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
                     if (d.first.isNotEmpty()) Chip(d.first, T.fn, T.fnEdge, T.muted)
-                    Txt(d.second, ff(FF.Body), T.glyph, Modifier.weight(1f))
+                    SeeText(d.second, ff(FF.Body), T.glyph, Modifier.weight(1f), me = e.h, find = { z.seeKey(it) }, open = { nav.push(Route.ZhEntry(it)) })
                 }
             }
         }
@@ -481,7 +523,7 @@ fun ZhEntryBody(z: ZhDict, e: ZhEntry) {
             else if (z.isSv) tr("資料：Folkets lexikon（KTH，CC BY-SA 2.5）、維基詞典（kaikki.org，CC BY-SA）、FrequencyWords（CC BY-SA 4.0）、CC-CEDICT（CC BY-SA）。詞素依規則推算，可能有誤。")
             else if (z.isJa) tr("資料：JMdict（EDRDG，CC BY-SA 4.0）。活用表依規則產生。") else if (z.isHak) tr("資料：教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT（華語寫法相同的詞）。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
             else if (z.isYue) tr("資料：CC-Canto、CC-CEDICT（CC BY-SA）、維基詞典（CC BY-SA）、rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
-            else tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。"), ff(FF.Caption2), T.muted)
+            else tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + (if (e.pos.isNotEmpty()) tr("有些解釋的詞類是推測的。") else ""), ff(FF.Caption2), T.muted)
     }
 }
 
@@ -1030,10 +1072,11 @@ private fun multiMeaning(r: ZhEntry): String {
 /** 解釋: the other readings, each meaning with its sentences, 近義 / 反義 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry) {
+private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry, shown: List<ShownSense>, overview: Boolean) {
     val nav = LocalNav.current
     val place = Prefs.zhPlace.value; val rom = Prefs.zhRom.value
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (overview) ZhOverview(z, e, shown)
         // the same 漢字 read another way
         val others = remember(e.k) { z.others(e) }
         if (others.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1043,15 +1086,16 @@ private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry) {
                     Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { nav.push(Route.ZhEntry(o.k)) }.padding(horizontal = 8.dp, vertical = 3.dp))
             }
         }
-        for (s in e.senses) {
+        for (x0 in shown) {
+            val s = x0.s
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
                 if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Txt("${s.n}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
+                    Txt("${x0.no}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
                     // (its word class, as the 台語 dictionary's meanings show theirs)
                     if (s.pos.isNotEmpty()) Chip(s.pos, fill = T.fn, edge = T.fnEdge, ink = T.muted)
-                    Txt(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f))
+                    SeeText(s.text, ff(FF.Body), T.glyph, Modifier.weight(1f), me = e.h, find = if (z.isSv) null else ({ z.seeKey(it) }), open = { nav.push(Route.ZhEntry(it)) })
                     CopyIconButton {
                         SenseCopy.zhText(z, e.k, s.n - 1, Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.zhCopyTpl.value, Prefs.zhCopyEx.value, Prefs.zhCopySep.value)
                     }

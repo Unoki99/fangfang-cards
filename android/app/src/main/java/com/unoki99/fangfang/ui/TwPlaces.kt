@@ -169,7 +169,9 @@ private fun drawCoast(scope: androidx.compose.ui.graphics.drawscope.DrawScope, l
 fun TaiwanMap(d: Dict, key: String, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 300.dp, width: androidx.compose.ui.unit.Dp? = null) {
     if (d.raw.places.isEmpty()) return
     val local = d.raw.loc?.get(key)?.filter { it < d.raw.places.size }
-    val shown = (local ?: d.raw.places.indices.toList()).toSet()
+    // (a usual word some places say another way, 讀書 / 讀冊: lit where it is the one said)
+    val usage = remember(key) { d.usage(key) }
+    val shown = (local ?: d.raw.places.indices.filter { usage?.other?.containsKey(it) != true }).toSet()
     val edge = T.muted; val land = T.fn
     var boxW by remember { mutableIntStateOf(0) }
     var boxH by remember { mutableIntStateOf(0) }
@@ -179,7 +181,7 @@ fun TaiwanMap(d: Dict, key: String, modifier: Modifier = Modifier, height: andro
     Box(outer, contentAlignment = Alignment.TopCenter) {
         Box(Modifier.aspectRatio((MAP_W / MAP_H).toFloat(), matchHeightConstraintsFirst = true).onSizeChanged { boxW = it.width; boxH = it.height }) {
             Canvas(Modifier.fillMaxSize()) { drawCoast(this, land, edge) }
-            for (p in spots) MapSpot(d, key, p, p in shown, boxW, boxH)
+            for (p in spots) MapSpot(d, key, p, p in shown, boxW, boxH, usage?.other?.get(p))
         }
     }
 }
@@ -216,7 +218,7 @@ fun Modifier.twHover(p: Int): Modifier {
 
 /** one place on the map: its dot, its name and the reading there */
 @Composable
-private fun MapSpot(d: Dict, key: String, p: Int, on: Boolean, boxW: Int, boxH: Int) {
+private fun MapSpot(d: Dict, key: String, p: Int, on: Boolean, boxW: Int, boxH: Int, instead: String? = null) {
     val name = d.raw.places[p].take(2)
     val s = SPOTS[name] ?: Triple(121.0, 24.0, 0)
     val mine = p == Prefs.place.value
@@ -256,6 +258,8 @@ private fun MapSpot(d: Dict, key: String, p: Int, on: Boolean, boxW: Int, boxH: 
         horizontalAlignment = if (s.third == -1) Alignment.End else if (s.third == 1) Alignment.Start else Alignment.CenterHorizontally) {
         Txt(tr(name), ff(FF.Caption2, FontWeight.Bold), if (mine) (lit ?: T.twInk) else if (on) T.glyph else T.muted.copy(alpha = 0.6f), maxLines = 1)
         if (reading.isNotEmpty()) Txt(reading, lat(11f), if (mine) (lit ?: T.twInk) else T.readingInk, maxLines = 1)
+        // (what's said there instead)
+        else if (instead != null) Txt(instead, ff(FF.Caption2), T.muted, maxLines = 1)
     }
 }
 

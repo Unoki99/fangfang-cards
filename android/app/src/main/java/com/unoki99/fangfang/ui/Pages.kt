@@ -134,6 +134,8 @@ fun Sheets() {
                             is Sheet.ConvWord -> DictGate { d -> ConvWordSheet(d, s.index) }
                             is Sheet.CardSheet -> CardSheetRoot(s.card)
                             is Sheet.ZhWord -> ZhGate(s.key) { z -> ZhEntrySheetRoot(z, s.key) }
+                            is Sheet.DefWord -> DefWordSheetRoot(s.text, s.lang)
+                            is Sheet.History -> HistorySheetRoot(s.lang)
                             is Sheet.CharWords -> CharWordsSheetRoot(s.ch)
                         }
                     }

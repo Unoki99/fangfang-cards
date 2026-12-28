@@ -398,7 +398,12 @@ class ZhEx(val h: String, val src: String, val code: String) {
     val isQuote: Boolean get() = src.contains("《") || src.contains("〈") || src.contains("‧") || src.contains("•")
 }
 /** pos: its word class (名詞, 動詞…; "" when the dictionary doesn't say) */
-class ZhSense(val n: Int, val text: String, val ex: List<ZhEx>, val pos: String = "")
+class ZhSense(val n: Int, val text: String, val ex: List<ZhEx>, val pos: String = "") {
+    /** the same with a word class of its own (and the text without it) */
+    fun withPos(p: String, t: String = text) = ZhSense(n, t, ex, p)
+}
+/** a meaning and the number it's shown with (its own number, `s.n`, stays what 收藏 keeps) */
+class ShownSense(val no: Int, val s: ZhSense)
 
 class ZhEntry(
     val k: String, val h: String,
@@ -440,6 +445,18 @@ class ZhEntry(
     var moe = false
     /** the English meanings, one each (CC-CEDICT separates them with ;) */
     val enList: List<String> by lazy { (en ?: "").split(";").map { it.trim() }.filter { it.isNotEmpty() } }
+    /** the meanings in the order they're shown, with the numbers shown. 華語: those with a word class first */
+    val shownSenses: List<ShownSense> get() {
+        val plain = senses.map { ShownSense(it.n, it) }
+        if (Lang.kind(k) != 1 || pos.isNotEmpty()) return plain
+        val tagged = senses.filter { it.pos.isNotEmpty() }
+        if (tagged.isEmpty() || tagged.size == senses.size) return plain
+        return (tagged + senses.filter { it.pos.isEmpty() }).mapIndexed { i, s -> ShownSense(i + 1, s) }
+    }
+    /** the number a meaning is shown with */
+    fun shownNumber(n: Int): Int = shownSenses.firstOrNull { it.s.n == n }?.no ?: n
+    /** 英語: the Chinese meanings, a line for each word class (its class, the text) */
+    val enZhLines: List<Pair<String, String>> get() = jp.map { EnClass.split(it) }
     /** 四川話 (成都): the reading ("ce1 …", zh_sc.json), nil = none; how it's known (0 Wiktionary, 1 guessed, 2 predicted) */
     var sc: List<String>? = null
     var scKind = 0
@@ -951,7 +968,9 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                     if (j.hasNext()) { if (j.peek() == '"') pos = j.nextString() else j.skip() }
                     while (j.hasNext()) j.skip()
                     j.endArray()
-                    senses.add(ZhSense(senses.size + 1, t, xs, pos))
+                    val x0 = ZhSense(senses.size + 1, t, xs, pos)
+                    // ("n. …" (英語) and "連詞。…" (華語, 粵語, 客語): the class taken off, shown as a tag)
+                    senses.add(if (isEn) EnClass.tagged(x0) else if (lang in 1..3) ZhClassLead.tagged(x0) else x0)
                 }
                 else -> j.skip()
             }
@@ -1124,6 +1143,20 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     }
 
     /** 漢字 in tone colours (one syllable per 漢字; 兒 after -ㄦ takes the colour before it) */
+    /** 瑞典語: a word that ends in -n and, with neuter words, -t (ingen, inget; öppen, öppet): its forms say so */
+    fun svHasNT(e: ZhEntry): Boolean = isSv && !isEn && e.h.endsWith("n") && e.pos.any { it == "形容詞" || it == "代名詞" || it == "冠詞" } &&
+        (e.h.dropLast(1) + "t") in e.eq
+    /** an entry's word as a headword: 瑞典語's -n / -t ending as one letter, like ½ (ingeⁿ⁄ₜ), in the colour of the n */
+    fun headText(e: ZhEntry, syl: List<String>, base: Int?): Styled {
+        val a = hanText(e.h, syl, base)
+        if (!svHasNT(e) || a.isEmpty()) return a
+        val last = a.last()
+        return a.dropLast(1) + Seg(last.t.dropLast(1) + "ⁿ⁄ₜ", last.c)
+    }
+    fun headPlain(e: ZhEntry): String = if (svHasNT(e)) e.h.dropLast(1) + "ⁿ⁄ₜ" else e.h
+    /** a word of an explanation, in this dictionary */
+    fun seeKey(w: String): String? = usualEntry(w)?.k
+
     fun hanText(han: String, syl: List<String>, base: Int?, colours: Int = EngineSettings.toneSystem): Styled {
         // 英語: the word as it is
         if (isEn) return styled(han, base)
@@ -1287,7 +1320,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     /** the entry as a card (the same shape as a 台語 card); cats = its level on the word list */
     fun card(i: Int, list: Int): Card {
         val e = entries[i]
-        val defs0 = e.senses.map { s ->
+        val defs0 = e.shownSenses.map { it.s }.map { s ->
             Def("", s.text, s.ex.map { x ->
                 // (客語: the sentences aren't split into words, they're written for the word; no voice reads them)
                 val blankable = x.h != e.h && x.h.contains(e.h) && (isHak || isSv || pieces(x).any { it.text.joinToString("") == e.h })
@@ -1552,6 +1585,8 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         if (q.cps().any { Zhuyin.isHan(it.firstCp()) }) {
             // Chinese: the words with it in their Chinese meanings (the ones that are just it first)
             val exact = ArrayList<Int>(); val inside = ArrayList<Int>()
+            // (瑞典語: the words it's one of the further synonyms of, 更多, after the ones that mean it first of all)
+            val more = if (isEn) emptyList() else entries.indices.filter { q in entries[it].svZhMore }
             val seps = Regex("[、，,；;]")
             // (英語: the Chinese lines start with the class, "n. 跑、賽跑")
             val cls = Regex("^\\s*([a-z]+\\.\\s*)+")
@@ -1561,7 +1596,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                 if (!zh.any { it.contains(q) }) continue
                 if (zh.any { it == q || it.split(seps).any { p -> bare(p) == q } }) exact.add(i) else if (inside.size < 200) inside.add(i)
             }
-            f.english.addAll(take(exact)); f.english.addAll(take(inside))
+            f.english.addAll(take(exact)); f.english.addAll(take(more)); f.english.addAll(take(inside))
             f.englishFirst = true
             // 華語 → English → 瑞典語 (汽車 → car → bil): marked as guessed
             svCE[q]?.let { en ->

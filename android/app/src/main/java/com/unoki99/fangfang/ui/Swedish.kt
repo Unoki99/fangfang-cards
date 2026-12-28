@@ -52,17 +52,26 @@ fun SvWordExtras(z: ZhDict, e: ZhEntry) {
                 }
             }
         }
-        if (e.eq.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip(tr("變化"), T.blue, T.blueEdge, T.blueInk)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // (tap a form to see what its ending means: -de on a verb, the past)
-                for (f in e.eq) {
-                    val fm = remember(f, e.k) { SvMorpheme.forForm(f, e.h, ms) }
-                    val last = fm.indexOfLast { it.kind == SvMorpheme.Kind.ENDING || it.kind == SvMorpheme.Kind.SUFFIX }.let { if (it < 0) fm.size - 1 else it }
-                    Txt(remember(f, svColorKey()) { SvColors.styledOf(fm, T.glyph.argbInt(), true).annotated() }, lat(16f),
-                        modifier = Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { if (last >= 0) nav.push(Route.SvPart(e.k, last, f)) }.hand()
-                            .padding(horizontal = 8.dp, vertical = 3.dp))
-                }
+    }
+}
+
+/** 變化, right under the word (tap a form to see what its ending means: -de on a verb, the past) */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SvWordForms(z: ZhDict, e: ZhEntry) {
+    val nav = LocalNav.current
+    svColorKey()
+    val ms = remember(e.k) { SvMorpheme.parse(z.svSyl(e)) }
+    if (e.eq.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip(tr("變化"), T.blue, T.blueEdge, T.blueInk)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // (tap a form to see what its ending means: -de on a verb, the past)
+            for (f in e.eq) {
+                val fm = remember(f, e.k) { SvMorpheme.forForm(f, e.h, ms) }
+                val last = fm.indexOfLast { it.kind == SvMorpheme.Kind.ENDING || it.kind == SvMorpheme.Kind.SUFFIX }.let { if (it < 0) fm.size - 1 else it }
+                Txt(remember(f, svColorKey()) { SvColors.styledOf(fm, T.glyph.argbInt(), true).annotated() }, lat(16f),
+                    modifier = Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { if (last >= 0) nav.push(Route.SvPart(e.k, last, f)) }.hand()
+                        .padding(horizontal = 8.dp, vertical = 3.dp))
             }
         }
     }

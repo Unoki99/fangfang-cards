@@ -209,14 +209,19 @@ print(f"English for {len(out)} 台語 words", file=sys.stderr)
 # browser: a fingerprint and the English, none of the dictionary's words; Wiktionary's by the word's own (meaning 0).
 # install-worker.js finds their places (twEnglish).
 if os.environ.get("FANGFANG_TWEN_FP"):
-    rows = {}
+    rows, src = {}, {}
     for k, v in out.items():
         items = v.split("; ")
         senses = [x for x in d["defs"]["t"][d["defs"]["m"][k]].split("\n") if x.strip()] if k in d["defs"]["m"] else []
-        if "w" in sources.get(k, ""): rows[fingerprint(k, 0, "")] = v
+        if "w" in sources.get(k, ""): x = fingerprint(k, 0, ""); rows[x] = v; src[x] = "w"
         else:
-            for n, g in zip(numbers.get(k) or range(1, len(senses) + 1), items): rows[fingerprint(k, n, senses[n - 1])] = g
+            for i, (n, g) in enumerate(zip(numbers.get(k) or range(1, len(senses) + 1), items)):
+                x = fingerprint(k, n, senses[n - 1]); rows[x] = g; src[x] = sources[k][i] if k in sources else "c"
     with open(os.environ["FANGFANG_TWEN_FP"], "w", encoding="utf-8") as f:
-        f.write("# 台語 words' English for the Firefox add-on, made by build_tw_english.py (FANGFANG_TWEN_FP): a fingerprint and the\n"
+        f.write("# 台語 words' English for the Firefox add-on, Android and the computer, made by build_tw_english.py (FANGFANG_TWEN_FP): a fingerprint and the\n"
                 "# English. Translated for 方方詞卡 by Claude (AI), or from CC-CEDICT and Wiktionary (both CC BY-SA 4.0).\n")
-        for x in sorted(rows): f.write(f"{x}\t{rows[x]}\n")
+        # (where they're from, for the app: h, c, w, each part under its "#=" line; also Android's and the computer's
+        # copy, android/app/src/main/assets/install/tw_en.tsv)
+        for l in "hcw":
+            f.write(f"#={l}\n")
+            for x in sorted(x for x in rows if src[x] == l): f.write(f"{x}\t{rows[x]}\n")

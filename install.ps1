@@ -220,7 +220,7 @@ if (Test-Path $jk) {
 }
 # (台語 data made by an older version: made again. The version is tools/to_app_data.py's "v", the same as
 # taigi.js's and the apps' dataVersion)
-$TwVersion = 8
+$TwVersion = 9
 foreach ($dir in @($Keep, $Assets, $Apd)) {
     $dj = Join-Path $dir "dict.json"
     if (Test-Path $dj) {
@@ -232,7 +232,7 @@ foreach ($dir in @($Keep, $Assets, $Apd)) {
         }
     }
 }
-foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "tw_en.json", "ja.json", "shuowen.json")) {
+foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "ja.json", "shuowen.json")) {
     $k = Join-Path $Keep $f
     if ((Test-Path $k) -and -not (Test-Path (Join-Path $Assets $f))) { Copy-Item $k (Join-Path $Assets $f) -Force }
 }
@@ -247,9 +247,9 @@ $yue = Join-Path $Apd "yue.json"
 if ((Test-Path $yue) -and -not (Test-Path (Join-Path $Assets "yue.json"))) { Copy-Item $yue (Join-Path $Assets "yue.json") -Force }
 # what's made already, and where it was found: that isn't downloaded again
 $names = @{ "dict.json" = "台語詞典"; "cards.json" = "台語詞卡"; "zh.json" = "華語"; "inputcodes.json" = "輸入法拆碼"; "yue.json" = "粵語";
-    "hak.json" = "客語"; "tw_en.json" = "台語的英文解釋"; "ja.json" = "日語"; "shuowen.json" = "說文解字" }
+    "hak.json" = "客語"; "ja.json" = "日語"; "shuowen.json" = "說文解字" }
 $found = @()
-foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "tw_en.json", "ja.json", "shuowen.json")) {
+foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "ja.json", "shuowen.json")) {
     $where = @($Keep, $Apd, $Assets) | Where-Object { Test-Path (Join-Path $_ $f) }
     if ($where) { $found += "  $($names[$f])（$f）：$(($where | ForEach-Object { Join-Path $_ $f }) -join '、')" }
 }
@@ -260,8 +260,8 @@ if ($found.Count -gt 0) {
 } else {
     Write-Host "還沒有做好的詞典資料：全部下載（先從 fangfang-data：$Mirror，那裡沒有的才從原本發布的地方）。"
 }
-# (客語 and the 台語 words' English too: each step below only makes what isn't there)
-$need = @("dict.json", "cards.json", "zh.json", "yue.json", "hak.json", "tw_en.json") | Where-Object { -not (Test-Path (Join-Path $Assets $_)) }
+# (客語 too: each step below only makes what isn't there)
+$need = @("dict.json", "cards.json", "zh.json", "yue.json", "hak.json") | Where-Object { -not (Test-Path (Join-Path $Assets $_)) }
 if ($need) {
     $Tools = Join-Path $Here "apple\tools"
     if (-not (Test-Path $Tools)) { Fail "找不到 apple\tools（建立詞典資料要用）。請用完整的 fangfang-cards-main 資料夾。" }
@@ -407,23 +407,9 @@ if ($need) {
             if ($LASTEXITCODE -ne 0) { Get-Content $PyLog -Tail 8 | Write-Host; Write-Host "（沒辦法建立客語資料，先跳過）" }
         } else { Write-Host "（下載不到客語資料，先跳過：App 裡的客語會打不開）" }
     }
-    # 台語 words' English: Wiktionary (kaikki.org), the file in Downloads / on the Desktop, or read straight from kaikki.org
-    $dj = Join-Path $Apd "dict.json"
-    if (-not (Test-Path $dj)) { $dj = Join-Path $Assets "dict.json" }
-    if ((Test-Path $dj) -and -not (Test-Path (Join-Path $Apd "tw_en.json")) -and -not (Test-Path (Join-Path $Assets "tw_en.json"))) {
-        $kk = "-"
-        foreach ($c in @((Join-Path $env:USERPROFILE "Downloads\kaikki.org-dictionary-Chinese.jsonl"), (Join-Path $env:USERPROFILE "Desktop\kaikki.org-dictionary-Chinese.jsonl"))) {
-            if ($kk -eq "-" -and (Test-Path $c)) { $kk = $c }
-        }
-        if ($kk -eq "-" -and -not (Test-Path $env:FANGFANG_WIKT_CACHE)) { Write-Host "下載維基詞典的中文資料（這個專案在 GitHub 上的副本，下載不到才從 kaikki.org）…" }
-        Write-Host "整理台語詞的英文解釋（維基詞典）…"
-        & $Py @PyArgs "build_tw_english.py" $dj (Join-Path $Apd "tw_en.json") $kk *> $PyLog
-        Select-String -Path $PyLog -Pattern "維基詞典 ←" | ForEach-Object { Write-Host ("  " + $_.Line.Trim()) }
-        if ($LASTEXITCODE -ne 0) { Get-Content $PyLog -Tail 8 | Write-Host; Write-Host "（沒辦法建立台語詞的英文解釋，先跳過）" }
-    }
     Pop-Location
     Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue
-    foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "tw_en.json")) {
+    foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json")) {
         $src = Join-Path $Apd $f
         if (Test-Path $src) { Copy-Item $src (Join-Path $Assets $f) -Force }
     }
@@ -510,7 +496,7 @@ if (Test-Path $JaA) {
 }
 
 # keep what was made (for the next time)
-foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "tw_en.json", "ja.json", "shuowen.json")) {
+foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "ja.json", "shuowen.json")) {
     $src = Join-Path $Assets $f
     if ((Test-Path $src) -and -not (Test-Path (Join-Path $Keep $f))) { Copy-Item $src (Join-Path $Keep $f) -Force }
 }
@@ -562,7 +548,7 @@ Get-ChildItem -Path (Join-Path $A "app\src") -Recurse -File -Include "* 2.kt", "
 # ---- build: the Windows program ----
 if ($Win) {
     # (the dictionaries it reads: %LOCALAPPDATA%\FangfangCards\data, made above; ja.json there is the whole one)
-    foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "tw_en.json", "shuowen.json")) {
+    foreach ($f in @("dict.json", "cards.json", "zh.json", "inputcodes.json", "yue.json", "hak.json", "shuowen.json")) {
         $src = Join-Path $Assets $f
         if ((Test-Path $src) -and -not (Test-Path (Join-Path $Keep $f))) { Copy-Item $src (Join-Path $Keep $f) -Force }
     }

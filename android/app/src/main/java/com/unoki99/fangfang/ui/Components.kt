@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import com.unoki99.fangfang.Player
 import com.unoki99.fangfang.Prefs
+import com.unoki99.fangfang.Store
 
 // MARK: text styles (sizes as on the iPhone app; they follow the phone's font size and 設定 → 文字大小)
 
@@ -74,7 +75,7 @@ fun EntryFont(content: @Composable () -> Unit) = content()
 /** 字體 (設定 → 顏色與外觀) = a handwriting font: the 漢字 and kana in it; English and the readings stay as they are
  *  (text with its own font, like 皓羅's, keeps it) */
 @Composable
-private fun kaiRuns(text: AnnotatedString, style: TextStyle): AnnotatedString {
+internal fun kaiRuns(text: AnnotatedString, style: TextStyle): AnnotatedString {
     val f = com.unoki99.fangfang.Prefs.dictFont.value
     if (f <= 0 || style.fontFamily != null) return text
     val s = text.text
@@ -115,6 +116,17 @@ fun RegChip(reg: String) {
 
 @Composable
 fun OwnChip() = Chip(tr("自訂"), T.own, T.ownEdge, T.ownInk)
+
+/** whether the word is saved, and 不熟 / 熟悉 (a list's row, a box) */
+@Composable
+fun EntryMarks(key: String) {
+    if (Store.isSaved(key)) Icon(Icons.Rounded.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
+    when (Store.wordStatus(key)) {
+        2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
+        1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
+        else -> {}
+    }
+}
 
 @Composable
 fun PlaceChip(text: String) = Chip(text, T.placeFill, T.placeEdge, T.twInk)
@@ -402,7 +414,7 @@ fun RowDivider() = HorizontalDivider(color = Color.White.copy(alpha = 0.08f), th
 /** a search field in the app's style */
 @Composable
 fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, fontSize: TextUnit = 18.sp, family: FontFamily? = null,
-                onSubmit: (() -> Unit)? = null) {
+                onSubmit: (() -> Unit)? = null, whenEmpty: (@Composable () -> Unit)? = null) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     // (with a keyboard: ⌘F / Ctrl+F puts the cursor in the search field on screen)
     DisposableEffect(focus) { SearchFocus.add(focus); onDispose { SearchFocus.remove(focus) } }
@@ -414,7 +426,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
         placeholder = { Text(hint, color = T.muted, style = TextStyle(fontSize = 15.sp)) },
         textStyle = TextStyle(fontSize = fontSize, color = T.glyph, fontFamily = family),
         leadingIcon = { Icon(Icons.Rounded.Search, null, tint = T.muted) },
-        trailingIcon = { ClearIcon(value, onChange, focus) },
+        trailingIcon = { if (value.isEmpty()) whenEmpty?.invoke() else ClearIcon(value, onChange, focus) },
         shape = RoundedCornerShape(50),
         colors = TextFieldDefaults.colors(focusedContainerColor = T.fn.copy(alpha = 0.78f), unfocusedContainerColor = T.fn.copy(alpha = 0.55f),
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = T.btnInk),

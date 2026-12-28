@@ -3,6 +3,14 @@
 Rounds that were done on one platform first. Each item: what changed, where it was done, and what the other
 versions still need. When an item has been done everywhere, delete it here.
 
+## Android and desktop: the iPhone / iPad rounds up to 2.7
+
+1. 詞典: done in 2.8 (台語 English per meaning with its sources, words of an explanation, 一行顯示兩個詞, 查過的詞, the tags
+   beside the play button, word classes per meaning, 組成・相關詞, 瑞典語 更多 and -n/-t, where a 台語 word is said).
+2. 練習: 今天要學的詞 in place of the weekly exam, 詞彙分析, the rest of the 不熟 page. Not yet.
+3. 歌詞: what's missing, such as the translations under each line. Not yet.
+4. 筆記 and 語法: PDF notes, 考考你, 內容圖, tables, highlighters, the grammar check. Not yet.
+
 ## Round of 2026-11-27 (iPhone / iPad first, then Android and desktop)
 
 Done on iOS, Android and desktop this round; what's left is the **Firefox add-on**. (Items done everywhere were

@@ -186,7 +186,7 @@ function buildMandarin(a) {
         "呢": "˙ㄋㄜ", "吧": "˙ㄅㄚ", "啊": "˙ㄚ", "都": "ㄉㄡ", "還": "ㄏㄞˊ", "個": "ㄍㄜˋ", "沒": "ㄇㄟˊ",
         "給": "ㄍㄟˇ", "那": "ㄋㄚˋ", "哪": "ㄋㄚˇ", "誰": "ㄕㄟˊ", "會": "ㄏㄨㄟˋ", "要": "ㄧㄠˋ", "說": "ㄕㄨㄛ",
         "為": "ㄨㄟˋ", "中": "ㄓㄨㄥ", "好": "ㄏㄠˇ", "看": "ㄎㄢˋ", "只": "ㄓˇ", "長": "ㄔㄤˊ", "重": "ㄓㄨㄥˋ",
-        "地": "ㄉㄧˋ", "大": "ㄉㄚˋ", "和": "ㄏㄜˊ", "把": "ㄅㄚˇ", "少": "ㄕㄠˇ", "種": "ㄓㄨㄥˇ", "行": "ㄒㄧㄥˊ" };
+        "地": "ㄉㄧˋ", "大": "ㄉㄚˋ", "和": "ㄏㄜˊ", "把": "ㄅㄚˇ", "少": "ㄕㄠˇ", "種": "ㄓㄨㄥˇ", "行": "ㄒㄧㄥˊ", "台": "ㄊㄞˊ" };
     function readingOf(han) {
         const ens = words.get(han);
         if (!ens || !ens.length) return null;
@@ -395,7 +395,50 @@ function buildMandarin(a) {
             if (!posOf.get(i).includes(n)) posOf.get(i).push(n);
         }
     }
-    function applyList(rows) {
+    /// a list's own 拼音 of a word ("yuètái") -> [[注音, 拼音, tone]], or null when it can't be told apart into one
+    /// syllable a character. made: the word's reading put together from the dictionary's words (or null); whole: the
+    /// list is Taiwan's, so its tones count too, not only its letters
+    function listZhuyin(py, trad, made, whole) {
+        const hs = cps(trad).filter(isHan);
+        if (trad.includes("兒")) return null;
+        const MARK = { "\u0304": 1, "\u0301": 2, "\u030c": 3, "\u0300": 4 };
+        let parts = [[]];                       // runs of [letter, tone]; a space or ' is always between syllables
+        for (const ch of py.toLowerCase().normalize("NFD")) {
+            const run = parts[parts.length - 1];
+            if (has(MARK, ch) && run.length) run[run.length - 1][1] = MARK[ch];
+            else if (ch === "\u0308" && run.length) run[run.length - 1][0] = "v";
+            else if (/\p{L}/u.test(ch)) run.push([ch, 0]);
+            else if (run.length) parts.push([]);
+        }
+        const splits = run => {
+            if (!run.length) return [[]];
+            const out = [];
+            for (let n = 1; n <= Math.min(6, run.length); n++) {
+                const s = run.slice(0, n).map(x => x[0]).join(""), ts = run.slice(0, n).map(x => x[1]).filter(x => x);
+                if (py2zy.has(s) && ts.length < 2) for (const r of splits(run.slice(n))) out.push([s + (ts.length ? ts[0] : 5)].concat(r));
+            }
+            return out;
+        };
+        let ways = [[]];
+        for (const run of parts) { const next = [], rs = splits(run); for (const w of ways) for (const r of rs) next.push(w.concat(r)); ways = next.slice(0, 200); }
+        const letters = s => ltLetters(lettersTones(s[1]));
+        let best = null;
+        for (const w of ways) {
+            const z = w.length === hs.length ? cedZhuyin(w) : null;
+            if (!z || !z.length) continue;
+            const same = made ? z.filter((a, i) => i < made.length && letters(a) === letters(made[i])).length : 0;
+            if (best === null || same > best[0]) best = [same, z];
+        }
+        if (best === null) return null;
+        if (!made || made.length !== hs.length) return best[1];
+        return hs.map((c, i) => letters(best[1][i]) === letters(made[i]) && (!whole || "不一".includes(c)) ? made[i] : best[1][i]);
+    }
+    // (words whose reading was once wrong here, 台 as ㄧˊ: their keys stay, so what you've learned stays with them)
+    const OLD_KEYS = { "月台": "ㄩㄝˋ ㄧˊ", "電台": "ㄉㄧㄢˋ ㄧˊ", "舞台": "ㄨˇ ㄧˊ", "台階": "ㄧˊ ㄐㄧㄝ" };
+    // another way of writing it (月台) -> the dictionary's own entries (月臺)
+    const byAlt = new Map();
+    entries.forEach((en, i) => { if (en.alt && en.alt !== en.h) { if (!byAlt.has(en.alt)) byAlt.set(en.alt, []); byAlt.get(en.alt).push(i); } });
+    function applyList(rows, taiwan) {
         const levelOf = new Map(), missing = [];
         for (const [trads, simp, py, lvl, pos] of rows) {
             const want = lettersTones(py);
@@ -414,9 +457,9 @@ function buildMandarin(a) {
             if (found !== null) {
                 if (!levelOf.has(found) || levelOf.get(found) > lvl) levelOf.set(found, lvl);
                 addPos(found, pos);
-            } else missing.push([trads, simp, lvl, pos]);
+            } else missing.push([trads, simp, py, lvl, pos]);
         }
-        for (const [trads, simp, lvl, pos] of missing) {
+        for (const [trads, simp, py, lvl, pos] of missing) {
             const trad = trads.length ? trads[0] : "";
             if (!trad) continue;
             if (added.has(trad)) {
@@ -427,7 +470,7 @@ function buildMandarin(a) {
             }
             const nh = cps(trad).filter(isHan).length;
             const pcs = segment(trad);
-            let tw = null, lu = null;
+            let tw = null, lu = null, old = null;
             if (cedRead.has(trad)) {
                 const [sy, twsy] = cedRead.get(trad);
                 const main = cedZhuyin(sy);
@@ -438,22 +481,40 @@ function buildMandarin(a) {
                 }
             }
             if (tw === null) {
-                if (pcs.some(p => cps(p[0]).some(isHan) && !p[5])) continue;
-                tw = [];
-                for (const p of pcs) {
-                    if (!p[5]) continue;
-                    for (const z of p[6].split(" ")) {
-                        if (z === "-") { tw.push(["", "", tw.length ? tw[tw.length - 1][2] : 1]); continue; }
-                        const pr = zyParse(z);
-                        tw.push([z, pr[0], pr[1]]);
+                let made = null;
+                if (!pcs.some(p => cps(p[0]).some(isHan) && !p[5])) {
+                    made = [];
+                    for (const p of pcs) {
+                        if (!p[5]) continue;
+                        for (const z of p[6].split(" ")) {
+                            if (z === "-") { made.push(["", "", made.length ? made[made.length - 1][2] : 1]); continue; }
+                            const pr = zyParse(z);
+                            made.push([z, pr[0], pr[1]]);
+                        }
                     }
                 }
-            }
+                // (the list says how it's read: that, where it's not what its characters give)
+                tw = listZhuyin(py, trad, made, taiwan) || made;
+                if (tw === null) continue;
+                old = made;
+            } else old = tw;
             if (tw.length !== nh) continue;
+            // (another way of writing a word the dictionary has, 月台 = 月臺: that word's meanings)
+            const sameAs = (byAlt.get(trad) || []).map(i => entries[i]).find(e => [entryLt(tw), lettersTones(py)].includes(entryLt(e.tw)));
+            const key = trad + "\t" + (OLD_KEYS[trad] || (old && old.length === nh ? old : tw).filter(s => s[0]).map(s => s[0]).join(" "));
+            if (sameAs) {
+                entries.push({ k: key, h: trad, tw: sameAs.tw, lu: sameAs.lu, sp: sameAs.sp, alt: null, defs: sameAs.defs });
+                added.set(trad, entries.length - 1);
+                levelOf.set(entries.length - 1, lvl);
+                addPos(entries.length - 1, pos);
+                if (!words.has(trad)) words.set(trad, []);
+                words.get(trad).push(entries[entries.length - 1]);
+                continue;
+            }
             const g = english({ h: trad, tw, lu });
             const parts = pcs.filter(p => p[5]).map(p => p[0]).join("＋");
             const t = g ? "（英）" + g : "由「" + parts + "」組成。";
-            entries.push({ k: trad + "\t" + tw.filter(s => s[0]).map(s => s[0]).join(" "), h: trad, tw, lu, sp: 0,
+            entries.push({ k: key, h: trad, tw, lu, sp: 0,
                 alt: simp && simp !== trad ? simp : null, defs: [[t, []]], extra: true });
             added.set(trad, entries.length - 1);
             levelOf.set(entries.length - 1, lvl);
@@ -502,10 +563,13 @@ function buildMandarin(a) {
             if (!lvl) continue;
             const trad = first(row, "traditional", "word", "詞語", "詞彙", "hanzi");
             if (!trad) continue;
-            const ts = trad.split(/[/|／]/).map(t => pyStrip(t)).filter(t => t);
-            rows.push([ts.slice(0, 1), first(row, "simplified"), first(row, "pinyin", "拼音"), lvl, first(row, "pos", "詞類")]);
+            let ts = trad.split(/[/|／]/).map(t => pyStrip(t)).filter(t => t).slice(0, 1);
+            // (車(子): 車子, or 車)
+            const bare = s => s.replace(/[()（）]/g, "");
+            if (/[(（]/.test(ts[0])) ts = [bare(ts[0]), ts[0].replace(/[(（].*?[)）]/g, "")];
+            rows.push([ts, bare(first(row, "simplified")), bare(first(row, "pinyin", "拼音")), lvl, first(row, "pos", "詞類")]);
         }
-        tocflOf = applyList(rows);
+        tocflOf = applyList(rows, true);
     }
 
     // 近義詞 / 反義詞 (《重編國語辭典修訂本》)
@@ -823,7 +887,7 @@ function buildMandarin(a) {
 
     // (v: the same number as dataVersion in DictInstall.swift and Install.kt, or the app takes this for old data and
     // makes it again every time it opens)
-    const head = { v: 4, nc };
+    const head = { v: 5, nc };
     head.r = radList.map(([r, n]) => [r, n, radChars.get(r), radRes.get(r)]);
     if (radIn && Object.keys(radIn).length) head.rx = radIn;
     if (charsOut.length) head.c = charsOut;

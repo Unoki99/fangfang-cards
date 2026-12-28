@@ -660,6 +660,7 @@ private val numDot = Regex("\\d+\\.\\s*")
 
 /** 各地講法: the words the places say for the same meaning, the usual ones first and each place's own after, each
  *  with where it's said and what it means (tap one for its entry) */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Sayings(d: Dict, han: String, swapItem: Int) {
     val groups = remember(han) { d.sayings(han) }
@@ -680,7 +681,11 @@ private fun Sayings(d: Dict, han: String, swapItem: Int) {
                         Txt(Dict.hanOf(k), sz(19f, FontWeight.SemiBold), if (Dict.hanOf(k) == han) T.greenInk else T.glyph)
                         Txt(d.wordText(k, TwRom.lat(rom), place).annotated(), lat(16f), T.readingInk, Modifier.weight(1f, fill = false), maxLines = 1)
                         Spacer(Modifier.weight(1f))
-                        PlaceChip(if (ps.size >= 6) tr("多數地方") else d.placeNames(ps, 4))
+                        if (ps.size <= 4) PlaceChip(d.placeNames(ps, 4))
+                    }
+                    // (said in many places: every one of them by name, on a row of its own)
+                    if (ps.size > 4) FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (p in ps) PlaceChip(d.placeNames(listOf(p)))
                     }
                     glossKey(d, k, plain = d.raw.loc?.get(k) != null)?.let { t -> Txt(t, ff(FF.Footnote), T.glyph.copy(alpha = 0.75f), maxLines = 2) }
                     if (swap) Txt(tr("點一下換成這個講法"), ff(FF.Caption), T.muted)

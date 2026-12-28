@@ -609,9 +609,11 @@ object SvGuess {
 }
 
 /** 瑞典語: the Chinese meanings (the guessed ones only when 設定 says), searched (shown or not) */
-val ZhEntry.svZhAll: List<String> get() { val g = SvGuess.on; return jp.mapNotNull { if (it.startsWith("≈")) (if (g) it.drop(1) else null) else it } }
+val ZhEntry.svZhAll: List<String> get() { if (isEnWord) return jp; val g = SvGuess.on; return jp.mapNotNull { if (it.startsWith("＋")) null else if (it.startsWith("≈")) (if (g) it.drop(1) else null) else it } }
+/** 瑞典語: more Chinese words for the same meanings (guessed from the English): shown with 更多, and found when searching */
+val ZhEntry.svZhMore: List<String> get() = if (isEnWord || !SvGuess.on) emptyList() else jp.mapNotNull { if (it.startsWith("＋")) it.drop(1) else null }
 /** 瑞典語: the Chinese meanings shown (none: 設定 says English only) */
-val ZhEntry.svZh: List<String> get() = if (isEnWord) (if (EngineSettings.enShowZh) jp else emptyList()) else if (SvGuess.show == 2) emptyList() else svZhAll
+val ZhEntry.svZh: List<String> get() = if (isEnWord) (if (EngineSettings.enShowZh) enZhLines.map { it.second }.distinct() else emptyList()) else if (SvGuess.show == 2) emptyList() else svZhAll
 /** (they're guessed from the English) */
 val ZhEntry.svZhGuessed: Boolean get() = !isEnWord && SvGuess.show != 2 && SvGuess.on && (jp.firstOrNull()?.startsWith("≈") ?: false)
 /** 瑞典語, 只有中文: the English meanings not shown (when there are Chinese ones to show instead). 英語: 設定 doesn't show

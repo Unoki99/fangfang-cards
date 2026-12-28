@@ -92,8 +92,9 @@ object Store {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        // 台語 words' English (Wiktionary), read the first time it's needed
-        TwEnglish.source = { DataFiles.readText("tw_en") }
+        // 台語 words' English, put in its place when the dictionary is read
+        TwEnglish.source = { try { app.assets.open("install/tw_en.tsv").bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
+        com.unoki99.fangfang.engine.ZhPos.source = { try { app.assets.open("install/zh_pos.json").bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
     }
 
     private fun changed() {
@@ -169,7 +170,10 @@ object Store {
             try {
                 val d = withContext(Dispatchers.Default) {
                     val text = DataFiles.readText("dict") ?: throw java.io.FileNotFoundException("dict.json")
-                    Dict(DictRaw.parse(text), Prefs)
+                    val raw = DictRaw.parse(text)
+                    // (its English put in place meanwhile)
+                    val en = Thread { try { TwEnglish.use(raw) } catch (_: Throwable) {} }.apply { start() }
+                    Dict(raw, Prefs).also { en.join() }
                 }
                 d.setUserWords(ownKeys.toSet())
                 dict = d
@@ -1185,7 +1189,7 @@ object Store {
     // MARK: what practice shows
 
     /** 主要解釋 = 英文 (設定, each of 台語, 華語, 客語): a card's English meanings (null: the dictionary's own;
-     *  粵語's and 日語's are English already). 台語's are Wiktionary's (tw_en.json). */
+     *  粵語's and 日語's are English already). 台語's: TwEnglish. */
     /** 詞典's card: a word of the language not seen yet, picked at random (the more common ones more often) */
     fun randomNewWord(avoid: Set<String>): String? {
         val n = cards.size

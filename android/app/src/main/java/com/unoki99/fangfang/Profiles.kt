@@ -127,7 +127,7 @@ object Profiles {
         "grammarPointsDeleted.json", "videoWords.json").map { File(Store.app.filesDir, it) }
     private fun stash(id: String) = File(File(Store.app.filesDir, "Profiles"), id)
     /** settings not set with a Pref, that are a user's too */
-    private val rawKeys = listOf("browserPending")
+    private val rawKeys = listOf("browserPending", com.unoki99.fangfang.ui.LookupHistory.KEY)
 
     fun switchTo(id: String) {
         if (id == currentId || (visible.none { it.id == id } && id != MAIN)) return
@@ -164,6 +164,7 @@ object Profiles {
         com.unoki99.fangfang.ui.Notes.reload()
         com.unoki99.fangfang.ui.GrammarPoints.reload()
         com.unoki99.fangfang.ui.VideoWords.reload()
+        com.unoki99.fangfang.ui.LookupHistory.reload()
         Store.reloadForProfile()
         version++
         sync()
