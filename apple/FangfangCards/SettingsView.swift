@@ -936,6 +936,12 @@ private struct ExportSettings: View {
 /// what each part of the app can do (用法, Usage.swift), then where the data comes from: tiles in a grid, like the
 /// add-on's settings page
 private struct AboutSettings: View {
+    /// the app's version, the same as in iOS's Settings: 1.97 (434)
+    private static var version: String {
+        let i = Bundle.main.infoDictionary
+        return "\(i?["CFBundleShortVersionString"] as? String ?? "") (\(i?["CFBundleVersion"] as? String ?? ""))"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -954,6 +960,14 @@ private struct AboutSettings: View {
                     .contentShape(RoundedRectangle(cornerRadius: 18))
                 }
                 .buttonStyle(.fangPlain)
+                HStack {
+                    Label(tr("版本"), systemImage: "number").ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                    Spacer()
+                    Text(Self.version).latFont(15).monospacedDigit().foregroundStyle(T.muted).textSelection(.enabled)
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.7)))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))
                 UsageTiles()
                 Text(tr("以下是每個語言的資料從哪裡來、用什麼授權。")).ffFont(.footnote).foregroundStyle(T.muted)
                     .padding(.top, 6)

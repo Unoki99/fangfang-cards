@@ -55,8 +55,9 @@ enum TwQuick {
         let a = try? FileManager.default.attributesOfItem(atPath: src.path)
         let size = (a?[.size] as? NSNumber)?.int64Value ?? 0
         let date = Int64((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
-        let info = Bundle.main.infoDictionary
-        let app = (info?["CFBundleShortVersionString"] as? String ?? "") + "/" + (info?["CFBundleVersion"] as? String ?? "")
+        // (not the app's own version, which goes up with every update: the copies would be made again each time. A change
+        // to how they're written changes the version number beside them instead)
+        let app = "1.0/1"
         return "\(version)|\(src.lastPathComponent)|\(size)|\(date)|\(app)"
     }
 
@@ -221,8 +222,9 @@ enum ZhMapsQuick {
         let a = try? FileManager.default.attributesOfItem(atPath: src.path)
         let size = (a?[.size] as? NSNumber)?.int64Value ?? 0
         let date = Int64((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
-        let info = Bundle.main.infoDictionary
-        let app = (info?["CFBundleShortVersionString"] as? String ?? "") + "/" + (info?["CFBundleVersion"] as? String ?? "")
+        // (not the app's own version, which goes up with every update: the copies would be made again each time. A change
+        // to how they're written changes the version number beside them instead)
+        let app = "1.0/1"
         return "1|\(src.lastPathComponent)|\(size)|\(date)|\(accent)|\(extra)|\(app)"
     }
 

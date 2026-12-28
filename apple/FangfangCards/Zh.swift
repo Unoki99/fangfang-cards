@@ -2355,13 +2355,14 @@ extension ZhDict {
         return dir.appendingPathComponent(src.deletingPathExtension().lastPathComponent + "-\(accent).bin")
     }
 
-    /// what the quick copy was made from: the file (its name, size and date), the accent and the app's version
+    /// what the quick copy was made from: the file (its name, size and date), the accent and how it's written
     private static func quickStamp(_ src: URL, _ accent: Int) -> String {
         let a = try? FileManager.default.attributesOfItem(atPath: src.path)
         let size = (a?[.size] as? NSNumber)?.int64Value ?? 0
         let date = Int64((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
-        let info = Bundle.main.infoDictionary
-        let app = (info?["CFBundleShortVersionString"] as? String ?? "") + "/" + (info?["CFBundleVersion"] as? String ?? "")
+        // (not the app's own version, which goes up with every update: the copies would be made again each time. A change
+        // to how they're written changes the version number beside them instead)
+        let app = "1.0/1"
         let installed = src.path.contains("/Dictionaries/") ? "i" : "b"
         return "\(quickVersion)|\(src.lastPathComponent)|\(installed)|\(size)|\(date)|\(accent)|\(app)"
     }
