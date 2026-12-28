@@ -685,9 +685,13 @@ struct LanguageWelcome: View {
 /// appears (SwiftUI's fields are these underneath), so "--" is written as it's typed.
 enum RawDashes {
     private static var done = false
+    /// (the iPad app on a Mac: macOS's grey word suggestions while typing are off in the app. While one shows, macOS
+    /// takes the events in a loop of its own, and scrolling just then ended the app, inside UIKit)
+    static let onMac = ProcessInfo.processInfo.isiOSAppOnMac || ProcessInfo.processInfo.isMacCatalystApp
     static func install() {
         guard !done else { return }
         done = true
+        if onMac { UserDefaults.standard.set(false, forKey: "NSAutomaticInlinePredictionEnabled") }
         swap(UITextField.self, #selector(UITextField.ff_rawDashesMoved))
         swap(UITextView.self, #selector(UITextView.ff_rawDashesMoved))
     }
@@ -707,6 +711,7 @@ extension UITextField {
     @objc func ff_rawDashesMoved() {
         ff_rawDashesMoved()     // (swapped: the original didMoveToWindow)
         if smartDashesType != .no { smartDashesType = .no }
+        if RawDashes.onMac && inlinePredictionType != .no { inlinePredictionType = .no }
     }
 }
 
@@ -714,5 +719,6 @@ extension UITextView {
     @objc func ff_rawDashesMoved() {
         ff_rawDashesMoved()
         if smartDashesType != .no { smartDashesType = .no }
+        if RawDashes.onMac && inlinePredictionType != .no { inlinePredictionType = .no }
     }
 }
