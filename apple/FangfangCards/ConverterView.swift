@@ -1375,7 +1375,7 @@ struct DictEntryBody: View {
                                     audio: e.count > 3 && !e[3].isEmpty ? Audio.examplePath(e[3]) : nil)
             })
         }
-        m.english = TwEnglish.meanings(key)
+        m.english = TwEnglish.meanings(key) + TwEnglish.more(key)
         m.source = trs("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT、維基詞典（CC BY-SA 4.0）")
         return m
     }
@@ -1749,7 +1749,7 @@ struct DictEntryBody: View {
         }
         let enCol = VStack(alignment: .leading, spacing: 3) {
             // (where the English is from: 設定 → 資料來源 → 台語 → 英文解釋)
-            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), max: 12)
+            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), more: TwEnglish.more(key), max: 12)
         }
         // (always two columns side by side, also on a phone: each column's label above it, so they have room)
         if !zh.isEmpty || !en.isEmpty {
@@ -3509,7 +3509,7 @@ struct DictRow: View {
                 }
             }
             if let q = englishQuery {
-                let en = EnglishMatch.first(TwEnglish.meanings(key), q)
+                let en = EnglishMatch.first(TwEnglish.meanings(key) + TwEnglish.more(key), q)
                 if !en.isEmpty {
                     Text(en.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
                 }

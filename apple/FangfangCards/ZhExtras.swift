@@ -226,6 +226,8 @@ struct ZhEnglishList: View {
     let items: [String]
     /// (台語: the meaning each one is of, when not every one has English)
     var numbers: [Int]? = nil
+    /// (台語: Wiktionary's meanings, under the dictionary's own: paler, no numbers)
+    var more: [String] = []
     var max = 0                 // 0 = all of them
     var lineLimit: Int? = nil
     var font: FFStyle = .subheadline
@@ -240,6 +242,16 @@ struct ZhEnglishList: View {
             }
             if max > 0 && items.count > max {
                 Text(tr("還有 \(items.count - max) 個意思")).ffFont(.caption).foregroundStyle(T.muted)
+            }
+            ForEach(Array(more.enumerated()), id: \.offset) { _, t in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    ZStack {
+                        EnNum(n: 1).hidden()
+                        Text("·").ffFont(font, .bold).foregroundStyle(T.muted)
+                    }
+                    .accessibilityHidden(true)
+                    SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.muted).lineLimit(lineLimit).textSelection(.enabled)
+                }
             }
         }
     }

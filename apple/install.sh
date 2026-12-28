@@ -104,7 +104,7 @@ if [ "$SAFARI" = "1" ]; then
   fi
   # 台語 words' English (from their 華語 definitions, CC-CEDICT); made again when an older version made it
   TE="$DEST/FangfangCards/tw_en.json"
-  if [ -f "$TE" ] && ! head -c 20 "$TE" | grep -q '"v":3'; then echo "（台語詞的英文是舊版做的，重新建立）"; rm -f "$TE"; fi
+  if [ -f "$TE" ] && ! head -c 20 "$TE" | grep -q '"v":4'; then echo "（台語詞的英文是舊版做的，重新建立）"; rm -f "$TE"; fi
   if [ ! -f "$DEST/FangfangCards/tw_en.json" ]; then
     bash "$DEST/build-data.sh" twen || echo "（沒辦法建立台語詞的英文解釋，先跳過）"
   fi
