@@ -137,8 +137,6 @@ struct StudyView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack {
-                        // 寫字題: the pen, its colour and the 字體 can be changed here too (a phone: under the square)
-                        if hSize != .compact && idx < queue.count && queue[idx].kind == .write { PenTools() }
                         if idx > 0 && idx < queue.count { RestartPracticeButton { start() } }
                         RomButton()
                     }

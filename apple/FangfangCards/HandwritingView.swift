@@ -1670,8 +1670,8 @@ struct WordWriteArea: View {
             Image(systemName: "square.resize.down").foregroundStyle(T.muted)
             Slider(value: $fixedSize, in: 140...640).tint(T.btnEdge).accessibilityLabel(tr("格子大小"))
             Image(systemName: "square.resize.up").foregroundStyle(T.muted)
-            // (a phone: no room at the top for the pen's buttons)
-            if !wide { PenButton() }
+            // (an iPad too: at the top, a page's buttons didn't always come when the question to write did)
+            PenButton()
         }
         .frame(maxWidth: 420)
     }
@@ -1845,7 +1845,6 @@ struct WordWriteSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
                 }
-                if hSize != .compact { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     // 藏字: write it from memory
                     Button { withAnimation(.snappy) { hidden.toggle() } } label: {
@@ -1903,7 +1902,7 @@ struct PenTools: View {
     }
 }
 
-/// a phone: the pen's button beside 格子大小, under the square
+/// the pen's button beside 格子大小, under the square
 struct PenButton: View {
     @State private var open = false
     var body: some View {
@@ -1913,7 +1912,8 @@ struct PenButton: View {
         .softButton()
         .buttonBorderShape(.circle)
         .accessibilityLabel(tr("筆"))
-        .sheet(isPresented: $open) { PenSheet() }
+        // (an iPad: beside the button; a phone: from the bottom)
+        .popover(isPresented: $open) { PenSheet().frame(idealWidth: 370, idealHeight: 640) }
     }
 }
 
@@ -2211,9 +2211,6 @@ struct IdiomWriteView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
                 }
-                if queue != nil && hSize != .compact {
-                    ToolbarItem(placement: .topBarTrailing) { PenTools() }
-                }
             }
         }
     }
@@ -2477,7 +2474,7 @@ struct GameWriteSquares: View {
                 Image(systemName: "square.resize.down").foregroundStyle(T.muted)
                 Slider(value: $fixedSize, in: 140...640).tint(T.btnEdge).accessibilityLabel(tr("格子大小"))
                 Image(systemName: "square.resize.up").foregroundStyle(T.muted)
-                if !wide { PenButton() }
+                PenButton()
             }
             .frame(maxWidth: 420)
         }

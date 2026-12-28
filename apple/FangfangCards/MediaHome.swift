@@ -1,4 +1,5 @@
 import SwiftUI
+import MediaPlayer
 
 // 電台與音樂: the main page, in tiles. What is playing on top; then where music comes from, the lyrics, karaoke and
 // its microphones; then the radio stations, each a tile. The longer lists (Apple Music's, the radio's settings) are a
@@ -128,6 +129,7 @@ struct MediaHome: View {
                         .accessibilityLabel(tr("下一首"))
                 }
                 SongProgress()
+                SystemVolumeRow()
             }
         } else if yt.open, let n = yt.now, !n.title.isEmpty {
             card {
@@ -152,6 +154,7 @@ struct MediaHome: View {
                     .buttonBorderShape(.circle)
                     .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                 }
+                SystemVolumeRow()
             }
         }
     }
@@ -279,6 +282,34 @@ private struct MediaTileStyle: ViewModifier {
 
 extension View {
     func mediaTile(on: Bool = false) -> some View { modifier(MediaTileStyle(on: on)) }
+}
+
+/// the device's own volume, for Apple Music and YouTube: iOS gives neither a volume of its own (Apple Music plays in
+/// the system's player; a page can't set a video's on iPhone and iPad). Not on a Mac, where iOS's slider does nothing
+struct SystemVolumeRow: View {
+    var body: some View {
+        if !ProcessInfo.processInfo.isiOSAppOnMac {
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.fill").foregroundStyle(T.muted)
+                SystemVolumeSlider().frame(height: 32)
+                Image(systemName: "speaker.wave.3.fill").foregroundStyle(T.muted)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(tr("音量"))
+        }
+    }
+}
+
+private struct SystemVolumeSlider: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let v = MPVolumeView(frame: .zero)
+        v.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return v
+    }
+    func updateUIView(_ v: MPVolumeView, context: Context) { v.tintColor = UIColor(T.btnEdge) }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MPVolumeView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 200, height: 32)
+    }
 }
 
 /// 定時 and the radio's volume

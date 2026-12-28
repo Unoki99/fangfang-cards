@@ -185,7 +185,6 @@ struct WordDragonView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() } }
-                if hand && hSize != .compact { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Toggle(tr("手寫"), isOn: $hand)

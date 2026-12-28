@@ -264,8 +264,6 @@ struct CoopView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() } }
-                // (手寫 on my turn: the pen's settings, as in the other games)
-                if hSize != .compact && link.playing && link.myTurn && myMode == 0 { ToolbarItem(placement: .topBarTrailing) { PenTools() } }
                 ToolbarItem(placement: .topBarTrailing) { RomButton() }
             }
         }
