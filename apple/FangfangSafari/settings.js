@@ -11,6 +11,8 @@ let ffUILang = "zh";
 function ffT(s) { return ffUILang === "en" && typeof FF_EN === "object" && Object.prototype.hasOwnProperty.call(FF_EN, s) ? FF_EN[s] : s; }
 
 async function ffLoad() {
+    // (what Safari lost when the app was installed again: brought back first, see background.js)
+    await Promise.race([browser.runtime.sendMessage({ op: "kept" }).catch(() => {}), new Promise(ok => setTimeout(ok, 3000))]);
     const r = await ffStore.get(["ffPrefs", "ffQueue", "ffWatch", "ffKnown", "ffSeen"]).catch(() => ({}));
     const prefs = { ...FF_DEFAULTS, ...(r.ffPrefs || {}) };
     if (prefs.corner === true && !(r.ffPrefs || {}).pos) prefs.pos = "tl";

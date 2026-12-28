@@ -180,9 +180,55 @@ async function segment(texts, lang) {
     return { ok: true, ready: true, data };
 }
 
+// ── a copy of what the add-on stores (Safari only) ──
+// Safari can lose an add-on's storage when the app is installed again. So everything stored is also kept by the app's
+// native part (SafariWebExtensionHandler.swift), and put back when the storage is new: "ffKept" is only in a storage
+// that has been checked. Nothing is kept before that check has worked, so an empty storage never replaces the copy.
+const native = m => browser.runtime.sendNativeMessage("application.id", m);
+const canKeep = /^safari-web-extension:/.test(browser.runtime.getURL("")) && typeof browser.runtime.sendNativeMessage === "function";
+let backP = null;
+function bringBack() {
+    if (!canKeep) return Promise.resolve(false);
+    if (!backP) backP = (async () => {
+        const st = browser.storage.local;
+        if ((await st.get(["ffKept"])).ffKept) return true;
+        const r = await native({ op: "back" });
+        if (!r || !r.ok) throw new Error("no answer");
+        if (r.data) {
+            const old = JSON.parse(r.data);
+            // (the words just sent by the app: newer than the copy's)
+            const now = (await st.get(["ffKnown"])).ffKnown;
+            if (now && (now.at || 0) > ((old.ffKnown || {}).at || 0)) delete old.ffKnown;
+            await st.set(old);
+        }
+        await st.set({ ffKept: Date.now() });
+        return true;
+    })().catch(() => { backP = null; return false; });          // (tried again the next time)
+    return backP;
+}
+let keepTimer = null;
+async function keepNow() {
+    keepTimer = null;
+    if (!(await bringBack())) return;
+    try {
+        const all = await browser.storage.local.get(null);
+        if (!all.ffKept) { backP = null; return; }               // (emptied since: brought back first)
+        delete all.ffKept; delete all.ffData;
+        if (Object.keys(all).length) await native({ op: "keep", data: JSON.stringify(all) });
+    } catch (e) {}
+}
+if (canKeep) {
+    if (browser.storage.onChanged) browser.storage.onChanged.addListener(ch => {
+        if (Object.keys(ch).every(k => k === "ffData")) return;
+        if (!keepTimer) keepTimer = setTimeout(keepNow, 2000);
+    });
+    bringBack();
+}
+
 // (a dictionary installed or taken away in 設定 → 詞典: read the files again)
 browser.runtime.onMessage.addListener((msg) => {
     if (msg && msg.op === "pcNow" && msg.now) return pcSend(msg.now);
+    if (msg && msg.op === "kept") return bringBack().then(ok => ({ ok }));
     if (msg && msg.op === "dataChanged") { cache.clear(); return Promise.resolve({ ok: true }); }
     if (msg && msg.op === "options") {
         return browser.tabs.create({ url: browser.runtime.getURL("options.html#dicts") })

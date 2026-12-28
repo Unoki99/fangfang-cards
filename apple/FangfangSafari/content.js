@@ -194,7 +194,10 @@
     }
     const store = browser.storage && browser.storage.local;
     if (store) {
-        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords"]).then(r => {
+        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffKept"]).then(r => {
+            // (a new storage: what was in it before the app was installed again brought back, background.js; it comes
+            // through onChanged below)
+            if (!r.ffKept) browser.runtime.sendMessage({ op: "kept" }).catch(() => {});
             seenCache = r.ffSeen || {};
             vidWords = r.ffVidWords || {};
             seenAll = r.ffSeenAll || {};
