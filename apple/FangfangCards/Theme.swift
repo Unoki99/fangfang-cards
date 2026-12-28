@@ -128,6 +128,20 @@ enum T {
     static var greenEdge: Color { CustomColors.c("green.e", P.now.greenEdge) }
     static var greenInk: Color { CustomColors.c("green.i", P.now.greenInk) }
     static var purpleInk: Color { Color(hex: P.now.purpleInk) }
+    /// the theme's own light (a meaning's box, lit under the pointer): moonlight, a candle, a nebula, moss, ice, petals,
+    /// maple leaves, the seal's vermilion
+    static var themeLight: Color {
+        switch AppTheme.current {
+        case .night: return Color(hex: 0xaab6f2)
+        case .witch: return Color(hex: 0xf0a848)
+        case .space: return Color(hex: 0x8f7dff)
+        case .goblin: return Color(hex: 0xa6c64e)
+        case .winter: return Color(hex: 0x8fd3ff)
+        case .sakura: return Color(hex: 0xff9ccb)
+        case .momiji: return Color(hex: 0xff7d3f)
+        case .scroll: return Color(hex: AppTheme.paper ? 0xb23a22 : 0xdd6a4c)
+        }
+    }
     /// buttons (what used to be green): 華語 blue, 台語 purple
     /// 華語 or 台語 now (kept in step by Store, readable from anywhere)
     nonisolated(unsafe) static var zh = false

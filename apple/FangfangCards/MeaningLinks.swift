@@ -41,9 +41,10 @@ private struct SenseLights: ViewModifier {
 private struct SenseLit: ViewModifier {
     let ns: Set<Int>
     let box: Bool
+    let color: Color
     @Environment(\.senseLight) private var light
     @ViewBuilder func body(content: Content) -> some View {
-        if let light, !ns.isEmpty { content.modifier(SenseLitOn(light: light, ns: ns, box: box)) } else { content }
+        if let light, !ns.isEmpty { content.modifier(SenseLitOn(light: light, ns: ns, box: box, color: color)) } else { content }
     }
 }
 
@@ -51,13 +52,14 @@ private struct SenseLitOn: ViewModifier {
     @ObservedObject var light: SenseLight
     let ns: Set<Int>
     let box: Bool
+    let color: Color
     func body(content: Content) -> some View {
         let hot = !light.on.isDisjoint(with: ns)
         let shape = RoundedRectangle(cornerRadius: box ? 14 : 8)
         content
-            .background(shape.fill(T.btnEdge.opacity(hot ? 0.2 : 0)).padding(box ? 0 : -4))
-            .overlay(shape.stroke(T.btnEdge.opacity(hot ? 0.85 : 0), lineWidth: 1.5).padding(box ? 0 : -4).allowsHitTesting(false))
-            .shadow(color: T.btnEdge.opacity(hot && box ? 0.45 : 0), radius: hot && box ? 8 : 0)
+            .background(shape.fill(color.opacity(hot ? (box ? 0.16 : 0.32) : 0)).padding(box ? 0 : -4))
+            .overlay(shape.stroke(color.opacity(hot ? 0.9 : 0), lineWidth: 1.5).padding(box ? 0 : -4).allowsHitTesting(false))
+            .shadow(color: color.opacity(hot && box ? 0.45 : 0), radius: hot && box ? 8 : 0)
             .background { if box, let n = ns.first { ScrollHere(goal: light.goTo.flatMap { $0.n == n ? $0.id : nil }) } }
             .contentShape(Rectangle())
             .onHover { light.point(ns, $0) }
@@ -79,10 +81,10 @@ private struct SenseTap: ViewModifier {
 extension View {
     /// the entry whose meanings light up together
     func senseLights() -> some View { modifier(SenseLights()) }
-    /// a meaning at the top (ns: the numbers of its boxes)
-    func senseLit(_ ns: [Int]) -> some View { modifier(SenseLit(ns: Set(ns), box: false)) }
-    /// a meaning's box
-    func senseBox(_ n: Int) -> some View { modifier(SenseLit(ns: [n], box: true)) }
+    /// a meaning at the top (ns: the numbers of its boxes), lit in its number's colour
+    func senseLit(_ ns: [Int], _ color: Color) -> some View { modifier(SenseLit(ns: Set(ns), box: false, color: color)) }
+    /// a meaning's box, lit in the theme's own colour
+    func senseBox(_ n: Int) -> some View { modifier(SenseLit(ns: [n], box: true, color: T.themeLight)) }
     func senseTap(_ ns: [Int]) -> some View { modifier(SenseTap(ns: Set(ns))) }
 }
 

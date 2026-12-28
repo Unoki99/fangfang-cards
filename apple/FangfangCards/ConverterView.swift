@@ -1414,6 +1414,7 @@ struct DictEntryBody: View {
             if let z = ZhSynonyms.dict { ZhEntrySheet(dict: z, key: k.k).environmentObject(store) }
         }
         .defWordsOpen()
+        .senseLights()
     }
 
     // MARK: parts
@@ -1748,7 +1749,7 @@ struct DictEntryBody: View {
                             find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
                         .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                 }
-                .senseLit(boxes.contains(x.n) ? [x.n] : [])
+                .senseLit(boxes.contains(x.n) ? [x.n] : [], T.oliveEdge)
             }
             // (臺華共同詞 in the dictionary: written the same and meaning the same in 華語, a real 台語 word, not one
             // that came over from the 華語 side)

@@ -185,7 +185,7 @@ struct MeaningsOverview: View {
                         SeeText(text: t, latin: 5, find: { _ in nil }, open: { _ in })
                             .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                     }
-                    .senseLit(links.sv.indices.contains(i) ? links.sv[i] : [])
+                    .senseLit(links.sv.indices.contains(i) ? links.sv[i] : [], T.svEdge)
                 }
             }
         }
@@ -207,7 +207,7 @@ struct MeaningsOverview: View {
                                 .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                         }
                     }
-                    .senseLit(to)
+                    .senseLit(to, T.oliveEdge)
                 }
                 if expanded {
                     SeeText(text: more.joined(separator: "、"), find: { _ in nil }, open: { _ in }).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
@@ -249,13 +249,14 @@ struct ZhEnglishList: View {
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(shown.enumerated()), id: \.offset) { i, t in
                 let to = links.indices.contains(i) ? links[i] : []
+                let from = sources.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? "w"
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     EnNum(n: numbers.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? i + 1,
-                          from: sources.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? "w")
+                          from: from)
                         .senseTap(to)
                     SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
                 }
-                .senseLit(to)
+                .senseLit(to, TwEnglish.colors(from).edge)
             }
             if max > 0 && items.count > max {
                 Text(tr("還有 \(items.count - max) 個意思")).ffFont(.caption).foregroundStyle(T.muted)
