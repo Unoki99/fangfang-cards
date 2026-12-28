@@ -1475,6 +1475,8 @@
         if (run !== annoRun) return;
         if (!seg || !seg.ok || !seg.data) return;
         const rd = prefs.pageAnno !== "gl", gl = prefs.pageAnno !== "rd";
+        // (the labels' size from the text's: readable)
+        const rdOf = fs => Math.max(10, Math.round(fs * 0.6)), glOf = fs => Math.max(10, Math.round(fs * 0.55));
         const box = document.createElement("div");
         box.id = "ff-anno";
         box.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483644;pointer-events:none;";
@@ -1501,18 +1503,29 @@
         };
         const tones = {};
         let into = box;
+        // (the readings are drawn first, then the meanings: where a page leaves too little room between its lines, a
+        // meaning gives way to the reading under it, not the other way round)
+        const meanings = [], squeezed = [];
         // (the places taken by labels already, on the screen: a label that would cover another isn't drawn)
         const taken = [];
         const free = (l, t, r, b) => !taken.some(o => l < o.r && r > o.l && t < o.b && b > o.t);
         // (x, y: where it goes in its layer; sx, sy: where that is on the screen; maxW: no wider, cut with …)
-        const label = (x, y, up, size, parts, scrX, scrY, maxW) => {
+        const label = (x, y, up, size, parts, scrX, scrY, maxW, move) => {
             const text = parts.map(p => p.t).join("");
             // (its width guessed from its letters: Latin about half the size, Han and kana the full size)
             let w = 6;
             for (const ch of text) w += /[\u2e80-\uffff]/.test(ch) ? size : size * 0.56;
             if (maxW) w = Math.min(w, maxW);
-            const l = scrX - w / 2, r = scrX + w / 2, t = up ? scrY - size * 1.2 : scrY, b = up ? scrY : scrY + size * 1.2;
-            if (!free(l, t, r, b)) return false;
+            const t = up ? scrY - size * 1.2 : scrY, b = up ? scrY : scrY + size * 1.2;
+            // (a reading where the word beside it has its own: moved over a little, no more than about a character)
+            let dx = 0;
+            if (!free(scrX - w / 2, t, scrX + w / 2, b)) {
+                dx = null;
+                if (move) for (let d = 2; d <= size * 1.7 && dx === null; d += 2) for (const m of [d, -d]) if (free(scrX + m - w / 2, t, scrX + m + w / 2, b)) { dx = m; break; }
+                if (dx === null) return false;
+            }
+            x += dx;
+            const l = scrX + dx - w / 2, r = scrX + dx + w / 2;
             taken.push({ l, t, r, b });
             const d = document.createElement("div");
             d.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,${up ? "-100%" : "0"});white-space:nowrap;` +
@@ -1549,7 +1562,7 @@
             st.id = "ff-anno-gap-style";
             // (and room above the first line and below the last: the block the text is in gets a little padding, so
             // the readings and meanings don't cover the text above and below it, like the name over a comment)
-            st.textContent = ".ff-anno-gap { line-height: 2.7 !important; }\n" +
+            st.textContent = ".ff-anno-gap { line-height: var(--ff-anno-lh, 2.7) !important; }\n" +
                 ".ff-anno-pad { padding-top: 0.8em !important; padding-bottom: 0.8em !important; }";
             (document.head || document.documentElement).appendChild(st);
         }
@@ -1559,6 +1572,11 @@
             if (!el || el.classList.contains("ff-anno-gap")) return;
             const chars = [...node.nodeValue];
             if ((seg.data[ni] || []).some(([i, len, list]) => { const e = subsEntry(list, L) || list[0]; return e && markedOf(e, chars.slice(i, i + len).join("")); })) {
+                // (room for a line's meanings and the next line's readings, one under the other: small text's labels are
+                // bigger beside it, so more)
+                const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+                const need = fs * 1.45 + ((rd ? rdOf(fs) : 0) + (gl ? glOf(fs) : 0)) * 1.2 + 5;
+                el.style.setProperty("--ff-anno-lh", String(Math.max(2.7, Math.ceil(need / fs * 100) / 100)));
                 el.classList.add("ff-anno-gap");
                 // (the block it's in: the nearest that isn't a part of a line)
                 let blk = el;
@@ -1577,9 +1595,9 @@
             for (const ch of chars) { at.push(q); q += ch.length; }
             // (the labels' size from the text's: readable, and fitting in the room made between the lines)
             const fs = parseFloat(getComputedStyle(node.parentElement).fontSize) || 16;
-            const rdSize = Math.max(10, Math.round(fs * 0.6)), glSize = Math.max(10, Math.round(fs * 0.55));
+            const rdSize = rdOf(fs), glSize = glOf(fs);
             const fixed = pinned(node.parentElement);
-            into = fixed ? fbox : box;
+            const layer = fixed ? fbox : box;
             // (on the screen for a part that stays put; in the page for the rest)
             const ox = fixed ? 0 : sx, oy = fixed ? 0 : sy;
             for (const [i, len, list] of seg.data[ni] || []) {
@@ -1602,15 +1620,16 @@
                 try { parts = subsParts(entry, L, meta) || {}; } catch (err) { parts = {}; }
                 const cx = b.left + b.width / 2 + ox, scx = b.left + b.width / 2;
                 if (rd && parts.r && parts.r.length) {
-                    label(cx, b.top + oy - 1, true, rdSize,
-                        parts.r.map((sg, j) => ({ t: j && L === "zh" && !sg.t.startsWith(" ") ? " " + sg.t : sg.t, c: sg.c })),
-                        scx, b.top - 1, 0);
+                    const segs = parts.r.map((sg, j) => ({ t: j && L === "zh" && !sg.t.startsWith(" ") ? " " + sg.t : sg.t, c: sg.c }));
+                    const draw = move => { into = layer; return label(cx, b.top + oy - 1, true, rdSize, segs, scx, b.top - 1, 0, move); };
+                    // (no room beside the others: once they all have their place, a little to the side)
+                    if (!draw(false)) squeezed.push(() => draw(true));
                 }
                 if (gl) {
                     // (the meaning short, as wide as the word and a little more: long ones cut with …)
                     let g = subsGloss(entry);
                     if (g && /^[\x00-\u024f]/.test(g)) g = g.split(/[,;]/)[0].trim();
-                    if (g) label(cx, b.bottom + oy + 1, false, glSize, [{ t: g }], scx, b.bottom + 1, Math.max(b.width + 24, glSize * 5));
+                    if (g) meanings.push(() => { into = layer; label(cx, b.bottom + oy + 1, false, glSize, [{ t: g }], scx, b.bottom + 1, Math.max(b.width + 24, glSize * 5)); });
                 }
                 // (the word's characters in their tone colours)
                 const cols = (parts.h || []).flatMap(sg => [...sg.t].map(() => sg.c || null));
@@ -1623,6 +1642,8 @@
             }
         });
         if (run !== annoRun) return;
+        for (const f of squeezed) f();
+        for (const f of meanings) f();
         clear();
         document.documentElement.appendChild(box);
         annoBox = box;
@@ -4516,10 +4537,18 @@
     }
     /// the entry to use of a word's entries (華語: not 四川話's own words, unless 四川話 is chosen)
     // (of a word's readings, the most common: 的 de, not dì)
+    // (written the same in both, but not the same word: 喝 is "to drink" in 華語 and "to shout" in 台語, 走 "to walk" and
+    // "to run"… the 台語 word for the 華語 one, 食, 行)
+    const TW_APART = new Set(("喝 走 跑 把 還 那 和 在 個 多 更 次 站 書 抓 片 槍 披 戳 人家 大家 十分 豐富 客人 告訴 手指 有空 走路 辛勞 " +
+        "下水 公婆 過分 古書 拍手 呱呱叫 銅鑼 楊梅").split(" "));
     const subsEntry = (list, L) => {
         const ok = list.filter(x => x.k && !(L === "zh" && x.p === 3 && prefs.zhPlace !== 2));
         if (!ok.length) return null;
-        return ok.reduce((a, b) => (b.f != null && (a.f == null || b.f < a.f)) ? b : a);
+        // (台語: the word itself first, 以前 í-tsîng, when 台語 has it; only for a 華語 word it doesn't have, or has
+        // just as a name (常, a surname), the 台語 word for it, 較早 khah-tsá)
+        const own = L === "tw" ? ok.filter(x => !x.v && !/^附錄/.test(x.m || "")) : [];
+        const other = own.length && TW_APART.has(own[0].k.split("\t")[0]) ? ok.filter(x => x.v) : [];
+        return (other.length ? other : own.length ? own : ok).reduce((a, b) => (b.f != null && (a.f == null || b.f < a.f)) ? b : a);
     };
 
     async function subsColour(key) {
