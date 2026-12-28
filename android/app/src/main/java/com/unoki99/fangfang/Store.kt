@@ -1082,10 +1082,11 @@ object Store {
     fun wordStatus(key: String): Int { rev; return progress.status[key] ?: 0 }
     /** 認識: the word to 熟悉, or tap again to take it back out to 新詞 */
     fun toggleKnown(key: String) = setWord(key, if (wordStatus(key) == 1) 0 else 1)
-    /** a keyboard's A: 熟悉 (as it is when it already is) */
+    /** a keyboard's D: 熟悉 (as it is when it already is) */
     fun keyKnown(key: String) { if (wordStatus(key) != 1) setWord(key, 1) }
-    /** a keyboard's S: 不熟, and 收藏 too (the same keys as the browser add-on's) */
-    fun keyUnknown(key: String) { if (wordStatus(key) != 2) setWord(key, 2); if (!isSaved(key)) toggleSaved(key) }
+    /** a keyboard's A: 不熟, and S: 收藏 alone (the same keys as the browser add-on's) */
+    fun keyUnknown(key: String) { if (wordStatus(key) != 2) setWord(key, 2) }
+    fun keySave(key: String) { if (!isSaved(key)) toggleSaved(key) }
     /** 加到「不熟」: or tap again to take it back out to 新詞 */
     fun toggleUnknownWord(key: String) = setWord(key, if (wordStatus(key) == 2) 0 else 2)
     fun setWord(key: String, status: Int) {
@@ -1759,17 +1760,14 @@ object Store {
         }
         val saved = obj["saved"] as? List<Any?>
         if (app == "fangfang" && saved != null) {
-            var n = 0; var m = 0
+            var m = 0
             val t = now
             for (s in saved.filterIsInstance<String>()) {
                 val k = s.split("\t").take(2).joinToString("\t")
                 if (!isSaved(k)) { progress.saved[k] = t; m++ }
-                if (byKey[k] == null || progress.status[k] == 2) continue
-                progress.status[k] = 2; progress.added[k] = t; progress.streak[k] = 0
-                n++
             }
             changed(); save()
-            return "已把方方收藏的 $m 個詞加到「轉換 → 收藏」，$n 個詞加到「不熟」。"
+            return "已把方方收藏的 $m 個詞加到「收藏」。"
         }
         return "這不是方方的備份檔。"
     }

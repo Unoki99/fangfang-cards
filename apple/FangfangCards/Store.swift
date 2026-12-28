@@ -2115,7 +2115,7 @@ final class Store: ObservableObject {
     }
 
     /// Accepts this app's backup, or a 方方 website / Safari extension backup
-    /// (its saved words are added to 不熟). Returns a message for the user.
+    /// (its saved words go into 收藏). Returns a message for the user.
     func importBackup(_ data: Data) -> String {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return "讀不到這個檔案。"
@@ -2127,21 +2127,16 @@ final class Store: ObservableObject {
             return "已匯入，更新了 \(n) 個詞。"
         }
         if app == "fangfang", let saved = obj["saved"] as? [String] {
-            var n = 0, m = 0
+            var m = 0
             let now = Date().timeIntervalSince1970
             var p = progress
             for s in saved {
                 let k = s.split(separator: "\t", omittingEmptySubsequences: false).prefix(2).joined(separator: "\t")
                 if (p.saved[k] ?? -1) <= 0 { p.saved[k] = now; m += 1 }
-                guard byKey[k] != nil, p.status[k] != 2 else { continue }
-                p.status[k] = 2
-                p.added[k] = now
-                p.streak[k] = 0
-                n += 1
             }
             progress = p
             save()
-            return "已把方方收藏的 \(m) 個詞加到「轉換 → 收藏」，\(n) 個詞加到「不熟」。"
+            return "已把方方收藏的 \(m) 個詞加到「收藏」。"
         }
         return "這不是方方的備份檔。"
     }

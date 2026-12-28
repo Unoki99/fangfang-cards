@@ -26,7 +26,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.Dispatchers
@@ -222,7 +226,8 @@ fun FreqBandPage(zh: Boolean, level: Int, onBack: () -> Unit) {
 }
 
 
-/** an entry with a keyboard (a tablet's): A = 認識 (熟悉), S = 不熟 and 收藏, as in the browser add-on. The entry takes
+/** an entry with a keyboard (a tablet's): A = 不熟, S = 收藏, D = 認識 (ㄇ, ㄋ, ㄎ on a
+ *  注音 keyboard), as in the browser add-on. The entry takes
  *  the keys when it opens; typing in a search field keeps them letters there. */
 @Composable
 fun Modifier.entryKeys(key: String): Modifier {
@@ -230,9 +235,12 @@ fun Modifier.entryKeys(key: String): Modifier {
     LaunchedEffect(key) { try { fr.requestFocus() } catch (_: Exception) {} }
     return this.focusRequester(fr).focusable().onKeyEvent { e ->
         if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-        when (e.key) {
-            Key.A -> { Store.keyKnown(key); true }
-            Key.S -> { Store.keyUnknown(key); true }
+        if (e.isCtrlPressed || e.isMetaPressed || e.isAltPressed) return@onKeyEvent false
+        val c = e.utf16CodePoint
+        when {
+            e.key == Key.A || c == 'ㄇ'.code -> { Store.keyUnknown(key); true }
+            e.key == Key.S || c == 'ㄋ'.code -> { Store.keySave(key); true }
+            e.key == Key.D || c == 'ㄎ'.code -> { Store.keyKnown(key); true }
             else -> false
         }
     }

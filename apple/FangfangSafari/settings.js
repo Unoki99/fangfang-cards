@@ -3,7 +3,7 @@
 const FF_DEFAULTS = { pcLink: false, pageAnno: false, on: true, zhPlace: 0, zhRom: 1, twRom: 1, twPlace: -1, colours: true, en: false, zh: true, tw: false,
     yue: false, hak: false, hakAcc: 0, hakRom: 0, sv: false, svGuess: true, eng: false, engRom: 0, engEn: true, engZh: true, engSv: false, font: 1, ring: false, tint: false, pos: "word", w: 0, h: 0,
     subs: true, subsPause: true, subsHideVideo: true, subsFlow: false, subsFlowStyle: "scroll", subsSwell: false, subsLight: true, subsSwapNext: true, subsOffset: 0, subsFlowH: 0, subsY: 0, subs2: "", subsColours: true, subsBar: true, subsBarFlow: "", subsBarSide: "", subsFont: 1, subsRd: true, subsGl: true, subsRdSize: 0.56, subsGlSize: 0.5, subsEnZh: true, subsLang: "auto", subsTrad: true, subsDefs: false, subsBg: "dark", subsMark: "new", subsRare: 3000, onlyNew: false,
-    keys: true, keyKnown: "a", keyNew: "s", keySave: "d", uiLang: "zh" };
+    keys: true, keyNew: "a", keySave: "s", keyKnown: "d", keys2: true, uiLang: "zh" };
 const FF_SIZES = [[0.85, "小"], [1, "中"], [1.15, "大"], [1.3, "更大"], [1.5, "很大"], [1.8, "特大"], [2.2, "超大"], [2.7, "最大"]];
 const ffStore = browser.storage.local;
 /// 介面語言: the add-on's own words in 中文 or English (ui-en.js); set from the settings when they're loaded
@@ -17,6 +17,13 @@ async function ffLoad() {
     const prefs = { ...FF_DEFAULTS, ...(r.ffPrefs || {}) };
     if (prefs.corner === true && !(r.ffPrefs || {}).pos) prefs.pos = "tl";
     delete prefs.corner;
+    // (the keys as they were before: the same as content.js's fixPrefs)
+    const p0 = r.ffPrefs;
+    if (p0 && !p0.keys2) {
+        const o = [p0.keyKnown || "a", p0.keyNew || "s", p0.keySave || "d"];
+        [prefs.keyKnown, prefs.keyNew, prefs.keySave] = o.join("") === "asd" ? ["d", "a", "s"] : o;
+        prefs.keys2 = true;
+    }
     ffOneLang(prefs, FF_LANGS.find(l => (r.ffPrefs || {})[l]));
     ffUILang = prefs.uiLang === "en" ? "en" : "zh";
     document.documentElement.lang = ffUILang === "en" ? "en" : "zh-Hant";
