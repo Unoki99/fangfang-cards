@@ -59,6 +59,7 @@ done
 mkdir -p "$TMP/install"
 for f in common taigi mandarin cantonese hakka swedish english; do cp "$CONV/$f.js" "$TMP/install/"; done
 cp "$CONV/twown.json" "$TMP/install/"
+cp "$HERE/tools/tw_en_addon.tsv" "$TMP/install/tw_en.tsv"
 [ -n "$WITH" ] && cp "$DATA"/d-*.json "$TMP/"
 # the test copy: its own name and ID (the public add-on's are left as they are)
 if [ -n "$TEST" ]; then

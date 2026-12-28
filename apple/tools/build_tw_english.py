@@ -204,3 +204,19 @@ else:
 with open(OUT, "w", encoding="utf-8") as f:
     json.dump({"v": 5, "e": out, "n": numbers, "s": sources}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"English for {len(out)} 台語 words", file=sys.stderr)
+
+# FANGFANG_TWEN_FP=FILE: the same English for the Firefox add-on (tools/tw_en_addon.tsv), which makes its dictionary in the
+# browser: a fingerprint and the English, none of the dictionary's words; Wiktionary's by the word's own (meaning 0).
+# install-worker.js finds their places (twEnglish).
+if os.environ.get("FANGFANG_TWEN_FP"):
+    rows = {}
+    for k, v in out.items():
+        items = v.split("; ")
+        senses = [x for x in d["defs"]["t"][d["defs"]["m"][k]].split("\n") if x.strip()] if k in d["defs"]["m"] else []
+        if "w" in sources.get(k, ""): rows[fingerprint(k, 0, "")] = v
+        else:
+            for n, g in zip(numbers.get(k) or range(1, len(senses) + 1), items): rows[fingerprint(k, n, senses[n - 1])] = g
+    with open(os.environ["FANGFANG_TWEN_FP"], "w", encoding="utf-8") as f:
+        f.write("# 台語 words' English for the Firefox add-on, made by build_tw_english.py (FANGFANG_TWEN_FP): a fingerprint and the\n"
+                "# English. Translated for 方方詞卡 by Claude (AI), or from CC-CEDICT and Wiktionary (both CC BY-SA 4.0).\n")
+        for x in sorted(rows): f.write(f"{x}\t{rows[x]}\n")

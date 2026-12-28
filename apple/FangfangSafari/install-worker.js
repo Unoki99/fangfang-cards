@@ -47,6 +47,40 @@ async function unzipEntry(buf, name) {
     throw new Error(name + " isn't in the file");
 }
 
+/// the 台語 words' English, as the app's tw_en.json: {e: {word: "a; b"}, n: {word: which meaning each is of}}. The add-on
+/// comes with the English alone (tw_en.tsv: a fingerprint and the English); a fingerprint is made from the word, the
+/// meaning's number and its definition (0 and nothing: the whole word's), as in tools/build_tw_english.py
+async function twEnglish(d, text) {
+    const by = new Map();
+    for (const l of text.split("\n")) {
+        const i = l.indexOf("\t");
+        if (i > 0 && l[0] !== "#") by.set(l.slice(0, i), l.slice(i + 1).replace(/\r$/, ""));
+    }
+    const enc = new TextEncoder();
+    const find = async (k, n, def) => {
+        const t = def.replace(/^\d+\. */, "").replace(/\s+/g, "");
+        const h = new Uint8Array(await crypto.subtle.digest("SHA-1", enc.encode(k + "\t" + n + "\t" + t)));
+        return by.get(Array.from(h.subarray(0, 6), x => x.toString(16).padStart(2, "0")).join(""));
+    };
+    const e = {}, n = {};
+    const defs = d.defs || {}, dm = defs.m || {}, dt = defs.t || [];
+    const one = async k => {
+        const ss = Object.prototype.hasOwnProperty.call(dm, k) ? (dt[dm[k]] || "").split("\n").filter(x => x.trim()) : [];
+        const gs = await Promise.all(ss.map((x, i) => find(k, i + 1, x)));
+        const of = gs.flatMap((g, i) => g ? [i + 1] : []);
+        if (of.length) {
+            e[k] = gs.filter(Boolean).join("; ");
+            if (of.length < ss.length) n[k] = of;
+            return;
+        }
+        const w = await find(k, 0, "");
+        if (w) { e[k] = w; if (ss.length) n[k] = []; }
+    };
+    const keys = [...new Set((d.words || []).map(([h, c]) => h + "\t" + c).concat(Object.keys(dm)))];
+    for (let i = 0; i < keys.length; i += 1000) await Promise.all(keys.slice(i, i + 1000).map(one));
+    return { e, n };
+}
+
 async function install(dict, bufs, bundled) {
     // the files, as the app's converters read them (host: the same functions the app gives them)
     const SRC = "/src", OUT = "/out";
@@ -103,6 +137,7 @@ async function install(dict, bufs, bundled) {
         data[o] = JSON.parse(t);
         written.delete(OUT + "/" + o + ".json");
     }
+    if (dict.id === "tw" && bundled.twen && data.dict) data.tw_en = await twEnglish(data.dict, bundled.twen);
     const r = ffShards.build(dict.id, data);
     say(0.85, "存起來…");
     await ffDB.putLang(dict.id, r.files, { en: r.en, meta: r.meta, at: Date.now(), ver: dict.ver || 0 });

@@ -13,5 +13,6 @@ json.dump(m, open(sys.argv[2], "w", encoding="utf8"), ensure_ascii=False, indent
 PY
 for l in cantonese common english hakka mandarin swedish taigi; do cp "$A/FangfangCards/Install/$l.js" "$T/x/install/"; done
 cp "$A/FangfangCards/Install/twown.json" "$T/x/install/"
+cp "$A/tools/tw_en_addon.tsv" "$T/x/install/tw_en.tsv"
 (cd "$T/x" && zip -qr -X "$T/out.xpi" .)
 mv -f "$T/out.xpi" "$OUT"

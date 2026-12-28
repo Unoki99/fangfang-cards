@@ -28,13 +28,15 @@ var FF_DICTS = (() => {
         },
         {
             // (ver: the version of the data the converter makes; an older one installed is offered again)
-            id: "tw", name: "台語", script: "taigi", fn: "buildTaigi", outs: ["dict", "cards"], mb: 11, ver: 7,
+            id: "tw", name: "台語", script: "taigi", fn: "buildTaigi", outs: ["dict", "cards"], mb: 11, ver: 8,
             sources: [{ file: "kautian.ods", url: "https://sutian.moe.edu.tw/media/senn/ods/kautian.ods", arg: "ods" },
                 Object.assign({}, essay)],
-            bundled: { own: "install/twown.json" },
+            // (twen: the words' English, by fingerprint: install-worker.js, twEnglish)
+            bundled: { own: "install/twown.json", twen: "install/tw_en.tsv" },
             from: [["教育部《臺灣台語常用詞辭典》", "CC BY-ND 3.0 TW", "https://sutian.moe.edu.tw/"],
                 ["rime-essay", "LGPL-3.0", "https://github.com/rime/rime-essay"],
                 ["音節編碼：rime-taigi-tps（YuRen-tw，經作者同意）", "", "https://github.com/YuRen-tw/rime-taigi-tps"],
+                ["英文解釋：方方詞卡（AI 翻譯）、CC-CEDICT、維基詞典", "CC BY-SA 4.0", ""],
                 ["自補詞條：Unoki99", "", ""]],
         },
         {

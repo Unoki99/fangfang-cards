@@ -229,7 +229,7 @@ bash build-data.sh yue                   # 粵語（含維基詞典）
   - 本儲存庫**不包含**辭典的內容；`build-data.sh` 在使用者自己的電腦上從教育部的原始檔案產生 App 用的資料。
   - 釋義、例句照原文顯示。讀音依規則由台羅轉成皓羅、方音、白話字顯示。華語對照詞是從辭典的釋義和例句華語翻譯擷取出來的。
   - **推算的內容**（不是教育部的資料）：辭典沒有寫的腔口讀音（依「/」並列讀音，以及單字的腔口讀音帶入同一個讀音的複合詞推算）、例句換成腔口讀音的結果。App 裡用**紅色**和「推測」標示。
-- **台語詞的英文解釋**：照上面辭典的華語解釋，一部分由 Claude（AI）翻譯（`tools/tw_hand.tsv`，裡面沒有辭典的內容），其他用 [CC-CEDICT](https://cc-cedict.org/wiki/)（[創用CC 姓名標示-相同方式分享 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）推測；沒有華語解釋的詞用維基詞典（經 [kaikki.org](https://kaikki.org/) 整理，同樣的授權）。App 裡每個詞最下面寫著它的英文是哪一種。
+- **台語詞的英文解釋**：照上面辭典的華語解釋，一部分由 Claude（AI）翻譯（`tools/tw_hand.tsv`，裡面沒有辭典的內容），其他用 [CC-CEDICT](https://cc-cedict.org/wiki/)（[創用CC 姓名標示-相同方式分享 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）推測；沒有華語解釋的詞用維基詞典（經 [kaikki.org](https://kaikki.org/) 整理，同樣的授權）。App 裡每個詞最下面寫著它的英文是哪一種。Firefox 附加元件在瀏覽器裡安裝台語詞典時用同樣的英文（`tools/tw_en_addon.tsv`，只有編號和英文；改了 `tw_hand.tsv` 以後用 `FANGFANG_TWEN_FP=tools/tw_en_addon.tsv` 執行 `tools/build_tw_english.py` 重做）。
 - **讀音音檔、例句音檔**：教育部《臺灣台語常用詞辭典》，授權同上，原始音檔未經修改，由方方網站（unoki99.github.io/fangfang）提供下載。
 - **音節編碼**：YuRen-tw（Yu-Ren Pan）《rime-taigi-tps》的拼音系統，經作者同意使用 — [github.com/YuRen-tw/rime-taigi-tps](https://github.com/YuRen-tw/rime-taigi-tps)
 - **字頻**：Rime《八股文》 essay.txt（LGPL-3.0），`build-data.sh` 執行時下載 — [github.com/rime/rime-essay](https://github.com/rime/rime-essay)
