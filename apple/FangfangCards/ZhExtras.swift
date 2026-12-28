@@ -312,17 +312,21 @@ struct ZhWordClassPage: View {
         List {
             if let list {
                 Section(tr("\(list.count) 個詞")) {
-                    LongRows(list, id: \.self) { i in
-                        let e = dict.entries[i]
-                        NavigationLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e) }
-                            .swipeActions(edge: .leading) {
-                                Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button { store.toggleSaved(e.k) } label: {
-                                    Label(store.isSaved(e.k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
-                                }.tint(T.oliveEdge)
-                            }
+                    EntryBoxes(items: list, value: { AnyHashable(ZhKey(k: dict.entries[$0].k)) }) { i in
+                        ZhWordRow(dict: dict, entry: dict.entries[i])
+                    } rows: {
+                        LongRows(list, id: \.self) { i in
+                            let e = dict.entries[i]
+                            NavigationLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e) }
+                                .swipeActions(edge: .leading) {
+                                    Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
+                                }
+                                .swipeActions(edge: .trailing) {
+                                    Button { store.toggleSaved(e.k) } label: {
+                                        Label(store.isSaved(e.k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
+                                    }.tint(T.oliveEdge)
+                                }
+                        }
                     }
                 }
                 .listRowBackground(T.fn.opacity(0.7))

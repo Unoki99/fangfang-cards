@@ -2832,20 +2832,24 @@ struct KeyListSection: View {
     var body: some View {
         if !keys.isEmpty {
             Section(title) {
-                LongRows(keys, id: \.self) { k in
-                    EntryLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k, englishQuery: englishQuery) }
-                        .swipeActions(edge: .leading) {
-                            if store.cardStatus(k) == 0 {
-                                Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
-                                    .tint(T.rustEdge)
+                EntryBoxes(items: keys, value: { AnyHashable(DictKey(k: $0)) }) { k in
+                    DictRow(dict: dict, key: k, englishQuery: englishQuery)
+                } rows: {
+                    LongRows(keys, id: \.self) { k in
+                        EntryLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k, englishQuery: englishQuery) }
+                            .swipeActions(edge: .leading) {
+                                if store.cardStatus(k) == 0 {
+                                    Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
+                                        .tint(T.rustEdge)
+                                }
                             }
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button { store.toggleSaved(k) } label: {
-                                Label(store.isSaved(k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
+                            .swipeActions(edge: .trailing) {
+                                Button { store.toggleSaved(k) } label: {
+                                    Label(store.isSaved(k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
+                                }
+                                .tint(T.oliveEdge)
                             }
-                            .tint(T.oliveEdge)
-                        }
+                    }
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -3441,20 +3445,24 @@ struct CategoryWordsView: View {
             }
             .listRowBackground(T.fn.opacity(0.7))
             Section(tr("\(keys.count) 個詞")) {
-                LongRows(keys, id: \.self) { k in
-                    NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }
-                        .swipeActions(edge: .leading) {
-                            if store.cardStatus(k) == 0 {
-                                Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
-                                    .tint(T.rustEdge)
+                EntryBoxes(items: keys, value: { AnyHashable(DictKey(k: $0)) }) { k in
+                    DictRow(dict: dict, key: k)
+                } rows: {
+                    LongRows(keys, id: \.self) { k in
+                        NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }
+                            .swipeActions(edge: .leading) {
+                                if store.cardStatus(k) == 0 {
+                                    Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
+                                        .tint(T.rustEdge)
+                                }
                             }
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button { store.toggleSaved(k) } label: {
-                                Label(store.isSaved(k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
+                            .swipeActions(edge: .trailing) {
+                                Button { store.toggleSaved(k) } label: {
+                                    Label(store.isSaved(k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
+                                }
+                                .tint(T.oliveEdge)
                             }
-                            .tint(T.oliveEdge)
-                        }
+                    }
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -3477,53 +3485,70 @@ struct DictRow: View {
     @AppStorage(ZhMeaning.twKey) private var twEnglish = false
     @AppStorage(ToneColors.key) private var toneSys = 0
     @AppStorage(ToneColors.marksKey) private var toneMarks = false
+    @Environment(\.entryBox) private var box
     @EnvironmentObject var store: Store
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
     var body: some View {
-        // (how common it is: on the right, in the middle of the row)
-        HStack(alignment: .center, spacing: 10) {
-            rowText.frame(maxWidth: .infinity, alignment: .leading)
-            FrequencyBars(key: key)
+        if box {
+            EntryBoxLayout(key: key) { head } meaning: { meaning } marks: { chips; status }
+        } else {
+            // (how common it is: on the right, in the middle of the row)
+            HStack(alignment: .center, spacing: 10) {
+                rowText.frame(maxWidth: .infinity, alignment: .leading)
+                FrequencyBars(key: key)
+            }
+        }
+    }
+    @ViewBuilder private var head: some View {
+        Text(dict.hanText(key, place, base: dict.isUser(key) ? T.ownInk : T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
+        Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(16).foregroundStyle(T.readingInk)
+        Text(dict.wordText(key, 3, place) + AttributedString(dict.otherSpellings(key, 3, place))).toneGlow().ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
+    }
+    @ViewBuilder private var chips: some View {
+        // (白 / 文 / 俗 / 替 where the places are marked; a 方言詞's places green only when your 腔口 is one)
+        if let r = dict.raw.reg[key] { RegChip(reg: r) }
+        if dict.subst.contains(key) { Chip(text: tr("替"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk) }
+        if let ps = dict.raw.loc?[key], !ps.isEmpty {
+            PlaceChip(text: dict.placeNames(ps), on: place >= 0 && ps.contains(place))
+        }
+        if dict.isUser(key) { OwnChip() }
+    }
+    @ViewBuilder private var status: some View {
+        if store.isSaved(key) { Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.oliveInk) }
+        switch store.cardStatus(key) {
+        case 2: Image(systemName: "star.fill").ffFont(.caption).foregroundStyle(T.rustInk)
+        case 1: Image(systemName: "checkmark.circle.fill").ffFont(.caption).foregroundStyle(T.greenInk)
+        default: EmptyView()
         }
     }
     private var rowText: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(dict.hanText(key, place, base: dict.isUser(key) ? T.ownInk : T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-                Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(16).foregroundStyle(T.readingInk)
-                Text(dict.wordText(key, 3, place) + AttributedString(dict.otherSpellings(key, 3, place))).toneGlow().ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
+                head
                 Spacer(minLength: 0)
-                // (白 / 文 / 俗 / 替 where the places are marked; a 方言詞's places green only when your 腔口 is one)
-                if let r = dict.raw.reg[key] { RegChip(reg: r) }
-                if dict.subst.contains(key) { Chip(text: tr("替"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk) }
-                if let ps = dict.raw.loc?[key], !ps.isEmpty {
-                    PlaceChip(text: dict.placeNames(ps), on: place >= 0 && ps.contains(place))
-                }
-                if dict.isUser(key) { OwnChip() }
-                if store.isSaved(key) { Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.oliveInk) }
-                switch store.cardStatus(key) {
-                case 2: Image(systemName: "star.fill").ffFont(.caption).foregroundStyle(T.rustInk)
-                case 1: Image(systemName: "checkmark.circle.fill").ffFont(.caption).foregroundStyle(T.greenInk)
-                default: EmptyView()
-                }
+                chips
+                status
             }
-            if let q = englishQuery {
-                let en = EnglishMatch.first(TwEnglish.meanings(key), q)
-                if !en.isEmpty {
-                    Text(en.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
-                }
-            } else if twEnglish, case let en = TwEnglish.meanings(key), !en.isEmpty {
-                // 設定 → 主要解釋 → 台語: 英文
-                Text(en.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
+            meaning
+        }
+    }
+    @ViewBuilder private var meaning: some View {
+        if let q = englishQuery {
+            let en = EnglishMatch.first(TwEnglish.meanings(key), q)
+            if !en.isEmpty {
+                Text(en.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
             }
-            if twEnglish && englishQuery == nil && !TwEnglish.meanings(key).isEmpty {
-                EmptyView()
-            } else if let g = dict.gl[key], !g.isEmpty {
-                Text(g.map { $0.t }.joined(separator: "、")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
-            } else if let t = dict.defText(key) {
-                Text(t.replacingOccurrences(of: "\n", with: " ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(englishQuery == nil ? 2 : 1)
-            }
+        } else if twEnglish, case let en = TwEnglish.meanings(key), !en.isEmpty {
+            // 設定 → 主要解釋 → 台語: 英文
+            Text(en.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
+        }
+        if twEnglish && englishQuery == nil && !TwEnglish.meanings(key).isEmpty {
+            EmptyView()
+        } else if let g = dict.gl[key], !g.isEmpty {
+            Text(g.map { $0.t }.joined(separator: "、")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
+        } else if let t = dict.defText(key) {
+            Text(t.replacingOccurrences(of: "\n", with: " ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(englishQuery == nil ? 2 : 1)
         }
     }
 }

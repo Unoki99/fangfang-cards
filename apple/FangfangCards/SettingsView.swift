@@ -680,6 +680,7 @@ private struct PracticeSettings: View {
 // MARK: 詞典
 
 private struct DictionarySettings: View {
+    @AppStorage(EntryBoxLook.key) private var boxes = false
     @AppStorage("wordGap") private var wordGap = true
     @AppStorage(SenseCopy.tplKey) private var copyTpl = SenseCopy.presets[0].tpl
     @AppStorage(SenseCopy.exKey) private var copyEx = SenseCopy.presets[0].ex
@@ -692,6 +693,7 @@ private struct DictionarySettings: View {
     var body: some View {
         SettingsPage(title: tr("詞典")) {
             Section {
+                Toggle(tr("一行顯示兩個詞"), isOn: $boxes)
                 Toggle(tr("例句的詞分開一點"), isOn: $wordGap)
                 let _ = copyTpl + copyEx + zhCopyTpl + zhCopyEx + "\(copySep)\(zhCopySep)"
                 NavigationLink { SenseCopySettings(zh: false) } label: {

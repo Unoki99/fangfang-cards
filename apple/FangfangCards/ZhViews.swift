@@ -231,12 +231,17 @@ struct ZhLookupPane: View {
                 group(tr("瑞典文「\(query)」"), found.svVia)
             } else if !found.svVia.isEmpty {
                 Section {
-                    ForEach(found.svVia.prefix(60).filter { $0 < dict.entries.count }, id: \.self) { i in
-                        let e = dict.entries[i]
-                        EntryLink(value: ZhKey(k: e.k)) {
-                            HStack(spacing: 8) {
-                                ZhWordRow(dict: dict, entry: e)
-                                InfoChip.grey(tr("推測"))
+                    let shown = found.svVia.prefix(60).filter { $0 < dict.entries.count }
+                    EntryBoxes(items: shown, value: { AnyHashable(ZhKey(k: dict.entries[$0].k)) }) { i in
+                        ZhWordRow(dict: dict, entry: dict.entries[i], guessed: true)
+                    } rows: {
+                        ForEach(shown, id: \.self) { i in
+                            let e = dict.entries[i]
+                            EntryLink(value: ZhKey(k: e.k)) {
+                                HStack(spacing: 8) {
+                                    ZhWordRow(dict: dict, entry: e)
+                                    InfoChip.grey(tr("推測"))
+                                }
                             }
                         }
                     }
@@ -289,17 +294,22 @@ struct ZhLookupPane: View {
     @ViewBuilder private func group(_ title: String, _ list: [Int], english: Bool = false) -> some View {
         if !list.isEmpty {
             Section(title) {
-                ForEach(list.prefix(english ? 250 : 500).filter { $0 < dict.entries.count }, id: \.self) { i in
-                    let e = dict.entries[i]
-                    EntryLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e, english: english, query: english ? query : nil) }
-                        .swipeActions(edge: .leading) {
-                            Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button { store.toggleSaved(e.k) } label: {
-                                Label(store.isSaved(e.k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
-                            }.tint(T.oliveEdge)
-                        }
+                let shown = list.prefix(english ? 250 : 500).filter { $0 < dict.entries.count }
+                EntryBoxes(items: shown, value: { AnyHashable(ZhKey(k: dict.entries[$0].k)) }) { i in
+                    ZhWordRow(dict: dict, entry: dict.entries[i], english: english, query: english ? query : nil)
+                } rows: {
+                    ForEach(shown, id: \.self) { i in
+                        let e = dict.entries[i]
+                        EntryLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e, english: english, query: english ? query : nil) }
+                            .swipeActions(edge: .leading) {
+                                Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
+                            }
+                            .swipeActions(edge: .trailing) {
+                                Button { store.toggleSaved(e.k) } label: {
+                                    Label(store.isSaved(e.k) ? trs("取消收藏") : trSaveVerb(), systemImage: "bookmark")
+                                }.tint(T.oliveEdge)
+                            }
+                    }
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -331,69 +341,96 @@ struct ZhWordRow: View {
     var meanings = 1
     /// found by this English word: the meanings with it first, and the 中文 meaning under them
     var query: String? = nil
+    /// (in a box: found by way of the English, 推測)
+    var guessed = false
+    @Environment(\.entryBox) private var box
     @EnvironmentObject var store: Store
     @AppStorage(ZhMeaning.key) private var zhMainEnglish = false
     @AppStorage(ZhMeaning.hakKey) private var hakMainEnglish = false
     /// 設定 → 主要解釋 for this dictionary's language
     private var mainEnglish: Bool { dict.isHak ? hakMainEnglish : zhMainEnglish }
     var body: some View {
-        // (how common it is: on the right, in the middle of the row)
-        HStack(alignment: .center, spacing: 10) {
-            rowText.frame(maxWidth: .infinity, alignment: .leading)
-            FrequencyBars(key: entry.k)
+        if box {
+            EntryBoxLayout(key: entry.k) { head } meaning: { meaning } marks: {
+                level
+                chips
+                if guessed { InfoChip.grey(tr("推測")) }
+                status
+            }
+        } else {
+            // (how common it is: on the right, in the middle of the row)
+            HStack(alignment: .center, spacing: 10) {
+                rowText.frame(maxWidth: .infinity, alignment: .leading)
+                FrequencyBars(key: entry.k)
+            }
         }
+    }
+    @ViewBuilder private var head: some View {
+        Text(dict.headText(entry, entry.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
+        Text(dict.reading(entry.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
+    }
+    @ViewBuilder private var chips: some View {
+        if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
+        if entry.own { OwnChip() }
+        // 四川話: where the reading is from (no box: Wiktionary)
+        if dict.lang == 1, store.zhPlace == 2, let k = SichuanChip.kind(entry.sc == nil ? nil : entry.scKind) {
+            SichuanChip(kind: k, small: true)
+        }
+    }
+    @ViewBuilder private var level: some View {
+        if entry.level(store.zhList) > 0 {
+            Text(UILang.label(Lang.levelName(store.zhList, entry.level(store.zhList)))).ffFont(.caption2, .bold).foregroundStyle(T.blueInk)
+        }
+    }
+    @ViewBuilder private var status: some View {
+        if store.isSaved(entry.k) { Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.oliveInk) }
+        if store.cardStatus(entry.k) == 2 { Image(systemName: "star.fill").ffFont(.caption).foregroundStyle(T.rustInk) }
     }
     private var rowText: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(dict.headText(entry, entry.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-                Text(dict.reading(entry.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
-                if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
-                if entry.own { OwnChip() }
-                // 四川話: where the reading is from (no box: Wiktionary)
-                if dict.lang == 1, store.zhPlace == 2, let k = SichuanChip.kind(entry.sc == nil ? nil : entry.scKind) {
-                    SichuanChip(kind: k, small: true)
-                }
-                if entry.level(store.zhList) > 0 {
-                    Text(UILang.label(Lang.levelName(store.zhList, entry.level(store.zhList)))).ffFont(.caption2, .bold).foregroundStyle(T.blueInk)
-                }
+                head
+                chips
+                level
                 Spacer(minLength: 0)
-                if store.isSaved(entry.k) { Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.oliveInk) }
-                if store.cardStatus(entry.k) == 2 { Image(systemName: "star.fill").ffFont(.caption).foregroundStyle(T.rustInk) }
+                status
             }
-            // found by its English meaning, or 設定 → 主要解釋: English
-            if meanings > 1 {
-                // 1–2 meanings, one a line (手寫練習's words)
-                let en = ((english || mainEnglish) && entry.en != nil) || entry.senses.isEmpty
-                let ms = en ? Array(entry.enList.prefix(meanings)) : entry.shownSenses.prefix(meanings).map(\.s.text)
-                ForEach(Array(ms.enumerated()), id: \.offset) { i, m in
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if ms.count > 1 { Text("\(i + 1).").ffFont(.caption, .bold).foregroundStyle(T.muted) }
-                        Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
-                    }
+            meaning
+        }
+    }
+    @ViewBuilder private var meaning: some View {
+        // found by its English meaning, or 設定 → 主要解釋: English
+        if meanings > 1 {
+            // 1–2 meanings, one a line (手寫練習's words)
+            let en = ((english || mainEnglish) && entry.en != nil) || entry.senses.isEmpty
+            let ms = en ? Array(entry.enList.prefix(meanings)) : entry.shownSenses.prefix(meanings).map(\.s.text)
+            ForEach(Array(ms.enumerated()), id: \.offset) { i, m in
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if ms.count > 1 { Text("\(i + 1).").ffFont(.caption, .bold).foregroundStyle(T.muted) }
+                    Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
                 }
-            } else if dict.isSv && !(query != nil && english) {
-                // (瑞典語: the meaning in the language 設定 says; both: 中文 · English)
-                // (your own word: its meaning once, not as both 中文 and English)
-                let enFirst = (entry.enList.first ?? entry.senses.first?.text).flatMap { $0 == entry.svZh.first ? nil : $0 }
-                let m = dict.isEn ? [entry.svZh.first, entry.enSv.isEmpty ? nil : entry.enSv.prefix(3).joined(separator: "、"), Lang.enShow.en || (entry.svZh.isEmpty && entry.enSv.isEmpty) ? enFirst : nil].compactMap { $0 }.joined(separator: " · ")
-                    : SvGuess.show == 0 ? [entry.svZh.first, enFirst].compactMap { $0 }.joined(separator: " · ") : dict.svGloss(entry)
-                if !m.isEmpty { Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
-            } else if let q = query, english {
-                // found by its English: the English (the meanings with the word first), then the 中文 meaning
-                // (粵語: Wiktionary's meanings are English already)
-                let ens = EnglishMatch.first(dict.isYue ? EnglishMatch.unique(entry.senses.map(\.text) + entry.enList) : entry.enList, q)
-                Text(ens.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
-                if !dict.isYue, !mainEnglish, let s = entry.shownSenses.first?.s {
-                    Text(s.text).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
-                }
-            } else if english || mainEnglish, entry.en != nil {
-                Text(entry.enList.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
-            } else if let s = entry.shownSenses.first?.s {
-                Text(s.text).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
-            } else if entry.en != nil {
-                Text(entry.enList.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
             }
+        } else if dict.isSv && !(query != nil && english) {
+            // (瑞典語: the meaning in the language 設定 says; both: 中文 · English)
+            // (your own word: its meaning once, not as both 中文 and English)
+            let enFirst = (entry.enList.first ?? entry.senses.first?.text).flatMap { $0 == entry.svZh.first ? nil : $0 }
+            let m = dict.isEn ? [entry.svZh.first, entry.enSv.isEmpty ? nil : entry.enSv.prefix(3).joined(separator: "、"), Lang.enShow.en || (entry.svZh.isEmpty && entry.enSv.isEmpty) ? enFirst : nil].compactMap { $0 }.joined(separator: " · ")
+                : SvGuess.show == 0 ? [entry.svZh.first, enFirst].compactMap { $0 }.joined(separator: " · ") : dict.svGloss(entry)
+            if !m.isEmpty { Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
+        } else if let q = query, english {
+            // found by its English: the English (the meanings with the word first), then the 中文 meaning
+            // (粵語: Wiktionary's meanings are English already)
+            let ens = EnglishMatch.first(dict.isYue ? EnglishMatch.unique(entry.senses.map(\.text) + entry.enList) : entry.enList, q)
+            Text(ens.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
+            if !dict.isYue, !mainEnglish, let s = entry.shownSenses.first?.s {
+                Text(s.text).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
+            }
+        } else if english || mainEnglish, entry.en != nil {
+            Text(entry.enList.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
+        } else if let s = entry.shownSenses.first?.s {
+            Text(s.text).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
+        } else if entry.en != nil {
+            Text(entry.enList.prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
         }
     }
 }
@@ -1621,8 +1658,12 @@ struct ZhSpecWordsPage: View {
             }
             .listRowBackground(T.fn.opacity(0.7))
             Section(tr("\(list.count) 個詞")) {
-                LongRows(list, id: \.self) { i in
-                    NavigationLink(value: ZhKey(k: dict.entries[i].k)) { ZhWordRow(dict: dict, entry: dict.entries[i]) }
+                EntryBoxes(items: list, value: { AnyHashable(ZhKey(k: dict.entries[$0].k)) }) { i in
+                    ZhWordRow(dict: dict, entry: dict.entries[i])
+                } rows: {
+                    LongRows(list, id: \.self) { i in
+                        NavigationLink(value: ZhKey(k: dict.entries[i].k)) { ZhWordRow(dict: dict, entry: dict.entries[i]) }
+                    }
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))

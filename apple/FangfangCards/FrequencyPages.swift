@@ -107,6 +107,9 @@ struct FreqBandsPage: View {
     let keys: @Sendable () -> [String]
     let kind: Int
     let row: (String) -> AnyView
+    /// (as a box: what it opens, and the word itself)
+    let value: (String) -> AnyHashable
+    let face: (String) -> AnyView
     /// where a step opens: a value for the stack's own navigationDestination (a page pushed by a closure was thrown
     /// away when a word in it was opened by value: you saw the list again instead of the word)
     /// (0: by a closure, 1: TwFreqRef, 2: ZhFreqRef. The value's own type, not AnyHashable: a link whose value
@@ -129,7 +132,7 @@ struct FreqBandsPage: View {
                                 NavigationLink(value: ZhFreqRef(level: l)) { label(l, ks.count, bands) }
                             } else {
                                 NavigationLink {
-                                    FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row)
+                                    FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row, value: value, face: face)
                                 } label: {
                                     label(l, ks.count, bands)
                                 }
@@ -184,6 +187,9 @@ struct FreqBandPage: View {
     let level: Int
     let kind: Int
     let row: (String) -> AnyView
+    /// (as a box: what it opens, and the word itself)
+    let value: (String) -> AnyHashable
+    let face: (String) -> AnyView
     @EnvironmentObject var store: Store
     @ObservedObject private var cache = FreqCache.shared
     /// -1 全部, 0 新詞, 2 不熟, 1 熟悉
@@ -207,7 +213,7 @@ struct FreqBandPage: View {
             .listRowBackground(Color.clear)
             if let list {
                 Section(tr("\(list.count) 個詞")) {
-                    LongRows(list, id: \.self) { k in row(k) }
+                    EntryBoxes(items: list, value: value) { k in face(k) } rows: { LongRows(list, id: \.self) { k in row(k) } }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
             } else {
@@ -245,10 +251,12 @@ struct TwFreqDestination: View {
         let id = "tw:\(ks.count):\(ks.first ?? "")"
         let kind = ks.first.map(Lang.kind) ?? store.lang
         let row: (String) -> AnyView = { k in AnyView(EntryLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }) }
+        let value: (String) -> AnyHashable = { AnyHashable(DictKey(k: $0)) }
+        let face: (String) -> AnyView = { k in AnyView(DictRow(dict: dict, key: k)) }
         if let l = level {
-            FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row)
+            FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row, value: value, face: face)
         } else {
-            FreqBandsPage(id: id, keys: keys, kind: kind, row: row, link: 1)
+            FreqBandsPage(id: id, keys: keys, kind: kind, row: row, value: value, face: face, link: 1)
         }
     }
 }
@@ -269,10 +277,12 @@ struct ZhFreqDestination: View {
                 if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) } }
             })
         }
+        let value: (String) -> AnyHashable = { AnyHashable(ZhKey(k: $0)) }
+        let face: (String) -> AnyView = { k in AnyView(Group { if let e = dict.entry(k) { ZhWordRow(dict: dict, entry: e) } }) }
         if let l = level {
-            FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row)
+            FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row, value: value, face: face)
         } else {
-            FreqBandsPage(id: id, keys: keys, kind: kind, row: row, link: 2)
+            FreqBandsPage(id: id, keys: keys, kind: kind, row: row, value: value, face: face, link: 2)
         }
     }
 }
