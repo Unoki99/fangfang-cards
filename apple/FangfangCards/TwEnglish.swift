@@ -3,7 +3,7 @@ import Foundation
 // MARK: - 台語 words' English
 //
 // tw_en.json (tools/build_tw_english.py): English for the 教育部 dictionary's words, one for each meaning, from its 華語
-// definition with CC-CEDICT; Wiktionary's under them (or alone, for the words that gives nothing for). A file of its own: the dictionary's data and its search
+// definition with CC-CEDICT; Wiktionary's for the words that gives nothing for. A file of its own: the dictionary's data and its search
 // results stay as they are; the English is only added (a line on a word's page, a section in the search).
 
 enum TwEnglish {
@@ -11,8 +11,6 @@ enum TwEnglish {
     nonisolated(unsafe) private static var table: [String: String]?
     /// (not every meaning has English: which ones these are)
     nonisolated(unsafe) private static var which: [String: [Int]] = [:]
-    /// Wiktionary's meanings, for under the definitions' own
-    nonisolated(unsafe) private static var under: [String: String] = [:]
     /// words with meanings Wiktionary marks as Hokkien's own (they come first among equals)
     nonisolated(unsafe) private static var hokkien: Set<String> = []
 
@@ -26,7 +24,6 @@ enum TwEnglish {
            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
            let e = obj["e"] as? [String: String] {
             which = obj["n"] as? [String: [Int]] ?? [:]
-            under = obj["w"] as? [String: String] ?? [:]
             for (k, v) in e {
                 if v.hasPrefix("*") { t[k] = String(v.dropFirst()); h.insert(k) } else { t[k] = v }
             }
@@ -41,13 +38,6 @@ enum TwEnglish {
     static func meanings(_ key: String) -> [String] {
         guard let s = all[key] else { return [] }
         return s.components(separatedBy: "; ").filter { !$0.isEmpty }
-    }
-
-    /// Wiktionary's meanings that those don't say, shown under them
-    static func more(_ key: String) -> [String] {
-        _ = all
-        lock.lock(); defer { lock.unlock() }
-        return under[key]?.components(separatedBy: "; ").filter { !$0.isEmpty } ?? []
     }
 
     /// the number of the dictionary's meaning each of them is (關掉 1, 剎車 3)
@@ -65,14 +55,13 @@ enum TwEnglish {
         let q = q0.enFold.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2 || q == "i" || q == "a", q.unicodeScalars.allSatisfy({ $0.isASCII }) else { return [] }
         let t = all
-        lock.lock(); let w = under; lock.unlock()
         let wantVerb = q.hasPrefix("to ")
         let bare = wantVerb ? String(q.dropFirst(3)) : q
         let inWord = #"[^a-z]"# + NSRegularExpression.escapedPattern(for: bare) + #"[^a-z]"#
         let qWords = bare.split(separator: " ").count
         var hits: [(tier: Int, later: Int, hok: Int, len: Int, k: String)] = []
         for (k, en0) in t {
-            let en = (w[k].map { en0 + "; " + $0 } ?? en0).enFold
+            let en = en0.enFold
             guard en.contains(bare) else { continue }
             var best = 99, bestPos = 1
             for (pos, g0) in en.components(separatedBy: "; ").enumerated() {

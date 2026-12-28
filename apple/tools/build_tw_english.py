@@ -6,8 +6,7 @@
 #
 # Each meaning's English is made from its 華語 definition with CC-CEDICT (CC BY-SA): tw_gloss.py. So the English says what
 # the dictionary says, one for each of its meanings. Wiktionary (kaikki.org, CC BY-SA) only helps choose among
-# CC-CEDICT's words, and comes after it: the meanings it has that the definitions' English doesn't say already ("w"), or
-# all of its own for the words whose definitions gave nothing.
+# CC-CEDICT's words, and is shown for the words whose definitions gave nothing.
 #
 # A Wiktionary page counts for a word only when it has the same 漢字 and gives a Hokkien reading (Tâi-lô) that is
 # the dictionary's reading without the tones: 行 kiânn and 行 hâng don't get each other's English. The meanings
@@ -145,7 +144,6 @@ for k, (h, g) in english.items():
     # (a leading "*" marks a word with meanings Wiktionary says are Hokkien's own: they come first in the search)
     out[k] = ("*" if h else "") + "; ".join(x.replace(";", ",") for x in gs)
 
-more = {}                     # key → Wiktionary's meanings to show under the definitions' English
 numbers = {}                  # key → which meaning each one is of, where not every meaning has one ([]: Wiktionary's, of none)
 if CEDICT:
     from tw_gloss import Gloss, content
@@ -171,18 +169,12 @@ if CEDICT:
         if gs:
             out[k] = "; ".join(g for _, g in gs); made += 1
             if [n for n, _ in gs] != list(range(1, len(senses) + 1)): numbers[k] = [n for n, _ in gs]
-            # (Wiktionary's under them: not the ones that say nothing new)
-            said, ws = set().union(*(content(g) for _, g in gs)), []
-            for g in wikt.get(k, "").lstrip("*").split("; "):
-                c = set(content(g))
-                if c and not c <= said: ws.append(g); said |= c
-            if ws: more[k] = "; ".join(ws)
     for k, v in wikt.items():
         if k not in out:
             out[k] = v
             # (Wiktionary's: not one for each of the dictionary's meanings)
             if k in d["defs"]["m"]: numbers[k] = []
-    print(f"English from the 華語 definitions: {made} words; from Wiktionary: {len(out) - made}; both: {len(more)}", file=sys.stderr)
+    print(f"English from the 華語 definitions: {made} words; from Wiktionary: {len(out) - made}", file=sys.stderr)
 with open(OUT, "w", encoding="utf-8") as f:
-    json.dump({"v": 4, "e": out, "n": numbers, "w": more}, f, ensure_ascii=False, separators=(",", ":"))
+    json.dump({"v": 3, "e": out, "n": numbers}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"English for {len(out)} 台語 words", file=sys.stderr)
