@@ -142,6 +142,8 @@ struct MeaningsOverview: View {
     var sv: [String] = []
     /// 瑞典語: more Chinese words, shown after 更多 is pressed
     var more: [String] = []
+    /// (in an entry: the numbers of the boxes each meaning belongs to: MeaningLinks)
+    var links = MeaningLinks.Links()
     @State private var expanded = false
     /// (in an entry: the words named in 【】 or 「」 can be tapped)
     var me = ""
@@ -179,9 +181,11 @@ struct MeaningsOverview: View {
                 ForEach(Array(sv.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Chip(text: "\(i + 1)", fill: T.svFill, edge: T.svEdge, ink: T.svInk).monospacedDigit()
+                            .senseTap(links.sv.indices.contains(i) ? links.sv[i] : [])
                         SeeText(text: t, latin: 5, find: { _ in nil }, open: { _ in })
                             .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                     }
+                    .senseLit(links.sv.indices.contains(i) ? links.sv[i] : [])
                 }
             }
         }
@@ -191,9 +195,10 @@ struct MeaningsOverview: View {
         VStack(alignment: .leading, spacing: 6) {
             Chip(text: zhLabel, fill: T.fn, edge: T.fnEdge, ink: T.muted)
             VStack(alignment: .leading, spacing: 5) {
-                ForEach(zh, id: \.n) { x in
+                ForEach(Array(zh.enumerated()), id: \.element.n) { i, x in
+                    let to = links.zh.indices.contains(i) ? links.zh[i] : []
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit()
+                        Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit().senseTap(to)
                         VStack(alignment: .leading, spacing: 3) {
                             if zhPos.indices.contains(x.n - 1), !zhPos[x.n - 1].isEmpty {
                                 Chip(text: zhPos[x.n - 1], fill: T.fn, edge: T.fnEdge, ink: T.muted)
@@ -202,6 +207,7 @@ struct MeaningsOverview: View {
                                 .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                         }
                     }
+                    .senseLit(to)
                 }
                 if expanded {
                     SeeText(text: more.joined(separator: "、"), find: { _ in nil }, open: { _ in }).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
@@ -220,7 +226,7 @@ struct MeaningsOverview: View {
         VStack(alignment: .leading, spacing: 6) {
             Chip(text: tr("英"), fill: T.fn, edge: T.fnEdge, ink: T.muted)
             VStack(alignment: .leading, spacing: 3) {
-                ZhEnglishList(items: en)
+                ZhEnglishList(items: en, links: links.en)
                 if let enNote { Text(enNote).ffFont(.caption2).foregroundStyle(T.muted) }
             }
         }
@@ -233,6 +239,8 @@ struct ZhEnglishList: View {
     var numbers: [Int]? = nil
     /// (台語: where each one is from, in its colour)
     var sources: [Character]? = nil
+    /// (in an entry: the numbers of the boxes each one belongs to)
+    var links: [[Int]] = []
     var max = 0                 // 0 = all of them
     var lineLimit: Int? = nil
     var font: FFStyle = .subheadline
@@ -240,11 +248,14 @@ struct ZhEnglishList: View {
         let shown = max > 0 ? Array(items.prefix(max)) : items
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(shown.enumerated()), id: \.offset) { i, t in
+                let to = links.indices.contains(i) ? links[i] : []
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     EnNum(n: numbers.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? i + 1,
                           from: sources.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? "w")
+                        .senseTap(to)
                     SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
                 }
+                .senseLit(to)
             }
             if max > 0 && items.count > max {
                 Text(tr("還有 \(items.count - max) 個意思")).ffFont(.caption).foregroundStyle(T.muted)

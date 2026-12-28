@@ -1663,6 +1663,7 @@ struct DictEntryBody: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
+        .senseBox(s.n)
     }
 
     /// places that read this meaning differently from the word (足「非常、很」: 臺南、高雄、金門 tsok)
@@ -1732,14 +1733,22 @@ struct DictEntryBody: View {
     @ViewBuilder private var meaningsOverview: some View {
         let zh = zhShort
         let en = TwEnglish.meanings(key)
+        // (each meaning, its English and its box have the same number: they light up together)
+        let boxes = Set(dict.senses(key).map(\.n))
+        let enTo = en.indices.map { i -> [Int] in
+            let n = TwEnglish.numbers(key).map { $0.indices.contains(i) ? $0[i] : 0 } ?? i + 1
+            return boxes.contains(n) ? [n] : []
+        }
         let zhCol = VStack(alignment: .leading, spacing: 5) {
             ForEach(zh, id: \.n) { x in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Chip(text: "\(x.n)", fill: T.olive, edge: T.oliveEdge, ink: T.oliveInk).monospacedDigit()
+                        .senseTap(boxes.contains(x.n) ? [x.n] : [])
                     SeeText(text: x.t, me: han, mandarin: true, openMandarin: { tappedZh = ZhKey(k: $0) },
                             find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
                         .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                 }
+                .senseLit(boxes.contains(x.n) ? [x.n] : [])
             }
             // (臺華共同詞 in the dictionary: written the same and meaning the same in 華語, a real 台語 word, not one
             // that came over from the 華語 side)
@@ -1749,7 +1758,7 @@ struct DictEntryBody: View {
         }
         let enCol = VStack(alignment: .leading, spacing: 3) {
             // (each number in the colour of where its English is from, the same as the names at the bottom of the entry)
-            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), sources: TwEnglish.sources(key), max: 12)
+            ZhEnglishList(items: en, numbers: TwEnglish.numbers(key), sources: TwEnglish.sources(key), links: enTo, max: 12)
         }
         // (always two columns side by side, also on a phone: each column's label above it, so they have room)
         if !zh.isEmpty || !en.isEmpty {

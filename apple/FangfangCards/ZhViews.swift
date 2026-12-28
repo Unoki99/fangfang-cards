@@ -820,6 +820,7 @@ struct ZhEntryBody: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
         .defWordsOpen()
+        .senseLights()
     }
 
     /// two pages, 解釋 and 組成・相關詞
@@ -853,7 +854,8 @@ struct ZhEntryBody: View {
         // (英語: its Swedish words a third column, when 設定 shows them)
         let svs = dict.isEn ? entry.enSv : []
         if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
-            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [],
+            let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [], links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
         }
     }
@@ -970,6 +972,7 @@ struct ZhEntryBody: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
+        .senseBox(no)
     }
 
     /// 日語: one meaning, a small number in front of it, its examples under it
