@@ -1564,7 +1564,8 @@ object Store {
         while (out.size < count && tries < 200) {
             tries++
             val x = pool.randomOrNull() ?: break
-            if (usedH.contains(x.h) || usedM.contains(x.firstMeaning) || usedR.contains(x.r[0])) continue
+            // (a word without a reading, 瑞典語's, doesn't have the same one as another)
+            if (usedH.contains(x.h) || usedM.contains(x.firstMeaning) || (x.r[0].isNotEmpty() && usedR.contains(x.r[0]))) continue
             usedH.add(x.h); usedM.add(x.firstMeaning); usedR.add(x.r[0])
             out.add(x)
         }

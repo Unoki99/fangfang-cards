@@ -3,7 +3,8 @@
 way): Folkets lexikon (KTH, CC BY-SA 2.5) → sv.json, with each word's morphemes, how common it is (FrequencyWords,
 CC BY-SA 4.0) and the Chinese Wiktionary's Chinese meanings (kaikki.org, CC BY-SA) when they were downloaded.
     python3 build_swedish.py folkets_sv_en_public.xml sv_50k.txt|- kaikki.org-dictionary-瑞典語.jsonl|- sv.json [cedict_ts.u8|- [essay.txt|- [en-sv-enwiktionary.txt|- [en-cmn-enwiktionary.txt|- [ecdict.csv]]]]]
-Kept the same as swedish.js (see there for what each part does)."""
+Only used when neither node nor macOS can run swedish.js (build-data.sh, build_sv): fewer words, the morphemes found
+in a simpler way."""
 import html
 import json
 import math
@@ -491,7 +492,7 @@ def main(folkets, freq, zhwikt, out_path, cedict=None, essay=None, sv_table=None
     for e in ranked + rest:
         del e["_r"]
         outs.append(e)
-    head = {"v": 6, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
+    head = {"v": 11, "lang": "sv", "nc": len(ranked), "c": [], "tags": {}}
     ce = chinese_english(cedict, ess)
     if ce:
         head["ce"] = ce

@@ -276,13 +276,14 @@ struct DictPack: Identifiable {
                   Source(file: "en-cmn-enwiktionary.txt", url: "https://raw.githubusercontent.com/open-dsl-dict/wiktionary-dict/master/src/en-cmn-enwiktionary.txt", optional: true, arg: "zhtable"),
                   Source(file: "ecdict.csv", url: "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv", optional: true, arg: "ecdict")],
         script: "swedish", function: "buildSwedish",
-        from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、由英文推測的中文解釋（英文版維基詞典的翻譯表，CC BY-SA；ECDICT，MIT；CC-CEDICT，CC BY-SA）；詞素依規則推算",
+        from: "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、由英文推測的中文解釋和補充的詞（英文版維基詞典的翻譯表，CC BY-SA；ECDICT，MIT；CC-CEDICT，CC BY-SA）；詞素依規則推算",
         download: "約 150 MB（中文解釋佔大部分）",
         // (5: each word's morphemes weighed whole, and kept as they are; 6: a verb's -a where it belongs, be|visa|d;
         // 7: the Chinese of the English meanings, 姓氏 last; 8: more words for the same meanings, for 更多 and searching;
         // 9: the commonest words' Chinese written by hand;
-        // 10: the Chinese weighed by where it's from, 1,674 words by hand)
-        dataVersion: 10)
+        // 10: the Chinese weighed by where it's from, 1,674 words by hand;
+        // 11: 15,800 more words, from inside Folkets' entries and from Wiktionary's translation tables)
+        dataVersion: 11)
 
     /// 英語: ECDICT (English–Chinese with English definitions, frequencies and word lists, MIT), CMUdict for the
     /// American readings (BSD), Folkets lexikon the other way round for the Swedish words and example sentences

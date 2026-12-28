@@ -35,6 +35,9 @@ struct UnknownView: View {
     @State private var scrambling = false
     @State private var readingOrder = false
     @State private var blanks = false
+    /// 瑞典語: one kind of question only (拼寫, 變化, 拼複合詞); en / ett
+    @State private var svMode: SvMode?
+    @State private var svGender = false
     @State private var memory = false
     @State private var swiping = false
     @State private var writing = false
@@ -124,12 +127,14 @@ struct UnknownView: View {
         .scrollDismissesKeyboard(.interactively)
 
         .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
-        .fullScreenCover(isPresented: $studying) { StudyView().environmentObject(store) }
+        .fullScreenCover(isPresented: $studying) { PracticeRun().environmentObject(store) }
         .fullScreenCover(item: $review) { r in
-            if r.hand { StudyView(words: r.words, writeOnly: true, saveAs: "reviewWrite").environmentObject(store) }
-            else { StudyView(words: r.words, saveAs: "review").environmentObject(store) }
+            if r.hand { PracticeRun(words: r.words, writeOnly: true, saveAs: "reviewWrite").environmentObject(store) }
+            else { PracticeRun(words: r.words, saveAs: "review").environmentObject(store) }
         }
-        .fullScreenCover(isPresented: $blanks) { StudyView(blanksOnly: true).environmentObject(store) }
+        .fullScreenCover(isPresented: $blanks) { PracticeRun(blanksOnly: true).environmentObject(store) }
+        .fullScreenCover(item: $svMode) { SvStudyView(mode: $0).environmentObject(store) }
+        .fullScreenCover(isPresented: $svGender) { SvGenderGame().environmentObject(store) }
         .fullScreenCover(isPresented: $toning) { ToneView().environmentObject(store) }
         .fullScreenCover(isPresented: $toneGame) { ToneGameView().environmentObject(store) }
         .fullScreenCover(isPresented: $particles) { JaParticleQuiz().environmentObject(store) }
@@ -152,6 +157,16 @@ struct UnknownView: View {
     }
 
     private func practiceTiles(pool: [Card], due: [Card]) -> [AnyView] {
+        // 瑞典語: nothing to handwrite; spelling, en or ett, and the forms instead
+        if store.lang == 5 {
+            let any = !pool.isEmpty || !due.isEmpty
+            return [
+                AnyView(ShineTile(title: tr("開始練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: any) { studying = true }),
+                AnyView(ShineTile(title: tr("拼寫"), icon: "keyboard", ink: T.blueInk, enabled: any) { svMode = .spell }),
+                AnyView(ShineTile(title: tr("變化"), icon: "arrow.triangle.branch", ink: T.oliveInk) { svMode = .forms }),
+                AnyView(ShineTile(title: tr("遊戲"), icon: "gamecontroller.fill", ink: T.purpleInk) { gamesOpen = true }),
+            ]
+        }
         var t: [AnyView] = [
             AnyView(ShineTile(title: tr("開始練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !pool.isEmpty || !due.isEmpty) { studying = true }),
             AnyView(ShineTile(title: tr("手寫練習"), icon: "pencil.and.scribble", ink: T.blueInk, enabled: !store.isSv) { writing = true }),
@@ -322,13 +337,28 @@ struct KnownView: View {
 
 
 /// 遊戲: every game, chosen from a grid with what each does
-enum PracticeGame: String, Identifiable { case swipe, blanks, scramble, readingOrder, tones, toneBalls, particles, memory, falling, dragon, coop
+enum PracticeGame: String, Identifiable { case gender, build, swipe, blanks, scramble, readingOrder, tones, toneBalls, particles, memory, falling, dragon, coop
     var id: String { rawValue } }
 
 extension UnknownView {
     /// the games there are for this language and these words
     var games: [(game: PracticeGame, icon: String, title: String, text: String, enabled: Bool)] {
         let pool = store.practiceCards, due = store.dueCards
+        if store.lang == 5 {
+            let any = !pool.isEmpty || !due.isEmpty
+            let l: [(PracticeGame, String, String, String, Bool)] = [
+                (.gender, "arrow.left.arrow.right", "en / ett", trs("名詞掉下來，落地以前選 en 或 ett。"), true),
+                (.build, "puzzlepiece", trs("拼複合詞"), trs("用短的詞拼出長的詞。"), true),
+                (.blanks, "text.badge.checkmark", trs("例句填空"), trs("看例句，把空著的詞選回去。"), true),
+                (.scramble, "rectangle.3.group", trs("排句子"), trs("照意思把詞排回去。"), !pool.isEmpty),
+                (.memory, "square.grid.2x2", trs("翻牌配對"), trs("把詞和它的意思配起來。"), pool.count > 1),
+                (.falling, "arrow.down.circle", trs("掉下來的詞"), trs("在它掉到底以前點對的那一個，越來越快。"), pool.count > 3),
+                (.swipe, "hand.draw", trs("滑卡練習"), trs("像「新詞」一樣滑卡片：往右是會，往左是不會。"), any),
+                (.dragon, "link", trs("詞龍"), trs("用上一個詞最後一個字母開頭接下去。"), true),
+                (.coop, "person.2.fill", trs("一起玩"), trs("兩個人以上輪流答題（同一個 Wi-Fi 或藍牙）。"), any),
+            ]
+            return l.map { (game: $0.0, icon: $0.1, title: $0.2, text: $0.3, enabled: $0.4) }
+        }
         var a: [(PracticeGame, String, String, String, Bool)] = [
             (.swipe, "hand.draw", trs("滑卡練習"), trs("像「新詞」一樣滑卡片：往右是會，往左是不會。"), !pool.isEmpty || !due.isEmpty),
             (.blanks, "text.badge.checkmark", trs("例句填空"), trs("看例句，把空著的詞選回去。"), (pool + due).contains { !store.blanks($0).isEmpty }),
@@ -352,6 +382,8 @@ extension UnknownView {
         guard let g = pickedGame else { return }
         pickedGame = nil
         switch g {
+        case .gender: svGender = true
+        case .build: svMode = .build
         case .swipe: swiping = true
         case .blanks: blanks = true
         case .scramble: scrambling = true
@@ -570,6 +602,15 @@ struct PracticeHelp: View {
     @Environment(\.dismiss) private var dismiss
 
     private var items: [(icon: String, title: String, text: String)] {
+        if store.lang == 5 {
+            return [
+                ("calendar", trs("今天要學的詞"), trs("App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。")),
+                ("graduationcap.fill", trs("開始練習"), tr("新的詞先認意思、聽發音、看它在句子裡的樣子；答對以後要自己選、自己拼出來。中間會問 en 或 ett 和詞的變化（這些不算在會不會裡）。連續答對 \(goal) 次，詞就會移到「熟悉」。")),
+                ("keyboard", trs("拼寫"), trs("聽發音或看意思，把詞打出來。差一個字母可以再試一次。")),
+                ("arrow.triangle.branch", trs("變化"), trs("動詞的現在式、過去式和完成式，名詞的定形和複數，形容詞的 ett 形、複數形和比較級。先選，再自己打。")),
+                ("scope", trs("練習範圍"), trs("只練一個等級（或一組）的不熟的詞或字，或收藏的詞；也可以把範圍匯出成 CSV。")),
+            ]
+        }
         var a: [(String, String, String)] = [
             ("calendar", trs("今天要學的詞"), trs("App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。")),
             ("graduationcap.fill", trs("開始練習"), tr("各種題目混在一起練。連續答對 \(goal) 次，詞就會移到「熟悉」；在列表往右滑可以直接移過去。")),

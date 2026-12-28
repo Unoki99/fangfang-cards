@@ -164,7 +164,7 @@ class DictPack(
                 Source("ecdict.csv", G + "skywind3000/ECDICT/master/ecdict.csv", optional = true, arg = "ecdict")),
             "swedish", "buildSwedish",
             "Folkets lexikon（KTH，CC BY-SA 2.5）、FrequencyWords 詞頻（CC BY-SA 4.0）、維基詞典的中文解釋（kaikki.org，CC BY-SA）、由英文推測的中文解釋（英文版維基詞典的翻譯表，CC BY-SA；ECDICT，MIT；CC-CEDICT，CC BY-SA）；詞素依規則推算",
-            "約 150 MB（中文解釋佔大部分）", dataVersion = 10)
+            "約 150 MB（中文解釋佔大部分）", dataVersion = 11)
 
         /** 英語 (the computer version only): ECDICT (MIT: English and Chinese meanings, frequencies, word lists), CMUdict
          *  (BSD) for the American readings, Folkets lexikon the other way round (CC BY-SA 2.5) for the Swedish words

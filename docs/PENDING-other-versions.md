@@ -7,7 +7,7 @@ versions still need. When an item has been done everywhere, delete it here.
 
 1. 詞典: done in 2.8 (台語 English per meaning with its sources, words of an explanation, 一行顯示兩個詞, 查過的詞, the tags
    beside the play button, word classes per meaning, 組成・相關詞, 瑞典語 更多 and -n/-t, where a 台語 word is said).
-2. 練習: 今天要學的詞 in place of the weekly exam, 詞彙分析, the rest of the 不熟 page. Not yet.
+2. 練習: 今天要學的詞 in place of the weekly exam, 詞彙分析, the rest of the 不熟 page; 瑞典語's own practice (SvDrill.swift, SvPractice.swift: spelling, forms, en / ett, compounds) and practice sentences whose words open (PracticeSentence.swift). Not yet.
 3. 歌詞: what's missing, such as the translations under each line. Not yet.
 4. 筆記 and 語法: PDF notes, 考考你, 內容圖, tables, highlighters, the grammar check. Not yet.
 

@@ -363,7 +363,9 @@ if sv:
             if not ms or "".join(m[0] for m in ms).lower() != w.lower(): return [[w, "r", ""]]
         return for_form(w, e["h"], ms)
 
-    for e in es:
+    # (v 5 on: each word's morphemes were worked out whole by the converter, not corrected here: the same as shards.js)
+    fix = es if sv.get("v", 0) < 5 else []
+    for e in fix:
         h = e.get("h", "")
         if " " in h: continue
         ms = parse(e.get("s"))
@@ -382,7 +384,7 @@ if sv:
                     break
     def headword(w): return any(es[i]["h"].lower() == w.lower() and " " not in es[i]["h"] for i in by_plain.get(w.lower(), []))
     # splits that make two words better: det|s|amma → det|samma (samma is a word), allt|ing → all|ting
-    for e in es:
+    for e in fix:
         ms = parse(e.get("s"))
         if len(ms) < 2: continue
         changed = False
@@ -406,11 +408,11 @@ if sv:
     # o- that isn't "not": only where the dictionary has the o-word both ways, ovan "above" and o|van "unaccustomed",
     # and in words made from the "above" one (ovan|på); olycka, olycklig, ovanlig keep their o-
     NEG = re.compile(r"\b(un|in|im|ir|il|non|dis|mis)\w|\bnot\b|\bwithout\b|\bno\b|\bbad|不|非|無|沒|未|失", re.I)
-    def negated(e): return bool(NEG.search(" ".join([e.get("n") or ""] + (e.get("jp") or []))))
+    def negated(e): return bool(NEG.search(" ".join([e.get("n") or ""] + [x for x in e.get("jp") or [] if not x.startswith("＋")])))
     def both_ways(w):
         hs = [es[i] for i in by_plain.get(w.lower(), []) if es[i]["h"].lower() == w.lower()]
         return any(not negated(x) for x in hs) and any(negated(x) for x in hs)
-    for e in es:
+    for e in fix:
         ms = parse(e.get("s"))
         if len(ms) < 2 or ms[0][1] != "p" or ms[0][0].lower() != "o" or ms[1][1] != "r": continue
         if not both_ways("o" + ms[1][0]) or negated(e): continue
@@ -420,7 +422,7 @@ if sv:
         e["s"] = " ".join(code(m) for m in ms)
     # -ning that's -ing on a verb ending in -n (var|ning → varn|ing: varna, not vara)
     def is_verb(w): return any("動詞" in (es[i].get("w") or []) and es[i]["h"].lower() == w.lower() for i in by_plain.get(w.lower(), []))
-    for e in es:
+    for e in fix:
         ms = parse(e.get("s"))
         changed = False
         for j in range(1, len(ms)):
@@ -435,7 +437,7 @@ if sv:
     PREFIXES = sorted(["miss", "sam", "sär", "van", "åter", "över", "under", "efter", "före", "fram", "till", "upp", "ut",
                        "in", "an", "av", "be", "bi", "er", "för", "ge", "mot", "med", "om", "o", "ur", "all", "icke", "anti",
                        "super", "mini", "multi", "inter", "ex", "re", "pre", "post", "sub", "trans"], key=lambda x: -len(x))
-    for e in es:
+    for e in fix:
         h = e.get("h", "")
         if " " in h or "動詞" not in (e.get("w") or []): continue
         ms = parse(e.get("s"))
@@ -466,7 +468,8 @@ if sv:
     for e in es:
         by_word.setdefault(e.get("h", "").lower(), []).append(e)
 
-    def real(e): return [x for x in e.get("jp") or [] if not x.startswith("≈")]
+    # (＋: more words for the same meanings, the app's 更多)
+    def real(e): return [x for x in e.get("jp") or [] if not x.startswith(("≈", "＋"))]
     def guessed(e): return [x[1:] for x in e.get("jp") or [] if x.startswith("≈")]
 
     def sv_gloss(e):
@@ -569,6 +572,7 @@ meta["tw"] = tw_count
 meta["yue"] = yue_count
 meta["hak"] = hak_count
 meta["sv"] = sv_count
+if sv and sv.get("v", 0) >= 5: meta["svw"] = 1     # (its words are in the pieces they have: content.js, findSv)
 with open(os.path.join(OUT, "d-meta.json"), "w", encoding="utf-8") as f:
     json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
 print(f"Safari 查詞: {zh_count + tw_count} words → {OUT}", file=sys.stderr)

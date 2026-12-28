@@ -143,7 +143,11 @@ struct StudyView: View {
                 }
             }
         }
-        .onAppear { if queue.isEmpty && !restore() { start() } }
+        .onAppear {
+            // (台語: the dictionary, for the sentences' words)
+            if !store.isZh && store.dict == nil { store.loadDict() }
+            if queue.isEmpty && !restore() { start() }
+        }
         .onChange(of: idx) { saveNow() }
     }
 
@@ -282,7 +286,7 @@ struct StudyView: View {
                 case .fillBlank:
                     label(trs("例句填空"))
                     if let x = q.example {
-                        Text(x.bh ?? x.h).ffFont(.title3).foregroundStyle(T.blueInk)
+                        PracticeBlank(card: c, x: x)
                         if let br = store.blankRom(c, x, rom, place) { Text(br).latFont(17).foregroundStyle(T.readingInk) }
                         // (a sentence you saved the word from yourself: its second-language line when it's from a
                         // video's subtitles, and the video)
@@ -481,16 +485,9 @@ struct StudyView: View {
                         if let p = sense?.p ?? (m.p.isEmpty ? nil : m.p), !p.isEmpty { Chip(text: p) }
                         Text(sense?.t ?? (en.map { $0.prefix(3).joined(separator: "; ") } ?? m.t)).foregroundStyle(T.glyph)
                     }
-                    if q.kind == .fillBlank, let x = q.example {
-                        Text(store.exampleHan(c, x, place)).padding(.top, 4)
-                        Text(store.exampleRom(c, x, rom, place)).latFont(15).foregroundStyle(T.readingInk)
-                    }
+                    if q.kind == .fillBlank, let x = q.example { PracticeExample(card: c, x: x).padding(.top, 4) }
                     // 寫字題: an example sentence with the word
-                    if q.kind == .write, let x = c.d.lazy.flatMap({ $0.x }).first {
-                        Text(store.exampleHan(c, x, place)).padding(.top, 4)
-                        Text(store.exampleRom(c, x, rom, place)).latFont(15).foregroundStyle(T.readingInk)
-                        if !x.z.isEmpty { Text(x.z).ffFont(.footnote).foregroundStyle(T.muted) }
-                    }
+                    if q.kind == .write, let x = c.d.lazy.flatMap({ $0.x }).first { PracticeExample(card: c, x: x).padding(.top, 4) }
                 }
             }
             Button {

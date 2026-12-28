@@ -318,6 +318,7 @@ var ffShards = (() => {
 
         if (lang === "sv" && data.sv) {
             meta.sv = buildSv(data.sv, add);
+            if ((data.sv.v || 0) >= 5) meta.svw = 1;     // (its words are in the pieces they have: content.js, findSv)
             log("瑞典語 words: " + meta.sv);
         }
 
@@ -372,6 +373,9 @@ var ffShards = (() => {
     // ── 瑞典語 (sv.json, Folkets lexikon): by the word and each of its forms, in small letters ──
     function buildSv(sv, add) {
         const es = sv.e || [];
+        // (v 5 on: each word's morphemes were worked out whole by the converter; these corrections of the older way would
+        // only take them apart again. The same as the app's svFix, partsToo)
+        const fix = (sv.v || 0) < 5 ? es : [];
         const lower = s => (s || "").toLowerCase();
         const byPlain = new Map();
         es.forEach((e, i) => {
@@ -431,7 +435,7 @@ var ffShards = (() => {
             }
             return forForm(w, e.h, ms);
         };
-        for (const e of es) {
+        for (const e of fix) {
             const h = e.h || "";
             if (h.includes(" ")) continue;
             const ms = parse(e.s);
@@ -456,7 +460,7 @@ var ffShards = (() => {
         }
         const headword = w => plain(w).some(i => lower(es[i].h) === lower(w) && !es[i].h.includes(" "));
         // splits that make two words better: det|s|amma → det|samma, allt|ing → all|ting
-        for (const e of es) {
+        for (const e of fix) {
             const ms = parse(e.s);
             if (ms.length < 2) continue;
             let changed = false, j = 0;
@@ -489,7 +493,7 @@ var ffShards = (() => {
             const hs = plain(w).map(i => es[i]).filter(x => lower(x.h) === lower(w));
             return hs.some(x => !negated(x)) && hs.some(x => negated(x));
         };
-        for (const e of es) {
+        for (const e of fix) {
             const ms = parse(e.s);
             if (ms.length < 2 || ms[0][1] !== "p" || lower(ms[0][0]) !== "o" || ms[1][1] !== "r") continue;
             if (!bothWays("o" + ms[1][0]) || negated(e)) continue;
@@ -500,7 +504,7 @@ var ffShards = (() => {
         }
         // -ning that's -ing on a verb ending in -n
         const isVerb = w => plain(w).some(i => (es[i].w || []).includes("動詞") && lower(es[i].h) === lower(w));
-        for (const e of es) {
+        for (const e of fix) {
             const ms = parse(e.s);
             let changed = false;
             for (let j = 1; j < ms.length; j++) {
@@ -518,7 +522,7 @@ var ffShards = (() => {
         const PREFIXES = ["miss", "sam", "sär", "van", "åter", "över", "under", "efter", "före", "fram", "till", "upp", "ut",
             "in", "an", "av", "be", "bi", "er", "för", "ge", "mot", "med", "om", "o", "ur", "all", "icke", "anti",
             "super", "mini", "multi", "inter", "ex", "re", "pre", "post", "sub", "trans"].sort((a, b) => b.length - a.length);
-        for (const e of es) {
+        for (const e of fix) {
             const h = e.h || "";
             if (h.includes(" ") || !(e.w || []).includes("動詞")) continue;
             const ms = parse(e.s);

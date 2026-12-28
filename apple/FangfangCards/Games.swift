@@ -134,10 +134,13 @@ struct FallingGameView: View {
     private var cards: [Card] {
         let p = store.practiceCards + store.knownCards.prefix(200)
         // (words of 1–4 characters, so they fit as they fall)
+        // (瑞典語: words that fit on a phone, with a short meaning; its two sides are the word and what it means)
+        if store.lang == 5 { return Array(p.filter { $0.h.count <= 12 && (1...14).contains(store.svShort($0.k).count) }.prefix(300)) }
         return Array(p.filter { (1...4).contains($0.h.count) }.prefix(400))
     }
 
-    private func reading(_ c: Card) -> String { String(store.cardRom(c, rom, place).characters) }
+    private var sv: Bool { store.lang == 5 }
+    private func reading(_ c: Card) -> String { sv ? store.svShort(c.k) : String(store.cardRom(c, rom, place).characters) }
 
     var body: some View {
         NavigationStack {
@@ -159,16 +162,18 @@ struct FallingGameView: View {
     private var menu: some View {
         VStack(spacing: 18) {
             Spacer()
-            Text(tr("字從上面掉下來，在它掉到底以前點對的那一個。越玩越快。")).ffFont(.subheadline).foregroundStyle(T.muted)
-                .multilineTextAlignment(.center).padding(.horizontal)
+            if !sv {
+                Text(tr("字從上面掉下來，在它掉到底以前點對的那一個。越玩越快。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    .multilineTextAlignment(.center).padding(.horizontal)
+            }
             ForEach(0..<2, id: \.self) { m in
                 Button {
                     game.start(cards.shuffled())
                     mode = m
                 } label: {
                     VStack(spacing: 6) {
-                        Text(m == 0 ? trs("看讀音找字") : trs("看字找讀音")).ffFont(.title3, .bold)
-                        Text(m == 0 ? trs("下面是讀音，點掉下來的字") : trs("下面是字，點掉下來的讀音")).ffFont(.caption).foregroundStyle(T.muted)
+                        Text(sv ? (m == 0 ? trs("看意思找詞") : trs("看詞找意思")) : m == 0 ? trs("看讀音找字") : trs("看字找讀音")).ffFont(.title3, .bold)
+                        if !sv { Text(m == 0 ? trs("下面是讀音，點掉下來的字") : trs("下面是字，點掉下來的讀音")).ffFont(.caption).foregroundStyle(T.muted) }
                     }
                     .frame(maxWidth: 360, minHeight: 70)
                 }
@@ -200,7 +205,8 @@ struct FallingGameView: View {
                     } label: {
                         Group {
                             if m == 0 {
-                                KaitiText(text: d.card.h, size: 34, color: T.glyph)
+                                if sv { Text(d.card.h).scaledFont(22, weight: .semibold).foregroundStyle(T.glyph) }
+                                else { KaitiText(text: d.card.h, size: 34, color: T.glyph) }
                             } else {
                                 Text(reading(d.card)).latFont(20).foregroundStyle(T.readingInk)
                             }
@@ -247,7 +253,8 @@ struct FallingGameView: View {
                             if m == 0 {
                                 Text(reading(t)).latFont(26).foregroundStyle(T.readingInk)
                             } else {
-                                KaitiText(text: t.h, size: 40, color: T.glyph)
+                                if sv { Text(t.h).scaledFont(30, weight: .semibold).foregroundStyle(T.glyph) }
+                                else { KaitiText(text: t.h, size: 40, color: T.glyph) }
                             }
                         } else {
                             Text(" ").latFont(26)

@@ -85,7 +85,7 @@ if (what === "hakka") {
     vm.runInContext("buildShuowen(args)", ctx);
 } else if (what === "swedish") {
     // folkets_sv_en_public.xml sv_50k.txt|- kaikki.org-dictionary-瑞典語.jsonl|- out.json [cedict_ts.u8|- [essay.txt]]
-    ctx.args = { folkets: args[0], freq: opt(args[1]), zhwikt: opt(args[2]), out: args[3], cedict: opt(args[4]), essay: opt(args[5]) };
+    ctx.args = { folkets: args[0], freq: opt(args[1]), zhwikt: opt(args[2]), out: args[3], cedict: opt(args[4]), essay: opt(args[5]), svtable: opt(args[6]), zhtable: opt(args[7]), ecdict: opt(args[8]) };
     vm.runInContext("buildSwedish(args)", ctx);
 } else {
     console.error("usage: node tools/convert.js hakka SRC OUT [essay|-] [cedict|-]  |  taigi ODS OWN ESSAY DICT CARDS");

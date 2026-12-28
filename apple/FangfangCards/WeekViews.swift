@@ -53,7 +53,8 @@ struct TodayPanel: View {
             HStack(spacing: 4) {
                 RoundAction(title: trs("看詞"), icon: "list.bullet", ink: T.blueInk, enabled: !(words.isEmpty && round.isEmpty)) { listing = true }
                 RoundAction(title: trs("練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !round.isEmpty) { practising = true }
-                RoundAction(title: trs("寫字"), icon: "pencil.line", ink: T.oliveInk, enabled: round.contains { Store.canWrite($0.h) }) { writing = true }
+                RoundAction(title: store.lang == 5 ? trs("拼寫") : trs("寫字"), icon: store.lang == 5 ? "keyboard" : "pencil.line", ink: T.oliveInk,
+                            enabled: store.lang == 5 ? !round.isEmpty : round.contains { Store.canWrite($0.h) }) { writing = true }
                 // (造句, corrected by the AI: only with it turned on)
                 if geminiOn {
                     RoundAction(title: trs("造句"), icon: "text.bubble", ink: T.pinkInk, enabled: !round.isEmpty) { usage = true }
@@ -70,10 +71,10 @@ struct TodayPanel: View {
         .onChange(of: phase) { _, p in if p == .active { store.refreshToday() } }
         .sheet(isPresented: $listing) { TodayList().environmentObject(store) }
         .fullScreenCover(isPresented: $practising) {
-            StudyView(words: store.todayRound(), saveAs: "today", more: { store.todayRound() }).environmentObject(store)
+            PracticeRun(words: store.todayRound(), saveAs: "today", more: { store.todayRound() }).environmentObject(store)
         }
         .fullScreenCover(isPresented: $writing) {
-            StudyView(words: store.todayRound(), writeOnly: true, saveAs: "todayWrite", more: { store.todayRound() }).environmentObject(store)
+            PracticeRun(words: store.todayRound(), writeOnly: true, saveAs: "todayWrite", more: { store.todayRound() }).environmentObject(store)
         }
         .sheet(isPresented: $usage) { UsagePracticeView(words: store.todayRound()).environmentObject(store) }
     }

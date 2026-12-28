@@ -253,6 +253,8 @@ class SvAffix(val zh: String, val does: String, val en: String, val ex: String) 
 object SvAffixes {
     /** two-letter words that are parts of compounds (te|fat, el|ljus, halv|ö) */
     val twoLetter = setOf("te", "el", "is", "ek", "ko", "tå", "kö", "by", "ö", "å", "år", "ål", "öl", "ox", "bo", "sy", "bi", "ås", "ur", "ug", "rå", "ny")
+    /** one of these can start a word that nothing else explains (ny|måne) */
+    val short = setOf("te", "el", "is", "ek", "tå", "by", "ö", "år", "öl", "ås", "rå", "ny")
     val prefixes: Map<String, SvAffix> = mapOf(
         "o" to SvAffix("不、非", "加在形容詞或名詞前面，意思變成相反。", "un-, not: turns the meaning into its opposite", "lycklig 幸福 → olycklig 不幸"),
         "be" to SvAffix("（使動）", "把動詞變成及物動詞，或把名詞、形容詞變成動詞：對某物做某事。", "makes a verb take an object, or makes a verb of a noun or adjective", "tala 說 → betala 付錢；fri 自由 → befria 解放"),
@@ -879,7 +881,7 @@ fun ZhDict.svCompound(word: String, skipWhole: Boolean = false): List<SvPart>? {
     // (a form of a shorter word first: områden → område + n)
     fun last(s: String): Int? {
         svIndices(s).firstOrNull { val h = entries[it].h.lowercase(); h.length < s.length && s.startsWith(h) && !h.contains(" ") }?.let { return it }
-        return headword(s) ?: svIndices(s).firstOrNull { !entries[it].h.contains(" ") }
+        return headword(s) ?: svIndices(s).firstOrNull { !entries[it].h.contains(" ") } ?: if (s.length >= 5) svFormOf(s) else null
     }
     fun words(c: List<SvPart>) = c.count { !it.link }
     fun links(c: List<SvPart>) = c.count { it.link }
@@ -901,11 +903,20 @@ fun ZhDict.svCompound(word: String, skipWhole: Boolean = false): List<SvPart>? {
                 val e = front(key(i, j)) ?: continue
                 val head = SvPart(shown(i, j), e, false)
                 best(j)?.let { r -> val c = listOf(head) + r; if (better(c, top)) top = c }
-                if (j < n - 3 && low[j] in listOf("s", "e", "a", "u", "o")) best(j + 1)?.let { r ->
+                if (j < n - 3 && low[j] in listOf("s", "e", "a", "u", "o", "-")) best(j + 1)?.let { r ->
                     val c = listOf(head, SvPart(shown(j, j + 1), null, true)) + r
                     if (better(c, top)) top = c
                 }
             }
+        }
+        // (a first part of one or two letters, when nothing else fits: ny|måne, by|fest, ö|område; then one word)
+        if (i == 0 && top == null) for (j in listOf(2, 1)) {
+            val rest = if (low[j] == "-") j + 1 else j
+            if (n - rest < 4 || !(if (rest > j) j == 2 else key(0, j) in SvAffixes.short)) continue
+            val e = headword(key(0, j)) ?: continue
+            val l = last(key(rest, n)) ?: continue
+            top = listOf(SvPart(shown(0, j), e, false)) + (if (rest > j) listOf(SvPart("-", null, true)) else emptyList()) + listOf(SvPart(shown(rest, n), l, false))
+            break
         }
         memo[i] = top
         return top
@@ -914,9 +925,43 @@ fun ZhDict.svCompound(word: String, skipWhole: Boolean = false): List<SvPart>? {
     return if (words(r) >= 2) r else null
 }
 
+private class SvFrom(val end: String, val from: String, val pos: String)
+private val svFrom = listOf(
+    SvFrom("are", "a", "形容詞"), SvFrom("aste", "a", "形容詞"), SvFrom("ast", "a", "形容詞"), SvFrom("ade", "at", "動詞"), SvFrom("ada", "at", "動詞"), SvFrom("ad", "at", "動詞"),
+    SvFrom("en", "it", "動詞"), SvFrom("et", "it", "動詞"), SvFrom("na", "it", "動詞"), SvFrom("ne", "it", "動詞"), SvFrom("da", "de", "動詞"), SvFrom("d", "de", "動詞"),
+    SvFrom("ta", "te", "動詞"), SvFrom("t", "te", "動詞"), SvFrom("dda", "dde", "動詞"), SvFrom("dd", "dde", "動詞"), SvFrom("e", "a", "形容詞"), SvFrom("na", "", "名詞"),
+    SvFrom("s", "", "名詞"), SvFrom("a", "", "名詞"))
+
+/** 瑞典語: a form the dictionary doesn't give, from one it does (the same as the add-on's svFormOf): a participle from the
+ *  verb's past tense or supine (tömd from tömde; skjuten from skjutit), more and most from the adjective's -a form
+ *  (enklare from enkla), -e of a man (gamle), several of them (vampyrer|na), whose it is (guvernören|s) */
+fun ZhDict.svFormOf(s0: String): Int? {
+    val s = s0.lowercase()
+    if (s.length < 4) return null
+    for (r in svFrom) {
+        if (!s.endsWith(r.end) || s.length - r.end.length < 2) continue
+        val st = s.dropLast(r.end.length)
+        val f = st + r.from
+        svIndices(f).firstOrNull { i ->
+            val h = entries[i].h.lowercase()
+            val p = entries[i].pos
+            if (h.contains(" ") || !(r.pos in p || (r.pos == "名詞" && "專有名詞" in p) || (r.pos == "形容詞" && "序數詞" in p))) false
+            else if (r.pos == "名詞") when (r.end) {
+                "na" -> h != st && (st.endsWith("or") || st.endsWith("ar") || st.endsWith("er"))
+                "a" -> h != st && h + "n" == st
+                else -> !st.endsWith("s")
+            }
+            else if (r.pos == "動詞") h != f
+            else h != f || r.end == "e"
+        }?.let { return it }
+    }
+    return null
+}
+
 /** 瑞典語: a form the dictionary doesn't list (bussarna, vännen): the word left when a usual ending is taken off */
 fun ZhDict.svInflected(s0: String): Int? {
     val s = s0.lowercase()
+    svFormOf(s)?.let { return it }
     fun headword(w: String): Int? = svIndices(w).firstOrNull { entries[it].h.lowercase() == w && !entries[it].h.contains(" ") }
     for (end in listOf("arnas", "ernas", "ornas", "arna", "erna", "orna", "ens", "ets", "en", "et", "na", "ar", "er", "or", "ade", "de", "te", "t", "n", "s")) {
         if (!s.endsWith(end) || s.length - end.length < 2) continue

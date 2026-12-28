@@ -194,6 +194,18 @@ build_sv() {
   [ -f "$TMP/en/ecdict.csv" ] || fetch "$TMP/en/ecdict.csv" en/ecdict.csv "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv" big || rm -f "$TMP/en/ecdict.csv"
   svopt() { [ -f "$1" ] && echo "$1" || echo -; }
   echo "整理瑞典語資料中…"
+  # (the app's own converter, run by node or by macOS itself; the Python one, with fewer words, only when neither works)
+  local OUT="$HERE/FangfangCards/sv.json" A
+  A=("$D/folkets.xml" "$(svopt "$D/sv_50k.txt")" "$(svopt "$D/zh.jsonl")" "$OUT.new" "$(svopt "$TMP/cedict_ts.u8")" "$(svopt "$TMP/essay.txt")"
+     "$(svopt "$D/en-sv-enwiktionary.txt")" "$(svopt "$D/en-cmn-enwiktionary.txt")" "$(svopt "$TMP/en/ecdict.csv")")
+  rm -f "$OUT.new"
+  if command -v node > /dev/null 2>&1; then node "$HERE/tools/convert.js" swedish "${A[@]}" || rm -f "$OUT.new"; fi
+  if [ ! -s "$OUT.new" ] && command -v osascript > /dev/null 2>&1; then
+    osascript -l JavaScript "$HERE/tools/convert_mac.js" "$HERE/FangfangCards/Install" "${A[@]}" || rm -f "$OUT.new"
+  fi
+  if [ -s "$OUT.new" ] && head -c 40 "$OUT.new" | grep -q '"lang":"sv"'; then mv -f "$OUT.new" "$OUT"; return 0; fi
+  rm -f "$OUT.new"
+  echo "（改用另一個整理方法，詞會少一些）"
   /usr/bin/env python3 "$HERE/tools/build_swedish.py" "$D/folkets.xml" "$([ -f "$D/sv_50k.txt" ] && echo "$D/sv_50k.txt" || echo -)" \
     "$([ -f "$D/zh.jsonl" ] && echo "$D/zh.jsonl" || echo -)" "$HERE/FangfangCards/sv.json" "$([ -f "$TMP/cedict_ts.u8" ] && echo "$TMP/cedict_ts.u8" || echo -)" \
     "$([ -f "$TMP/essay.txt" ] && echo "$TMP/essay.txt" || echo -)" \

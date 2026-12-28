@@ -200,7 +200,7 @@ struct PracticeStatsCard: View {
             if due > 0 {
                 Menu {
                     Button { review(false) } label: { Label(tr("一般練習"), systemImage: "graduationcap") }
-                    Button { review(true) } label: { Label(tr("手寫練習"), systemImage: "pencil.and.scribble") }
+                    Button { review(true) } label: { Label(store.lang == 5 ? tr("拼寫") : tr("手寫練習"), systemImage: store.lang == 5 ? "keyboard" : "pencil.and.scribble") }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "clock.arrow.circlepath")

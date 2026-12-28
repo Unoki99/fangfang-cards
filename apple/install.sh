@@ -118,7 +118,7 @@ if [ "$SAFARI" = "1" ]; then
   # 瑞典語 data (Folkets lexikon), for the Safari pop-up's Swedish words; made again when it was made by an older
   # version (without the commonest words' 華語 written by hand); the old one put back when that didn't work
   SV="$DEST/FangfangCards/sv.json"
-  if [ -f "$SV" ] && ! head -c 40 "$SV" | grep -q '"v":6'; then echo "（瑞典語資料是舊版做的，重新建立）"; mv -f "$SV" "$SV.old"; fi
+  if [ -f "$SV" ] && ! head -c 40 "$SV" | grep -q '"v":11'; then echo "（瑞典語資料是舊版做的，重新建立）"; mv -f "$SV" "$SV.old"; fi
   if [ ! -f "$DEST/FangfangCards/sv.json" ]; then
     bash "$DEST/build-data.sh" sv || { rm -f "$SV"; [ -f "$SV.old" ] && mv -f "$SV.old" "$SV"; echo "（沒辦法建立瑞典語資料，先跳過）"; }
   fi

@@ -1411,6 +1411,19 @@ final class Store: ObservableObject {
         return done
     }
 
+    /// 練習統計 only: an answer that says nothing of whether the word is known (en or ett, a form of it), or about a
+    /// word that isn't in 不熟
+    func tally(correct: Bool) {
+        let day = SRS.dayKey(Lang.names[lang], Date())
+        var p = progress
+        var l = p.log[day] ?? [0, 0, 0]
+        while l.count < 3 { l.append(0) }
+        l[correct ? 0 : 1] += 1
+        p.log[day] = l
+        progress = p
+        save()
+    }
+
     /// a word learned in practice whose review time has come
     func isDue(_ k: String, at t: Double = Date().timeIntervalSince1970) -> Bool {
         guard let s = progress.srs[k], s.count >= 2, s[1] >= 1 else { return false }
@@ -1606,7 +1619,7 @@ final class Store: ObservableObject {
 
     /// 客語: an example sentence in the dictionary's words (as in 轉換), the card's word kept whole and read as the
     /// card reads it
-    private func examplePieces(_ d: ZhDict, _ card: Card, _ text: String) -> [ZhPiece] {
+    func examplePieces(_ d: ZhDict, _ card: Card, _ text: String) -> [ZhPiece] {
         guard let syl = card.zs, !card.h.isEmpty, text.contains(card.h) else { return d.convertPieces(text) }
         let parts = text.components(separatedBy: card.h)
         let word = card.h.unicodeScalars.map { String($0) }
@@ -1624,7 +1637,7 @@ final class Store: ObservableObject {
         return card.d.contains { $0.x.contains { x in dictExample(d, card, x).map { d.hasGuess($0[1], han: $0[0], place: place) } ?? false } }
     }
 
-    private func dictExample(_ d: Dict, _ card: Card, _ x: Example) -> [String]? {
+    func dictExample(_ d: Dict, _ card: Card, _ x: Example) -> [String]? {
         d.raw.ex[card.k]?.joined().first(where: { $0.count > 3 && $0[0] == x.h && $0[3] == x.n })
     }
 
@@ -1897,7 +1910,9 @@ final class Store: ObservableObject {
         while out.count < count && tries < 200 {
             tries += 1
             guard let x = pool.randomElement() else { break }
-            if usedH.contains(x.h) || usedM.contains(x.firstMeaning) || usedR.contains(x.r[0]) { continue }
+            // (a word without a reading doesn't have the same reading as another: 瑞典語's have none, and nearly every
+            // wrong choice was left out for it)
+            if usedH.contains(x.h) || usedM.contains(x.firstMeaning) || (!x.r[0].isEmpty && usedR.contains(x.r[0])) { continue }
             usedH.insert(x.h); usedM.insert(x.firstMeaning); usedR.insert(x.r[0])
             out.append(x)
         }

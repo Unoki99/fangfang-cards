@@ -462,6 +462,8 @@ struct SvAffix {
 enum SvAffixes {
     /// two-letter words that are parts of compounds (te|fat, el|ljus, halv|ö)
     static let twoLetter: Set<String> = ["te", "el", "is", "ek", "ko", "tå", "kö", "by", "ö", "å", "år", "ål", "öl", "ox", "bo", "sy", "bi", "ås", "ur", "ug", "rå", "ny"]
+    /// one of these can start a word that nothing else explains (ny|måne)
+    static let short: Set<String> = ["te", "el", "is", "ek", "tå", "by", "ö", "år", "öl", "ås", "rå", "ny"]
     static let prefixes: [String: SvAffix] = [
         "o": .init(zh: "不、非", does: "加在形容詞或名詞前面，意思變成相反。", en: "un-, not: turns the meaning into its opposite", ex: "lycklig 幸福 → olycklig 不幸"),
         "be": .init(zh: "（使動）", does: "把動詞變成及物動詞，或把名詞、形容詞變成動詞：對某物做某事。", en: "makes a verb take an object, or makes a verb of a noun or adjective", ex: "tala 說 → betala 付錢；fri 自由 → befria 解放"),
@@ -1391,7 +1393,7 @@ extension ZhDict {
         // (a form of a shorter word first: områden → område + n, though the dictionary also has områden itself)
         func last(_ s: String) -> Int? {
             if let b = svIndices(s).first(where: { let h = entries[$0].h.lowercased(); return h.count < s.count && s.hasPrefix(h) && !h.contains(" ") }) { return b }
-            return headword(s) ?? svIndices(s).first { !entries[$0].h.contains(" ") }
+            return headword(s) ?? svIndices(s).first { !entries[$0].h.contains(" ") } ?? (s.count >= 5 ? svFormOf(s) : nil)
         }
         func words(_ c: [SvPart]) -> Int { c.filter { !$0.link }.count }
         func links(_ c: [SvPart]) -> Int { c.filter(\.link).count }
@@ -1417,10 +1419,21 @@ extension ZhDict {
                         let c = [head] + r
                         if better(c, than: top) { top = c }
                     }
-                    if j < n - 3, "seauo".contains(low[j]), let r = best(j + 1) {
+                    if j < n - 3, "seauo-".contains(low[j]), let r = best(j + 1) {
                         let c = [head, SvPart(text: shown(j, j + 1), entry: nil, link: true)] + r
                         if better(c, than: top) { top = c }
                     }
+                }
+            }
+            // (a first part of one or two letters, when nothing else fits: ny|måne, by|fest, ö|område; then one word)
+            if i == 0 && top == nil {
+                for j in [2, 1] {
+                    let rest = low[j] == "-" ? j + 1 : j
+                    guard n - rest >= 4, rest > j ? j == 2 : SvAffixes.short.contains(key(0, j)),
+                          let e = headword(key(0, j)), let l = last(key(rest, n)) else { continue }
+                    top = [SvPart(text: shown(0, j), entry: e, link: false)] + (rest > j ? [SvPart(text: "-", entry: nil, link: true)] : [])
+                        + [SvPart(text: shown(rest, n), entry: l, link: false)]
+                    break
                 }
             }
             memo[i] = top
@@ -1430,10 +1443,42 @@ extension ZhDict {
         return r
     }
 
+    /// 瑞典語: a form the dictionary doesn't give, from one it does (the same as the add-on's svFormOf): a participle
+    /// from the verb's past tense or supine (tömd, tömda from tömde; skjuten, skjutna from skjutit), more and most from
+    /// the adjective's -a form (enklare, vackrast from enkla, vackra), -e of a man (gamle from gamla), several of them
+    /// (vampyrer|na), whose it is (guvernören|s)
+    private static let svFrom: [(end: String, from: String, pos: String)] = [
+        ("are", "a", "形容詞"), ("aste", "a", "形容詞"), ("ast", "a", "形容詞"), ("ade", "at", "動詞"), ("ada", "at", "動詞"), ("ad", "at", "動詞"),
+        ("en", "it", "動詞"), ("et", "it", "動詞"), ("na", "it", "動詞"), ("ne", "it", "動詞"), ("da", "de", "動詞"), ("d", "de", "動詞"),
+        ("ta", "te", "動詞"), ("t", "te", "動詞"), ("dda", "dde", "動詞"), ("dd", "dde", "動詞"), ("e", "a", "形容詞"), ("na", "", "名詞"),
+        ("s", "", "名詞"), ("a", "", "名詞"),
+    ]
+    func svFormOf(_ s0: String) -> Int? {
+        let s = s0.lowercased()
+        guard s.count >= 4 else { return nil }
+        for r in Self.svFrom where s.hasSuffix(r.end) && s.count - r.end.count >= 2 {
+            let st = String(s.dropLast(r.end.count)), f = st + r.from
+            let hit = svIndices(f).first { i in
+                let h = entries[i].h.lowercased()
+                guard !h.contains(" "), entries[i].pos.contains(r.pos) || (r.pos == "名詞" && entries[i].pos.contains("專有名詞")) || (r.pos == "形容詞" && entries[i].pos.contains("序數詞")) else { return false }
+                if r.pos == "名詞" {
+                    if r.end == "na" { return h != st && ["or", "ar", "er"].contains(where: { st.hasSuffix($0) }) }
+                    if r.end == "a" { return h != st && h + "n" == st }
+                    return !st.hasSuffix("s")
+                }
+                if r.pos == "動詞" { return h != f }
+                return h != f || r.end == "e"
+            }
+            if let hit { return hit }
+        }
+        return nil
+    }
+
     /// 瑞典語: a form the dictionary doesn't list (bussarna, vännen): the word left when a usual ending is taken off
     /// (-arna, -en, -et, -er…; a doubled last letter as one: vänn → vän)
     func svInflected(_ s0: String) -> Int? {
         let s = s0.lowercased()
+        if let i = svFormOf(s) { return i }
         func headword(_ w: String) -> Int? {
             svIndices(w).first { entries[$0].h.lowercased() == w && !entries[$0].h.contains(" ") }
         }

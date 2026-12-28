@@ -52,7 +52,7 @@ struct MemoryView: View {
         var h = AttributedString(c.h)
         h.foregroundColor = T.glyph
         return [Tile(id: i * 2, pair: i, isHan: true, text: h),
-                Tile(id: i * 2 + 1, pair: i, isHan: false, text: store.cardRom(c, rom, place))]
+                Tile(id: i * 2 + 1, pair: i, isHan: false, text: store.lang == 5 ? AttributedString(store.svShort(c.k)) : store.cardRom(c, rom, place))]
     }
 
     private var done: Bool { !tiles.isEmpty && matched.count == cards.count }
@@ -111,8 +111,8 @@ struct MemoryView: View {
         var picked: [Card] = []
         var hans = Set<String>(), roms = Set<String>()
         for c in store.practiceCards.shuffled() {
-            let r = rom == 3 ? c.zy(place) : c.rom(min(max(rom, 0), 2), place)
-            if hans.contains(c.h) || roms.contains(r) { continue }
+            let r = store.lang == 5 ? store.svShort(c.k) : rom == 3 ? c.zy(place) : c.rom(min(max(rom, 0), 2), place)
+            if hans.contains(c.h) || roms.contains(r) || (store.lang == 5 && r.isEmpty) { continue }
             hans.insert(c.h); roms.insert(r)
             picked.append(c)
             if picked.count >= pairCount { break }

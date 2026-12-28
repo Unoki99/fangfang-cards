@@ -249,14 +249,7 @@ struct CardDetail: View {
                                 }
                                 LinkRows(sy: d.sy, an: d.an)
                                 ForEach(Array(d.x.enumerated()), id: \.offset) { _, x in
-                                    HStack(alignment: .top, spacing: 10) {
-                                        PlayButton(path: Audio.examplePath(x.n), size: 28)
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(store.exampleHan(card, x, place))
-                                            Text(store.exampleRom(card, x, rom, place)).latFont(15).foregroundStyle(T.readingInk)
-                                            Text(x.z).ffFont(.footnote).foregroundStyle(T.muted)
-                                        }
-                                    }
+                                    PracticeExample(card: card, x: x)
                                 }
                             }
                         }

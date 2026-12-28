@@ -462,7 +462,7 @@
             // (a word the dictionary has without its parts, Arvsfonden: worked out all the same)
             const list = [];
             for (const e of sh[w]) {
-                if (svMs(e).length <= 1 && !svHeadOf(e).includes(" ") && w.length >= 5) {
+                if (!meta.svw && svMs(e).length <= 1 && !svHeadOf(e).includes(" ") && w.length >= 5) {
                     const est = await svEstimate(w, meta, true);
                     if (est && est.ms.length > 1) { list.push({ ...e, est, inDict: true }); continue; }
                 }
@@ -481,7 +481,7 @@
             out.sv = { w: text, form: text, list: [{ k: one ? one.k : "", est, w: SV_CLS_NAME[est.cls] || "", m: one ? one.m : gl.join(" ＋ "), q: one ? one.q : "", e: one ? one.e : "" }] };
             return out;
         }
-        const inf = await svInflected(w, meta);
+        const inf = (await svFormOf(w, meta)) || (await svInflected(w, meta));
         if (inf) { out.sv = { w: text, list: [inf], form: text }; return out; }
         return out;
     }
@@ -562,6 +562,7 @@
     }
     // two-letter words that are parts of compounds (te|fat, el|ljus, halv|ö)
     const SV_TWO = new Set(["te", "el", "is", "ek", "ko", "tå", "kö", "by", "ö", "å", "år", "ål", "öl", "ox", "bo", "sy", "bi", "ås", "ur", "ug", "rå", "ny"]);
+    const SV_SHORT = new Set(["te", "el", "is", "ek", "tå", "by", "ö", "år", "öl", "ås", "rå", "ny"]);     // (one can start a word none of the others explain)
     async function svEstimate(w, meta, skipSelf) {
         if (w.length < 3 || w.length > 40 || w.includes(" ")) return null;
         const memo = new Map();
@@ -653,6 +654,35 @@
         }
         return null;
     }
+    /// a form the dictionary doesn't give, from one it does (the same as the app's ZhDict.svFormOf): a participle from
+    /// the verb's past tense or supine (tömd, tömda from tömde; skjuten, skjutna from skjutit), more and most from the
+    /// adjective's -a form (enklare, vackrast from enkla, vackra), -e of a man (gamle from gamla), several of them
+    /// (vampyrer|na), whose it is (guvernören|s)
+    const SV_FROM = [["are", ["a"], "a"], ["aste", ["a"], "a"], ["ast", ["a"], "a"], ["ade", ["at"], "v"], ["ada", ["at"], "v"], ["ad", ["at"], "v"],
+        ["en", ["it"], "v"], ["et", ["it"], "v"], ["na", ["it"], "v"], ["ne", ["it"], "v"], ["da", ["de"], "v"], ["d", ["de"], "v"], ["ta", ["te"], "v"],
+        ["t", ["te"], "v"], ["dda", ["dde"], "v"], ["dd", ["dde"], "v"], ["e", ["a"], "a"], ["na", [""], "n"], ["s", [""], "n"], ["a", [""], "n"]];
+    async function svFormOf(s, meta) {
+        if (s.length < 4) return null;
+        for (const [end, from, c] of SV_FROM) {
+            if (!s.endsWith(end) || s.length - end.length < 2) continue;
+            const st = s.slice(0, -end.length);
+            for (const f of from) {
+                const l = await svWord(st + f, meta);
+                if (!l) continue;
+                const e = l.find(e => {
+                    const h = svHeadOf(e).toLowerCase(), k = SV_CLS[e.w];
+                    if (h.includes(" ") || k !== c) return false;
+                    // (from a form that isn't the word itself: enkla of enkel; a noun's -na only on several of it)
+                    if (end === "na" && c === "n") return /(or|ar|er)$/.test(st) && h !== st;
+                    if (end === "a" && c === "n") return /n$/.test(st) && h !== st && h + "n" === st;
+                    if (c === "v") return h !== st + f;
+                    return end === "s" ? !/s$/.test(st) : h !== st + f || end === "e";
+                });
+                if (e) return e;
+            }
+        }
+        return null;
+    }
     async function svLast(s, meta) {
         const l = await svWord(s, meta);
         // (a form of a shorter word first: områden → område + n, though the dictionary also has områden itself)
@@ -661,7 +691,7 @@
         const h = await svHead(s, meta);
         if (h) return h;
         // (the endings are the rules' to work out: svEstimate)
-        return (l && l.find(e => !svHeadOf(e).includes(" "))) || null;
+        return (l && l.find(e => !svHeadOf(e).includes(" "))) || (s.length >= 5 ? await svFormOf(s, meta) : null);
     }
     async function svFront(s, meta) { return (await svHead(s, meta)) || (await svHead(s + "a", meta)) || (await svHead(s + "e", meta)); }
     async function svCompound(w, meta) {
@@ -682,11 +712,18 @@
                     const head = { t: w.slice(i, j), e, link: false };
                     const r = await best(j);
                     if (r && better([head, ...r], top)) top = [head, ...r];
-                    if (j < n - 3 && "seauo".includes(w[j])) {
+                    if (j < n - 3 && "seauo-".includes(w[j])) {
                         const r2 = await best(j + 1);
                         if (r2) { const c = [head, { t: w[j], e: null, link: true }, ...r2]; if (better(c, top)) top = c; }
                     }
                 }
+            }
+            // (a first part of one or two letters, when nothing else fits: ny|måne, by|fest, ö|område; then one word)
+            if (!i && !top) for (const j of [2, 1]) {
+                const rest = w[j] === "-" ? j + 1 : j;
+                if (n - rest < 4 || !(rest > j ? j === 2 : SV_SHORT.has(w.slice(0, j)))) continue;
+                const e = await svHead(w.slice(0, j), meta), l = e && await svLast(w.slice(rest), meta);
+                if (l) { top = [{ t: w.slice(0, j), e, link: false }, ...(rest > j ? [{ t: "-", e: null, link: true }] : []), { t: w.slice(rest), e: l, link: false }]; break; }
             }
             memo.set(i, top);
             return top;

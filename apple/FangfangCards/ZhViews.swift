@@ -1035,6 +1035,8 @@ struct ZhExampleBlock: View {
     let ex: ZhEx
     @EnvironmentObject var store: Store
     @State private var tapped: ZhKey?
+    /// 日語: the sentence cut into its words (worked out once it's shown)
+    @State private var jaPieces: [ZhPiece]?
     /// 設定 → 例句的詞分開一點
     @AppStorage("wordGap") private var gap = true
     var body: some View {
@@ -1054,11 +1056,22 @@ struct ZhExampleBlock: View {
         HStack(alignment: .top, spacing: 10) {
             buttons
             VStack(alignment: .leading, spacing: 3) {
-                Text(JaInk.word(ex.h)).ffFont(.body).toneGlow().textSelection(.enabled)
+                if let ps = jaPieces {
+                    let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
+                    SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.linkInk), keys[i] != nil, false, 0) },
+                               lineSpacing: -4, vPad: 7) { i in
+                        if let k = keys[i] { tapped = ZhKey(k: k) }
+                    }
+                    .ffFont(.body)
+                } else {
+                    Text(JaInk.word(ex.h)).ffFont(.body).toneGlow()
+                }
                 TranslationLine(sentence: ex.h)
                 if !ex.src.isEmpty { Text(ex.src).ffFont(.subheadline).foregroundStyle(T.muted).textSelection(.enabled) }
             }
         }
+        .onAppear { if jaPieces == nil { jaPieces = dict.convertPieces(ex.h) } }
+        .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
     }
 
     @ViewBuilder private var zhBody: some View {

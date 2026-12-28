@@ -2752,6 +2752,111 @@ function svChineseEnglish(path, freq) {
     return out;
 }
 
+/// a few common words none of the dictionaries have (or only another meaning of), written for this app: the word, ":"
+/// and its class, a space, the English, " = ", the Chinese
+/// (tools/build_swedish.py reads this list from here too)
+const SV_EXTRA = `
+hejdå:in goodbye, bye = 再見、拜拜
+norra:jj northern, north = 北部的、北方的
+född:jj born = 出生的
+såja:in there, there; that's it = 好了好了、就是這樣
+såhär:ab like this = 像這樣、這樣
+hörru:in hey, listen = 喂、我說啊
+hördu:in hey, listen = 喂、你聽著
+hörni:in hey you all, listen = 喂、你們聽著
+jadå:in oh yes, sure = 是啊、當然
+nejdå:in oh no, not at all = 沒有啦、不會啊
+nähä:in I see (so it isn't so), oh = 喔、是喔
+jajamän:in yes indeed = 當然、沒錯
+hoppla:in whoops = 哎呀
+kvitt:ab even, quits = 扯平、互不相欠
+närmsta:jj nearest, closest = 最近的
+närmre:ab closer, nearer = 更近
+oftare:ab more often = 更常
+trofé:nn trophy = 獎盃、戰利品
+mysko:jj strange, odd = 怪怪的、奇怪的
+ägo:nn possession = 擁有、所有
+flippa:vb flip out, freak out = 抓狂、發瘋
+chilla:vb chill, relax = 放鬆、休息
+dejta:vb date = 約會
+googla:vb google = 上網搜尋
+flörta:vb flirt = 調情
+strula:vb be trouble, mess about = 出問題、搞砸
+fightas:vb fight = 打架
+gps:nn GPS = 衛星導航
+dna:nn DNA = 去氧核糖核酸、基因
+selfie:nn selfie = 自拍
+podcast:nn podcast = 播客
+vibb:nn vibe = 感覺、氣氛
+zigenare:nn gypsy = 吉普賽人
+koreansk:jj Korean = 韓國的
+mexikansk:jj Mexican = 墨西哥的
+tibetansk:jj Tibetan = 西藏的
+`;
+
+/// words that aren't entries of Folkets lexikon: the compounds and derivations it gives with their English inside other
+/// entries (årsabonnemang "annual subscription" under abonnemang), then the ones the English Wiktionary's translation
+/// tables have (nymåne "new moon", vampyr, imorgon). Only for looking up: they aren't study cards
+/// (path: the tables, turned round: "new moon {n} (phase of moon) :: nymåne {c}, nymånad {c}")
+function svAdded(xml, path, words) {
+    const have = new Set(), cls = new Map();
+    const low = x => x.replace(/\|/g, "").toLowerCase();
+    for (const w of words) {
+        const h = low(w.value);
+        have.add(h);
+        // (a noun first of all: start|knapp is a button, though knapp is an adjective too)
+        if (!cls.has(h) || w.cls === "nn" || (w.cls === "jj" && cls.get(h) !== "nn")) cls.set(h, w.cls);
+        for (const f of w.inf) have.add(low(f));
+    }
+    const WORD = /^[a-zåäöéèüàáæøA-ZÅÄÖÉ][a-zåäöéèüàáæøA-ZÅÄÖÉ|'-]*[a-zåäöéèüàáæøA-ZÅÄÖÉ]$/;
+    const NOUN = /(ning|het|tion|sion|itet|skap|else|are|ism|ist|nad|eri|ans|ens|ik|dom|ör)$/, ADJ = /(ig|isk|bar|sam|lös|full|ande|ende|aktig|mässig|ell|iv|ad|fri)$/;
+    // (the class: its last part's; else its ending's; a definite form given: a noun)
+    function classOf(v, inf) {
+        const h = low(v), parts = v.toLowerCase().split("|");
+        if (parts.length > 1 && cls.has(parts[parts.length - 1])) return cls.get(parts[parts.length - 1]);
+        if (inf && /(en|et|n|t)$/.test(low(inf)) && low(inf).length > h.length) return "nn";
+        for (let n = 1; n <= h.length - 4; n++) { const c = cls.get(h.slice(n)); if (c === "nn" || c === "jj" || c === "vb") return h.slice(n).length >= 4 ? c : ""; }
+        return NOUN.test(h) ? "nn" : ADJ.test(h) ? "jj" : /era$/.test(h) ? "vb" : "";
+    }
+    const out = [], at = new Map();
+    const EXTRA = /^(\S+):(\w+) (.*) = (.*)$/;
+    for (const l of SV_EXTRA.trim().split("\n")) {
+        const m = EXTRA.exec(l);
+        if (!m || have.has(m[1])) continue;
+        have.add(m[1]);
+        out.push({ value: m[1], cls: m[2], comment: "", tr: m[3].split(/, (?![^(]*\))/), ex: [], inf: [], syn: [], def: "", added: true, zh: m[4].split("、") });
+    }
+    for (const m of xml.matchAll(/<(compound|derivation)\s+([^>]*?)>\s*<translation\s+([^>]*?)\/?>/g)) {
+        if (/\/$/.test(m[2])) continue;
+        const v = svXmlAttr(m[2]), en = (svXmlAttr(m[3]).value || "").trim();
+        if (!v.value || !en || !WORD.test(v.value) || have.has(low(v.value))) continue;
+        const h = low(v.value), o = at.get(h);
+        if (o) { if (o.tr.indexOf(en) < 0 && o.tr.length < 4) o.tr.push(en); continue; }
+        const inf = v.inflection && WORD.test(v.inflection) ? [v.inflection.replace(/\|/g, "")] : [];
+        const w = { value: v.value, cls: classOf(v.value, inf[0]), comment: "", tr: [en], ex: [], inf, syn: [], def: "", added: true };
+        at.set(h, w); out.push(w);
+    }
+    for (const h of at.keys()) have.add(h);
+    const table = new Map();
+    svTable(path, (en, pos, note, sv) => {
+        if (en.split(" ").length > 5 || /^[-']|-$/.test(en)) return;
+        const c = SV_CLASS[pos] ? pos : pos === "prop" ? "pm" : pos === "noun" ? "nn" : pos === "verb" ? "vb" : "";
+        // (the words given, a comma between them; not one inside brackets)
+        for (let x of sv.replace(/\([^()]*\)|\[[^\[\]]*\]|\/[^\/]*\//g, "").split(/[,;]\s*/)) {
+            x = x.replace(/\{[^}]*\}/g, "").trim();
+            if (!WORD.test(x) || x.indexOf("|") >= 0 || have.has(x.toLowerCase())) continue;
+            // (a sign or a letter's name; the same as the English word and a name: not needed)
+            if (x.length < 2 || (c === "pm" && x.toLowerCase() === en)) continue;
+            const id = x.toLowerCase() + "\t" + c;
+            let w = table.get(id);
+            if (!w) { w = { value: x, cls: c, comment: "", tr: [], ex: [], inf: [], syn: [], def: "", added: true, notes: [] }; table.set(id, w); }
+            if (w.tr.indexOf(en) < 0 && w.tr.length < 5) { w.tr.push(en); const n = note.replace(/^\((.*)\)$/, "$1"); w.notes.push(n.length <= 70 ? n : ""); }
+        }
+    });
+    for (const w of table.values()) out.push(w);
+    return out;
+}
+
 function buildSwedish(a) {
     host.progress(0.05, "讀 Folkets lexikon…");
     const path = a.folkets || a.folkets2;
@@ -2768,6 +2873,22 @@ function buildSwedish(a) {
     host.progress(0.3, "找詞素…");
     svMorphemes.freq = rank;
     const morph = svMorphemes(words);
+    // (worked out from the dictionary's words alone, the same way: they don't change how those are taken apart)
+    const nouns = new Set(words.filter(w => w.cls === "nn").map(w => w.value.replace(/\|/g, "").toLowerCase())), isNoun = x => nouns.has(x);
+    const added = svAdded(xml, a.svtable, words);
+    for (const w of added) {
+        const plain = w.value.replace(/\|/g, ""), low = plain.toLowerCase();
+        if (morph.has(low + "\t" + w.cls) || /[\s\-.,']/.test(low)) continue;
+        const s = svMorphemes.tidy(svMorphemes.analyze(low, new Set([w.cls])).ms, low, w.cls);
+        let at = 0;
+        const l = s.map(x => { const t = plain.substr(at, x[0].length); at += x[0].length; return [t, x[1], x[2] && x[2] !== x[0].toLowerCase() ? x[2] : ""]; });
+        let ps = l.length > 1 && at === plain.length ? l : null;
+        // (ny|måne, el|sladd: a noun with one of the two-letter words that start many)
+        if (!ps && w.cls === "nn" && /^(ny|by|öl|is|te|el|tå)/.test(low) && low.length >= 6 && isNoun(low.slice(2))) ps = [[plain.slice(0, 2), "r", ""], [plain.slice(2), "r", ""]];
+        morph.set(low + "\t" + w.cls, ps);
+    }
+    words.push(...added);
+    host.log("Added words: " + added.length);
     host.progress(0.5, "常用詞…");
     host.progress(0.6, "中文意思…");
     const zh = svChinese(a.zhwikt);
@@ -2802,6 +2923,12 @@ function buildSwedish(a) {
             if (!w.tr.length && !w.def) continue;
             let t = w.tr.join("; ") || w.def;
             if (w.def && w.tr.length) t += " (" + w.def + ")";
+            // (the tables': each meaning with what tells it apart)
+            if (w.notes) {
+                w.tr.forEach((x, i) => d.push([x + (w.notes[i] ? " (" + w.notes[i] + ")" : ""), []]));
+                for (const x of w.tr) if (all.indexOf(x) < 0) all.push(x);
+                continue;
+            }
             d.push([t, w.ex.slice(0, 4)]);
             for (const x of w.tr) if (all.indexOf(x) < 0) all.push(x);
         }
@@ -2837,7 +2964,7 @@ function buildSwedish(a) {
         const extra = names.length && cls === "pm" ? [] : svMore(cls, terms, own.concat(more, names), tr);
         if (!own.length && !more.length) more.push(...extra.splice(0, 2));
         // (written by hand: only that, and the other words for the same meanings with 更多)
-        const mine = hand.get(h + "\t" + cls);
+        const mine = ws[0].zh || hand.get(h + "\t" + cls);
         if (mine) { own = mine; more.length = 0; names = [];
             // (of the other words, the ones with a character in common: 老媽, not 木乃伊)
             const cs = new Set(svNoNotes(mine.join("")).replace(/[的了…]/g, ""));
@@ -2847,7 +2974,7 @@ function buildSwedish(a) {
         // (the most common of the word and its forms)
         let r = rank.get(low) || 0;
         for (const f of inf) { const x = rank.get(f.toLowerCase()); if (x && (!r || x < r)) r = x; }
-        o._r = r;
+        o._r = ws[0].added ? 0 : r;
         entries.push(o);
     }
     // (a form with an entry of its own, flöt "flowed": the Chinese of its word, flyta)
@@ -2863,7 +2990,7 @@ function buildSwedish(a) {
     const GROUP = 500;
     ranked.forEach((e, i) => { e.x = e.y = Math.floor(i / GROUP) + 1; });
     const outEntries = ranked.concat(rest).map(e => { delete e._r; return e; });
-    const head = { v: 10, lang: "sv", nc: ranked.length, c: [], tags: {} };
+    const head = { v: 11, lang: "sv", nc: ranked.length, c: [], tags: {} };
     const ce = svChineseEnglish(a.cedict, essay);
     if (Object.keys(ce).length) head.ce = ce;
     host.progress(0.95, "寫入…");

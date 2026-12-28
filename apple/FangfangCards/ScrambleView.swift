@@ -20,6 +20,8 @@ struct ScrambleView: View {
         var reading = false
         var start = 0               // its first 漢字 in the sentence (to find the dictionary word)
         var count = 0
+        /// the word it opens (not 台語, whose words are looked up when tapped)
+        var key: String? = nil
         /// what has to match: the word and its reading (只看讀音: the reading)
         var text: String { reading ? String(rom.characters) : String(han.characters) + "|" + String(rom.characters) }
         static func == (a: Tile, b: Tile) -> Bool { a.id == b.id }
@@ -40,6 +42,7 @@ struct ScrambleView: View {
     @State private var loading = true
     @StateObject private var stars = StarField()
     @State private var tapped: DictKey?
+    @State private var opened: PracticeWord?
     @State private var resumed = false
     @Namespace private var ns
 
@@ -85,6 +88,7 @@ struct ScrambleView: View {
             .overlay(alignment: .top) { ResumedNote(shown: $resumed).padding(.top, 4) }
             .starBursts(stars)
             .modifier(OpenWord(dict: store.dict, item: $tapped))
+            .practiceWordOpener(store, $opened)
             .appBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -138,14 +142,24 @@ struct ScrambleView: View {
     private func makePuzzle(_ c: Card, _ x: Example) -> Puzzle? {
         // 華語: the sentence's own words (from the dictionary), each a card
         // (客語: the sentence split into the dictionary's words, as in 轉換; its 華語 translation is the hint)
-        if c.isZh, let d = store.zh, x.w != nil || d.isHak {
+        // 瑞典語, 英語: its words as they're written; the translation is the hint
+        if c.isZh, let d = store.zh, d.isSv {
+            guard !readingMode, !x.z.isEmpty, let o = SvDrill.order(x.h) else { return nil }
+            let tiles = o.words.enumerated().map { i, w in
+                Tile(id: i, han: AttributedString(w), rom: AttributedString(), start: i, count: 1, key: d.svKey(w.trimmingCharacters(in: .punctuationCharacters)))
+            }
+            return Puzzle(card: c, example: x, tiles: tiles, end: o.end)
+        }
+        // (日語: the same, in the words 轉換 finds; its English is the hint)
+        if c.isZh, let d = store.zh, x.w != nil || d.isHak || d.isJa {
             // sentences quoted from old books aren't used
-            guard x.z.isEmpty || d.isHak else { return nil }
+            guard x.z.isEmpty || d.isHak || d.isJa else { return nil }
             let ps = x.w.map { ZhDict.pieces(x.h, $0) } ?? d.convertPieces(x.h)
             var tiles: [Tile] = [], n = 0
             for p in ps where p.tw != nil {
                 tiles.append(Tile(id: tiles.count, han: d.sentenceHan([p], store.zhPlace, base: T.linkInk),
-                                  rom: d.sentence([p], store.zhRom, store.zhPlace), reading: readingMode, start: n, count: p.text.count))
+                                  rom: d.sentence([p], store.zhRom, store.zhPlace), reading: readingMode, start: n, count: p.text.count,
+                                  key: d.entry(for: p)?.k))
                 n += p.text.count
             }
             guard tiles.count >= 3, tiles.count <= 12 else { return nil }
@@ -153,7 +167,7 @@ struct ScrambleView: View {
             if store.zhRom == 0, let f = tiles[0].rom.characters.first, f.isUppercase {
                 var r = tiles[0].rom
                 r.characters.replaceSubrange(r.characters.startIndex...r.characters.startIndex, with: String(f).lowercased())
-                tiles[0] = Tile(id: 0, han: tiles[0].han, rom: r, reading: readingMode, start: 0, count: tiles[0].count)
+                tiles[0] = Tile(id: 0, han: tiles[0].han, rom: r, reading: readingMode, start: 0, count: tiles[0].count, key: tiles[0].key)
             }
             let end = ps.last.map { $0.tw == nil ? $0.text.joined() : "" } ?? ""
             return Puzzle(card: c, example: x, tiles: tiles, end: end)
@@ -284,7 +298,10 @@ struct ScrambleView: View {
                         ForEach(Array(placed.enumerated()), id: \.element.id) { i, t in
                             Button {
                                 // done: the card opens its word; before: it goes back down
-                                if done { if let k = key(of: t, in: p) { tapped = DictKey(k: k) } } else { take(t) }
+                                if done {
+                                    if let k = t.key { opened = PracticeWord(id: k) }
+                                    else if !store.isZh, let k = key(of: t, in: p) { tapped = DictKey(k: k) }
+                                } else { take(t) }
                             } label: { tileView(t, wrong: wrongAt(p, i), right: done) }
                                 .buttonStyle(.fangPlain)
                                 .matchedGeometryEffect(id: t.id, in: ns)
@@ -361,7 +378,7 @@ struct ScrambleView: View {
                     .padding(.vertical, 4)
             } else {
                 Text(colorless(t.han, T.glyph)).ffFont(.title3, .semibold).toneGlow()
-                Text(colorless(t.rom, T.readingInk)).latFont(14).toneGlow()
+                if !t.rom.characters.isEmpty { Text(colorless(t.rom, T.readingInk)).latFont(14).toneGlow() }
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)

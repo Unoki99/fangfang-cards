@@ -62,15 +62,18 @@ var FF_DICTS = (() => {
                 ["CC-CEDICT", "CC BY-SA 4.0", "https://cc-cedict.org/wiki/"]],
         },
         {
-            id: "sv", name: "瑞典語", script: "swedish", fn: "buildSwedish", outs: ["sv"], mb: 95,
+            id: "sv", name: "瑞典語", script: "swedish", fn: "buildSwedish", outs: ["sv"], mb: 100, ver: 11,
             sources: [{ file: "folkets.xml", url: g + "antonlisq/convert-dict/main/folkets_sv_en_public.xml", arg: "folkets2", optional: true },
                 { file: "folkets_kth.xml", url: "http://folkets-lexikon.csc.kth.se/folkets/folkets_sv_en_public.xml", arg: "folkets", optional: true, unless: "folkets.xml", noMirror: true },
                 { file: "sv_50k.txt", url: g + "hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt", arg: "freq", optional: true },
                 Object.assign({}, cedict, { optional: true }), Object.assign({}, essay, { optional: true }),
-                { file: "zhwikt-sv.jsonl", url: "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", arg: "zhwikt", optional: true }],
+                { file: "zhwikt-sv.jsonl", url: "https://kaikki.org/zhwiktionary/%E7%91%9E%E5%85%B8%E8%AA%9E/kaikki.org-dictionary-%E7%91%9E%E5%85%B8%E8%AA%9E.jsonl", arg: "zhwikt", optional: true },
+                // (more words, and which Chinese a Swedish word means)
+                { file: "en-sv-enwiktionary.txt", url: g + "open-dsl-dict/wiktionary-dict/master/src/en-sv-enwiktionary.txt", arg: "svtable", optional: true },
+                { file: "en-cmn-enwiktionary.txt", url: g + "open-dsl-dict/wiktionary-dict/master/src/en-cmn-enwiktionary.txt", arg: "zhtable", optional: true }],
             from: [["Folkets lexikon（KTH）", "CC BY-SA 2.5", "http://folkets-lexikon.csc.kth.se/folkets/"],
                 ["FrequencyWords", "CC BY-SA 4.0", "https://github.com/hermitdave/FrequencyWords"],
-                ["維基詞典的中文解釋（kaikki.org）", "CC BY-SA 4.0", "https://kaikki.org/"],
+                ["維基詞典的中文解釋（kaikki.org）、英文版維基詞典的翻譯表", "CC BY-SA 4.0", "https://kaikki.org/"],
                 ["CC-CEDICT", "CC BY-SA 4.0", "https://cc-cedict.org/wiki/"]],
         },
         {
