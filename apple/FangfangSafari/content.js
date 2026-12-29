@@ -2670,6 +2670,7 @@
             panel: null, rail: null, view: null, lines: [], cues: [], now: -2,
             manual: 0, manualUntil: 0, collapsed: false, pausedBy: "", tried: new Set(), textTracksAt: 0,
             loop: -1, slow: false, pauseEach: false, stopped: -1, known: null,
+            past: [], pastLang: "", count: 0, title: "",
         };
         subs = st;
         // the page's own part (sees the player's downloads): in the page's world. Safari runs it from the manifest;
@@ -2740,7 +2741,11 @@
         // (gone back in the video: the lines already there stay as they are)
         const old = (st.files.get(key) || { cues: [] }).cues;
         if (old.some(c => c.t === text && Math.abs(c.s - now) < 4)) return;
-        const cues = [...old, { s: Math.max(0, now - 0.1), e: now + 8, t: text }].sort((a, b) => a.s - b.s).slice(-120);
+        const every = [...old, { s: Math.max(0, now - 0.1), e: now + 8, t: text }].sort((a, b) => a.s - b.s);
+        const cues = every.slice(-120);
+        // (the lines let go of: their words still count for the video's 懂 % and its words)
+        st.past.push(...every.slice(0, -120));
+        if (st.past.length > 4000) st.past.splice(0, st.past.length - 4000);
         const k = "live:" + st.vid;
         st.files.clear();
         st.files.set(k, { cues, at: Date.now() });
@@ -2787,6 +2792,7 @@
             st.vid = vid; st.files.clear(); st.key = ""; st.ytTracks = []; st.ytTrans = []; st.cur = ""; st.tried.clear();
             st.fullTracks = []; st.fullUrl = ""; st.fullFailed = new Set(); st.hlsSrc = ""; st.fullShift = 0; st.autoShift = 0; liveLast = ""; liveHits = []; st.asked = 0;
             st.ytTransAll = []; st.sec = null; st.secWant = ""; st.secFailed = new Set();
+            st.past = []; st.known = null; st.count = 0; st.title = "";
             subsShow([]);
             if (ytVideoId()) subsAskTracks(0);
         }
@@ -2797,6 +2803,8 @@
         if (!prefs.subs) { if (st.panel) { st.panel.style.display = "none"; st.bar.style.display = "none"; } subsDefs(false); return; }
         if (st.panel && st.panel.style.display === "none") { st.panel.style.display = ""; st.bar.style.display = ""; subsLayout(); }
         subsTint();
+        // (the player shows the name only now and then: kept when it's there)
+        st.title = subsSiteTitle() || st.title;
         if (subsAir() !== !!st.air) subsLayout();
         subsPageVid();
         // tracks the browser itself loads (<track>, Safari's own HLS subtitles): only the one the site is showing
@@ -3295,12 +3303,33 @@
 
     // ── 影片詞組: the words chosen while a video with subtitles is on go into its group (one per video / episode),
     // which the app keeps together: g its id (the video), gn its name (the page's title), gu its address
+    /// the video's name as the player itself writes it, on the sites whose page title doesn't say it (Netflix's is only
+    /// "Netflix"): the series and the episode
+    function subsSiteTitle() {
+        const h = location.hostname;
+        const sel = /(^|\.)netflix\.com$/.test(h) ? ["[data-uia='video-title']"]
+            : /(^|\.)primevideo\.com$/.test(h) ? [".atvwebplayersdk-title-text", ".atvwebplayersdk-subtitle-text"]
+            : /(^|\.)disneyplus\.com$/.test(h) ? [".title-field", ".subtitle-field"] : null;
+        if (!sel) return "";
+        const out = [];
+        for (const s of sel) for (const r of subsRoots()) {
+            const e = r.querySelector(s);
+            if (!e) continue;
+            // (its parts are one after another without a space: "Dark" "A1:E3" "…")
+            const t = (e.children.length ? [...e.children].map(x => x.textContent) : [e.textContent]).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");
+            if (t) { out.push(t); break; }
+        }
+        return out.join(" · ");
+    }
+    const SUBS_SITES = "YouTube|Viki|Rakuten Viki|Disney\\+|Netflix|Prime Video|Amazon\\.[a-z.]+|Max|HBO Max|Hulu|Paramount\\+|SVT Play|TV4 Play|TV4|Viaplay|Crunchyroll|iQIYI|WeTV|Bilibili|BiliBili";
     function videoGroup() {
         const st = subs;
         if (!st || !st.cues || !st.cues.length) return null;
         const yt = ytVideoId();
         const id = yt ? "yt:" + yt : (/viki\./.test(location.hostname) ? "viki:" : location.hostname + ":") + location.pathname;
-        const name = (document.title || "").replace(/^\(\d+\)\s*/, "").replace(/\s*[-|｜]\s*(YouTube|Viki|Rakuten Viki|Disney\+|Netflix|Prime Video|Max|HBO Max|Hulu|SVT Play|TV4 Play|Viaplay|Crunchyroll|iQIYI|WeTV)\s*$/i, "").trim() || id;
+        // (a page title that's only the site's name is no name)
+        const page = (document.title || "").replace(/^\(\d+\)\s*/, "").replace(new RegExp("(^|\\s*[-–—|｜•:]\\s*)(" + SUBS_SITES + ")\\s*$", "i"), "").trim();
+        const name = st.title || page || id;
         const u = yt ? "https://www.youtube.com/watch?v=" + yt : location.origin + location.pathname;
         return { id, name, u };
     }
@@ -4670,7 +4699,7 @@
             const tx = line.querySelector(".tx");
             const chars = [...st.cues[li].t];
             // (the line's words you don't know: 有生詞才停, and the cards over the row at the bottom)
-            const unk = [];
+            const unk = [], n0 = total, k0 = knownN;
             st.cues[li].unk = unk;
             const frag = document.createDocumentFragment();
             let plain = "";
@@ -4804,8 +4833,13 @@
                 i += len;
             }
             flush();
+            st.cues[li].n = total - n0; st.cues[li].kn = knownN - k0;
             tx.replaceChildren(frag);
         });
+        // (and the lines from before, on a site whose lines come one by one)
+        if (st.pastLang !== st.lang) { st.pastLang = st.lang; st.past = []; }
+        if (String(st.key).startsWith("live:")) for (const c of st.past) { total += c.n || 0; knownN += c.kn || 0; }
+        st.count = total;
         // 懂 %: the words of the video you know
         // (none known at all: your words weren't read yet, or it's a language you haven't started; not 懂 0 %)
         st.known = knownSet && total && knownN > 0 ? Math.round(100 * knownN / total) : null;
@@ -5108,7 +5142,8 @@
     const vidSent = {};
     function noteVideoWords(st, g) {
         const out = [], have = new Set();
-        for (const c of st.cues) {
+        const live = String(st.key).startsWith("live:");
+        for (const c of live ? [...st.past, ...st.cues] : st.cues) {
             if (!c.unk) continue;
             for (const u of c.unk) {
                 const k = u.e && u.e.k;
@@ -5127,22 +5162,41 @@
         vidSent[g.id] = sig;
         vidWords[g.id] = out;
         storeMerge("ffVidWords", o => {
-            delete o[g.id]; o[g.id] = out;
+            // (lines taken as they're said: what an earlier part of the video gave stays)
+            const before = live ? (o[g.id] || []).filter(x => !have.has(x[0])) : [];
+            delete o[g.id]; o[g.id] = [...before, ...out].slice(0, 500);
             // (at most 20 videos waiting: the oldest let go)
             const ids = Object.keys(o);
             for (const id of ids.slice(0, Math.max(0, ids.length - 20))) delete o[id];
             return o;
         }).then(o => { vidWords = o; });
     }
+    // (a site whose lines come one by one: written down a little after a line, not at each one)
+    let seenTimer = null;
     function noteSeen(st) {
+        if (String(st.key).startsWith("live:")) {
+            if (!seenTimer) seenTimer = setTimeout(() => { seenTimer = null; if (subs) noteSeenNow(subs); }, 10000);
+        } else noteSeenNow(st);
+    }
+    document.addEventListener("visibilitychange", () => {
+        if (seenTimer && document.visibilityState !== "visible") { clearTimeout(seenTimer); seenTimer = null; if (subs) noteSeenNow(subs); }
+    });
+    function noteSeenNow(st) {
         if (st.known == null || !store) return;
         const g = videoGroup();
         if (!g) return;
         noteVideoWords(st, g);
+        const live = String(st.key).startsWith("live:");
         const now = Date.now() / 1000, old = seenAll[g.id];
+        if (live) {
+            // (a few lines say nothing of the whole video; and of two times it was watched, the one with more of it)
+            if (st.count < 40) return;
+            if (old && old[4] === (st.lang || "") && (old[5] || Infinity) > st.count) return;
+        }
         if (old && old[2] === st.known && old[4] === (st.lang || "") && now - old[3] < 600) return;
         // (and the language its subtitles were read in, for 影片懂多少 by language)
         const v = [g.name, g.u, st.known, now, st.lang || ""];
+        if (live) v.push(st.count);
         seenCache[g.id] = v; seenAll[g.id] = v;
         storeMerge("ffSeen", o => { o[g.id] = v; return o; }).then(o => { seenCache = o; });
         storeMerge("ffSeenAll", o => {

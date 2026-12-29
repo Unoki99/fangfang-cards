@@ -1112,9 +1112,13 @@ final class Store: ObservableObject {
         // (the language its subtitles were read in, as a number: kept from before when not sent)
         let code = Store.seenLangCodes[lang] ?? progress.seen[id].flatMap { $0.count > 2 ? $0[2] : nil }
         progress.seen[id] = code.map { [pct, t, $0] } ?? [pct, t]
-        if progress.groupInfo[id] == nil { progress.groupInfo[id] = [name.isEmpty ? id : name, url, ""] }
+        // (a name that was only the site's, or its address, gives way to a real one)
+        if let i = progress.groupInfo[id] {
+            if let old = i.first, !name.isEmpty, name != id, old == id || Store.siteNames.contains(old) { progress.groupInfo[id]?[0] = name }
+        } else { progress.groupInfo[id] = [name.isEmpty ? id : name, url, ""] }
         save()
     }
+    private static let siteNames: Set<String> = ["Netflix", "Disney+", "Prime Video", "Max", "HBO Max", "Hulu", "Viaplay", "TV4 Play", "SVT Play", "Viki"]
     /// 影片懂多少 by language: the languages' numbers as kept in seen's third place
     static let seenLangCodes: [String: Double] = ["zh": 1, "tw": 2, "yue": 3, "hak": 4, "sv": 5, "eng": 6, "ja": 7]
     static let seenLangNames: [(String, String)] = [("zh", "華語"), ("tw", "台語"), ("yue", "粵語"), ("hak", "客語"),
