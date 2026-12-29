@@ -59,6 +59,14 @@ final class VideoWords: ObservableObject {
         save()
     }
 
+    /// from the add-on, which sends its newest videos' lists every time: not the ones cleared here since the video was watched
+    func addSent(_ incoming: [String: [[String]]], seen: [String: [Double]]) {
+        let g = gone
+        add(incoming.filter { id, _ in (g[id] ?? 0) <= (seen[id].flatMap { $0.count > 1 ? $0[1] : nil } ?? 0) })
+        // (to the other devices)
+        Store.shared.syncSoon()
+    }
+
     /// one video's list taken away (its words stay 熟悉 / 不熟 as they are)
     func clear(_ id: String) { load(); lists[id] = nil; cleared([id]); save() }
     /// every list taken away (the words' 熟悉 / 不熟 untouched)

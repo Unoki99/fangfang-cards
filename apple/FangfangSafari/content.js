@@ -2076,15 +2076,18 @@
         // (and each video's words you didn't know, for the app's 每天的影片 → the video → its words)
         // (as many as fit in a link: a very long one may not open the app; the rest wait for the next time)
         if (Object.keys(vidWords).length) {
-            const now = {}, later = {};
+            const now = {};
             let n = 0;
             for (const id of Object.keys(vidWords).reverse()) {
                 const l = JSON.stringify(vidWords[id]).length;
-                if (n && n + l > 250000) later[id] = vidWords[id]; else { now[id] = vidWords[id]; n += l; }
+                if (!n || n + l <= 250000) { now[id] = vidWords[id]; n += l; }
             }
             w += "&vw=" + pack(now);
-            vidWords = later;
-            storeMerge("ffVidWords", o => { for (const id of Object.keys(now)) delete o[id]; return o; });
+            // (kept, and sent again next time, after the ones that waited: a link the app didn't open for lost them, while
+            // the videos' 懂 % came again; the app leaves out what it has)
+            const turn = o => { const f = {}, r = {}; for (const id of Object.keys(o)) (now[id] ? f : r)[id] = o[id]; return Object.assign(f, r); };
+            vidWords = turn(vidWords);
+            storeMerge("ffVidWords", turn);
         }
         const a = document.createElement("a");
         // (on Android, Firefox hands an intent:// link to the app)
@@ -5142,7 +5145,7 @@
         return mergeChain;
     }
     // each video's words you don't know (不熟, or never marked), with the subtitle line each was first in: sent with
-    // 傳到 App (ffVidWords, then emptied); a video's list sent once a page, again only when it changed
+    // 傳到 App (ffVidWords: the newest 20 videos, kept and sent each time)
     let vidWords = {};
     const vidSent = {};
     function noteVideoWords(st, g) {
@@ -5170,7 +5173,7 @@
             // (lines taken as they're said: what an earlier part of the video gave stays)
             const before = live ? (o[g.id] || []).filter(x => !have.has(x[0])) : [];
             delete o[g.id]; o[g.id] = [...before, ...out].slice(0, 500);
-            // (at most 20 videos waiting: the oldest let go)
+            // (at most 20 videos: the oldest let go)
             const ids = Object.keys(o);
             for (const id of ids.slice(0, Math.max(0, ids.length - 20))) delete o[id];
             return o;

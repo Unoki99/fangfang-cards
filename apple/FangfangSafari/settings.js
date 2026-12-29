@@ -253,7 +253,8 @@ function ffOneLang(prefs, pick) {
 }
 function ffSave(prefs) { return ffStore.set({ ffPrefs: prefs }).catch(() => {}); }
 
-/// the newest videos' word lists that fit in a link (a very long one may not open the app): [these, the ones that wait]
+/// the newest videos' word lists that fit in a link (a very long one may not open the app): [these, all of them with
+/// these first: the ones that waited are taken before them next time]
 function ffVidFit(lists) {
     const now = {}, rest = {};
     let n = 0;
@@ -261,7 +262,9 @@ function ffVidFit(lists) {
         const l = JSON.stringify(lists[id]).length;
         if (n && n + l > 250000) rest[id] = lists[id]; else { now[id] = lists[id]; n += l; }
     }
-    return [now, rest];
+    // (in the order they were, the newest last)
+    const back = o => Object.fromEntries(Object.entries(o).reverse());
+    return [now, Object.assign(back(now), back(rest))];
 }
 
 /// the words chosen (加到不熟 / 收藏) and the minutes watched with the subtitle panel, to the app

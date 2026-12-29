@@ -12,7 +12,7 @@ extension Store {
 
     /// another user: the files merged last are theirs
     func resetSyncMerged() {
-        SyncState.merged = Set(UserDefaults.standard.stringArray(forKey: "syncMergedFiles") ?? [])
+        SyncState.merged = SyncState.kept()
     }
 
     var syncDevices: Bool {
@@ -110,6 +110,7 @@ extension Store {
                 if changed > 0 { self.save() }
                 SyncState.merged = Set(prints)
                 UserDefaults.standard.set(prints, forKey: "syncMergedFiles")
+                UserDefaults.standard.set(SyncState.build, forKey: "syncMergedBuild")
                 let r = OwnLyrics.shared.apply(lyrics)
                 // (lyrics from another device for the song playing: used now)
                 if r.came > 0 { OwnLyrics.shared.refreshPlaying() }
@@ -306,7 +307,13 @@ private enum SyncState {
     static var askedWhileHeld = false
     /// the other devices' files as they were when last put together with these (their fingerprints): one that
     /// hasn't changed isn't merged again
-    static var merged: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "syncMergedFiles") ?? [])
+    static var merged: Set<String> = kept()
+    /// (put together by another version of the app: read again, that one may not have known everything in them)
+    static let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+    static func kept() -> Set<String> {
+        guard UserDefaults.standard.string(forKey: "syncMergedBuild") == build else { return [] }
+        return Set(UserDefaults.standard.stringArray(forKey: "syncMergedFiles") ?? [])
+    }
 }
 
 extension Store {

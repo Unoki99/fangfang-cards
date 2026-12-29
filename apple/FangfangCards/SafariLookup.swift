@@ -65,7 +65,7 @@ enum SafariImport {
         // (each video's words you didn't know: kept apart, see VideoWords)
         if let vw = items.first(where: { $0.name == "vw" })?.value, let d = unpack(vw),
            let lists = try? JSONSerialization.jsonObject(with: d) as? [String: [[String]]] {
-            VideoWords.shared.add(lists)
+            VideoWords.shared.addSent(lists, seen: store.progress.seen)
         }
         guard let q = items.first(where: { $0.name == "ops" })?.value, let data = unpack(q),
               let ops = try? JSONSerialization.jsonObject(with: data) as? [[String]] else { return 0 }
