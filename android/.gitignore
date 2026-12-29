@@ -7,3 +7,4 @@ local.properties
 .DS_Store
 app/src/main/assets/*.json
 !app/src/main/assets/ui_en.json
+!app/src/main/assets/help.json

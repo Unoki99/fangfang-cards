@@ -1,0 +1,2608 @@
+{
+ "新詞": {
+  "t": "一張一張滑詞卡：往右放到「熟悉」，往左放到「不熟」去練習。",
+  "e": "Swipe word cards one by one: right puts a word in Known, left in Learning."
+ },
+ "不熟": {
+  "t": "還在學的詞和所有的練習。在詞上按這個，就把詞放進來。",
+  "e": "The words you're learning and every way to practise them. On a word, it puts that word there."
+ },
+ "熟悉": {
+  "t": "已經學會的詞，也可以在這裡複習和看進度。在詞上按這個，就把詞標成已經會了。",
+  "e": "The words you know, with reviews and progress. On a word, it marks that word as known."
+ },
+ "認識": {
+  "t": "這個詞你會了：放到「熟悉」。",
+  "e": "You know this word: it goes to Known."
+ },
+ "轉換": {
+  "t": "把一段文字變成有讀音的文字，再點詞來查。歌詞也在這裡。",
+  "e": "Turns a text into one with readings, where you can tap words to look them up. Lyrics are here too."
+ },
+ "詞典": {
+  "t": "查詞：漢字、讀音或英文都可以。也有分類、收藏和你自己加的詞。",
+  "e": "Look words up by characters, reading or English. Categories, saved words and your own words are here too."
+ },
+ "設定": {
+  "t": "語言、讀音、外觀、練習、聲音和備份都在這裡改。",
+  "e": "Change languages, readings, looks, practice, sound and backups here."
+ },
+ "完成": {
+  "t": "關掉這一頁，回到前一頁。改過的都會留著。",
+  "e": "Closes this page. What you changed is kept."
+ },
+ "取消": {
+  "t": "不做了，回到前一頁，什麼都不改。",
+  "e": "Goes back without changing anything."
+ },
+ "結束": {
+  "t": "離開這個練習或遊戲。",
+  "e": "Leaves this practice or game."
+ },
+ "關閉": {
+  "t": "關掉這個畫面。",
+  "e": "Closes this screen."
+ },
+ "返回": {
+  "t": "回到前一頁。",
+  "e": "Goes back to the page before."
+ },
+ "好": {
+  "t": "確定，照這樣用。",
+  "e": "Confirms and uses this."
+ },
+ "更多": {
+  "t": "打開選單，裡面有這一頁其他能做的事。",
+  "e": "Opens a menu with the other things you can do here."
+ },
+ "儲存": {
+  "t": "把寫好的存起來。",
+  "e": "Saves what you wrote."
+ },
+ "復原": {
+  "t": "退回上一個動作。",
+  "e": "Takes back the last thing you did."
+ },
+ "分享": {
+  "t": "把內容傳給別人或存到別的 App。",
+  "e": "Sends this to someone or to another app."
+ },
+ "分享（{0} 頁）": {
+  "t": "把做好的 PDF 傳出去或存起來。",
+  "e": "Shares or saves the finished PDF."
+ },
+ "清除": {
+  "t": "把打的內容清空。",
+  "e": "Empties what you typed."
+ },
+ "清掉": {
+  "t": "擦掉寫的字，重新寫。",
+  "e": "Erases what you wrote so you can write again.",
+  "n": "清除",
+  "m": "Clear"
+ },
+ "全部清除": {
+  "t": "把整頁寫的字都擦掉。",
+  "e": "Erases everything written on the page."
+ },
+ "貼上": {
+  "t": "把你剛複製的文字放進來。",
+  "e": "Puts in the text you copied last."
+ },
+ "新增": {
+  "t": "把打好的內容加進清單。",
+  "e": "Adds what you typed to the list."
+ },
+ "加入": {
+  "t": "把選好的加進來。",
+  "e": "Adds what you picked."
+ },
+ "加入 {0} 個": {
+  "t": "把檔案裡可以用的詞加到自訂詞。",
+  "e": "Adds the usable words from the file to your own words."
+ },
+ "全選": {
+  "t": "全部都選起來。",
+  "e": "Selects everything."
+ },
+ "全不選": {
+  "t": "全部都不選。",
+  "e": "Selects nothing."
+ },
+ "全部不選": {
+  "t": "把打勾的都拿掉。",
+  "e": "Clears every tick."
+ },
+ "再試一次": {
+  "t": "剛才沒成功，再做一次。",
+  "e": "Tries again after it didn't work."
+ },
+ "上一步": {
+  "t": "回到前一個步驟。",
+  "e": "Goes back one step."
+ },
+ "下一步": {
+  "t": "到下一個步驟。",
+  "e": "Goes on to the next step."
+ },
+ "上一頁": {
+  "t": "回到前一個網頁。",
+  "e": "Goes back to the page before."
+ },
+ "收起": {
+  "t": "把這一塊收起來，只留標題。",
+  "e": "Folds this part away, leaving its title."
+ },
+ "詳細": {
+  "t": "打開這個詞的完整詞條：所有意思、例句和讀音。",
+  "e": "Opens the word's full entry: every meaning, example and reading."
+ },
+ "播放": {
+  "t": "唸出這個詞或句子。",
+  "e": "Says the word or sentence aloud."
+ },
+ "還原主題顏色": {
+  "t": "把你改過的顏色全部換回主題原本的樣子。",
+  "e": "Puts every colour you changed back to the theme's own."
+ },
+ "還原": {
+  "t": "把這一個顏色換回原本的。",
+  "e": "Puts this colour back to what it was."
+ },
+ "查過的詞": {
+  "t": "最近查過的詞，點一個就再打開。",
+  "e": "The words you looked up lately. Tap one to open it again."
+ },
+ "已複製": {
+  "t": "把這段內容複製起來，可以貼到別的地方。",
+  "e": "Copies this so you can paste it elsewhere.",
+  "n": "複製",
+  "m": "Copy"
+ },
+ "選擇複製…": {
+  "t": "選要複製哪些部分和用什麼格式。",
+  "e": "Choose which parts to copy, and in what format."
+ },
+ "複製{0}": {
+  "t": "打開的話，複製的時候會包含這一段。",
+  "e": "On: this part is included when you copy."
+ },
+ "格式": {
+  "t": "這一段複製出來要用什麼樣子，例如粗體。",
+  "e": "How this part looks when copied, such as bold."
+ },
+ "段落間空一行": {
+  "t": "複製的時候，每一段中間多空一行。",
+  "e": "Leaves an empty line between the parts you copy."
+ },
+ "新詞都已加入": {
+  "t": "把這裡你還沒學過的詞一次全部放進「不熟」。",
+  "e": "Puts every word here you haven't learned yet into Learning at once.",
+  "n": "新詞加入不熟",
+  "m": "Learn new words"
+ },
+ "全部已收藏": {
+  "t": "把這段文字裡的詞全部收藏起來。",
+  "e": "Saves every word in this text.",
+  "n": "全部收藏",
+  "m": "Save all"
+ },
+ "選讀音時選腔口": {
+  "t": "選了讀音以後，接著選要用哪個地方的講法。",
+  "e": "After you pick a reading, also pick which place's way of saying it."
+ },
+ "拍文字": {
+  "t": "用相機或照片讀出文字，放進輸入框。照片不會傳出去。",
+  "e": "Reads text from the camera or a photo into the box. The photo never leaves the device."
+ },
+ "羅馬字": {
+  "t": "把打的羅馬字當作哪一種拼寫來讀。",
+  "e": "Which spelling the romanization you type is read as."
+ },
+ "各腔口讀音": {
+  "t": "看這個詞在各地怎麼唸，選一個來用。",
+  "e": "See how the word is said in each place and choose one."
+ },
+ "依設定的腔口": {
+  "t": "改回用設定裡選的腔口。",
+  "e": "Goes back to the accent chosen in Settings."
+ },
+ "加入自訂": {
+  "t": "詞典沒有這個詞，把它加到你自己的詞裡。",
+  "e": "The dictionary doesn't have this word: adds it to your own words."
+ },
+ "直寫": {
+  "t": "把詞條改成由上往下寫。",
+  "e": "Shows the entry written downwards."
+ },
+ "橫寫": {
+  "t": "把詞條改成橫的。",
+  "e": "Shows the entry written across."
+ },
+ "分類：": {
+  "t": "看同一個分類裡的其他詞。",
+  "e": "Shows the other words in the same category."
+ },
+ "已收藏": {
+  "t": "把這個詞存到「收藏」。再按一次就拿掉。",
+  "e": "Keeps this word in Saved. Press again to take it out.",
+  "n": "收藏",
+  "m": "Save"
+ },
+ "取消收藏": {
+  "t": "把這個存起來。再按一次就拿掉。",
+  "e": "Keeps this in Saved. Press again to take it out.",
+  "n": "收藏",
+  "m": "Save"
+ },
+ "取消收藏這個意思": {
+  "t": "只收藏這一個意思，連同它的讀音和例句。再按一次就拿掉。",
+  "e": "Saves just this meaning, with its reading and examples. Press again to take it out.",
+  "n": "收藏這個意思",
+  "m": "Save this meaning"
+ },
+ "部首查字": {
+  "t": "用部首找字，也可以用好幾個部首組合著找。",
+  "e": "Finds characters by radical, or by several radicals together."
+ },
+ "依詞類列出": {
+  "t": "照名詞、動詞、形容詞等列出詞。",
+  "e": "Lists words as nouns, verbs, adjectives and so on."
+ },
+ "單詞比較": {
+  "t": "把兩個詞放在一起，看哪裡不一樣。",
+  "e": "Puts two words side by side to see how they differ."
+ },
+ "日語借詞": {
+  "t": "從日語來的台語詞。",
+  "e": "Taiwanese words that came from Japanese."
+ },
+ "依常用度列出": {
+  "t": "從最常用的開始看詞。",
+  "e": "Shows words with the most common first."
+ },
+ "台語句子裡有「{0}」": {
+  "t": "看用到這個詞的台語例句。",
+  "e": "Taiwanese example sentences that use this word."
+ },
+ "台語詞裡有「{0}」": {
+  "t": "看包含這個字的其他台語詞。",
+  "e": "Other Taiwanese words that contain it."
+ },
+ "華語意思有「{0}」": {
+  "t": "用華語的意思找台語詞。",
+  "e": "Taiwanese words found through their Mandarin meaning."
+ },
+ "解釋裡有「{0}」": {
+  "t": "看解釋裡提到它的詞。",
+  "e": "Words whose explanations mention it."
+ },
+ "各地講法": {
+  "t": "同一個意思，每個地方用什麼詞講。",
+  "e": "The word each place uses for the same meaning."
+ },
+ "在地詞": {
+  "t": "這是某些地方才用的講法。點了看是哪裡。",
+  "e": "A word used only in some places. Tap to see where."
+ },
+ "選詞": {
+  "t": "可以一次選好幾個詞。",
+  "e": "Lets you pick several words at once."
+ },
+ "出自": {
+  "t": "打開這個例句原本的詞條。",
+  "e": "Opens the entry this example comes from."
+ },
+ "匯出收藏": {
+  "t": "把收藏的詞存成檔案。",
+  "e": "Saves your saved words as a file."
+ },
+ "通行": {
+  "t": "點了聽這個地方怎麼唸。",
+  "e": "Shows and plays how this place says it.",
+  "n": "各地讀音",
+  "m": "Regional reading"
+ },
+ "{0} 個詞": {
+  "t": "看是哪些詞。",
+  "e": "Shows which words these are.",
+  "n": "相關的詞",
+  "m": "Words"
+ },
+ "作答方式": {
+  "t": "輪到你的時候要打字、手寫還是選答案。",
+  "e": "Whether you type, write by hand or choose when it's your turn."
+ },
+ "每人 {0} 題": {
+  "t": "一局裡每個人要答幾題。",
+  "e": "How many questions each player answers in a game."
+ },
+ "取消準備": {
+  "t": "告訴其他人你準備好了。全部的人都準備好就開始；再按一次取消。",
+  "e": "Tells the others you're ready. The game starts once everyone is; press again to take it back.",
+  "n": "準備好了",
+  "m": "Ready"
+ },
+ "跳過": {
+  "t": "不答這一題，到下一題。",
+  "e": "Skips this one and goes on."
+ },
+ "下一個提示": {
+  "t": "再給對方看一個提示。",
+  "e": "Shows one more clue."
+ },
+ "對": {
+  "t": "對方答對了。",
+  "e": "Their answer is right."
+ },
+ "錯": {
+  "t": "對方答錯了。",
+  "e": "Their answer is wrong."
+ },
+ "動態島紀錄": {
+  "t": "動態島歌詞的紀錄，歌詞停住的時候用來找原因。",
+  "e": "A log of the Dynamic Island lyrics, for finding out why they stopped."
+ },
+ "清除當機紀錄": {
+  "t": "把記下來的當機全部刪掉。",
+  "e": "Deletes every crash written down here."
+ },
+ "當機紀錄": {
+  "t": "看 App 什麼時候意外結束，可以傳給開發的人。",
+  "e": "When the app ended unexpectedly. You can send this to the developer."
+ },
+ "第一行是標題": {
+  "t": "檔案第一行是欄位名稱，不是詞的話就打開。",
+  "e": "Turn on if the file's first line is column names, not a word."
+ },
+ "讀音的寫法": {
+  "t": "檔案裡的讀音是用哪一種拼寫。",
+  "e": "Which spelling the readings in the file use."
+ },
+ "欄位對應": {
+  "t": "選檔案的這一欄是漢字、讀音、意思還是例句。",
+  "e": "Choose whether this column holds characters, readings, meanings or examples."
+ },
+ "記一則筆記": {
+  "t": "記下你現在看到的畫面和想改的地方。",
+  "e": "Writes a note about the page you're on."
+ },
+ "開發者模式": {
+  "t": "每一頁多一個圓按鈕，按了可以記筆記，附上畫面。",
+  "e": "Adds a round button on every page for writing notes with a picture of the screen."
+ },
+ "全部完成": {
+  "t": "把這些筆記全部移到「完成」，或移回來。",
+  "e": "Moves all these notes to Done, or back."
+ },
+ "全部刪除": {
+  "t": "把這裡的筆記全部刪掉。",
+  "e": "Deletes all the notes here."
+ },
+ "已全部安裝": {
+  "t": "一次下載並安裝全部語言的詞典。需要網路和幾分鐘。",
+  "e": "Downloads and installs every language's dictionary. Needs the internet and a few minutes.",
+  "n": "全部安裝",
+  "m": "Install all"
+ },
+ "重新安裝": {
+  "t": "再下載一次詞典，換成最新的資料。",
+  "e": "Downloads the dictionary again for the newest data."
+ },
+ "移除": {
+  "t": "刪掉這個詞典，空出空間。不熟、熟悉和收藏的詞都會留著。",
+  "e": "Removes this dictionary to free space. Your words stay."
+ },
+ "安裝（下載{0}）": {
+  "t": "下載這個語言的詞典，整理好放在這台裝置上。",
+  "e": "Downloads this language's dictionary onto this device."
+ },
+ "漢字學習中": {
+  "t": "把這個字的漢字卡放進「不熟」來學。再按一次拿掉。",
+  "e": "Puts this character's card in Learning. Press again to take it out.",
+  "n": "加入漢字卡",
+  "m": "Learn this character"
+ },
+ "漢字卡：熟悉": {
+  "t": "把這個漢字標成已經會了。",
+  "e": "Marks this character as known."
+ },
+ "下載並安裝": {
+  "t": "下載這個語言的詞典。大概一兩分鐘。",
+  "e": "Downloads this language's dictionary. About a minute or two."
+ },
+ "其他語言": {
+  "t": "回去選另一個語言。",
+  "e": "Goes back to choose another language."
+ },
+ "略過": {
+  "t": "先不安裝，直接進入 App。",
+  "e": "Goes into the app without installing it now."
+ },
+ "介面語言": {
+  "t": "按鈕和選單用中文還是英文。不會改你要學的語言。",
+  "e": "Chinese or English for the buttons and menus. It doesn't change what you're learning."
+ },
+ "字形": {
+  "t": "漢字用正體字還是簡體字。",
+  "e": "Traditional or simplified characters."
+ },
+ "解釋": {
+  "t": "先顯示中文還是英文的解釋。",
+  "e": "Whether Chinese or English meanings are shown first."
+ },
+ "台語": {
+  "t": "設定台語的讀音和拼寫。",
+  "e": "Taiwanese readings and spelling."
+ },
+ "客語": {
+  "t": "設定客語的讀音和拼寫。",
+  "e": "Hakka readings and spelling."
+ },
+ "標示第一聲（ˉ）": {
+  "t": "方音的第一聲要不要寫出 ˉ。",
+  "e": "Whether ˉ is written on first-tone hongim."
+ },
+ "第一聲留空格": {
+  "t": "不寫 ˉ 的話，留一個空格代替。",
+  "e": "Leaves a space where ˉ would be."
+ },
+ "音節間空一格": {
+  "t": "方音的每個音節中間空一格，比較好讀。",
+  "e": "Puts a space between hongim syllables, easier to read."
+ },
+ "輕聲保留調號": {
+  "t": "唸輕聲的字還是寫出它原本的聲調。",
+  "e": "Keeps the original tone mark on syllables said lightly."
+ },
+ "聲調顏色": {
+  "t": "每個聲調一種顏色，一看就知道怎麼唸。七聲和五聲是台語的分法。",
+  "e": "A colour for each tone, so you see how a word is said. 7 and 5 are ways of grouping Taiwanese tones."
+ },
+ "拼寫": {
+  "t": "讀音用哪一種拼法寫。",
+  "e": "Which spelling the readings are written in."
+ },
+ "顯示": {
+  "t": "只看你選的那一種詞。",
+  "e": "Shows only the kind of words you choose."
+ },
+ "再玩一次": {
+  "t": "重新開始一局。",
+  "e": "Starts a new game."
+ },
+ "其他玩法": {
+  "t": "換成看讀音找字、看字找讀音等其他玩法。",
+  "e": "Switches to another way of playing, such as reading to word."
+ },
+ "看意思找詞": {
+  "t": "上面顯示意思，點對的詞。",
+  "e": "You see the meaning and tap the right word."
+ },
+ "AI 功能": {
+  "t": "打開後可以用 AI 找詞、改句子、翻譯例句和做筆記。",
+  "e": "Lets AI suggest words, correct your sentences, translate examples and make notes."
+ },
+ "AI 服務": {
+  "t": "用 Apple 智慧（在裝置上）還是 Gemini（要網路和金鑰）。",
+  "e": "Apple Intelligence on the device, or Gemini over the internet with your own key."
+ },
+ "模型": {
+  "t": "Gemini 用哪一個模型。大的比較準，小的比較快。",
+  "e": "Which Gemini model to use. Bigger ones are more accurate, smaller ones faster."
+ },
+ "例句翻成": {
+  "t": "AI 把例句翻成哪個語言。",
+  "e": "Which language the AI translates examples into."
+ },
+ "測試中…": {
+  "t": "試一次，看 AI 能不能用。",
+  "e": "Tries the AI once to see that it works.",
+  "n": "測試",
+  "m": "Test"
+ },
+ "存成自訂詞": {
+  "t": "把這個詞加到你自己的詞裡。",
+  "e": "Adds this word to your own words."
+ },
+ "把「{0}」加到自訂（{1}）": {
+  "t": "把這個詞加到你自己的詞裡。",
+  "e": "Adds this word to your own words.",
+  "n": "加入自訂",
+  "m": "Add to own words"
+ },
+ "批改中…": {
+  "t": "讓 AI 看你的句子，告訴你哪裡要改。",
+  "e": "Has the AI read your sentence and say what to correct.",
+  "n": "批改",
+  "m": "Correct"
+ },
+ "下一個詞": {
+  "t": "到下一個詞。",
+  "e": "Goes on to the next word."
+ },
+ "換一個詞": {
+  "t": "換一個詞來造句。",
+  "e": "Gives you another word to write with."
+ },
+ "翻譯例句": {
+  "t": "用 AI 把這個例句翻譯出來。",
+  "e": "Translates this example with AI."
+ },
+ "方向": {
+  "t": "PDF 要直的還是橫的。",
+  "e": "Whether the PDF is upright or on its side."
+ },
+ "顏色": {
+  "t": "PDF 用白底（適合列印）還是跟 App 一樣的顏色。",
+  "e": "White for printing, or the app's own colours."
+ },
+ "內容": {
+  "t": "PDF 裡要放哪些內容。",
+  "e": "What goes into the PDF."
+ },
+ "製作 PDF 中…": {
+  "t": "用上面選的樣子做一份 PDF。",
+  "e": "Makes a PDF with the choices above.",
+  "n": "製作 PDF",
+  "m": "Make PDF"
+ },
+ "匯出 PDF": {
+  "t": "把這一頁做成 PDF，可以列印或分享。",
+  "e": "Makes this into a PDF to print or share."
+ },
+ "全部練習": {
+  "t": "練習所有的語法點。",
+  "e": "Practises every grammar point."
+ },
+ "練習": {
+  "t": "開始練習這裡的詞。",
+  "e": "Practises the words here."
+ },
+ "產生說明中…": {
+  "t": "讓 AI 寫這個語法的結構、用法和常見的錯。",
+  "e": "Has the AI explain this grammar: structure, use and common mistakes.",
+  "n": "AI 語法說明",
+  "m": "AI explanation"
+ },
+ "AI 語言": {
+  "t": "AI 的說明用哪個語言寫。",
+  "e": "Which language the AI explains in."
+ },
+ "挑例句（{0}）": {
+  "t": "一句一句看，留下適合這個語法點的例句。",
+  "e": "Go through sentences and keep the ones that fit this grammar point."
+ },
+ "找例句中…": {
+  "t": "從詞典找出用到這個語法的句子。",
+  "e": "Finds dictionary sentences that use this grammar.",
+  "n": "從詞典找例句",
+  "m": "Find examples"
+ },
+ "AI 比較": {
+  "t": "讓 AI 說明兩個相近的語法差在哪裡。",
+  "e": "Has the AI explain how two similar points differ."
+ },
+ "連結易混淆語法": {
+  "t": "把容易弄混的語法點連在一起，方便比較。",
+  "e": "Links grammar points that are easy to mix up, so you can compare them."
+ },
+ "對答案": {
+  "t": "看你寫的對不對。",
+  "e": "Checks your answer."
+ },
+ "確認答案": {
+  "t": "看你寫的對不對。",
+  "e": "Checks your answer."
+ },
+ "看答案": {
+  "t": "顯示正確的答案。",
+  "e": "Shows the right answer."
+ },
+ "AI 檢查中…": {
+  "t": "讓 AI 看你造的句子對不對。",
+  "e": "Has the AI check your sentence.",
+  "n": "AI 檢查",
+  "m": "AI check"
+ },
+ "下一題": {
+  "t": "到下一題。",
+  "e": "Goes on to the next question."
+ },
+ "不是": {
+  "t": "這句不是這個語法點，以後不再出現。",
+  "e": "This sentence isn't this grammar point; it won't come up again."
+ },
+ "留下": {
+  "t": "把這句留下來當例句。",
+  "e": "Keeps this sentence as an example."
+ },
+ "選字": {
+  "t": "選要練習寫哪些字。",
+  "e": "Choose which characters to write."
+ },
+ "開始寫（{0} 個字）": {
+  "t": "開始寫選好的字。",
+  "e": "Starts writing the characters you picked."
+ },
+ "開始寫": {
+  "t": "開始寫選好的詞。",
+  "e": "Starts writing the words you picked."
+ },
+ "打亂順序": {
+  "t": "不照順序出題。",
+  "e": "Mixes up the order."
+ },
+ "要寫的字": {
+  "t": "要寫的字從哪裡來：不熟的、熟悉的、等級或自己打的。",
+  "e": "Where the characters come from: learning, known, a level or your own."
+ },
+ "描字": {
+  "t": "格子裡放一個淡淡的字，讓你照著寫。",
+  "e": "Puts a faint character in the square to write over."
+ },
+ "看有「{0}」的詞": {
+  "t": "看用到這個字的詞。",
+  "e": "Shows words that use this character."
+ },
+ "「{0}」這個字": {
+  "t": "打開這個字的說明。",
+  "e": "Opens this character's page."
+ },
+ "上一個": {
+  "t": "回到前一個字。",
+  "e": "Goes back to the character before."
+ },
+ "下一個": {
+  "t": "到下一個。",
+  "e": "Goes on to the next one."
+ },
+ "下一個字": {
+  "t": "寫下一個字。",
+  "e": "Goes on to the next character."
+ },
+ "第一個字": {
+  "t": "回到第一個字。",
+  "e": "Goes back to the first character."
+ },
+ "筆畫編號": {
+  "t": "在每一筆旁邊標出順序。",
+  "e": "Numbers the strokes in order."
+ },
+ "筆": {
+  "t": "選筆的種類。",
+  "e": "Choose the kind of pen."
+ },
+ "筆的顏色": {
+  "t": "選寫字用的顏色。",
+  "e": "Choose the colour you write in."
+ },
+ "上一筆": {
+  "t": "擦掉最後寫的那一筆。",
+  "e": "Takes back your last stroke."
+ },
+ "解釋：英文": {
+  "t": "解釋換成英文或華語。",
+  "e": "Switches the meaning between English and Mandarin.",
+  "n": "解釋的語言",
+  "m": "Meaning language"
+ },
+ "標為熟悉": {
+  "t": "把它標成已經會了。",
+  "e": "Marks it as known."
+ },
+ "再寫一次": {
+  "t": "把這個字擦掉再寫一次。",
+  "e": "Clears it so you can write it again."
+ },
+ "不會寫": {
+  "t": "不會寫，看正確的寫法。這個詞會再出現。",
+  "e": "Shows how it's written. The word comes back later."
+ },
+ "顯示字": {
+  "t": "看要寫的詞長什麼樣子。",
+  "e": "Shows the word you're to write."
+ },
+ "字體：": {
+  "t": "換格子裡的字的字體。",
+  "e": "Changes the font of the character in the square.",
+  "n": "字體",
+  "m": "Font"
+ },
+ "字體": {
+  "t": "App 裡的漢字用哪一種字體。",
+  "e": "Which font the characters are shown in."
+ },
+ "要寫的四字格": {
+  "t": "選常見的成語、全部的成語，或練習範圍裡的。",
+  "e": "Common idioms, all of them, or the ones in your practice scope."
+ },
+ "每輪數量": {
+  "t": "一輪要寫幾個。",
+  "e": "How many you write in a round."
+ },
+ "顯示讀音": {
+  "t": "顯示或藏起讀音。",
+  "e": "Shows or hides the reading."
+ },
+ "隱藏讀音": {
+  "t": "顯示或藏起讀音那一邊。",
+  "e": "Shows or hides the readings side.",
+  "n": "讀音",
+  "m": "Readings"
+ },
+ "加入不熟": {
+  "t": "把這個詞放進「不熟」來學。",
+  "e": "Puts this word in Learning."
+ },
+ "加好了": {
+  "t": "把寫錯的詞全部放進「不熟」。",
+  "e": "Puts all the words you got wrong into Learning.",
+  "n": "全部加入不熟",
+  "m": "Learn all"
+ },
+ "換一組": {
+  "t": "選別的成語來寫。",
+  "e": "Choose other idioms to write."
+ },
+ "再寫一輪": {
+  "t": "再寫一輪新的。",
+  "e": "Another round of writing."
+ },
+ "少一格": {
+  "t": "拿掉最後一個格子。",
+  "e": "Takes away the last square."
+ },
+ "加一個格子": {
+  "t": "多一個空的格子。",
+  "e": "Adds an empty square."
+ },
+ "顯示輸入法拆碼": {
+  "t": "在詞條上面顯示用倉頡、五筆等怎麼打這個字。",
+  "e": "Shows above each entry how to type it with Cangjie, Wubi and so on."
+ },
+ "倉頡": {
+  "t": "顯示倉頡碼。",
+  "e": "Shows Cangjie codes."
+ },
+ "五筆（86 版）": {
+  "t": "顯示五筆碼。",
+  "e": "Shows Wubi codes."
+ },
+ "無蝦米": {
+  "t": "顯示無蝦米碼。要先放自己的碼表。",
+  "e": "Shows Boshiamy codes. Needs your own table."
+ },
+ "日語顏色": {
+  "t": "漢字、平假名、片假名、助詞和語尾各用什麼顏色。",
+  "e": "The colours of kanji, hiragana, katakana, particles and endings."
+ },
+ "恢復預設顏色": {
+  "t": "把顏色換回原本的。",
+  "e": "Puts the colours back to the original ones."
+ },
+ "恢復預設（{0}）": {
+  "t": "把顏色換回原本的。",
+  "e": "Puts the colours back to the original ones."
+ },
+ "在實驗室組合": {
+  "t": "用這個詞一段一段接上語尾，看意思怎麼變。",
+  "e": "Add endings to this word piece by piece and see the meaning change."
+ },
+ "{0} 畫": {
+  "t": "看筆順，一筆一筆寫給你看。",
+  "e": "Shows the stroke order, one stroke at a time.",
+  "n": "筆順",
+  "m": "Stroke order"
+ },
+ "助詞練習": {
+  "t": "句子裡少了一個助詞，選出對的。",
+  "e": "Choose the particle missing from a sentence."
+ },
+ "助詞": {
+  "t": "每個助詞的用法和例句。",
+  "e": "How each particle is used, with examples."
+ },
+ "實驗室": {
+  "t": "把動詞或形容詞接上語尾，看它變成什麼意思。",
+  "e": "Build verb and adjective forms and see what they mean."
+ },
+ "查詢「{0}」": {
+  "t": "在詞典打開這個詞。",
+  "e": "Opens this word in the dictionary."
+ },
+ "其他歌詞": {
+  "t": "這份歌詞不對的話，找別的。",
+  "e": "Finds other lyrics if these are wrong."
+ },
+ "麥克風": {
+  "t": "設定麥克風：用這台的，或用別的手機。",
+  "e": "Microphones: this device's, or other phones."
+ },
+ "文字樣式": {
+  "t": "改歌詞的大小、字體和顯示什麼。",
+  "e": "Changes the lyrics' size, font and what's shown."
+ },
+ "暫停": {
+  "t": "暫停，再按一次繼續。",
+  "e": "Pauses; press again to go on."
+ },
+ "目前的字": {
+  "t": "正在唱的字要變大、發亮還是變色。",
+  "e": "Whether the word being sung grows, glows or changes colour."
+ },
+ "跳跳球": {
+  "t": "一顆球跟著唱到的字跳。",
+  "e": "A ball that bounces along with the words."
+ },
+ "提早 {0}": {
+  "t": "歌詞比歌聲早多少出現，讓你來得及唱。",
+  "e": "How much before the singing the words light up, so you're in time.",
+  "n": "提早",
+  "m": "Earlier"
+ },
+ "讀音": {
+  "t": "顯示漢字的讀音。",
+  "e": "Shows the characters' readings."
+ },
+ "接受其他裝置麥克風": {
+  "t": "讓別的手機、平板或電腦連進來當麥克風。",
+  "e": "Lets other phones, tablets or computers join as microphones."
+ },
+ "作為麥克風": {
+  "t": "把這台裝置當成別台卡拉 OK 的麥克風。",
+  "e": "Uses this device as a microphone for karaoke on another."
+ },
+ "當麥克風": {
+  "t": "把這台裝置當成別台卡拉 OK 的麥克風。",
+  "e": "Uses this device as a microphone for karaoke on another."
+ },
+ "收麥克風": {
+  "t": "讓附近的裝置連進來當麥克風、點歌。",
+  "e": "Lets nearby devices join as microphones and request songs."
+ },
+ "點歌": {
+  "t": "把一首歌加到等著唱的清單。",
+  "e": "Adds a song to the queue."
+ },
+ "離開": {
+  "t": "離開這個卡拉 OK 或遊戲。",
+  "e": "Leaves this karaoke or game."
+ },
+ "下一首": {
+  "t": "放下一首歌。",
+  "e": "Plays the next song."
+ },
+ "上一首": {
+  "t": "放前一首歌。",
+  "e": "Plays the song before."
+ },
+ "找歌詞": {
+  "t": "用歌名或歌手找歌詞。",
+  "e": "Finds lyrics by song or singer."
+ },
+ "選歌詞": {
+  "t": "選這部影片要用哪一份歌詞。",
+  "e": "Choose which lyrics go with this video."
+ },
+ "手動輸入歌詞": {
+  "t": "自己打歌詞或貼上來。",
+  "e": "Type or paste the lyrics yourself."
+ },
+ "用這個": {
+  "t": "就用這一份。",
+  "e": "Uses this one."
+ },
+ "怎麼練習": {
+  "t": "每一種練習在做什麼。",
+  "e": "What each way of practising does."
+ },
+ "再複習一次": {
+  "t": "把熟悉的詞再滑一次。",
+  "e": "Goes through your known words again."
+ },
+ "今天複習": {
+  "t": "複習今天到期的詞。",
+  "e": "Reviews the words due today."
+ },
+ "開始複習": {
+  "t": "複習今天到期的詞。",
+  "e": "Reviews the words due today."
+ },
+ "練習範圍": {
+  "t": "選要練哪些詞：全部、一個等級、收藏或一部影片的詞。",
+  "e": "Choose which words to practise: all, a level, saved ones or a video's."
+ },
+ "{0}（不熟 {1}）": {
+  "t": "用這一組詞來練習。",
+  "e": "Practises this group of words.",
+  "n": "練習範圍",
+  "m": "Practice scope"
+ },
+ "簡體或繁體": {
+  "t": "歌詞用簡體還是繁體。",
+  "e": "Simplified or traditional lyrics."
+ },
+ "跳到哪一行": {
+  "t": "從清單點一行，歌詞就從那一行開始。",
+  "e": "Pick a line and the lyrics go on from there."
+ },
+ "跳到上一行": {
+  "t": "歌詞往回一行。",
+  "e": "Moves the lyrics back one line."
+ },
+ "跳到下一行": {
+  "t": "歌詞往前一行。",
+  "e": "Moves the lyrics on one line."
+ },
+ "歌詞晚一秒": {
+  "t": "歌詞太快的時候按，慢一秒出現。",
+  "e": "For lyrics that are too fast: a second later."
+ },
+ "歌詞延後 ¼ 秒": {
+  "t": "歌詞太快的時候按，慢四分之一秒出現。",
+  "e": "For lyrics that are too fast: a quarter of a second later."
+ },
+ "歌詞提早 ¼ 秒": {
+  "t": "歌詞太慢的時候按，早四分之一秒出現。",
+  "e": "For lyrics that are too slow: a quarter of a second earlier."
+ },
+ "歌詞早一秒": {
+  "t": "歌詞太慢的時候按，早一秒出現。",
+  "e": "For lyrics that are too slow: a second earlier."
+ },
+ "對時還原": {
+  "t": "把調過的時間歸零。",
+  "e": "Puts the timing back to zero."
+ },
+ "卡拉 OK": {
+  "t": "全螢幕的歌詞，可以跟著唱，也可以接麥克風。",
+  "e": "Full-screen lyrics to sing along to, with microphones if you like."
+ },
+ "搜尋 Apple Music": {
+  "t": "找一首歌來放，歌詞會跟著走。",
+  "e": "Finds a song to play, with its lyrics following."
+ },
+ "選自己的歌詞": {
+  "t": "用你自己打的或匯入的歌詞。",
+  "e": "Uses lyrics you typed or imported."
+ },
+ "編輯歌詞": {
+  "t": "自己改歌詞、對時間、選每一行的語言。",
+  "e": "Edit the lyrics, their timing and each line's language."
+ },
+ "YouTube 歌詞來源": {
+  "t": "YouTube 的歌詞先用影片字幕還是歌詞資料庫。",
+  "e": "Whether YouTube songs use the video's subtitles or the lyrics database first."
+ },
+ "使用影片字幕": {
+  "t": "把這部影片的字幕當成歌詞。",
+  "e": "Uses this video's subtitles as lyrics."
+ },
+ "電台播放中：{0}": {
+  "t": "找電台現在這首歌的歌詞。",
+  "e": "Finds the lyrics of the song on the station."
+ },
+ "自動搜尋歌詞": {
+  "t": "換歌的時候自己找新的歌詞。",
+  "e": "Finds new lyrics by itself when the song changes."
+ },
+ "歌詞頁目前的詞": {
+  "t": "歌詞頁裡正在唱的詞怎麼標出來。",
+  "e": "How the word being sung is shown on the lyrics page."
+ },
+ "歌詞條目前的詞": {
+  "t": "歌詞條裡正在唱的詞怎麼標出來。",
+  "e": "How the word being sung is shown in the lyrics bar."
+ },
+ "顯示歌詞條": {
+  "t": "在其他頁面上面也顯示正在唱的那一行。",
+  "e": "Shows the line being sung over the other pages too."
+ },
+ "目前的詞變亮": {
+  "t": "正在唱的詞會比較亮。",
+  "e": "Makes the word being sung brighter."
+ },
+ "這首歌隱藏歌詞條": {
+  "t": "這首歌不要顯示歌詞條。下一首會再出現。",
+  "e": "Hides the bar for this song. It's back with the next one."
+ },
+ "從我的歌移除": {
+  "t": "把這首歌存到「我的歌」。再按一次就拿掉。",
+  "e": "Keeps this song in My songs. Press again to take it out.",
+  "n": "我的歌",
+  "m": "My songs"
+ },
+ "我的歌": {
+  "t": "你存起來的歌。",
+  "e": "The songs you've kept."
+ },
+ "僅歌詞": {
+  "t": "在 Apple Music 或 YouTube 找這首歌。",
+  "e": "Finds this song in Apple Music or YouTube.",
+  "n": "找這首歌",
+  "m": "Find this song"
+ },
+ "分享清單": {
+  "t": "把存的歌名傳出去。",
+  "e": "Shares the names of the songs you kept."
+ },
+ "打開歌詞": {
+  "t": "到歌詞頁看整首。",
+  "e": "Goes to the lyrics page."
+ },
+ "關閉光暈": {
+  "t": "打開或關掉字後面的光。",
+  "e": "Turns the glow behind the words on or off.",
+  "n": "光暈",
+  "m": "Glow"
+ },
+ "聲調光暈": {
+  "t": "用聲調顏色的時候，字後面有光。",
+  "e": "A glow behind the words when tone colours are on."
+ },
+ "顏色光暈": {
+  "t": "字後面有同色的光。",
+  "e": "A glow of the same colour behind the words."
+ },
+ "語言": {
+  "t": "換你要學或要看的語言。",
+  "e": "Changes the language."
+ },
+ "歌曲語言": {
+  "t": "這首歌是什麼語言，讀音和查詞會照這個。",
+  "e": "The song's language, used for readings and lookups."
+ },
+ "速度": {
+  "t": "放慢或加快歌。",
+  "e": "Slows the song down or speeds it up."
+ },
+ "歌詞翻譯": {
+  "t": "每一行下面加上翻譯。",
+  "e": "Adds a translation under each line."
+ },
+ "AI 翻譯成{0}": {
+  "t": "用 AI 把整首歌詞翻譯出來。",
+  "e": "Translates all the lyrics with AI.",
+  "n": "AI 翻譯",
+  "m": "Translate with AI"
+ },
+ "倒退五秒": {
+  "t": "歌往回五秒。",
+  "e": "Goes back five seconds."
+ },
+ "這一行提早 ¼ 秒": {
+  "t": "這一行早四分之一秒出現。",
+  "e": "This line comes a quarter of a second earlier."
+ },
+ "這一行延後 ¼ 秒": {
+  "t": "這一行晚四分之一秒出現。",
+  "e": "This line comes a quarter of a second later."
+ },
+ "退一行": {
+  "t": "回到前一行重新對時。",
+  "e": "Goes back a line to time it again."
+ },
+ "這個字開始": {
+  "t": "這一句（這個字）開始唱的時候按一下，就記下時間。",
+  "e": "Press when this line or character starts, and its time is kept.",
+  "n": "這一句開始",
+  "m": "This line starts"
+ },
+ "在下方加空行": {
+  "t": "在這一行下面加一個空行，給間奏用。",
+  "e": "Adds an empty line below, for a part without singing."
+ },
+ "逐句對時": {
+  "t": "在一句一句對和一個字一個字對之間換。",
+  "e": "Switches between timing whole lines and single characters.",
+  "n": "對時方式",
+  "m": "Timing"
+ },
+ "不重複": {
+  "t": "一直重複這一句，方便對時。再按一次就停。",
+  "e": "Repeats this line so you can time it. Press again to stop.",
+  "n": "重複這一句",
+  "m": "Repeat line"
+ },
+ "跳過這一行": {
+  "t": "不對這一行的時間，到下一行。",
+  "e": "Goes on without timing this line."
+ },
+ "這幾行的語言": {
+  "t": "選好的那幾行是哪個語言。",
+  "e": "The language of the lines you picked."
+ },
+ "全部跟隨整首歌": {
+  "t": "每一行都用整首歌的語言。",
+  "e": "Every line uses the song's language."
+ },
+ "動態島的歌詞": {
+  "t": "在動態島和鎖定畫面顯示正在唱的那一行。用 Apple Music 聽整首歌的時候才有。",
+  "e": "Shows the line being sung in the Dynamic Island and on the lock screen, for whole songs from Apple Music."
+ },
+ "歌詞通知": {
+  "t": "每唱到一行就來一個沒有聲音的通知，手錶上也看得到。",
+  "e": "A silent notification for each line as it's sung."
+ },
+ "通知裡有讀音": {
+  "t": "通知裡也寫出讀音。",
+  "e": "Includes the reading in the notification."
+ },
+ "通知裡有翻譯": {
+  "t": "通知裡也寫出翻譯。",
+  "e": "Includes the translation in the notification."
+ },
+ "比歌詞早 {0}": {
+  "t": "通知比歌聲早多少來。",
+  "e": "How long before the singing the notification comes.",
+  "n": "比歌詞早",
+  "m": "Before the lyrics"
+ },
+ "關閉浮動歌詞": {
+  "t": "用小視窗把歌詞浮在別的 App 上面。再按一次關掉。",
+  "e": "Floats the lyrics in a small window over other apps. Press again to close.",
+  "n": "浮動歌詞",
+  "m": "Floating lyrics"
+ },
+ "浮動歌詞的讀音": {
+  "t": "小視窗裡也顯示讀音。",
+  "e": "Shows readings in the small window too."
+ },
+ "電台資訊": {
+  "t": "看電台送來的歌名和其他資料。",
+  "e": "Shows the song name and other details the station sends."
+ },
+ "停止播放": {
+  "t": "把聲音停掉。",
+  "e": "Stops the sound."
+ },
+ "Apple Music": {
+  "t": "找歌來聽。有訂閱可以聽整首，沒有的話聽 30 秒試聽。",
+  "e": "Find songs to play: whole songs with a subscription, 30-second previews without.",
+  "n": "Apple Music",
+  "m": "Apple Music"
+ },
+ "YouTube": {
+  "t": "在 App 裡開 YouTube，歌詞會跟著影片走。",
+  "e": "Opens YouTube in the app, with lyrics following the video."
+ },
+ "歌詞": {
+  "t": "到歌詞頁：漢字和讀音並排，點詞就能查。",
+  "e": "The lyrics page: characters and readings side by side, with every word tappable."
+ },
+ "音樂": {
+  "t": "到音樂頁，看正在放的歌、收藏和歌單。",
+  "e": "The music page: what's playing, saved songs and playlists."
+ },
+ "定時": {
+  "t": "睡眠定時和電台鬧鐘。",
+  "e": "Sleep timer and radio alarm."
+ },
+ "關": {
+  "t": "選多久以後自動停止播放。",
+  "e": "How long until the radio stops by itself.",
+  "n": "睡眠定時",
+  "m": "Sleep timer"
+ },
+ "電台鬧鐘": {
+  "t": "時間到了自動開始放電台。App 要留在背景。",
+  "e": "Starts the radio at a set time. Keep the app in the background."
+ },
+ "時間": {
+  "t": "鬧鐘幾點響。",
+  "e": "When the alarm goes off."
+ },
+ "找電台": {
+  "t": "找更多電台，可以用語言或名字找。",
+  "e": "Finds more stations by language or name."
+ },
+ "電台": {
+  "t": "聽這個語言的廣播。",
+  "e": "Radio in this language."
+ },
+ "電台與音樂": {
+  "t": "聽電台或音樂，歌詞也從這裡開始。",
+  "e": "Radio and music, and where lyrics start."
+ },
+ "輸入網址": {
+  "t": "用網址加一個電台。",
+  "e": "Adds a station by its address."
+ },
+ "加回預設電台": {
+  "t": "把一開始就有的電台加回來。",
+  "e": "Brings back the stations the app came with."
+ },
+ "加入我的電台": {
+  "t": "把這個電台放進你的清單。",
+  "e": "Puts this station in your list."
+ },
+ "幾對": {
+  "t": "選這一局有幾對牌。",
+  "e": "How many pairs are in the game."
+ },
+ "日": {
+  "t": "打開這個詞的詞條。",
+  "e": "Opens this word's entry.",
+  "n": "詞條",
+  "m": "Entry"
+ },
+ "找歌": {
+  "t": "用歌名或歌手找歌。",
+  "e": "Finds songs by title or artist."
+ },
+ "收藏的歌": {
+  "t": "你收藏的歌。",
+  "e": "The songs you saved."
+ },
+ "新歌單": {
+  "t": "做一個新的歌單。",
+  "e": "Makes a new playlist."
+ },
+ "歌單": {
+  "t": "選要放進哪個歌單。",
+  "e": "Choose which playlist to add to."
+ },
+ "匯入 Apple Music 歌單": {
+  "t": "把你在 Apple Music 的歌單帶過來。",
+  "e": "Brings in your playlists from Apple Music."
+ },
+ "匯入": {
+  "t": "把打勾的歌單帶進來。",
+  "e": "Brings in the playlists you ticked."
+ },
+ "歌詞：{0}": {
+  "t": "選這首歌要用的歌詞。",
+  "e": "Choose the lyrics for this song."
+ },
+ "加入歌單": {
+  "t": "把這首歌放進歌單。",
+  "e": "Puts this song in a playlist."
+ },
+ "全部播放": {
+  "t": "從第一首開始依序放。",
+  "e": "Plays them all from the first."
+ },
+ "隨機播放": {
+  "t": "不照順序放。",
+  "e": "Plays them in random order."
+ },
+ "重新命名歌單": {
+  "t": "改這個歌單的名字。",
+  "e": "Renames this playlist."
+ },
+ "打開設定": {
+  "t": "到 iOS 設定裡允許這個功能。",
+  "e": "Opens iOS Settings to allow this."
+ },
+ "離開房間": {
+  "t": "離開和別人連線的房間。",
+  "e": "Leaves the room you share with others."
+ },
+ "建立房間": {
+  "t": "開一個新房間，把代碼給朋友。",
+  "e": "Opens a new room; give your friends its code."
+ },
+ "連線中…": {
+  "t": "用打好的代碼進入房間。",
+  "e": "Joins the room with the code you typed.",
+  "n": "加入房間",
+  "m": "Join room"
+ },
+ "加一列": {
+  "t": "表格多一列。",
+  "e": "Adds a row to the table."
+ },
+ "加一欄": {
+  "t": "表格多一欄。",
+  "e": "Adds a column to the table."
+ },
+ "筆記語言": {
+  "t": "AI 用哪個語言寫筆記。",
+  "e": "Which language the AI writes the notes in."
+ },
+ "主題": {
+  "t": "筆記放在哪個主題，或 App 的樣子。",
+  "e": "The theme this belongs to."
+ },
+ "SettingsView|主題": {
+  "t": "換整個 App 的背景和顏色。",
+  "e": "Changes the whole app's background and colours."
+ },
+ "做筆記": {
+  "t": "讓 AI 讀你選的檔案，整理成筆記。",
+  "e": "Has the AI read your files and turn them into notes."
+ },
+ "考考你": {
+  "t": "AI 用這篇筆記出題考你。",
+  "e": "The AI writes questions from this note."
+ },
+ "請選擇部分": {
+  "t": "用選好的部分開始考。",
+  "e": "Starts a test on the parts you picked.",
+  "n": "開始測驗",
+  "m": "Start test"
+ },
+ "重考較弱的部分": {
+  "t": "只考剛才答得不好的部分。",
+  "e": "Tests only the parts you did badly on."
+ },
+ "選部分再考": {
+  "t": "自己選要再考哪些部分。",
+  "e": "Choose which parts to be tested on again."
+ },
+ "不熟的": {
+  "t": "只選還不熟的部分。",
+  "e": "Picks only the parts you're weak on."
+ },
+ "考試 {0}%": {
+  "t": "上次考這一部分的分數。點了看細節。",
+  "e": "Your last score on this part. Tap for details."
+ },
+ "立即備份": {
+  "t": "現在就存一份。",
+  "e": "Saves a copy right now."
+ },
+ "還原此版本": {
+  "t": "把筆記換回這個版本。現在的會先存一份。",
+  "e": "Puts the note back to this version. The current one is kept first."
+ },
+ "新筆記": {
+  "t": "開一篇空白的筆記。",
+  "e": "Starts an empty note."
+ },
+ "從檔案製作筆記": {
+  "t": "讓 AI 從 PDF 或簡報做出筆記。",
+  "e": "Has the AI make notes from a PDF or slides."
+ },
+ "AI 說明": {
+  "t": "選幾行，讓 AI 說明、舉例或整理。",
+  "e": "Pick lines and have the AI explain them or add examples."
+ },
+ "螢光筆": {
+  "t": "選顏色，再點要標的行。標過的行會收在重點裡。",
+  "e": "Choose a colour and tap lines. They're collected under Highlights."
+ },
+ "重點": {
+  "t": "看你標過的所有重點。",
+  "e": "Shows everything you highlighted."
+ },
+ "備份": {
+  "t": "看以前的版本，也可以換回去。",
+  "e": "Shows earlier versions, which you can go back to."
+ },
+ "字形・": {
+  "t": "這篇筆記用正體字還是簡體字。",
+  "e": "Traditional or simplified characters in this note.",
+  "n": "字形",
+  "m": "Script"
+ },
+ "例句，來自「{0}」": {
+  "t": "打開這句例句的詞條。",
+  "e": "Opens the entry this example is from."
+ },
+ "看詞典：{0}": {
+  "t": "打開這個詞的詞條。",
+  "e": "Opens this word's entry."
+ },
+ "主題：沒有": {
+  "t": "選這篇筆記屬於哪個主題。",
+  "e": "Choose which theme this note belongs to.",
+  "n": "主題",
+  "m": "Theme"
+ },
+ "內容圖・": {
+  "t": "顯示這篇筆記各部分怎麼連在一起的圖。",
+  "e": "Shows a map of how the note's parts connect.",
+  "n": "內容圖",
+  "m": "Outline"
+ },
+ "新的一段": {
+  "t": "在下面加一段文字。",
+  "e": "Adds a paragraph below."
+ },
+ "標題": {
+  "t": "加一個標題。它會出現在內容圖裡。",
+  "e": "Adds a heading, which also appears in the outline."
+ },
+ "搬過去": {
+  "t": "把選好的部分照順序搬到第一個下面。",
+  "e": "Moves the parts you picked under the first one, in order."
+ },
+ "全部": {
+  "t": "不分主題，全部都看。",
+  "e": "Shows everything, whatever the theme."
+ },
+ "新增詞": {
+  "t": "加一個詞典沒有的詞。",
+  "e": "Adds a word the dictionary doesn't have."
+ },
+ "匯入 CSV": {
+  "t": "從 CSV 檔一次加很多詞。",
+  "e": "Adds many words at once from a CSV file."
+ },
+ "匯出 CSV": {
+  "t": "把這裡的詞存成 CSV 檔。",
+  "e": "Saves the words here as a CSV file."
+ },
+ "選擇等級": {
+  "t": "可以一次選好幾個等級，把詞標成熟悉。",
+  "e": "Pick several levels at once and mark their words as known."
+ },
+ "詞表": {
+  "t": "卡片照哪一種等級分，例如 HSK 或 TOCFL。",
+  "e": "Which levels the cards follow, such as HSK or TOCFL."
+ },
+ "練習統計": {
+  "t": "每天練了多少、答對率和接下來要複習的詞。",
+  "e": "How much you practised, how often you were right and what's due next."
+ },
+ "統計": {
+  "t": "每天練了多少、答對率和接下來要複習的詞。",
+  "e": "How much you practised, how often you were right and what's due next."
+ },
+ "重新開始": {
+  "t": "不接上次的，從頭開始。",
+  "e": "Starts from the beginning instead of where you stopped."
+ },
+ "重來": {
+  "t": "從頭再做一次。",
+  "e": "Does it again from the start."
+ },
+ "再來一輪": {
+  "t": "再練一輪。",
+  "e": "Another round."
+ },
+ "再一輪": {
+  "t": "再練一輪。",
+  "e": "Another round."
+ },
+ "再練一次": {
+  "t": "再練一輪。",
+  "e": "Another round."
+ },
+ "開始": {
+  "t": "用選好的使用者開始。",
+  "e": "Starts with the user you picked."
+ },
+ "換部首": {
+  "t": "回去選另一個部首。",
+  "e": "Goes back to choose another radical."
+ },
+ "部首 {0}": {
+  "t": "看有這個部首的字。",
+  "e": "Shows characters with this radical."
+ },
+ "移除 {0}": {
+  "t": "把這個部首拿掉。",
+  "e": "Takes this radical out."
+ },
+ "我的進度": {
+  "t": "你認識多少詞和字，還有學習日曆。",
+  "e": "How many words and characters you know, with a calendar."
+ },
+ "每天的影片": {
+  "t": "哪一天看了哪些影片，懂了多少。",
+  "e": "Which videos you watched each day, and how much you understood."
+ },
+ "顯示影片連結": {
+  "t": "在清單裡顯示每部影片的網址。",
+  "e": "Shows each video's address in the list."
+ },
+ "{0} 個影片": {
+  "t": "看這一天的影片。",
+  "e": "Shows that day's videos."
+ },
+ "詞 {0}": {
+  "t": "看這部影片裡的詞。",
+  "e": "Shows the words in this video.",
+  "n": "影片的詞",
+  "m": "Video words"
+ },
+ "刪除「{0}」": {
+  "t": "刪掉這個範圍。裡面的詞組和詞都會留著。",
+  "e": "Deletes this scope. Its groups and words stay."
+ },
+ "下一句": {
+  "t": "到下一句。",
+  "e": "Goes on to the next sentence."
+ },
+ "例句分隔": {
+  "t": "複製的時候，例句跟例句中間用什麼隔開。",
+  "e": "What goes between example sentences when copied."
+ },
+ "卷軸的顏色": {
+  "t": "卷軸主題用亮的還是暗的。",
+  "e": "Light or dark for the scroll theme."
+ },
+ "主題動畫": {
+  "t": "背景的動畫，例如飄下來的葉子。",
+  "e": "The moving background, such as falling leaves."
+ },
+ "省電動畫": {
+  "t": "動畫少一點，比較省電。",
+  "e": "Fewer movements, to save battery."
+ },
+ "指標光暈": {
+  "t": "用觸控板或滑鼠的時候，指到的按鈕會發光。",
+  "e": "With a trackpad or mouse, buttons glow under the pointer."
+ },
+ "按鈕與標籤顏色": {
+  "t": "自己改每一種按鈕和標籤的顏色。",
+  "e": "Change the colour of each kind of button and label."
+ },
+ "App 圖示": {
+  "t": "換主畫面上的 App 圖示。",
+  "e": "Changes the app's icon on the Home Screen."
+ },
+ "更換照片": {
+  "t": "選一張照片當背景。",
+  "e": "Choose a photo for the background.",
+  "n": "背景照片",
+  "m": "Background photo"
+ },
+ "移除照片": {
+  "t": "不用照片，回到主題的背景。",
+  "e": "Removes the photo and goes back to the theme's background."
+ },
+ "詞素顏色": {
+  "t": "瑞典語的詞根、前綴、後綴各用一種顏色。",
+  "e": "A colour each for Swedish roots, prefixes and suffixes."
+ },
+ "瑞典語顏色": {
+  "t": "選詞根、前綴、後綴的顏色。",
+  "e": "Choose the colours of roots, prefixes and suffixes."
+ },
+ "文字顏色": {
+  "t": "日語的漢字、假名和助詞各用一種顏色。",
+  "e": "A colour each for kanji, kana and particles."
+ },
+ "調號標變調": {
+  "t": "聲調符號寫實際唸出來的聲調，不是字典裡的。",
+  "e": "Writes the tone as it's actually said, not as in the dictionary."
+ },
+ "選聲調顏色": {
+  "t": "自己選每個聲調的顏色。",
+  "e": "Choose each tone's colour yourself."
+ },
+ "放大指到的字": {
+  "t": "手指或游標指到的字會變大。",
+  "e": "Enlarges the word under your finger or pointer."
+ },
+ "腔口": {
+  "t": "用哪個地方的台語讀音。「通行」是教育部辭典的。",
+  "e": "Which place's Taiwanese readings to use. Common is the MOE dictionary's."
+ },
+ "方音": {
+  "t": "方音（台語的注音）要不要顯示，怎麼寫。",
+  "e": "Whether hongim (Taiwanese zhuyin) is shown, and how."
+ },
+ "腔": {
+  "t": "用客語的哪一個腔。",
+  "e": "Which Hakka accent to use."
+ },
+ "詞下面": {
+  "t": "瑞典語的詞下面要不要顯示它的組成。",
+  "e": "Whether a Swedish word's parts are shown under it."
+ },
+ "意思": {
+  "t": "瑞典語的意思用中文、英文還是兩種都要。",
+  "e": "Swedish meanings in Chinese, English or both."
+ },
+ "顯示推測的中文": {
+  "t": "沒有中文意思的詞，從英文推測一個。會標出來是推測的。",
+  "e": "Guesses a Chinese meaning from the English when there is none. It's marked as guessed."
+ },
+ "英文解釋": {
+  "t": "英文的詞顯示英文解釋。",
+  "e": "Shows English meanings for English words."
+ },
+ "中文解釋": {
+  "t": "英文的詞顯示中文解釋。",
+  "e": "Shows Chinese meanings for English words."
+ },
+ "瑞典文": {
+  "t": "英文的詞顯示瑞典文。",
+  "e": "Shows Swedish for English words."
+ },
+ "隱藏意思": {
+  "t": "卡片先不顯示意思，點一下才出現。",
+  "e": "Cards hide the meaning until you tap."
+ },
+ "學會門檻：{0} 次": {
+  "t": "要連續答對幾次才算學會。",
+  "e": "How many right answers in a row count as learned."
+ },
+ "每次題數：{0}": {
+  "t": "一次練習有幾個詞。",
+  "e": "How many words are in one practice."
+ },
+ "寫字題": {
+  "t": "練習裡加上手寫的題目。",
+  "e": "Adds handwriting questions to practice."
+ },
+ "全部重來": {
+  "t": "清掉所有不熟和熟悉的紀錄，從頭開始。不能復原。",
+  "e": "Clears all your Learning and Known progress. This can't be undone."
+ },
+ "雙欄顯示": {
+  "t": "詞典的清單一行放兩個詞。",
+  "e": "Puts two words side by side in dictionary lists."
+ },
+ "例句分詞間距": {
+  "t": "例句裡的詞中間留一點空，比較看得出哪裡是一個詞。",
+  "e": "Leaves a little space between words in examples, so you see where each one ends."
+ },
+ "複製格式（台語）": {
+  "t": "按複製的時候，台語詞的內容照什麼格式。",
+  "e": "The layout used when you copy a Taiwanese word."
+ },
+ "複製格式（華語）": {
+  "t": "按複製的時候，華語詞的內容照什麼格式。",
+  "e": "The layout used when you copy a Mandarin word."
+ },
+ "搜尋結果排序": {
+  "t": "自己決定哪種搜尋結果排在前面。",
+  "e": "Decide which kinds of results come first."
+ },
+ "往上": {
+  "t": "排到前面一位。",
+  "e": "Moves it up one place."
+ },
+ "拿掉": {
+  "t": "從順序裡拿掉。",
+  "e": "Takes it out of the order."
+ },
+ "加一個": {
+  "t": "把另一種結果加進順序。",
+  "e": "Adds another kind of result to the order."
+ },
+ "自動播放": {
+  "t": "出現新卡片的時候自動唸出來。",
+  "e": "Says each new card aloud by itself."
+ },
+ "播放 {0} 次": {
+  "t": "自動播放的時候唸幾次。",
+  "e": "How many times it's said."
+ },
+ "清除音檔快取": {
+  "t": "刪掉存在裝置上的音檔，空出空間。要聽的時候會再下載。",
+  "e": "Deletes the audio kept on the device. It's downloaded again when needed."
+ },
+ "裝置同步": {
+  "t": "用同一個資料夾，讓你的裝置進度一樣。",
+  "e": "Keeps your devices' progress the same through one folder."
+ },
+ "更換資料夾": {
+  "t": "把備份放到另一個資料夾。",
+  "e": "Puts backups in another folder."
+ },
+ "停止自動備份": {
+  "t": "不再自動備份。已經備份的檔案會留著。",
+  "e": "Stops backing up by itself. Existing backup files stay."
+ },
+ "選擇備份資料夾…": {
+  "t": "選一個資料夾來放備份，建議用 iCloud 雲碟。",
+  "e": "Choose a folder for backups; iCloud Drive works well."
+ },
+ "不熟（CSV）": {
+  "t": "把不熟的詞存成 CSV 檔。",
+  "e": "Saves the words you're learning as a CSV file."
+ },
+ "熟悉（CSV）": {
+  "t": "把熟悉的詞存成 CSV 檔。",
+  "e": "Saves the words you know as a CSV file."
+ },
+ "匯出到 Anki": {
+  "t": "把不熟和熟悉的詞做成 Anki 可以讀的檔案。",
+  "e": "Makes a file Anki can read, with learning and known words."
+ },
+ "匯出備份檔": {
+  "t": "把全部的進度存成一個檔案，可以傳到別的裝置。",
+  "e": "Saves all your progress in one file you can move to another device."
+ },
+ "匯入備份檔": {
+  "t": "從備份檔帶回進度，也可以讀方方的收藏。",
+  "e": "Brings back progress from a backup file. It also reads 方方's saved words."
+ },
+ "傳送熟悉的詞到 Safari": {
+  "t": "讓 Safari 查詞知道你會哪些詞，影片字幕就只標不會的。",
+  "e": "Tells the Safari add-on which words you know, so subtitles mark only the others."
+ },
+ "已複製 {0} 個詞": {
+  "t": "複製熟悉的詞，再到 Safari 查詞的「認識的詞」貼上。",
+  "e": "Copies your known words, to paste under Known words in the Safari add-on.",
+  "n": "複製熟悉的詞",
+  "m": "Copy known words"
+ },
+ "顯示方音": {
+  "t": "在讀音下面多一行方音。",
+  "e": "Adds a line of hongim under the readings."
+ },
+ "看結果": {
+  "t": "看這一輪答得怎麼樣。",
+  "e": "Shows how this round went."
+ },
+ "不會": {
+  "t": "這題不會，看答案。這個詞會再出現。",
+  "e": "Shows the answer. The word comes back later."
+ },
+ "寫整個詞": {
+  "t": "一次把整個詞寫出來。",
+  "e": "Write the whole word at once."
+ },
+ "收起按鈕": {
+  "t": "把下面的按鈕藏起來，卡片大一點。再按一次出現。",
+  "e": "Hides the buttons under the card. Press again to bring them back.",
+  "n": "顯示按鈕",
+  "m": "Buttons"
+ },
+ "寫這個字": {
+  "t": "練習寫這張卡片上的字。",
+  "e": "Practise writing the character on this card."
+ },
+ "朗讀（鬥拍字）": {
+  "t": "把整段文字唸出來，一個字接一個字。",
+  "e": "Reads the whole text aloud, syllable by syllable."
+ },
+ "拍照": {
+  "t": "用相機拍要讀的文字。",
+  "e": "Takes a photo of the text."
+ },
+ "選照片": {
+  "t": "從相簿選一張有文字的照片。",
+  "e": "Picks a photo with text from your library."
+ },
+ "放進去": {
+  "t": "把讀到的文字放進輸入框。",
+  "e": "Puts the text into the box."
+ },
+ "改回來": {
+  "t": "不用建議的字，換回原本讀到的。",
+  "e": "Goes back to what was read, not the suggestion."
+ },
+ "切換羅馬字": {
+  "t": "換讀音的拼寫，例如台羅或白話字。",
+  "e": "Switches the spelling of the readings."
+ },
+ "讀音設定": {
+  "t": "換拼寫、腔口和聲調顏色。",
+  "e": "Changes spelling, accent and tone colours."
+ },
+ "輕": {
+  "t": "選這個顏色。球裡的數字是正在用它的聲調。",
+  "e": "Uses this colour. The numbers are the tones using it now.",
+  "n": "顏色",
+  "m": "Colour"
+ },
+ "退一格": {
+  "t": "退回上一個選的。",
+  "e": "Takes back the last one you tapped."
+ },
+ "創作範圍": {
+  "t": "把幾部影片的詞放在一起，做成自己的練習範圍。",
+  "e": "Puts several videos' words together as your own scope."
+ },
+ "其餘加入不熟（{0}）": {
+  "t": "把還沒標的詞全部放進「不熟」。",
+  "e": "Puts every word you haven't marked into Learning."
+ },
+ "顯示更多（{0}）": {
+  "t": "多顯示一些詞。",
+  "e": "Shows more words."
+ },
+ "顯示更多（{0}／{1}）": {
+  "t": "多顯示一些詞。",
+  "e": "Shows more words."
+ },
+ "用在 {0} 個詞裡": {
+  "t": "看哪些詞用到它。",
+  "e": "Shows which words use it."
+ },
+ "每日新詞數": {
+  "t": "每天要學幾個新詞。",
+  "e": "How many new words you learn each day."
+ },
+ "整個等級": {
+  "t": "把整個等級的詞一次標成熟悉，或移回新詞。",
+  "e": "Marks a whole level as known, or moves it back to New."
+ },
+ "認輸": {
+  "t": "不玩了，這局算輸。",
+  "e": "Gives up this game."
+ },
+ "隱藏影片歌詞": {
+  "t": "讓歌詞出現在影片上面。再按一次藏起來。",
+  "e": "Shows the lyrics over the video. Press again to hide them.",
+  "n": "影片歌詞",
+  "m": "Lyrics on video"
+ },
+ "關閉 YouTube": {
+  "t": "關掉影片。",
+  "e": "Closes the video."
+ },
+ "放大": {
+  "t": "把影片放大成整個畫面。",
+  "e": "Makes the video large again."
+ },
+ "猜字義": {
+  "t": "看一個字，選它的意思。只是好玩，不會改進度。",
+  "e": "See a character and choose its meaning. Just for fun; progress doesn't change."
+ },
+ "組成": {
+  "t": "這個詞是由哪些部分組成的。",
+  "e": "The parts this word is made of."
+ },
+ "錯誤紀錄": {
+  "t": "AI 改過的錯，照語法和用詞分開。",
+  "e": "Mistakes the AI corrected, by grammar and wording."
+ },
+ "語法點": {
+  "t": "你在學的語法，有說明、例句和練習。",
+  "e": "The grammar you're learning, with explanations, examples and practice."
+ },
+ "用這個句子": {
+  "t": "換成改好的句子。",
+  "e": "Uses the corrected sentence."
+ },
+ "清除用詞紀錄": {
+  "t": "把這一種錯誤紀錄清掉。",
+  "e": "Clears this kind of mistake.",
+  "n": "清除紀錄",
+  "m": "Clear"
+ },
+ "國語用詞": {
+  "t": "只有這個地區才用的詞。",
+  "e": "Words used only in this region.",
+  "n": "地區用詞",
+  "m": "Regional words"
+ },
+ "這個詞": {
+  "t": "打開這個相關的詞。",
+  "e": "Opens this related word.",
+  "n": "相關的詞",
+  "m": "Related word"
+ },
+ "整個詞": {
+  "t": "整個詞用同一個地方的讀音，或只改一個字。",
+  "e": "Use one place's reading for the whole word, or for a single character."
+ },
+ "今天要學的詞": {
+  "t": "App 每天幫你選的詞。",
+  "e": "The words the app picks for you each day."
+ },
+ "看詞": {
+  "t": "先看今天要學哪些詞。",
+  "e": "See today's words first."
+ },
+ "寫字": {
+  "t": "手寫今天的詞。",
+  "e": "Write today's words by hand."
+ },
+ "造句": {
+  "t": "用今天的詞造句，AI 幫你改。",
+  "e": "Write sentences with today's words, corrected by AI."
+ },
+ "開始練習": {
+  "t": "各種題目混在一起練。連續答對幾次就會移到「熟悉」。",
+  "e": "A mix of questions. Enough right answers in a row moves a word to Known."
+ },
+ "手寫練習": {
+  "t": "在格子裡練習寫字，可以照著描。",
+  "e": "Practise writing characters in squares, tracing if you like."
+ },
+ "自由寫字": {
+  "t": "一整張格子，打一句話來描。",
+  "e": "A sheet of squares: type a sentence and write over it."
+ },
+ "四字格手寫": {
+  "t": "看意思，把整個成語寫出來。",
+  "e": "See the meaning and write the whole idiom."
+ },
+ "數字練習": {
+  "t": "練台語數字的白讀和文讀。",
+  "e": "Practise the two ways of reading Taiwanese numbers."
+ },
+ "遊戲": {
+  "t": "用你在學的詞玩遊戲，也可以和別人一起玩。",
+  "e": "Games with the words you're learning, alone or with others."
+ },
+ "變化": {
+  "t": "練習瑞典語動詞、名詞和形容詞的變化。",
+  "e": "Practise the forms of Swedish verbs, nouns and adjectives."
+ },
+ "en 或 ett": {
+  "t": "選名詞是 en 還是 ett。",
+  "e": "Choose whether a noun takes en or ett."
+ },
+ "ListViews|拼寫": {
+  "t": "聽發音或看意思，把詞打出來。",
+  "e": "Type the word from its sound or meaning."
+ },
+ "WeekViews|拼寫": {
+  "t": "把今天的詞打出來。",
+  "e": "Type today's words."
+ },
+ "en / ett": {
+  "t": "名詞掉下來，落地以前選 en 或 ett。",
+  "e": "A noun falls: choose en or ett before it lands.",
+  "n": "en / ett",
+  "m": "en / ett"
+ },
+ "拼複合詞": {
+  "t": "用短的詞拼出長的詞。",
+  "e": "Put long words together from short ones."
+ },
+ "例句填空": {
+  "t": "例句少了一個詞，選出對的。",
+  "e": "An example is missing a word: choose the right one."
+ },
+ "排句子": {
+  "t": "把打亂的句子照意思排好。",
+  "e": "Put a shuffled sentence back in order."
+ },
+ "看字排讀音": {
+  "t": "看漢字，把讀音照順序排。",
+  "e": "See the characters and put the readings in order."
+ },
+ "翻牌配對": {
+  "t": "一次翻兩張，找出一對。",
+  "e": "Turn two cards at a time to find pairs."
+ },
+ "掉下來的詞": {
+  "t": "在詞掉到底以前點對的。越來越快。",
+  "e": "Tap the right word before it lands. It gets faster."
+ },
+ "掉下來的字": {
+  "t": "在字掉到底以前點對的。越來越快。",
+  "e": "Tap the right one before it lands. It gets faster."
+ },
+ "滑卡練習": {
+  "t": "往右是會，往左是不會。",
+  "e": "Swipe right if you know it, left if you don't."
+ },
+ "聲調練習": {
+  "t": "聽發音，選出聲調對的。",
+  "e": "Listen and choose the right tone."
+ },
+ "聲調色球": {
+  "t": "聽一個詞，照每個字的聲調點顏色球。",
+  "e": "Listen, then tap the coloured ball for each syllable's tone."
+ },
+ "詞龍": {
+  "t": "用上一個詞的最後一個字接下去。",
+  "e": "Go on with a word that starts where the last one ended."
+ },
+ "一起玩": {
+  "t": "和附近或網路上的人輪流答題。",
+  "e": "Take turns answering with people nearby or online."
+ },
+ "顏色與外觀": {
+  "t": "主題、字體、文字大小、聲調顏色和 App 圖示。",
+  "e": "Theme, font, text size, tone colours and app icon."
+ },
+ "語言與讀音": {
+  "t": "要學的語言、介面語言、拼寫和腔口。",
+  "e": "The language you learn, the app's language, spelling and accent."
+ },
+ "卡片與練習": {
+  "t": "卡片先藏什麼、一次練幾個、答對幾次算學會。",
+  "e": "What cards hide, how many per practice and when a word counts as learned."
+ },
+ "聲音": {
+  "t": "自動播放、音量和音檔。",
+  "e": "Automatic playing, volume and audio files."
+ },
+ "備份與同步": {
+  "t": "選備份的資料夾，讓裝置之間進度一樣。",
+  "e": "Choose the backup folder and keep devices in step."
+ },
+ "詞典資料": {
+  "t": "安裝、更新或移除各個語言的詞典。",
+  "e": "Install, update or remove each language's dictionary."
+ },
+ "匯出與匯入": {
+  "t": "CSV、Anki、備份檔和 Safari 查詞。",
+  "e": "CSV, Anki, backup files and the Safari add-on."
+ },
+ "說明與資料來源": {
+  "t": "每個部分能做什麼，還有資料從哪裡來。",
+  "e": "What each part does, and where the data comes from."
+ },
+ "墨色": {
+  "t": "用墨的顏色寫。",
+  "e": "Writes in ink colour."
+ },
+ "#問號": {
+  "t": "每一頁都有一個問號按鈕。按了以後點任何按鈕，就會說明它的用途。關掉的話按鈕就不出現。",
+  "e": "A ? button on every page. Press it, then tap any button to see what it does. Turn this off to hide it.",
+  "n": "說明按鈕",
+  "m": "Help button"
+ },
+ "#改這個顏色": {
+  "t": "改這一種按鈕或標籤的顏色。",
+  "e": "Changes the colour of this kind of button or label.",
+  "n": "顏色",
+  "m": "Colour"
+ },
+ "#顏色部分": {
+  "t": "要改整組，還是只改底色、邊框或字。",
+  "e": "Change the whole set, or only the fill, edge or text.",
+  "n": "要改的部分",
+  "m": "Part"
+ },
+ "#選顏色": {
+  "t": "點了就用這個顏色。",
+  "e": "Tap to use this colour.",
+  "n": "選顏色",
+  "m": "Colour"
+ },
+ "#詞典分頁": {
+  "t": "查詞、收藏的詞和你自己加的詞。",
+  "e": "Look up words, your saved words and your own words.",
+  "n": "分頁",
+  "m": "Tabs"
+ },
+ "#清除文字": {
+  "t": "把打的字清空。",
+  "e": "Empties the box.",
+  "n": "清除",
+  "m": "Clear"
+ },
+ "#例子": {
+  "t": "點了就用這個例子試試看。",
+  "e": "Tap to try this example.",
+  "n": "例子",
+  "m": "Example"
+ },
+ "#複製結果": {
+  "t": "把這一行複製起來。",
+  "e": "Copies this line.",
+  "n": "複製",
+  "m": "Copy"
+ },
+ "#各地唸法": {
+  "t": "用這個地方的讀音。",
+  "e": "Uses this place's reading.",
+  "n": "腔口",
+  "m": "Accent"
+ },
+ "#選字": {
+  "t": "整個詞一起改，或只改這一個字。",
+  "e": "Change the whole word or only this character.",
+  "n": "選字",
+  "m": "Character"
+ },
+ "#詞條": {
+  "t": "打開這個詞的詞條。",
+  "e": "Opens this word's entry.",
+  "n": "詞",
+  "m": "Word"
+ },
+ "#選讀音": {
+  "t": "這個詞有好幾種讀音，選對的那一個。",
+  "e": "The word has several readings: choose the right one.",
+  "n": "讀音",
+  "m": "Reading"
+ },
+ "#分類": {
+  "t": "看這個分類裡的詞。",
+  "e": "Shows the words in this category.",
+  "n": "分類",
+  "m": "Category"
+ },
+ "#句中的詞": {
+  "t": "點一下看這個詞的意思。",
+  "e": "Tap to see what this word means.",
+  "n": "句子裡的詞",
+  "m": "Word in a sentence"
+ },
+ "#在地詞": {
+  "t": "只有你選的那個地方才常用的詞。",
+  "e": "Words used mostly in the place you chose.",
+  "n": "在地用詞",
+  "m": "Local words"
+ },
+ "#換講法": {
+  "t": "這個詞在別的地方講法不一樣。點了可以換。",
+  "e": "Said differently elsewhere. Tap to swap it.",
+  "n": "換講法",
+  "m": "Other ways to say it"
+ },
+ "#選這個詞": {
+  "t": "點了就選這個詞。",
+  "e": "Tap to choose this word.",
+  "n": "選這個詞",
+  "m": "Choose"
+ },
+ "#詞類": {
+  "t": "看同一種詞類的詞。",
+  "e": "Shows words of the same kind.",
+  "n": "詞類",
+  "m": "Word class"
+ },
+ "#疊字": {
+  "t": "看用疊字組成的詞，例如 AABB。",
+  "e": "Shows words made by repeating characters, such as AABB.",
+  "n": "疊字",
+  "m": "Doubled words"
+ },
+ "#答案": {
+  "t": "點你覺得對的那一個。",
+  "e": "Tap the one you think is right.",
+  "n": "答案",
+  "m": "Answer"
+ },
+ "#紀錄": {
+  "t": "看這一筆的內容，可以複製或分享。",
+  "e": "Shows this record, to copy or share.",
+  "n": "紀錄",
+  "m": "Record"
+ },
+ "#筆記狀態": {
+  "t": "新的筆記，或已經處理好的。",
+  "e": "New notes, or ones already dealt with.",
+  "n": "筆記",
+  "m": "Notes"
+ },
+ "#筆記": {
+  "t": "打開這篇筆記。",
+  "e": "Opens this note.",
+  "n": "筆記",
+  "m": "Note"
+ },
+ "#學這個語言": {
+  "t": "學這個語言。之後可以在設定裡換。",
+  "e": "Learn this language. You can change it in Settings.",
+  "n": "語言",
+  "m": "Language"
+ },
+ "#常用度": {
+  "t": "看常用程度一樣的詞。圓圈越滿越常用。",
+  "e": "Shows words about as common. The fuller the circle, the more common.",
+  "n": "常用度",
+  "m": "Frequency"
+ },
+ "#查這個詞": {
+  "t": "在詞典查 AI 建議的這個詞。",
+  "e": "Looks up the word the AI suggested.",
+  "n": "查詢",
+  "m": "Look up"
+ },
+ "#語法點": {
+  "t": "打開這個語法點：說明、例句和練習。",
+  "e": "Opens this grammar point: explanation, examples and practice.",
+  "n": "語法點",
+  "m": "Grammar point"
+ },
+ "#連結語法": {
+  "t": "和這個語法點連在一起，或取消。",
+  "e": "Links it to this grammar point, or removes the link.",
+  "n": "連結",
+  "m": "Link"
+ },
+ "#語法評分": {
+  "t": "點了看這句話用到的語法。",
+  "e": "Shows the grammar this sentence uses.",
+  "n": "語法",
+  "m": "Grammar"
+ },
+ "#選字寫": {
+  "t": "要不要寫這個字。點一下選或不選。",
+  "e": "Tap to include this character or leave it out.",
+  "n": "選字",
+  "m": "Character"
+ },
+ "#筆": {
+  "t": "選鉛筆、毛筆或其他的筆。",
+  "e": "Choose a pencil, brush or another pen.",
+  "n": "筆",
+  "m": "Pen"
+ },
+ "#上一頁": {
+  "t": "回到前一頁的格子。",
+  "e": "Goes back to the sheet before.",
+  "n": "上一頁",
+  "m": "Previous page"
+ },
+ "#下一頁": {
+  "t": "到下一頁的格子。",
+  "e": "Goes on to the next sheet.",
+  "n": "下一頁",
+  "m": "Next page"
+ },
+ "#拆碼": {
+  "t": "看有同一個部件的字。",
+  "e": "Shows characters that share this part.",
+  "n": "部件",
+  "m": "Part"
+ },
+ "#助詞": {
+  "t": "看這個助詞的用法和例句。",
+  "e": "How this particle is used, with examples.",
+  "n": "助詞",
+  "m": "Particle"
+ },
+ "#實驗室選詞": {
+  "t": "用這個詞來組合。",
+  "e": "Builds with this word.",
+  "n": "詞",
+  "m": "Word"
+ },
+ "#點的歌": {
+  "t": "看這首歌的歌詞，也可以換別的歌詞。",
+  "e": "This song's lyrics, which you can change.",
+  "n": "點的歌",
+  "m": "Queued song"
+ },
+ "#靜音": {
+  "t": "關掉或打開麥克風的聲音。",
+  "e": "Turns the microphone off or on.",
+  "n": "靜音",
+  "m": "Mute"
+ },
+ "#加入卡拉OK": {
+  "t": "連到這台裝置，當它的麥克風。",
+  "e": "Connects to this device as its microphone.",
+  "n": "加入",
+  "m": "Join"
+ },
+ "#歌曲來源": {
+  "t": "從 Apple Music 還是 YouTube 找歌。",
+  "e": "Find songs in Apple Music or YouTube.",
+  "n": "來源",
+  "m": "Source"
+ },
+ "#搜尋": {
+  "t": "開始找。",
+  "e": "Starts the search.",
+  "n": "搜尋",
+  "m": "Search"
+ },
+ "#選這份歌詞": {
+  "t": "用這一份歌詞。時鐘表示它有時間，會跟著歌走。",
+  "e": "Uses these lyrics. A clock means they're timed and follow the song.",
+  "n": "歌詞",
+  "m": "Lyrics"
+ },
+ "#熟悉分頁": {
+  "t": "熟悉的詞、正在複習的詞和進度。",
+  "e": "Known words, words in review and progress.",
+  "n": "分頁",
+  "m": "Tabs"
+ },
+ "#列表或複習": {
+  "t": "看清單，或用卡片複習。",
+  "e": "See the list, or review with cards.",
+  "n": "列表・複習",
+  "m": "List or review"
+ },
+ "#跳到這行": {
+  "t": "歌詞從這一行開始。",
+  "e": "The lyrics go on from this line.",
+  "n": "跳到這行",
+  "m": "Go to this line"
+ },
+ "#歌詞編輯分頁": {
+  "t": "打歌詞、對時間、選每一行的語言。",
+  "e": "Type the lyrics, time them and set each line's language.",
+  "n": "編輯歌詞",
+  "m": "Edit lyrics"
+ },
+ "#選幾行": {
+  "t": "點第一行，再點最後一行，選好以後選語言。",
+  "e": "Tap the first line, then the last, and choose their language.",
+  "n": "選幾行",
+  "m": "Lines"
+ },
+ "#來源": {
+  "t": "這個解釋的來源。點了會標出是哪些意思。",
+  "e": "Where the meaning comes from. Tap to light up which ones.",
+  "n": "來源",
+  "m": "Source"
+ },
+ "#電台": {
+  "t": "點了播放這個電台，再點一次停止。",
+  "e": "Plays this station; tap again to stop.",
+  "n": "電台",
+  "m": "Station"
+ },
+ "#播放電台": {
+  "t": "播放或停止。",
+  "e": "Plays or stops.",
+  "n": "播放",
+  "m": "Play"
+ },
+ "#試聽電台": {
+  "t": "先聽聽看這個電台。",
+  "e": "Listen to this station first.",
+  "n": "試聽",
+  "m": "Preview"
+ },
+ "#電台語言": {
+  "t": "找這個語言的電台。",
+  "e": "Finds stations in this language.",
+  "n": "語言",
+  "m": "Language"
+ },
+ "#只看這個詞": {
+  "t": "只看這個詞的結果。再點一次看全部。",
+  "e": "Shows only this word's results. Tap again for all.",
+  "n": "篩選",
+  "m": "Filter"
+ },
+ "#歌單": {
+  "t": "打開這個歌單。",
+  "e": "Opens this playlist.",
+  "n": "歌單",
+  "m": "Playlist"
+ },
+ "#播這首": {
+  "t": "播放這首歌。",
+  "e": "Plays this song.",
+  "n": "播放",
+  "m": "Play"
+ },
+ "#連線方式": {
+  "t": "和附近的人玩，或透過網路。",
+  "e": "Play with people nearby or over the internet.",
+  "n": "連線方式",
+  "m": "Connection"
+ },
+ "#刪列欄": {
+  "t": "刪掉表格的最後一列或最後一欄。",
+  "e": "Deletes the table's last row or column.",
+  "n": "刪除",
+  "m": "Delete"
+ },
+ "#標示顏色": {
+  "t": "用這個顏色標重點。",
+  "e": "Highlights in this colour.",
+  "n": "顏色",
+  "m": "Colour"
+ },
+ "#重點行": {
+  "t": "跳到筆記裡的這一行。",
+  "e": "Goes to this line in the note.",
+  "n": "重點",
+  "m": "Highlight"
+ },
+ "#搬移順序": {
+  "t": "點了選這一部分。數字是搬過去的順序。",
+  "e": "Tap to pick this part. The number is the order it moves in.",
+  "n": "選擇",
+  "m": "Pick"
+ },
+ "#考試範圍": {
+  "t": "要不要考這一部分。",
+  "e": "Whether to be tested on this part.",
+  "n": "範圍",
+  "m": "Part"
+ },
+ "#考試分數": {
+  "t": "這一部分上次的分數。點了到那一段。",
+  "e": "This part's last score. Tap to go there.",
+  "n": "分數",
+  "m": "Score"
+ },
+ "#收合": {
+  "t": "收起或打開下面的部分。",
+  "e": "Folds or unfolds the parts below.",
+  "n": "收合",
+  "m": "Fold"
+ },
+ "#筆記版本": {
+  "t": "看這個版本的內容。",
+  "e": "Shows this version.",
+  "n": "版本",
+  "m": "Version"
+ },
+ "#筆記主題": {
+  "t": "只看這個主題的筆記。",
+  "e": "Shows only this theme's notes.",
+  "n": "主題",
+  "m": "Theme"
+ },
+ "#主題選單": {
+  "t": "替主題改名或解散。",
+  "e": "Rename or dissolve this theme.",
+  "n": "主題",
+  "m": "Theme"
+ },
+ "#AI製作": {
+  "t": "讓 AI 用選好的行做出這個。",
+  "e": "Has the AI make this from the lines you picked.",
+  "n": "AI",
+  "m": "AI"
+ },
+ "#選意思": {
+  "t": "把這個意思放進筆記。",
+  "e": "Puts this meaning in the note.",
+  "n": "意思",
+  "m": "Meaning"
+ },
+ "#選例句": {
+  "t": "把這句例句放進筆記。",
+  "e": "Puts this example in the note.",
+  "n": "例句",
+  "m": "Example"
+ },
+ "#數字練習種類": {
+  "t": "算數，或選白讀還是文讀。",
+  "e": "Sums, or choosing between the two readings.",
+  "n": "練習種類",
+  "m": "Kind"
+ },
+ "#數字範圍": {
+  "t": "題目的數字最大到多少。",
+  "e": "How large the numbers get.",
+  "n": "範圍",
+  "m": "Range"
+ },
+ "#熟悉總數": {
+  "t": "看你認識的詞可以怎麼分析。",
+  "e": "A closer look at the words you know.",
+  "n": "詞彙分析",
+  "m": "Your words"
+ },
+ "#認識的字": {
+  "t": "看你認識哪些漢字。",
+  "e": "Shows which characters you know.",
+  "n": "認識的漢字",
+  "m": "Known characters"
+ },
+ "#等級": {
+  "t": "看這個等級的詞，和你學了多少。",
+  "e": "This level's words and how many you know.",
+  "n": "等級",
+  "m": "Level"
+ },
+ "#使用者": {
+  "t": "換成這個使用者。每個人的進度分開記。",
+  "e": "Switches to this user. Everyone's progress is separate.",
+  "n": "使用者",
+  "m": "User"
+ },
+ "#部首方式": {
+  "t": "用一個部首找，或用好幾個部首組合。",
+  "e": "Search by one radical or several together.",
+  "n": "查法",
+  "m": "Method"
+ },
+ "#部首字": {
+  "t": "用這個字。",
+  "e": "Uses this character.",
+  "n": "字",
+  "m": "Character"
+ },
+ "#排好的詞": {
+  "t": "排好的詞。點一下拿回來。",
+  "e": "A placed word. Tap to take it back.",
+  "n": "排好的詞",
+  "m": "Placed"
+ },
+ "#排詞": {
+  "t": "點了排到句子裡。",
+  "e": "Tap to place it.",
+  "n": "詞",
+  "m": "Word"
+ },
+ "#複製樣式": {
+  "t": "用這個現成的格式。",
+  "e": "Uses this ready-made layout.",
+  "n": "樣式",
+  "m": "Style"
+ },
+ "#複製欄位": {
+  "t": "把這個欄位加到格式最後面。",
+  "e": "Adds this field to the end of the layout.",
+  "n": "欄位",
+  "m": "Field"
+ },
+ "#詞素": {
+  "t": "這個部分是什麼意思，還有哪些詞也有它。",
+  "e": "What this part means and which other words have it.",
+  "n": "詞的部分",
+  "m": "Part of the word"
+ },
+ "#補字母": {
+  "t": "打出鍵盤上沒有的字母。",
+  "e": "Types a letter your keyboard may not have.",
+  "n": "字母",
+  "m": "Letter"
+ },
+ "#卡片來源": {
+  "t": "選要滑哪些詞：等級、分類、常用度或漢字。",
+  "e": "Choose which words to swipe: level, category, frequency or characters.",
+  "n": "卡片",
+  "m": "Cards"
+ },
+ "#顏色語言": {
+  "t": "選要改哪個語言的顏色。",
+  "e": "Choose which language's colours to change.",
+  "n": "語言",
+  "m": "Language"
+ },
+ "#選聲調": {
+  "t": "先點聲調，再點下面的顏色。",
+  "e": "Tap a tone, then a colour below.",
+  "n": "聲調",
+  "m": "Tone"
+ },
+ "#聲調球": {
+  "t": "這個字是這個聲調的話就點它。",
+  "e": "Tap it if the syllable has this tone.",
+  "n": "聲調",
+  "m": "Tone"
+ },
+ "#範圍選單": {
+  "t": "練習、編輯或刪掉這個範圍。",
+  "e": "Practise, edit or delete this scope.",
+  "n": "範圍",
+  "m": "Scope"
+ },
+ "#詞組選單": {
+  "t": "練習、改名或刪掉這一組詞。",
+  "e": "Practise, rename or delete this group.",
+  "n": "詞組",
+  "m": "Group"
+ },
+ "#詞清單選單": {
+  "t": "清掉這部影片的詞清單。你的詞不會變。",
+  "e": "Clears this video's word list. Your words stay as they are.",
+  "n": "詞清單",
+  "m": "Word list"
+ },
+ "#標記詞": {
+  "t": "點一下標成熟悉，再點一下標成不熟。",
+  "e": "Tap to mark it known, again for learning.",
+  "n": "標記",
+  "m": "Mark"
+ },
+ "#詞彙分類": {
+  "t": "只看這一類的詞：組合詞、獨立的詞或單字詞。",
+  "e": "Shows only one kind: compounds, standalone words or single characters.",
+  "n": "分類",
+  "m": "Kind"
+ },
+ "#篩選": {
+  "t": "只看你選的那一種。",
+  "e": "Shows only the kind you choose.",
+  "n": "篩選",
+  "m": "Filter"
+ },
+ "#一人或多人": {
+  "t": "自己玩，或和附近的人一起玩。",
+  "e": "Play alone or with people nearby.",
+  "n": "人數",
+  "m": "Players"
+ },
+ "#接這個詞": {
+  "t": "用這個詞接下去。",
+  "e": "Goes on with this word.",
+  "n": "接詞",
+  "m": "Word"
+ },
+ "#送出": {
+  "t": "送出你打的詞。",
+  "e": "Sends your word.",
+  "n": "送出",
+  "m": "Send"
+ },
+ "#YouTube或音樂": {
+  "t": "在 YouTube 和 YouTube Music 之間換。",
+  "e": "Switches between YouTube and YouTube Music.",
+  "n": "網站",
+  "m": "Site"
+ },
+ "#錯誤種類": {
+  "t": "看語法的錯，或用詞的錯。",
+  "e": "Grammar mistakes, or wording mistakes.",
+  "n": "種類",
+  "m": "Kind"
+ },
+ "SettingsView|隱藏讀音": {
+  "t": "卡片先不顯示讀音，點一下才出現。",
+  "e": "Cards hide the reading until you tap."
+ }
+}
