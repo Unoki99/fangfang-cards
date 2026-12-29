@@ -245,7 +245,7 @@ struct RoomBar: View {
                 Text(tr("附近的人")).tag(0)
                 Text(tr("透過網路")).tag(1)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .disabled(locked)
             if via == 1 {
                 if link.status == 2 {
@@ -262,7 +262,7 @@ struct RoomBar: View {
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         .latFont(18).textFieldStyle(.roundedBorder)
                         .onSubmit { link.openRoom(server: server, code: code) }
-                    HStack(spacing: 10) {
+                    FitRow(spacing: 10) {
                         Button { code = RoomCrypto.newCode(); link.openRoom(server: server, code: code) } label: {
                             Text(tr("開一個新房間")).frame(maxWidth: .infinity, minHeight: 30)
                         }

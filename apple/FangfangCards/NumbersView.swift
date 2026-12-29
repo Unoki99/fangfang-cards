@@ -141,13 +141,13 @@ struct NumbersView: View {
                     Text(tr("算數")).tag(0)
                     Text(tr("白還是文")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .padding(.horizontal).padding(.top, 8)
                 if mode == 0 {
                     Picker("", selection: $level) {
                         Text("≤ 20").tag(0); Text("≤ 100").tag(1); Text("≤ 1000").tag(2); Text("≤ 10 000").tag(3)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     .padding(.horizontal).padding(.top, 6)
                     MathGame(level: level, rom: rom).id("\(level)-\(rom)")
                 } else {

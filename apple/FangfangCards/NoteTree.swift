@@ -70,7 +70,7 @@ struct NoteTreeView: View {
             .padding(.leading, 14)
             if !note.links.isEmpty { linksView(numbers) }
             if note.tested != nil {
-                HStack(spacing: 12) {
+                FitRow(spacing: 12) {
                     legend(T.greenInk, tr("記得"))
                     legend(Color(hex: 0xf2c94c), tr("一半"))
                     legend(T.wrongInk, tr("要再看"))

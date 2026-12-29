@@ -117,7 +117,7 @@ struct LookupWaiting: View {
                     Text(tr("收藏")).tag(2)
                     Text(tr("自訂")).tag(4)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             } else if tabs == 2 {
                 Picker("", selection: .constant(zhTab)) {
@@ -125,7 +125,7 @@ struct LookupWaiting: View {
                     Text(tr("收藏")).tag(1)
                     Text(tr("自訂")).tag(2)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             }
             // (iPad, Mac: laid out as the real page is, the results on the left and the word on the right)
@@ -221,7 +221,7 @@ struct ConverterView: View {
                 Text(tr("語法")).tag(3)
                 Text(tr("筆記")).tag(5)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
                 if tab == 1 {
@@ -273,7 +273,7 @@ struct DictTabs: View {
                 Text(tr("收藏")).tag(2)
                 Text(tr("自訂")).tag(4)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
                 switch tab {
@@ -638,7 +638,7 @@ struct ConvertPane: View {
     }
 
     @ViewBuilder private var actions: some View {
-        HStack(spacing: 10) {
+        FitRow(spacing: 10) {
             Button { copy(all: true) } label: {
                 Label(copied == 9 ? trs("已複製") : trs("全部複製"), systemImage: copied == 9 ? "checkmark" : "doc.on.doc")
                     .frame(maxWidth: .infinity)
@@ -738,12 +738,12 @@ struct ConvertPane: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text(tr("羅馬字當作")).ffFont(.caption).foregroundStyle(T.muted)
             Picker(tr("羅馬字"), selection: $model.latinMode) {
-                Text(tr("自動（\(autoName)）")).tag(LatinMode.auto)
+                Text(tr("自動（\(autoName)）", en: "Auto")).tag(LatinMode.auto)
                 Text(tr("皓羅")).tag(LatinMode.lat)
                 Text(tr("台羅")).tag(LatinMode.tl)
                 Text(tr("白話字")).tag(LatinMode.poj)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
         }
     }
 
@@ -1005,7 +1005,7 @@ struct WordSheet: View {
                             // the 腔口 whose reading it has (轉換's setting on: choose another, for the whole word or
                             // one 字 of it; a word with one reading too)
                             if anyPlace, let pk = dict.keyOf(it.current), it.current.codes != nil, !dict.raw.places.isEmpty {
-                                HStack(spacing: 8) {
+                                FitRow(spacing: 8) {
                                     Text(pinText(it, pk))
                                         .ffFont(.footnote).foregroundStyle(T.muted)
                                     Button { placePick = true } label: {
@@ -1476,7 +1476,7 @@ struct DictEntryBody: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
+            FitRow(spacing: 8) {
                 saveButton
                 star
             }
@@ -4177,7 +4177,7 @@ struct TileLabel: View {
         HStack(spacing: 8) {
             if icon == FrequencyRing.icon { FrequencyRingView(size: 15, line: 2.6, fill: 0.7) }
             else { Image(systemName: icon).foregroundStyle(T.oliveInk) }
-            Text(title).foregroundStyle(T.glyph).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title).foregroundStyle(T.glyph).buttonName(0.75, center: false)
             Spacer(minLength: 2)
             if let count { Text(count >= cap ? "\(cap)+" : "\(count)").ffFont(.footnote, mono: true).foregroundStyle(T.muted) }
         }

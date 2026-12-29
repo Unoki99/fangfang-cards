@@ -162,7 +162,7 @@ struct AddOwnWordSheet: View {
                         Text(tr("白話字")).tag(2)
                         Text(tr("方音")).tag(3)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     TextField(hint, text: $reading)
                         .latFont(17)
                         .autocorrectionDisabled()

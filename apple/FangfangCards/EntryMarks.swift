@@ -27,12 +27,12 @@ struct CardMarkButtons: View {
 
     var body: some View {
         let st = store.wordStatus(key)
-        HStack(spacing: 8) {
+        FitRow(spacing: 8) {
             Group {
                 // 不熟
                 Button { withAnimation(.snappy) { store.toggleUnknownWord(key) } } label: {
-                    Label(st == 2 ? (charCard ? trs("漢字卡在「不熟」") : trs("在「不熟」"))
-                                  : (charCard ? trs("漢字卡加到「不熟」") : trs("加到「不熟」")),
+                    Label(st == 2 ? (charCard ? tr("漢字卡在「不熟」", en: "Learning this character") : tr("在「不熟」", en: "Learning"))
+                                  : (charCard ? tr("漢字卡加到「不熟」", en: "Learn this character") : tr("加到「不熟」", en: "Learn")),
                           systemImage: st == 2 ? "star.fill" : "star")
                         .modifier(MarkCapsule(on: st == 2, fill: T.rust, edge: T.rustEdge, ink: T.rustInk))
                 }

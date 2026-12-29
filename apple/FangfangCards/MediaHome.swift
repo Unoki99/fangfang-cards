@@ -185,7 +185,7 @@ struct MediaHome: View {
         // 麥克風: this device takes the others' voices (on / off), or is one of them
         Button { micSheet = true } label: {
             MediaTile(icon: micHost.on ? "music.mic.circle.fill" : "music.mic.circle", title: trs("收麥克風"),
-                      sub: micHost.on ? trs("\(micHost.mics.count) 支麥克風") + (micHost.upcoming.isEmpty ? "" : " · " + trs("\(micHost.upcoming.count) 首")) : nil, tint: micHost.on ? T.greenInk : T.btnInk)
+                      sub: micHost.on ? tr("\(String(micHost.mics.count)) 支麥克風") + (micHost.upcoming.isEmpty ? "" : " · " + tr("\(micHost.upcoming.count) 首")) : nil, tint: micHost.on ? T.greenInk : T.btnInk)
         }
         .mediaTile(on: micHost.on)
         Button { asMic = true } label: { MediaTile(icon: "mic.fill", title: trs("當麥克風"), tint: T.btnInk) }
@@ -193,7 +193,7 @@ struct MediaHome: View {
         NavigationLink { SavedSongsView() } label: { MediaTile(icon: "bookmark", title: trs("我的歌"), tint: T.btnInk) }
             .mediaTile()
         NavigationLink { RadioSettingsPage() } label: {
-            MediaTile(icon: "moon.zzz", title: trs("定時"), sub: radio.sleepAt.map { trs("睡眠 \($0.formatted(date: .omitted, time: .shortened))") }, tint: T.btnInk)
+            MediaTile(icon: "moon.zzz", title: trs("定時"), sub: radio.sleepAt.map { tr("睡眠 \($0.formatted(date: .omitted, time: .shortened))") }, tint: T.btnInk)
         }
         .mediaTile(on: radio.sleepAt != nil || radio.alarmOn)
     }
@@ -259,7 +259,7 @@ struct MediaTile: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: icon).font(.system(size: 26, weight: .semibold)).foregroundStyle(tint).frame(height: 32)
-            Text(title).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph).lineLimit(1)
+            Text(title).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph).buttonName()
             if let sub { Text(sub).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, minHeight: 78)

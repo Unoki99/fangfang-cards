@@ -53,14 +53,14 @@ struct ToneColorPicker: View {
         Form {
             Section {
                 Picker("", selection: $which) {
-                    Text(tr("台語")).tag(0)
-                    Text(tr("華語")).tag(1)
-                    Text(tr("粵語")).tag(2)
-                    Text(tr("客語")).tag(3)
-                    Text(tr("日語")).tag(4)
-                    Text(tr("瑞典語")).tag(5)
+                    Text(tr("台語", en: "TW")).tag(0)
+                    Text(tr("華語", en: "ZH")).tag(1)
+                    Text(tr("粵語", en: "YUE")).tag(2)
+                    Text(tr("客語", en: "HAK")).tag(3)
+                    Text(tr("日語", en: "JA")).tag(4)
+                    Text(tr("瑞典語", en: "SV")).tag(5)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: which) { selected = which >= 4 ? 0 : 1 }
             }
             .listRowBackground(Color.clear)
@@ -76,7 +76,7 @@ struct ToneColorPicker: View {
                                     .frame(width: 28, height: 28)
                                     .overlay(Circle().stroke(on ? T.glyph : Color.clear, lineWidth: 2.5).padding(-4))
                                 Text(name(t)).ffFont(.caption, on ? Font.Weight.bold : Font.Weight.regular).foregroundStyle(on ? T.glyph : T.muted)
-                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                    .buttonName(0.7)
                             }
                             .frame(maxWidth: .infinity, minHeight: 58)
                             .contentShape(Rectangle())

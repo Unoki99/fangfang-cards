@@ -262,7 +262,7 @@ struct LookUpSnippetView: View {
     }
 
     @ViewBuilder private func buttons(_ row: SnippetRow, tint: Color) -> some View {
-        HStack(spacing: 8) {
+        FitRow(spacing: 8) {
             if let a = row.audio {
                 Button(intent: PlayRecordingIntent(path: a)) {
                     Image(systemName: "play.fill").foregroundStyle(tint).glassPill(tint)
@@ -279,7 +279,7 @@ struct LookUpSnippetView: View {
                     Label(tr("熟悉"), systemImage: "checkmark").foregroundStyle(.secondary)
                 } else {
                     Button(intent: ToggleUnknownIntent(key: row.key)) {
-                        Label(st == 2 ? trs("在不熟") : trs("加到不熟"), systemImage: st == 2 ? "star.fill" : "star")
+                        Label(st == 2 ? tr("在不熟", en: "Learning") : tr("加到不熟", en: "Learn"), systemImage: st == 2 ? "star.fill" : "star")
                             .foregroundStyle(.primary).glassPill(tint)
                     }
                     .buttonStyle(.plain)

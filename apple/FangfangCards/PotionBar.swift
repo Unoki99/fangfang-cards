@@ -315,7 +315,7 @@ struct HSKProgressView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 // 選擇: tap levels to pick them (instead of opening them), then mark them all 熟悉
-                HStack {
+                FitRow {
                     if picking {
                         Text(picked.isEmpty ? tr("點要標成熟悉的等級") : tr("選了 \(picked.count) 個等級（\(toMark.count) 個詞）"))
                             .ffFont(.subheadline).foregroundStyle(T.glyph)
@@ -329,7 +329,7 @@ struct HSKProgressView: View {
                 if picking {
                     if confirming {
                         Text(tr("把 \(toMark.count) 個詞標成「熟悉」？（不熟的也會標成熟悉）")).ffFont(.subheadline).foregroundStyle(T.glyph)
-                        HStack {
+                        FitRow {
                             Button(tr("取消")) { confirming = false }.softButton()
                             Button(tr("標成熟悉")) {
                                 let n = toMark.count
@@ -357,9 +357,9 @@ struct HSKProgressView: View {
                 // 華語: the word list switched right here too (HSK 3.0 ⇄ TOCFL), not only in 新詞
                 if store.lang == 1 || store.isEn {
                     Picker(tr("詞表"), selection: $store.zhList) {
-                        ForEach(Lang.listNames.indices, id: \.self) { Text(Lang.listNames[$0]).tag($0) }
+                        ForEach(Lang.listNames.indices, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     .disabled(store.switching)
                 }
                 if store.isZh {
@@ -444,7 +444,7 @@ struct HSKProgressView: View {
         let k = p.total > 0 ? Double(p.known) / Double(p.total) : 0
         let u = p.total > 0 ? Double(p.unknown) / Double(p.total) : 0
         return VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
+            FitRow(alignment: .firstTextBaseline) {
                 Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
                 Text(tr("認識的漢字")).ffFont(.headline).foregroundStyle(T.glyph)
                 Text(tr("\(p.total) 字")).ffFont(.caption).foregroundStyle(T.muted)

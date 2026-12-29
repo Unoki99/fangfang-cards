@@ -1404,7 +1404,7 @@ struct RadioTimersSection: View {
     var body: some View {
         Section {
             // 睡眠定時
-            HStack {
+            FitRow {
                 Label(tr("睡眠定時"), systemImage: "moon.zzz")
                 Spacer()
                 if let at = radio.sleepAt {

@@ -335,7 +335,8 @@ struct SwipeButtons: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: icon).scaledFont(22, weight: .heavy)
-                Text(label).ffFont(.caption2, .bold)
+                Text(label).ffFont(.caption2, .bold).buttonName()
+                    .frame(maxWidth: UILang.english ? 58 : nil)
             }
             .frame(width: 68, height: 68)
             .foregroundStyle(ink)
@@ -445,7 +446,7 @@ struct NewDeckView: View {
             Menu {
                 if store.lang == 1 || store.isEn {
                     Picker(tr("詞表"), selection: $store.zhList) {
-                        ForEach(0..<Lang.listNames.count, id: \.self) { Text(Lang.listNames[$0]).tag($0) }
+                        ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
                     }
                     .pickerStyle(.inline)
                 }
@@ -486,7 +487,7 @@ struct NewDeckView: View {
                     .pickerStyle(.inline)
                 }
             } label: {
-                Label(topicName, systemImage: "square.stack.3d.up").labelStyle(.titleAndIcon)
+                Label(topicTitle, systemImage: "square.stack.3d.up").labelStyle(.titleAndIcon)
                     .ffFont(.subheadline, .semibold)
                     .lineLimit(1)
                     .frame(maxWidth: 130)        // (a long group name doesn't push the other buttons away)
@@ -501,6 +502,12 @@ struct NewDeckView: View {
 }
 
 extension NewDeckView {
+    /// (in the top bar; in English short enough to be read there: Words 1–500)
+    var topicTitle: String {
+        guard UILang.english else { return topicName }
+        return topicName.replacingOccurrences(of: "Common words", with: "Words").replacingOccurrences(of: "Common characters", with: "Chars")
+            .replacingOccurrences(of: "Characters · ", with: "Chars ").replacingOccurrences(of: "more common ones", with: "more")
+    }
     var topicName: String {
         if let l = FreqLevels.level(ofTopic: topic) { return FreqLevels.name(l) }
         return (store.topics + store.freqTopics).first(where: { $0.id == topic })?.name ?? (store.lang == 1 || store.isEn ? Lang.listNames[min(max(store.zhList, 0), Lang.listNames.count - 1)] + "・" + trs("全部") : trs("全部"))

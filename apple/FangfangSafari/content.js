@@ -582,7 +582,7 @@
                     if (!s.startsWith(pre) || s.length - pre.length < 3) continue;
                     const r = await core(s.slice(pre.length), false);
                     if (r.length) return r.map(x => ({ ...x, ms: [{ t: pre, k: "p", g: null }, ...x.ms],
-                        steps: [{ t: pre, k: "p", zh: "前綴：" + SV_AFFIX.p[pre], cls: x.cls }, ...x.steps], cost: x.cost + 2 }));
+                        steps: [{ t: pre, k: "p", zh: ffT("前綴：") + ffT(SV_AFFIX.p[pre]), cls: x.cls }, ...x.steps], cost: x.cost + 2 }));
                 }
             }
             return out;
@@ -1268,9 +1268,9 @@
                 b.style.borderColor = "#" + cols[i];
                 b.style.background = "#" + cols[i] + "33";
                 b.appendChild(el("span", "pt", m.k === "p" ? m.t + "-" : (m.k === "r" ? m.t : "-" + m.t)));
-                b.appendChild(el("span", "pk", SV_KIND[m.k]));
+                b.appendChild(el("span", "pk", ffT(SV_KIND[m.k])));
                 const g = m.k === "r" ? m.g : svAffixGloss(ms, i, SV_CLS[e.w] || (e.est && e.est.cls) || "");
-                if (g) b.appendChild(el("span", "pg", g));
+                if (g) b.appendChild(el("span", "pg", m.k === "r" ? g : ffT(g)));
                 parts.appendChild(b);
             });
         }
@@ -1919,7 +1919,7 @@
             const part = res[lang];
             if (!part) continue;
             const sec = el("div", "sec " + lang);
-            sec.appendChild(el("span", "lang " + lang, NAMES[lang] + (lang === "hak" && tab.hacc && tab.hacc[prefs.hakAcc] ? ffT("・") + tab.hacc[prefs.hakAcc] : "") + (part.en ? ffT("・英文「") + part.w + (part.base ? " → " + part.base : "") + ffT("」") : "")));
+            sec.appendChild(el("span", "lang " + lang, NAMES[lang] + (lang === "hak" && tab.hacc && tab.hacc[prefs.hakAcc] ? ffT("・") + ffT(tab.hacc[prefs.hakAcc]) : "") + (part.en ? ffT("・英文「") + part.w + (part.base ? " → " + part.base : "") + ffT("」") : "")));
             for (const e of part.list) {
                 if (lang === "zh" && e.p === 3 && prefs.zhPlace !== 2) continue;     // (四川話's own words: with 四川話 only)
                 const p = lang === "eng" ? engParts(e, part.form) : lang === "sv" ? svParts(e, part.form) : lang === "zh" ? zhParts(e, tab) : (lang === "tw" ? twParts(e, tab) : (lang === "yue" ? yueParts(e) : hakParts(e, tab)));
@@ -1942,8 +1942,8 @@
                     }
                 }
                 if (lang === "hak" && p.guess) chips.push([ffT("這個腔沒有收"), "p0"]);
-                if (lang === "sv" && e.w) chips.push([e.w, "sv"]);
-                if (lang === "eng" && e.w) chips.push([e.w, "eng"]);
+                if (lang === "sv" && e.w) chips.push([ffT(e.w), "sv"]);
+                if (lang === "eng" && e.w) chips.push([ffT(e.w), "eng"]);
                 if (lang === "eng" && part.form && part.form.toLowerCase() !== e.k.split("\t")[0].toLowerCase()) chips.push([ffT("「") + e.k.split("\t")[0] + ffT("」的變化"), "eng"]);
                 if (lang === "sv" && e.est && !e.inDict) chips.push([ffT("詞典裡沒有：照詞和構詞規則推算，可能有誤"), "p0"]);
                 if (lang === "sv" && part.form && !e.est && part.form.toLowerCase() !== e.k.split("\t")[0].toLowerCase()) chips.push([ffT("「") + e.k.split("\t")[0] + ffT("」的變化"), "sv"]);
@@ -1957,12 +1957,12 @@
                 // (worked out: the base word(s) and each step)
                 if (lang === "sv" && e.est) {
                     const box = el("div", "steps");
-                    for (const q of e.est.parts) if (!q.link) box.appendChild(el("div", "step", svHeadOf(q.e) + (q.e.w ? "（" + q.e.w + "）" : "") + "：" + svGloss(q.e)));
+                    for (const q of e.est.parts) if (!q.link) box.appendChild(el("div", "step", svHeadOf(q.e) + (q.e.w ? ffT("（") + ffT(q.e.w) + ffT("）") : "") + ffT("：") + svGloss(q.e)));
                     for (const st of e.est.steps) {
                         const row = el("div", "step");
                         const t = el("b", null, st.k === "p" ? st.t + "-" : "-" + st.t);
                         t.style.color = "#" + (st.k === "p" ? SV_COL.p : (st.k === "s" ? SV_COL.s : SV_COL.e));
-                        row.append(t, document.createTextNode(" " + st.zh + (st.k !== "p" && SV_CLS_NAME[st.cls] ? " → " + SV_CLS_NAME[st.cls] : "")));
+                        row.append(t, document.createTextNode(" " + ffT(st.zh) + (st.k !== "p" && SV_CLS_NAME[st.cls] ? " → " + ffT(SV_CLS_NAME[st.cls]) : "")));
                         box.appendChild(row);
                     }
                     d.appendChild(box);
@@ -2126,7 +2126,7 @@
         row(ffT("華語拼寫"), "zhRom", [[1, ffT("注音")], [0, ffT("拼音")]]);
         row(ffT("台語拼寫"), "twRom", [[0, ffT("皓羅")], [1, ffT("台羅")], [2, ffT("白話字")], [3, ffT("方音")]]);
         const places = [[-1, ffT("通行")]];
-        (placeNames || []).forEach((p, i) => places.push([i, p.slice(0, 2)]));
+        (placeNames || []).forEach((p, i) => places.push([i, ffT(p.slice(0, 2))]));
         row(ffT("台語腔口"), "twPlace", places);
         row(ffT("客語腔"), "hakAcc", [ffT("四縣"), ffT("海陸"), ffT("大埔"), ffT("饒平"), ffT("詔安"), ffT("南四縣")].map((n, i) => [i, n]));
         row(ffT("客語拼寫"), "hakRom", [[0, ffT("拼音")], [1, ffT("注音")]]);
@@ -3588,6 +3588,10 @@
 #ff-subs-bar.wide { align-items: flex-start; }
 #ff-subs-bar.wide .top { flex-wrap: wrap; overflow: visible; }
 #ff-subs-bar.wide select { max-width: 130px; }
+/* (English: its names are longer; the buttons go on to a second row, so none is off the screen) */
+#ff-subs-bar.en { flex-wrap: wrap; gap: 5px; }
+#ff-subs-bar.en .top { display: contents; }
+#ff-subs-bar.en select { max-width: 150px; }
 #ff-subs-bar .gear, #ff-subs-bar .bgrip { flex: none; width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; color: #c9cce0; background: rgba(255,255,255,0.08); }
 #ff-subs-bar .gear svg, #ff-subs-bar .bgrip svg { width: 18px; height: 18px; display: block; pointer-events: none; }
@@ -4174,6 +4178,7 @@
         const st = subs;
         if (!st.top) return;
         st.top.replaceChildren();
+        if (st.bar) st.bar.classList.toggle("en", prefs.uiLang === "en");
         if (st.study) st.top.appendChild(st.study);
         // (YouTube: the video's languages, its automatic ones, and YouTube's translations of them)
         if (st.ytTracks.length > 1 || st.ytTrans.length) {

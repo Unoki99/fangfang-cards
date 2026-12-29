@@ -23,7 +23,7 @@ struct RadicalPage: View {
                         Text(tr("一個部首")).tag(0)
                         Text(tr("組合部首")).tag(1)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
                     if mode == 1 {
                         RadicalCombine(dict: d, isChar: isChar, picked: $picked) { ch in onPick(ch); dismiss() }

@@ -243,7 +243,7 @@ struct SenseCopySettings: View {
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .navigationTitle(zh ? trs("複製意思的格式（華語）") : trs("複製意思的格式（台語）"))
+        .navigationTitle(zh ? tr("複製意思的格式（華語）", en: "Copy format · ZH") : tr("複製意思的格式（台語）", en: "Copy format · TW"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if zh { store.preloadZh() } else { store.loadDict() } }
     }

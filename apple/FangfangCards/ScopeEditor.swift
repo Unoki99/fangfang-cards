@@ -36,7 +36,7 @@ struct ScopeEditor: View {
                     }
                     ForEach(groups, id: \.self) { g in row(g) }
                 } header: {
-                    HStack {
+                    FitRow {
                         Text(tr("要放進去的影片詞組"))
                         Spacer()
                         if !store.groupIds.isEmpty {

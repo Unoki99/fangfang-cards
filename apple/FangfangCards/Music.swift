@@ -570,7 +570,7 @@ struct PlaylistImportView: View {
                         .disabled(working)
                     }
                 } header: {
-                    HStack {
+                    FitRow {
                         Text(tr("勾選要匯入的歌單"))
                         Spacer()
                         Button(picked.count == lists.count ? tr("全部不選") : tr("全選")) {
@@ -587,7 +587,7 @@ struct PlaylistImportView: View {
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .navigationTitle(tr("從 Apple Music 匯入歌單"))
+        .navigationTitle(tr("從 Apple Music 匯入歌單", en: "Import a playlist"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } }

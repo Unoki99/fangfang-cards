@@ -467,7 +467,7 @@ struct GrammarHistoryView: View {
                 Text(tr("語法（\(h.items.filter { !$0.p.word }.count)）")).tag(false)
                 Text(tr("用詞（\(h.items.filter { $0.p.word }.count)）")).tag(true)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             if list.isEmpty {
                 Spacer()
                 Text(word ? tr("還沒有用詞的錯誤。") : tr("還沒有語法的錯誤。")).ffFont(.subheadline).foregroundStyle(T.muted)

@@ -467,7 +467,7 @@ struct LanguageWelcome: View {
                     }
                 }
             }
-            HStack(spacing: 18) {
+            FitRow(spacing: 18) {
                 Button { installing = nil } label: { Label(tr("換一種語言"), systemImage: "chevron.left") }
                 Button { pick(l) } label: { Text(tr("先不要，進入 App")) }
             }
@@ -543,13 +543,13 @@ struct LanguageWelcome: View {
             Text("中文").tag(0)
             Text("English").tag(1)
         }
-        .pickerStyle(.segmented)
+        .fitSegments()
         heading(tr("字形"), tr("華語、粵語和日語的漢字用正體字還是簡體字（台語和客語的詞典是正體字）。"))
         Picker("", selection: $simplified) {
             Text(tr("正體字")).tag(false)
             Text(tr("簡體字")).tag(true)
         }
-        .pickerStyle(.segmented)
+        .fitSegments()
     }
 
     @ViewBuilder private var stepSpelling: some View {
@@ -558,7 +558,7 @@ struct LanguageWelcome: View {
             Text(tr("華語")).tag(false)
             Text(tr("英文")).tag(true)
         }
-        .pickerStyle(.segmented)
+        .fitSegments()
         heading(tr("每個語言用哪一種拼寫？"), tr("台語選「方音」的話只顯示方音；其他的下面會再加一行方音。"))
         spelling(0, $twRom, ["皓羅", "台羅", "白話字", "方音"])
         spelling(1, $zhRom, ["拼音", "注音"])
@@ -572,7 +572,7 @@ struct LanguageWelcome: View {
     @ViewBuilder private var stepPlaces: some View {
         heading(tr("每個語言照哪裡的讀音？"), tr("台語的「通行」是教育部辭典的讀音；選一個地方的話，詞典有記錄的地方讀音會換成那裡的。"))
         HStack(spacing: 10) {
-            Text(trs("台語")).ffFont(.subheadline, .bold).foregroundStyle(T.twInk).frame(width: 64, alignment: .leading)
+            Text(trs("台語")).ffFont(.subheadline, .bold).foregroundStyle(T.twInk).frame(width: UILang.english ? 86 : 64, alignment: .leading)
             Picker(trs("台語"), selection: $twPlace) {
                 Text(tr("通行")).tag(-1)
                 ForEach(Array(PLACE_NAMES.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
@@ -581,7 +581,7 @@ struct LanguageWelcome: View {
         }
         spelling(1, $zhPlace, Lang.zhPlaceNames)
         HStack(spacing: 10) {
-            Text(trs("客語")).ffFont(.subheadline, .bold).foregroundStyle(T.hakInk).frame(width: 64, alignment: .leading)
+            Text(trs("客語")).ffFont(.subheadline, .bold).foregroundStyle(T.hakInk).frame(width: UILang.english ? 86 : 64, alignment: .leading)
             Picker(trs("客語"), selection: $hakPlace) {
                 ForEach(Array(Lang.hakAccents.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
             }
@@ -596,7 +596,7 @@ struct LanguageWelcome: View {
             Text(tr("七聲")).tag(7)
             Text(tr("五聲")).tag(5)
         }
-        .pickerStyle(.segmented)
+        .fitSegments()
         heading(tr("方音（台語的注音）"))
         Toggle(tr("方音標第一聲（ˉ）"), isOn: $hongimTone1)
         Toggle(tr("第一聲的地方空一格"), isOn: $hongimTone1Space).disabled(hongimTone1)
@@ -610,11 +610,11 @@ struct LanguageWelcome: View {
     private func spelling(_ l: Int, _ v: Binding<Int>, _ names: [String]) -> some View {
         let ink = [T.twInk, T.blueInk, T.oliveInk, T.hakInk, T.jaInk, T.svInk, T.enInk][min(max(l, 0), 6)]
         return HStack(spacing: 10) {
-            Text(trs(Lang.names[l])).ffFont(.subheadline, .bold).foregroundStyle(ink).frame(width: 64, alignment: .leading)
+            Text(trs(Lang.names[l])).ffFont(.subheadline, .bold).foregroundStyle(ink).frame(width: UILang.english ? 86 : 64, alignment: .leading)
             Picker(trs(Lang.names[l]), selection: v) {
                 ForEach(names.indices, id: \.self) { Text(trs(names[$0])).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
         }
     }
 

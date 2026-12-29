@@ -81,7 +81,7 @@ struct MemoryView: View {
                 }
                 ToolbarItem(placement: .principal) {
                     if !tiles.isEmpty && !done {
-                        Text(tr("翻牌配對　\(matched.count)／\(cards.count)　翻了 \(moves) 次"))
+                        Text(tr("翻牌配對　\(matched.count)／\(cards.count)　翻了 \(moves) 次", en: "\(matched.count)/\(cards.count) · \(moves) flips"))
                             .ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                     }
                 }

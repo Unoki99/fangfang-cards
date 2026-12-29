@@ -302,7 +302,7 @@ struct ToneView: View {
         VStack(spacing: 18) {
             Text(tr("練習完了")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
             Text(tr("答對 \(right) 題，答錯 \(wrong) 題")).foregroundStyle(T.muted)
-            HStack(spacing: 12) {
+            FitRow(spacing: 12) {
                 Button { start() } label: { Text(tr("再一輪")).frame(maxWidth: .infinity, minHeight: 40) }
                     .softButton()
                 Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }

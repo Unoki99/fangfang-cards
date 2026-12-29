@@ -480,14 +480,14 @@ struct DevSettings: View {
                         Text(tr("新的")).tag(0)
                         Text(tr("完成")).tag(1)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
             }
             if !list.isEmpty {
                 Section {
-                    HStack(spacing: 10) {
+                    FitRow(spacing: 10) {
                         Button {
                             UIPasteboard.general.string = dev.allText(list)
                             copied = true

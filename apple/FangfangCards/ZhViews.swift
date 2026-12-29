@@ -65,7 +65,7 @@ struct ZhDictTabs: View {
                 Text(tr("收藏")).tag(1)
                 Text(tr("自訂")).tag(2)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
                 if tab == 1 { ZhSavedPane(dict: dict) } else if tab == 2 { ZhOwnPane(dict: dict) } else {
@@ -737,7 +737,7 @@ struct ZhEntryBody: View {
                     }
                 }
                 }
-                HStack(spacing: 8) {
+                FitRow(spacing: 8) {
                     saveButton
                     star
                 }
@@ -1332,7 +1332,7 @@ struct ZhConvertPane: View {
                     panel(0, trs("漢字"), dict.sentenceHan(pieces, store.zhPlace, base: T.glyph))
                     panel(1, trs(Lang.romNames[0]), dict.sentence(pieces, 0, store.zhPlace))
                     panel(2, trs(Lang.romNames[1]), dict.sentence(pieces, 1, store.zhPlace))
-                    HStack(spacing: 10) {
+                    FitRow(spacing: 10) {
                         Button { copy(all: true) } label: {
                             Label(copied == 9 ? trs("已複製") : trs("全部複製"), systemImage: copied == 9 ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity)
                         }

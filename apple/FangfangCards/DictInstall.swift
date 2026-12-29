@@ -748,7 +748,7 @@ struct DictDataSettings: View {
         let installed = p.outputs.prefix(1).allSatisfy { DataFiles.isInstalled($0) }
         let builtIn = p.outputs.prefix(1).allSatisfy { DataFiles.isBuiltIn($0) }
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            FitRow(alignment: .firstTextBaseline) {
                 Text(trs(p.name)).ffFont(.headline).foregroundStyle(T.langColors(p.lang).ink)
                 Spacer()
                 if installed {
@@ -778,7 +778,7 @@ struct DictDataSettings: View {
     }
 
     @ViewBuilder private func buttons(_ p: DictPack, installed: Bool) -> some View {
-        HStack(spacing: 10) {
+        FitRow(spacing: 10) {
             Button(installed ? trs("重新安裝") : (DictInstaller.allInApp(p) ? trs("安裝") : tr("安裝（下載\(p.download)）"))) { installer.install(p) }
                 .softButton()
                 .disabled(installer.busy)

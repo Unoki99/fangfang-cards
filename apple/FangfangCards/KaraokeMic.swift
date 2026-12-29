@@ -1072,7 +1072,7 @@ struct KaraokeMicView: View {
     private func slider(_ name: String, _ icon: String, _ v: Binding<Double>, _ r: ClosedRange<Double>) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).foregroundStyle(T.muted).frame(width: 26)
-            Text(name).ffFont(.subheadline).foregroundStyle(T.glyph).frame(width: 44, alignment: .leading)
+            Text(name).ffFont(.subheadline).foregroundStyle(T.glyph).frame(width: UILang.english ? 58 : 44, alignment: .leading)
             Slider(value: v, in: r)
             Text("\(Int((v.wrappedValue * 100).rounded()))%").ffFont(.caption).monospacedDigit().foregroundStyle(T.muted).frame(width: 48, alignment: .trailing)
         }
@@ -1139,7 +1139,7 @@ struct KaraokeAddSongView: View {
                             Text("Apple Music").tag(0)
                             Text("YouTube").tag(1)
                         }
-                        .pickerStyle(.segmented)
+                        .fitSegments()
                         .listRowBackground(Color.clear)
                     }
                     if source == 0 && mic.joined?.am != false { amField } else { ytField }

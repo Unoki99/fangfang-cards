@@ -191,7 +191,7 @@ struct TextScanSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 10) {
+                    FitRow(spacing: 10) {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             Button { camera = true } label: {
                                 Label(tr("拍照"), systemImage: "camera").frame(maxWidth: .infinity)
@@ -265,7 +265,7 @@ struct TextScanSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(tr("台語字")).ffFont(.caption, .bold).foregroundStyle(T.muted)
             ForEach(fixes) { f in
-                HStack(spacing: 8) {
+                FitRow(spacing: 8) {
                     Text(f.done ? tr("已經改：「\(f.read)」→「\(f.maybe)」") : tr("可能是：「\(f.read)」→「\(f.maybe)」"))
                         .ffFont(.subheadline).foregroundStyle(T.glyph)
                     Spacer()

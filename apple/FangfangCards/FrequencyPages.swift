@@ -204,11 +204,11 @@ struct FreqBandPage: View {
             Section {
                 Picker(tr("顯示"), selection: $show) {
                     Text(tr("全部")).tag(-1)
-                    Text(tr("新詞")).tag(0)
+                    Text(tr("新詞", en: "New")).tag(0)
                     Text(tr("不熟")).tag(2)
                     Text(tr("熟悉")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
             }
             .listRowBackground(Color.clear)
             if let list {

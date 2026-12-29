@@ -334,7 +334,7 @@ private struct HandwritingSetup: View {
                     Text(src.id == "unknown" ? trs("還沒有不熟的漢字。") : (src.id == "own" ? trs("在上面打字。") : trs("這裡沒有字。")))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 } else {
-                    HStack(spacing: 10) {
+                    FitRow(spacing: 10) {
                         Text(tr("點字可以不選它。選了 \(picked.count)／\(src.chars.count) 個")).ffFont(.footnote).foregroundStyle(T.muted)
                         Spacer()
                         Button(tr("全選")) { off = [] }.ffFont(.footnote, .semibold)
@@ -1596,7 +1596,7 @@ struct WordWriteArea: View {
             if showAnswer && !wide { slots }
             if wide {
                 allPads
-                HStack(spacing: 12) {
+                FitRow(spacing: 12) {
                     Button { for i in chars.indices { clear(i) } } label: {
                         Label(chars.count > 1 ? trs("全部清掉") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
                     }
@@ -1614,7 +1614,7 @@ struct WordWriteArea: View {
                 pad(cur).id(cur)
                     .frame(width: side(1), height: side(1))
                     .frame(maxWidth: .infinity)
-                HStack(spacing: 12) {
+                FitRow(spacing: 12) {
                     Button { clear(cur) } label: {
                         Label(tr("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
                     }
@@ -1640,7 +1640,7 @@ struct WordWriteArea: View {
                 // (the squares stay: write the character a few more times, over the faint one, before going on)
                 Text(tr("淡淡的字是正確的寫法，和你寫的比一比；也可以在格子裡照著多寫幾次。")).ffFont(.footnote).foregroundStyle(T.muted)
                     .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
-                HStack(spacing: 12) {
+                FitRow(spacing: 12) {
                     Button { grade(false) } label: {
                         Label(practiceOnly ? trs("再寫一次") : trs("寫錯了"), systemImage: practiceOnly ? "arrow.counterclockwise" : "xmark")
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -1932,7 +1932,7 @@ private struct PenSheet: View {
                         Picker(tr("字體"), selection: $fontStyle) {
                             ForEach(Kaiti.styles.indices, id: \.self) { Text(trs(Kaiti.styles[$0].name)).tag($0) }
                         }
-                        .pickerStyle(.segmented)
+                        .fitSegments()
                     }
                     .padding(18)
                     .frame(width: 330)
@@ -2236,7 +2236,7 @@ struct IdiomWriteView: View {
                 Picker(tr("一輪幾個"), selection: $count) {
                     ForEach([5, 10, 20, 30], id: \.self) { Text("\($0)").tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 Toggle(tr("顯示讀音"), isOn: $showReading)
                 Button { start() } label: {
                     Label(tr("開始寫"), systemImage: "pencil.and.scribble").frame(maxWidth: .infinity, minHeight: 44)
@@ -2322,7 +2322,7 @@ struct IdiomWriteView: View {
                 WordWriteArea(chars: c.h.map(String.init), answered: answered, dontKnow: { miss(c) }) { ok in grade(c, ok) }
                     .id("\(idx)|\(c.k)")
                 if answered {
-                    HStack(spacing: 12) {
+                    FitRow(spacing: 12) {
                         if !wasRight, store.status(c) == nil || store.status(c) == 0 {
                             Button { store.addUnknown([c.k]) } label: {
                                 Label(tr("加到不熟"), systemImage: "star").frame(maxWidth: .infinity, minHeight: 44)
@@ -2387,7 +2387,7 @@ struct IdiomWriteView: View {
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.7)))
                 }
-                HStack(spacing: 12) {
+                FitRow(spacing: 12) {
                     Button { queue = nil } label: {
                         Label(tr("換一組"), systemImage: "square.grid.3x3").frame(maxWidth: .infinity, minHeight: 44)
                     }
@@ -2460,7 +2460,7 @@ struct GameWriteSquares: View {
                 let at = min(max(cur, 0), max(drawings.count - 1, 0))
                 square(at).id(at).frame(width: sideFor(1), height: sideFor(1)).frame(maxWidth: .infinity)
             }
-            HStack(spacing: 10) {
+            FitRow(spacing: 10) {
                 Button { clear(wide ? nil : cur) } label: {
                     Label(wide && drawings.count > 1 ? trs("全部清掉") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 38)
                 }

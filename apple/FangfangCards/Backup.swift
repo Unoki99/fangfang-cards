@@ -54,7 +54,7 @@ extension Store {
     func setBackupFolder(_ url: URL) -> String {
         let ok = url.startAccessingSecurityScopedResource()
         defer { if ok { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? url.bookmarkData() else { return "沒辦法使用這個資料夾。" }
+        guard let data = try? url.bookmarkData() else { return tr("沒辦法使用這個資料夾。") }
         UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
         backupFolderName = url.lastPathComponent
         // (the app installed again: this device's own file from before is read too, not written over)
@@ -71,7 +71,7 @@ extension Store {
     /// that doesn't open within 10 seconds). `done` is told what happened.
     func syncSoon(_ done: ((String) -> Void)? = nil) {
         guard loaded else { return }
-        guard let folder = backupFolderURL else { done?("還沒選擇備份資料夾。"); return }
+        guard let folder = backupFolderURL else { done?(tr("還沒選擇備份資料夾。")); return }
         // (asked by the app starting or coming to the front before the dictionary is usable: after, once)
         if SyncState.held && done == nil { SyncState.askedWhileHeld = true; return }
         if let done { SyncState.waiters.append(done) }
@@ -127,12 +127,12 @@ extension Store {
             await MainActor.run {
                 let msg: String
                 if !wrote {
-                    msg = "備份失敗：沒辦法寫入「\(folder.lastPathComponent)」。請重新選擇資料夾。"
+                    msg = tr("備份失敗：沒辦法寫入「\(folder.lastPathComponent)」。請重新選擇資料夾。")
                 } else {
                     self.lastBackup = Date()
                     UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastBackup")
-                    if came > 0 && changed == 0 { msg = "已同步，從其他裝置更新了 \(came) 首歌的歌詞。" }
-                    else { msg = changed > 0 ? "已同步，從其他裝置更新了 \(changed) 個詞。" : "已備份到「\(folder.lastPathComponent)」。" }
+                    if came > 0 && changed == 0 { msg = tr("已同步，從其他裝置更新了 \(String(came)) 首歌的歌詞。") }
+                    else { msg = changed > 0 ? tr("已同步，從其他裝置更新了 \(String(changed)) 個詞。") : tr("已備份到「\(folder.lastPathComponent)」。") }
                 }
                 CrashLog.shared.note("備份與同步：好了")
                 let waiters = SyncState.waiters
@@ -208,7 +208,7 @@ extension Store {
     @discardableResult
     func syncNow(own: Bool = false) -> String {
         guard loaded else { return "" }
-        guard let folder = backupFolderURL else { return "還沒選擇備份資料夾。" }
+        guard let folder = backupFolderURL else { return tr("還沒選擇備份資料夾。") }
         let ok = folder.startAccessingSecurityScopedResource()
         defer { if ok { folder.stopAccessingSecurityScopedResource() } }
         let fm = FileManager.default
@@ -253,7 +253,7 @@ extension Store {
 
         let data = backupData()
         guard coordinatedWrite(data, to: folder.appendingPathComponent(ownFileName)) else {
-            return "備份失敗：沒辦法寫入「\(folder.lastPathComponent)」。請重新選擇資料夾。"
+            return tr("備份失敗：沒辦法寫入「\(folder.lastPathComponent)」。請重新選擇資料夾。")
         }
 
         // one dated copy per day in a sub-folder, keeping the newest 14
@@ -271,8 +271,8 @@ extension Store {
 
         lastBackup = Date()
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastBackup")
-        if lyricsIn > 0 && changed == 0 { return "已同步，從其他裝置更新了 \(lyricsIn) 首歌的歌詞。" }
-        return changed > 0 ? "已同步，從其他裝置更新了 \(changed) 個詞。" : "已備份到「\(folder.lastPathComponent)」。"
+        if lyricsIn > 0 && changed == 0 { return tr("已同步，從其他裝置更新了 \(String(lyricsIn)) 首歌的歌詞。") }
+        return changed > 0 ? tr("已同步，從其他裝置更新了 \(String(changed)) 個詞。") : tr("已備份到「\(folder.lastPathComponent)」。")
     }
 
     private func coordinatedRead(_ url: URL) -> Data? {

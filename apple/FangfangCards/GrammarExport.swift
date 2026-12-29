@@ -23,7 +23,7 @@ struct GrammarExportSheet: View {
                         Label(tr("直式"), systemImage: "rectangle.portrait").tag(false)
                         Label(tr("橫式"), systemImage: "rectangle").tag(true)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     Picker(tr("顏色"), selection: $paper) {
                         Text(tr("紙張（適合列印）")).tag(true)
                         Text(tr("跟 App 一樣")).tag(false)

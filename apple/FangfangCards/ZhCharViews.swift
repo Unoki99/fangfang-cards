@@ -80,7 +80,7 @@ struct ZhCharBody: View {
                     let known = store.zhCharSets().known.contains(char.h)
                     if known { Chip(text: tr("在熟悉的詞裡"), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                 }
-                HStack(spacing: 6) {
+                FitRow(spacing: 6) {
                     if char.hsk > 0 { Chip(text: tr("漢字 ") + Lang.hskName(char.hsk), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                     if char.tocfl > 0 { Chip(text: tr("漢字 ") + UILang.label("TOCFL " + Lang.tocflName(char.tocfl)), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                     if let r = char.radical { Text(tr("部首 \(r)")).ffFont(.footnote).foregroundStyle(T.muted) }
@@ -170,7 +170,7 @@ struct ZhCharCardRow: View {
             let key = Lang.charKey(ch)
             VStack(alignment: .leading, spacing: 6) {
                 CardMarkButtons(key: key, charCard: true, keys: false)
-                HStack(spacing: 6) {
+                FitRow(spacing: 6) {
                     if char.hsk > 0 { Chip(text: tr("漢字 ") + Lang.hskName(char.hsk), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                     if char.tocfl > 0 { Chip(text: tr("漢字 ") + UILang.label("TOCFL " + Lang.tocflName(char.tocfl)), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
                     if let r = char.radical { Text(tr("部首 \(r)")).ffFont(.footnote).foregroundStyle(T.muted) }
@@ -207,12 +207,12 @@ struct ZhCharListView: View {
                 SplitPotionBar(known: sets.all.isEmpty ? 0 : Double(sets.known.count) / Double(sets.all.count),
                                unknown: sets.all.isEmpty ? 0 : Double(sets.unknown.count) / Double(sets.all.count), label: trs("認識的漢字"))
                 Picker("", selection: $filter) {
-                    Text(tr("全部 \(sets.all.count)")).tag(0)
+                    Text(tr("全部 \(sets.all.count)", en: "All")).tag(0)
                     Text(tr("熟悉 \(sets.known.count)")).tag(1)
-                    Text(tr("不熟 \(sets.unknown.count)")).tag(2)
-                    Text(tr("沒看過")).tag(3)
+                    Text(tr("不熟 \(sets.unknown.count)", en: "Learning \(sets.unknown.count)")).tag(2)
+                    Text(tr("沒看過", en: "New")).tag(3)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
                     TextField(tr("找字，例如：愛"), text: $query)

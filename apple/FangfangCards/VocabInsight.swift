@@ -225,7 +225,7 @@ struct KnownTotalCard: View {
                     }
                 }
                 .frame(height: 8)
-                HStack(spacing: 12) {
+                FitRow(spacing: 12) {
                     legend(composedTint, tr("\(Lang.listNames[min(store.zhList, Lang.listNames.count - 1)]) 詞表裡 \(onList)"))
                     legend(aloneTint, tr("詞表外 \(off)"))
                 }
@@ -361,7 +361,7 @@ struct VocabInsightView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 5) {
                                 Circle().fill(k.tint).frame(width: 8, height: 8)
-                                Text(k.name).ffFont(.caption, .semibold).foregroundStyle(T.muted).lineLimit(1)
+                                Text(k.name).ffFont(.caption, .semibold).foregroundStyle(T.muted).buttonName(center: false)
                             }
                             Text("\(k.count)").ffFont(.title3, .bold).foregroundStyle(T.glyph)
                                 .contentTransition(.numericText())
@@ -454,10 +454,10 @@ struct VocabInsightView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Picker("", selection: Binding(get: { tab }, set: { v in withAnimation(.snappy) { tab = v; shown = 60 } })) {
                 Text(tr("組合詞")).tag(0)
-                Text(tr("獨立的詞")).tag(1)
-                if han { Text(tr("單字詞")).tag(2) }
+                Text(tr("獨立的詞", en: "Standalone")).tag(1)
+                if han { Text(tr("單字詞", en: "One character")).tag(2) }
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             Text(tr("常用的在前。點一個詞看它的解釋。")).ffFont(.caption).foregroundStyle(T.muted)
             if list.isEmpty {
                 Text(tr("沒有。")).ffFont(.subheadline).foregroundStyle(T.muted)
@@ -684,7 +684,7 @@ struct RelatedWordsPanel<Tile: View>: View {
                     let st = found.map { status($0) }
                     let known = st.filter { $0 == 1 }.count, learning = st.filter { $0 == 2 }.count
                     let list = zip(found, st).filter { filter == 0 || (filter == 1 ? $0.1 != 1 : $0.1 == 1) }.map(\.0)
-                    HStack(spacing: 12) {
+                    FitRow(spacing: 12) {
                         dot(Color(hex: 0x6eaaff), tr("熟悉 \(known)"))
                         dot(Color(hex: 0xffa94d), tr("不熟 \(learning)"))
                         dot(T.muted, tr("還沒看 \(found.count - known - learning)"))
@@ -694,7 +694,7 @@ struct RelatedWordsPanel<Tile: View>: View {
                         Text(tr("還不熟悉的")).tag(1)
                         Text(tr("熟悉的")).tag(2)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     // the words in tiles: one square per character (its reading over it), the 2-character words
                     // first, then the 3-character ones…; each length in a grid of its own, the tiles all as wide
                     let shownList = Array(list.prefix(shown))

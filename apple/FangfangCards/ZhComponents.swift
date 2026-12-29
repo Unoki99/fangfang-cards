@@ -39,7 +39,7 @@ struct ZhComponentsPage: View {
         let cj = InputCodes.shared.cangjie(ch)
         let info = dict.charIndex[ch].map { dict.chars[$0] }
         let strokes = info?.strokes ?? dict.strokesOf[ch]
-        return HStack(alignment: .top, spacing: 14) {
+        return FitRow(alignment: .top, spacing: 14) {
             // the character (tap: its own entry)
             charLink(ch, size: 46)
                 .frame(width: 64, height: 64)

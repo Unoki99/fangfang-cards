@@ -734,7 +734,7 @@ struct YtHost: View {
                 Text("YouTube Music").tag(1)
                 Text("bilibili").tag(2)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .frame(maxWidth: 400)
             Spacer(minLength: 0)
             Button { picking = true } label: {

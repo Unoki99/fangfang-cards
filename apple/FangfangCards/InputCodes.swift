@@ -109,8 +109,8 @@ struct InputCodesSettings: View {
         } header: {
             Text(tr("輸入法拆碼"))
         } footer: {
-            Text(InputCodes.shared.has(2) ? "顯示在詞典每個詞的上面。"
-                 : "顯示在詞典每個詞的上面。無蝦米要用自己的碼表：把 .cin 檔放到 tools 資料夾，執行 build-data.sh ime。")
+            Text(InputCodes.shared.has(2) ? tr("顯示在詞典每個詞的上面。")
+                 : tr("顯示在詞典每個詞的上面。無蝦米要用自己的碼表：把 .cin 檔放到 tools 資料夾，執行 build-data.sh ime。"))
         }
     }
 }

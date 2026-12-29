@@ -293,7 +293,7 @@ struct NoteTableEditor: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
+            FitRow(spacing: 8) {
                 Button { rows.append(Array(repeating: "", count: rows.first?.count ?? 2)) } label: { Label(tr("加一列"), systemImage: "plus") }
                 Button { for i in rows.indices { rows[i].append("") } } label: { Label(tr("加一欄"), systemImage: "plus") }
                 Spacer()

@@ -113,7 +113,7 @@ struct VideoWordsView: View {
                     Text(tr("熟悉")).tag(3)
                     Text(tr("全部")).tag(4)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
             } footer: {
                 Text(tr("點一個詞：熟悉（再點一下：不熟）。往右滑：熟悉，往左滑：不熟。看完了按「沒標的加到不熟」。"))
             }

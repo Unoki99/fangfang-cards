@@ -217,7 +217,7 @@ struct ButtonColorsPage: View {
                         Text(tr("整組")).tag("")
                         ForEach(f.slots, id: \.self) { s in Text(trs(s == "f" ? "底色" : (s == "e" ? "邊框" : "字的顏色"))).tag(s) }
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                 }
                 .listRowBackground(Color.clear)
             }

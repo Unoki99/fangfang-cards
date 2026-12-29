@@ -160,7 +160,7 @@ struct WordDragonView: View {
                     Text(tr("一個人")).tag(false)
                     Text(tr("和別人一起")).tag(true)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .padding(.horizontal).padding(.top, 8)
                 .disabled(link.playing)
                 ScrollViewReader { proxy in
@@ -282,7 +282,7 @@ struct WordDragonView: View {
                     .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            HStack {
+            FitRow {
                 if left > 0 { Label(tr("\(left) 秒"), systemImage: "timer").ffFont(.caption, .semibold).foregroundStyle(left <= 5 ? T.rustInk : T.muted) }
                 Text(together ? tr("接了 \(mineCount) 個") : tr("接了 \(mineCount) 個・最多 \(best) 個")).ffFont(.caption).foregroundStyle(T.muted)
                 Spacer()

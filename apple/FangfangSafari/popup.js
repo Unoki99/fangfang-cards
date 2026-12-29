@@ -4,6 +4,7 @@
     const d = await ffLoad();
     const { prefs } = d;
     const main = document.getElementById("main");
+    if (ffUILang === "en") document.querySelector("h1").lastChild.textContent = ffT("方方詞卡 查詞");
     const el = ffEl;
     // (使用者 first: no user yet, only making the first one)
     const users = el("div", null, "card");
@@ -55,7 +56,7 @@
         const w = el("div"); w.append(el("b", ffT("介面語言")), el("small", "中文 / English"));
         const g = el("div"); g.style.cssText = "display:flex;gap:4px";
         for (const [val, t] of [["zh", "中文"], ["en", "EN"]]) {
-            const b = el("button", t, "act"); if ((prefs.uiLang || "zh") === val) b.style.borderColor = "#6eaaff";
+            const b = el("button", t, "act"); b.style.whiteSpace = "nowrap"; if ((prefs.uiLang || "zh") === val) b.style.borderColor = "#6eaaff";
             b.addEventListener("click", async () => { prefs.uiLang = val; await ffSave(prefs); location.reload(); });
             g.appendChild(b);
         }

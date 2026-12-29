@@ -379,7 +379,7 @@ struct Chip: View {
     var edge: Color = T.oliveEdge
     var ink: Color = T.oliveInk
     var body: some View {
-        Text(text)
+        Text(UILang.kind(text))
             .ffFont(.caption, .bold)
             .frame(maxWidth: fills ? .infinity : nil)
             .padding(.horizontal, 6).padding(.vertical, 2)
@@ -548,6 +548,14 @@ struct PlaceMenu: View {
 
     private var name: String { PlaceMenu.name(store, place) }
     static func name(_ store: Store, _ place: Int) -> String {
+        if UILang.english {
+            // (short: TW, or TW · Lukang when it isn't the usual accent)
+            let code = ["TW", "ZH", "YUE", "HAK", "JA", "SV", "EN"][min(max(store.lang, 0), 6)]
+            if store.isHak { return code + " · " + trs(Lang.hakAccents[min(max(store.hakAccent, 0), Lang.hakAccents.count - 1)]) }
+            if store.lang == 1 { return code + (store.zhPlace > 0 && store.zhPlace < Lang.zhPlaceNames.count ? " · " + trs(Lang.zhPlaceNames[store.zhPlace]) : "") }
+            if store.isZh { return code }
+            return code + (place >= 0 && place < PLACE_NAMES.count ? " · " + trs(String(PLACE_NAMES[place].prefix(2))) : "")
+        }
         if store.isYue { return "粵語" }
         if store.isJa { return "日語" }
         if store.isEn { return "英語" }

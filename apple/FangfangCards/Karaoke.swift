@@ -574,7 +574,7 @@ private struct KaraokeSettingsView: View {
                             Text(trs(DictFont.names[i])).tag(i)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                 }
                 Section {
                     // (the word being sung: as it is, bigger, or lit up)
@@ -584,7 +584,7 @@ private struct KaraokeSettingsView: View {
                         Text(tr("變大")).tag(1)
                         Text(tr("亮起來")).tag(2)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                 }
                 Section {
                     Toggle(tr("跳跳球"), isOn: $ball)
@@ -602,7 +602,7 @@ private struct KaraokeSettingsView: View {
                             Text(tr("每個詞下面")).tag(true)
                             Text(tr("整句下面")).tag(false)
                         }
-                        .pickerStyle(.segmented)
+                        .fitSegments()
                     }
                 }
             }

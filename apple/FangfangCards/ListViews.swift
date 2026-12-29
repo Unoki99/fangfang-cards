@@ -204,14 +204,14 @@ struct KnownView: View {
                 Text(tr("練習中")).tag(1)
                 if store.isZh ? !store.topics.isEmpty : !store.freqTopics.isEmpty { Text(tr("學習進度")).tag(2) }
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .padding(.horizontal).padding(.top, 8)
             if mode == 0 {
                 Picker("", selection: $knownSub) {
                     Text(tr("列表")).tag(0)
                     Text(tr("卡片複習")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .padding(.horizontal).padding(.top, 6)
                 .frame(maxWidth: 420)
             }
@@ -454,7 +454,7 @@ struct PracticeTile: View {
         Button(action: action) {
             Label(title, systemImage: icon)
                 .ffFont(.subheadline, .semibold)
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .buttonName(0.6)
                 .padding(.horizontal, 8)
                 .foregroundStyle(quiet ? T.glyph : (enabled ? T.btnInk : T.muted))
                 .frame(maxWidth: .infinity, minHeight: 44)

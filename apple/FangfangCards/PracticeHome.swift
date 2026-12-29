@@ -139,7 +139,7 @@ private struct GlowNumber: View {
                 Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(T.btnInk)
                 Text(value).ffFont(.title2, .bold, mono: true).foregroundStyle(T.glyph)
             }
-            Text(title).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
+            Text(title).ffFont(.caption).foregroundStyle(T.muted).buttonName()
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -185,7 +185,7 @@ struct PracticeStatsCard: View {
                 .softButton().buttonBorderShape(.circle)
                 .accessibilityLabel(tr("練習統計"))
             }
-            HStack(spacing: 10) {
+            FitRow(spacing: 10) {
                 GlowNumber(value: "\(answered)", title: trs("答題"), icon: "checkmark.circle.fill", ink: T.blueInk)
                 GlowNumber(value: answered > 0 ? "\(Int((Double(today.right) / Double(answered) * 100).rounded()))%" : "–",
                            title: trs("答對率"), icon: "target", ink: T.greenInk)
@@ -283,7 +283,7 @@ struct ShineTile: View {
                     .foregroundStyle(enabled ? T.btnInk : T.muted)
                     .frame(width: 44, height: 36)
                 Text(title).ffFont(.subheadline, .semibold).foregroundStyle(enabled ? T.glyph : T.muted)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .buttonName(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 92)
             .contentShape(Rectangle())
@@ -312,7 +312,7 @@ struct RoundAction: View {
             .buttonBorderShape(.circle)
             .disabled(!enabled)
             .accessibilityLabel(title)
-            Text(title).ffFont(.caption2).foregroundStyle(enabled ? T.glyph : T.muted).lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).ffFont(.caption2).foregroundStyle(enabled ? T.glyph : T.muted).buttonName(0.7)
         }
         .frame(maxWidth: .infinity)
     }

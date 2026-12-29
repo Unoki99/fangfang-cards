@@ -163,7 +163,7 @@ struct NoteVersionPage: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(tr("回到這個版本")) { asking = true }
+                    Button(tr("回到這個版本", en: "Restore")) { asking = true }
                 }
             }
             .confirmationDialog(tr("把筆記換回這個版本？"), isPresented: $asking, titleVisibility: .visible) {

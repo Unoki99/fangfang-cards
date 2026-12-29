@@ -50,7 +50,7 @@ struct PracticeSwipeView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if started && total > 0 {
-                        Text(tr("會 \(right)・不會 \(wrong)")).ffFont(.caption, mono: true).foregroundStyle(T.muted)
+                        Text(tr("會 \(right)・不會 \(wrong)", en: "\(right) known · \(wrong) not")).ffFont(.caption, mono: true).foregroundStyle(T.muted)
                     }
                 }
             }

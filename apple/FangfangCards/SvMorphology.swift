@@ -970,7 +970,7 @@ struct SvMorphemeSheet: View {
 
     private func row(_ name: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(name).ffFont(.caption, .semibold).foregroundStyle(T.muted).frame(width: 40, alignment: .leading)
+            Text(name).ffFont(.caption, .semibold).foregroundStyle(T.muted).frame(width: UILang.english ? 62 : 40, alignment: .leading)
             SeeText(text: text, find: { _ in nil }, open: { _ in })
                 .ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
         }

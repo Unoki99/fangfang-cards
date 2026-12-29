@@ -55,7 +55,7 @@ enum LyricsFolder {
             out.append(file(n, text))
         }
         out.sort { ($0.title + $0.artist).localizedStandardCompare($1.title + $1.artist) == .orderedAscending }
-        let note: String? = waiting > 0 ? trs("還有 \(waiting) 個檔案在 iCloud 上，正在下載，等一下再打開看看。") : nil
+        let note: String? = waiting > 0 ? tr("還有 \(waiting) 個檔案在 iCloud 上，正在下載，等一下再打開看看。") : nil
         return (out, note)
     }
 

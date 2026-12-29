@@ -29,7 +29,7 @@ struct ReviewBar: View {
     /// 要複習 tapped: practise the words due (false: 一般練習, true: 手寫練習)
     var practise: (Bool) -> Void = { _ in }
     var body: some View {
-        HStack(spacing: 10) {
+        FitRow(spacing: 10) {
             if due > 0 {
                 // 要複習: straight into practising them
                 Menu {
@@ -141,7 +141,7 @@ struct ReviewStatsView: View {
                     .ffFont(.caption).foregroundStyle(T.muted)
 
                 section(tr("今天")) {
-                    HStack(spacing: 18) {
+                    FitRow(spacing: 18) {
                         stat(tr("答對"), today.right, T.greenInk)
                         stat(tr("答錯"), today.wrong, T.rustInk)
                         stat(tr("學會"), today.learned, T.btnInk)
@@ -154,7 +154,7 @@ struct ReviewStatsView: View {
 
                 section(tr("最近 30 天的答題")) {
                     bars(last.map { (Double($0.right), Double($0.wrong)) }, labels: (0..<30).map { $0 % 7 == 2 ? dayLabel($0 - 29) : "" }, showNumbers: false)
-                    HStack(spacing: 14) {
+                    FitRow(spacing: 14) {
                         legend(T.greenInk, tr("答對")); legend(T.rustInk, tr("答錯"))
                         Spacer()
                         if total > 0 {
@@ -167,14 +167,14 @@ struct ReviewStatsView: View {
                 let lis = listenDays
                 let todayL = lis.last ?? (0, 0, 0)
                 section(tr("聽和看")) {
-                    HStack(spacing: 18) {
+                    FitRow(spacing: 18) {
                         stat(tr("電台（分鐘）"), Int(todayL.radio.rounded()), T.blueInk)
                         stat(tr("影片（分鐘）"), Int(todayL.video.rounded()), T.oliveInk)
                         stat(tr("今天存的詞"), todayL.words, T.greenInk)
                     }
                     bars(lis.map { ($0.radio, $0.video) }, labels: (0..<30).map { $0 % 7 == 2 ? dayLabel($0 - 29) : "" }, showNumbers: false,
                          colors: (T.blueInk, T.oliveInk))
-                    HStack(spacing: 14) {
+                    FitRow(spacing: 14) {
                         legend(T.blueInk, tr("電台")); legend(T.oliveInk, tr("影片字幕"))
                         Spacer()
                         Text(tr("30 天共 \(Int(lis.reduce(0) { $0 + $1.radio + $1.video }.rounded())) 分鐘")).ffFont(.subheadline, .bold).foregroundStyle(T.glyph)
@@ -422,7 +422,7 @@ struct ProfileView: View {
         // one-character words already; the same count as 學習進度's 全部熟悉的詞)
         let (known, unknown, chars) = Store.wordCounts(store.progress.status)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            FitRow {
                 big("\(known.reduce(0, +))", trs("熟悉"))
                 big("\(unknown.reduce(0, +))", trs("不熟"), T.oliveInk)
                 big("\(store.progress.saved.values.filter { $0 > 0 }.count)", trs("收藏"), T.blueInk)
@@ -433,7 +433,7 @@ struct ProfileView: View {
                     // potion, the words themselves)
                     let all = known[l] + unknown[l]
                     HStack(alignment: .top, spacing: 10) {
-                        Text(trs(Lang.names[l])).ffFont(.subheadline, .semibold).frame(width: 60, alignment: .leading)
+                        Text(trs(Lang.names[l])).ffFont(.subheadline, .semibold).frame(width: UILang.english ? 82 : 60, alignment: .leading)
                             .padding(.top, 7)
                         VStack(alignment: .leading, spacing: 0) {
                             SplitPotionBar(known: Double(known[l]) / Double(all), unknown: Double(unknown[l]) / Double(all),
@@ -475,7 +475,7 @@ struct ProfileView: View {
         // (the words of the levels picked that aren't 熟悉 yet)
         let toMark = picked.isEmpty ? [] : store.cards.filter { c in store.progress.status[c.k] != 1 && picked.contains { store.inTopic(c, $0) } }
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+            FitRow(alignment: .top) {
                 big(reached(words) ?? "—", trs("詞的等級"))
                 if !chars.isEmpty { big(reached(chars) ?? "—", trs("字的等級"), T.blueInk) }
                 // 選擇: pick levels (several), then mark all their words 熟悉
@@ -514,7 +514,7 @@ struct ProfileView: View {
                 if confirming {
                     // (asked here, on the page: the words of the levels picked, how many)
                     Text(tr("把 \(toMark.count) 個詞標成「熟悉」？（不熟的也會標成熟悉）")).ffFont(.subheadline).foregroundStyle(T.glyph)
-                    HStack {
+                    FitRow {
                         Button(tr("取消")) { confirming = false }.softButton()
                         Button(tr("標成熟悉")) {
                             let n = toMark.count
@@ -562,7 +562,7 @@ struct ProfileView: View {
             if p.right + p.wrong > 0 { streak += 1 } else if i > 0 { break }
         }
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            FitRow {
                 big("\(right + wrong)", trs("題"))
                 big(right + wrong > 0 ? "\(Int((100 * Double(right) / Double(right + wrong)).rounded()))%" : "—", trs("答對"), T.oliveInk)
                 big("\(per.reduce(0) { $0 + $1.learned })", trs("學會"), T.blueInk)
@@ -590,7 +590,7 @@ struct ProfileView: View {
         let allTime = store.progress.listen.values.reduce(0) { $0 + $1.reduce(0, +) }
         let top = max(1, per.map { $0.reduce(0, +) }.max() ?? 1)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            FitRow {
                 big("\(Int(radio.rounded()))", trs("分鐘電台"))
                 big("\(Int(video.rounded()))", trs("分鐘影片"), T.blueInk)
                 big("\(Int((allTime / 60).rounded()))", trs("小時（全部）"), T.oliveInk)
@@ -646,7 +646,7 @@ struct ProfileView: View {
         let srs = store.progress.srs.values.filter { $0.count >= 2 }
         let mature = srs.filter { $0[1] >= SRS.matureDays }.count
         let due = store.allDueCards.count
-        return HStack {
+        return FitRow {
             big("\(srs.count)", trs("在複習裡"))
             big("\(mature)", trs("記熟了"), T.oliveInk)
             big("\(due)", trs("要複習"), T.pinkInk)
@@ -765,7 +765,7 @@ struct VideoDaysView: View {
                 // (the videos' word lists: kept apart from your progress; cleared, the words stay as they are)
                 let total = vw.total
                 if total > 0 {
-                    HStack {
+                    FitRow {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tr("影片的詞清單：\(total) 個詞")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                             Text(tr("打開一天，點影片的「詞」看它的詞。")).ffFont(.caption).foregroundStyle(T.muted)
@@ -822,7 +822,7 @@ struct VideoDaysView: View {
             bar(avg)
             if isOpen {
                 ForEach(vs) { v in
-                    HStack(alignment: .center, spacing: 10) {
+                    FitRow(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(v.name).ffFont(.footnote).foregroundStyle(T.glyph).lineLimit(2)
                             bar(v.pct).frame(maxWidth: 220)

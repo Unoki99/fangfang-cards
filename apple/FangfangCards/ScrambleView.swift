@@ -96,7 +96,7 @@ struct ScrambleView: View {
                 }
                 ToolbarItem(placement: .principal) {
                     if !puzzles.isEmpty && idx < puzzles.count {
-                        Text(tr("\(readingMode ? trs("看字排讀音") : trs("排句子"))　\(idx + 1)／\(puzzles.count)")).ffFont(.subheadline, .bold).foregroundStyle(T.muted)
+                        Text(tr("\(readingMode ? trs("看字排讀音") : trs("排句子"))　\(idx + 1)／\(puzzles.count)", en: "\(idx + 1)/\(puzzles.count)")).ffFont(.subheadline, .bold).foregroundStyle(T.muted)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -333,7 +333,7 @@ struct ScrambleView: View {
                     Text(tr("紅框的詞位置不對，點一下拿回來再排。")).ffFont(.footnote).foregroundStyle(T.rustInk)
                 }
 
-                HStack(spacing: 10) {
+                FitRow(spacing: 10) {
                     if !done {
                         Button { withAnimation(.snappy) { pool = (pool + placed).shuffled(); placed = [] } } label: {
                             Label(tr("重來"), systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity, minHeight: 40)

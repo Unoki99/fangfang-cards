@@ -116,7 +116,7 @@ struct VideoGroupsView: View {
                     Image(systemName: "ellipsis.circle").ffFont(.title3).foregroundStyle(T.btnInk)
                 }
             }
-            HStack(spacing: 10) {
+            FitRow(spacing: 10) {
                 Text(store.groupDate(g), style: .date)
                 Text(tr("\(keys.count) 個詞・不熟 \(unknown)"))
                 if store.practiceGroup == g { Text(tr("練習範圍")).foregroundStyle(T.greenInk) }

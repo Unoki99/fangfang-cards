@@ -615,7 +615,7 @@ struct GrammarPointPage: View {
                 Section {
                     TextField(tr("語法點"), text: Binding(get: { p.title }, set: { var q = p; q.title = $0; gp.update(q) }))
                         .scaledFont(24, weight: .semibold)
-                    HStack(spacing: 10) {
+                    FitRow(spacing: 10) {
                         GrammarLevelBar(level: p.level)
                         if let a = p.accuracy { Text(tr("最近答對 \(Int(a * 100))%")).ffFont(.caption).foregroundStyle(T.muted) }
                         Spacer()
@@ -1277,7 +1277,7 @@ struct GrammarEntryView: View {
             if let r = ink.reading, !r.characters.isEmpty {
                 Text(r).latFont(18).foregroundStyle(T.readingInk).toneGlow().textSelection(.enabled)
             }
-            HStack(spacing: 12) {
+            FitRow(spacing: 12) {
                 GrammarLevelBar(level: p.level)
                 if let a = p.accuracy { Text(tr("最近答對 \(Int(a * 100))%")).ffFont(.caption).foregroundStyle(T.muted) }
                 Spacer()

@@ -169,7 +169,7 @@ final class Store: ObservableObject {
     private func applyTaigi(_ r: Result<TwLoad?, Error>) -> Bool {
         switch r {
         case .failure(let e):
-            loadError = "字典讀取失敗：\(e.localizedDescription)"
+            loadError = tr("字典讀取失敗：\(e.localizedDescription)")
             return false
         case .success(nil):
             taigiMissing = true
@@ -337,7 +337,7 @@ final class Store: ObservableObject {
                     // app opens in), with its dictionary offered to install where its words would be
                     showMissing(want)
                 } else {
-                    zhError = "\(Lang.names[want])詞典讀取失敗：\(e.localizedDescription)"
+                    zhError = tr("\(trs(Lang.names[want]))詞典讀取失敗：\(e.localizedDescription)")
                     UserDefaults.standard.set(lang, forKey: Lang.key)
                 }
             }
@@ -479,7 +479,7 @@ final class Store: ObservableObject {
             case .failure(let e):
                 zhLoad = nil
                 startingIn = 0
-                zhError = "\(Lang.names[want])詞典讀取失敗：\(e.localizedDescription)"
+                zhError = tr("\(trs(Lang.names[want]))詞典讀取失敗：\(e.localizedDescription)")
             }
         }
     }
@@ -1522,7 +1522,7 @@ final class Store: ObservableObject {
             case .success(let d):
                 d.setUserWords(Set(self.ownKeys))       // your 自訂 words join the dictionary
                 self.dict = d
-            case .failure(let e): self.dictError = "字典讀取失敗：\(e.localizedDescription)"
+            case .failure(let e): self.dictError = tr("字典讀取失敗：\(e.localizedDescription)")
             }
             self.dictLoading = false
         }
@@ -2098,7 +2098,7 @@ final class Store: ObservableObject {
         await Task.yield()
         save()
         report(1)
-        return "已匯入，更新了 \(n) 個詞。"
+        return tr("已匯入，更新了 \(String(n)) 個詞。")
     }
 
     func backupData() -> Data { Store.serialize(backupObject()) }
@@ -2139,7 +2139,7 @@ final class Store: ObservableObject {
         if app == "fangfang-cards" {
             let n = mergeProgress(obj)
             save()
-            return "已匯入，更新了 \(n) 個詞。"
+            return tr("已匯入，更新了 \(String(n)) 個詞。")
         }
         if app == "fangfang", let saved = obj["saved"] as? [String] {
             var m = 0
@@ -2151,8 +2151,8 @@ final class Store: ObservableObject {
             }
             progress = p
             save()
-            return "已把方方收藏的 \(m) 個詞加到「收藏」。"
+            return tr("已把方方收藏的 \(String(m)) 個詞加到「收藏」。")
         }
-        return "這不是方方的備份檔。"
+        return tr("這不是方方的備份檔。")
     }
 }

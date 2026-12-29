@@ -158,7 +158,7 @@ struct LevelWordsView: View {
                     Text(tr("熟悉")).tag(2)
                     Text(tr("不熟")).tag(3)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
             }
             .listRowBackground(Color.clear)
             // a level of characters: the characters in a grid, as 認識的漢字 shows them all

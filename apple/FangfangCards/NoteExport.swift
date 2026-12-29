@@ -24,9 +24,9 @@ struct NoteExportSheet: View {
                     // what goes in: the whole note, or only its 重點 (under their headings)
                     Picker(tr("內容"), selection: $marksOnly) {
                         Text(tr("整篇筆記")).tag(false)
-                        Text(note.placedSaves.isEmpty ? tr("只有重點") : tr("只有重點（\(note.placedSaves.count) 行）")).tag(true)
+                        Text(note.placedSaves.isEmpty ? tr("只有重點") : tr("只有重點（\(note.placedSaves.count) 行）", en: "Highlights (\(note.placedSaves.count))")).tag(true)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                     .disabled(note.placedSaves.isEmpty)
                 }
                 Section {

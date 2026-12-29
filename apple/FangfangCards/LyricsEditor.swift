@@ -603,7 +603,7 @@ struct LyricsEditor: View {
                     Text(tr("對時間")).tag(1)
                     Text(tr("語言")).tag(2)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .frame(maxWidth: 480)
                 .padding(.horizontal)
                 EditorPlayer(song: song).padding(.horizontal)
@@ -666,7 +666,7 @@ struct LyricsEditor: View {
     /// ① the words: the whole page to type in
     private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            FitRow {
                 Text(tr("一行一句。空一行是間奏（可以不對時間）。寫好到「對時間」，一邊放歌，一邊在每一句開始唱的時候按一下。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
                 Spacer(minLength: 8)
@@ -1073,7 +1073,7 @@ private struct LyricsTimingPage: View {
         Button { byChar.toggle(); ci = 0 } label: {
             VStack(spacing: 2) {
                 Image(systemName: "character.cursor.ibeam")
-                Text(tr("逐字")).ffFont(.caption2)
+                Text(tr("逐字", en: "By char")).ffFont(.caption2)
             }
             .frame(minWidth: 44, maxWidth: hSize == .compact ? .infinity : 44, minHeight: 52)
             .foregroundStyle(byChar ? T.btnInk : T.glyph)
@@ -1397,7 +1397,7 @@ private struct LyricsLangMarks: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
             if let a, let b {
                 let lo = min(a, b), hi = max(a, b)
-                HStack(spacing: 10) {
+                FitRow(spacing: 10) {
                     Text(tr("第 \(lo + 1)–\(hi + 1) 行")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                     Spacer()
                     Button(tr("取消")) { self.a = nil; self.b = nil }.softButton()
@@ -1413,7 +1413,7 @@ private struct LyricsLangMarks: View {
                     .prominentButton()
                 }
             } else if !marks.isEmpty {
-                HStack {
+                FitRow {
                     Spacer()
                     Button(tr("全部用整首歌的語言")) { for k in keys { tags.setMarks(key: k, []) }; refresh() }.softButton()
                 }

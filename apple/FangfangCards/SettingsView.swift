@@ -127,9 +127,9 @@ struct SettingsView: View {
                 .overlay(Circle().stroke(ink.opacity(0.45), lineWidth: 1))
                 .shadow(color: ink.opacity(0.55), radius: 8)
             Text(t.title).ffFont(.headline).foregroundStyle(c ?? T.glyph)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .buttonName(0.7, center: false)
             Text(t.summary).ffFont(.caption).foregroundStyle(T.muted)
-                .lineLimit(2).multilineTextAlignment(.leading)
+                .lineLimit(UILang.english ? 3 : 2).multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         .padding(6)
@@ -256,7 +256,7 @@ private struct LookSettings: View {
                         Text(tr("亮")).tag(0)
                         Text(tr("暗")).tag(1)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                 }
                 Toggle(tr("主題動畫"), isOn: $themeMotion)
                 Toggle(tr("省電動畫"), isOn: $motionSaver).disabled(!themeMotion)
@@ -291,7 +291,7 @@ private struct LookSettings: View {
                                             .stroke(on ? T.btnEdge : .clear, lineWidth: 3).padding(-4))
                                         .shadow(color: on ? T.btnEdge.opacity(0.6) : .clear, radius: 8)
                                     Text(trs(icon.1)).ffFont(.caption2, on ? .semibold : .regular)
-                                        .foregroundStyle(on ? T.glyph : T.muted).lineLimit(1)
+                                        .foregroundStyle(on ? T.glyph : T.muted).buttonName()
                                 }
                                 .frame(width: 74)
                             }
@@ -370,7 +370,7 @@ private struct LookSettings: View {
                         Text(tr("七聲")).tag(7)
                         Text(tr("五聲")).tag(5)
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                 } else {
                     // (七聲 / 五聲 are 台語's: the other languages only turn the colours on and off; 客語 on is 七聲's,
                     // its 入聲 in colours of their own)
@@ -475,7 +475,7 @@ private struct LanguageSettings: View {
                         Text(UILang.english ? ["TW", "ZH", "YUE", "HAK", "JA", "SV", "EN"][i] : ["台", "華", "粵", "客", "日", "瑞", "英"][i]).tag(i)
                     }
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
             } header: {
                 Text(tr("要學的語言"))
             } footer: {
@@ -487,7 +487,7 @@ private struct LanguageSettings: View {
                     Text(tr("中文")).tag(0)
                     Text("English").tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
             } header: {
                 Text(tr("介面語言"))
             }
@@ -495,7 +495,7 @@ private struct LanguageSettings: View {
                 Picker(tr("拼寫"), selection: $rom) {
                     ForEach(0..<ROM_NAMES.count, id: \.self) { Text(trs(ROM_NAMES[$0])).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 Picker(tr("腔口"), selection: $place) {
                     Text(tr("通行")).tag(-1)
                     ForEach(Array(PLACE_NAMES.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
@@ -517,7 +517,7 @@ private struct LanguageSettings: View {
                     Text(tr("正體字")).tag(false)
                     Text(tr("簡體字")).tag(true)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: simplified) { store.simplifiedChanged() }
             } header: {
                 Text(tr("字形"))
@@ -527,12 +527,12 @@ private struct LanguageSettings: View {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: zhRomSaved) { if store.lang == 1 { store.zhRom = zhRomSaved } }
                 Picker(tr("讀音"), selection: $store.zhPlace) {
                     ForEach(0..<Lang.zhPlaceNames.count, id: \.self) { Text(trs(Lang.zhPlaceNames[$0])).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 if store.zhPlace == 2 {
                     Text(ZhDict.sichuanFile.isEmpty
                          ? tr("還沒有四川話的讀音資料：在 Mac 上重新執行一次安裝（會從維基詞典整理），之前先把 kaikki.org 的中文檔案放在「下載」裡會比較快。現在顯示普通話的讀音。")
@@ -540,9 +540,9 @@ private struct LanguageSettings: View {
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 Picker(tr("詞表"), selection: $store.zhList) {
-                    ForEach(0..<Lang.listNames.count, id: \.self) { Text(Lang.listNames[$0]).tag($0) }
+                    ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 MainMeaningPicker(key: ZhMeaning.key)
             }
             Section {
@@ -550,7 +550,7 @@ private struct LanguageSettings: View {
                     Text(trs("粵拼")).tag(0)
                     Text(trs("耶魯")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: yueRomSaved) { if store.lang == 2 { store.zhRom = yueRomSaved } }
             } header: {
                 Text(tr("粵語"))
@@ -560,7 +560,7 @@ private struct LanguageSettings: View {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: hakRomSaved) { if store.lang == 3 { store.zhRom = hakRomSaved } }
                 Picker(tr("腔"), selection: $store.hakAccent) {
                     ForEach(0..<Lang.hakAccents.count, id: \.self) { Text(trs(Lang.hakAccents[$0])).tag($0) }
@@ -574,7 +574,7 @@ private struct LanguageSettings: View {
                     Text(trs("假名")).tag(1)
                     Text(trs("羅馬字")).tag(0)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: jaRomSaved) { if store.lang == 4 { store.zhRom = jaRomSaved } }
             } header: {
                 Text(tr("日語"))
@@ -584,15 +584,15 @@ private struct LanguageSettings: View {
                     Text(trs("詞素")).tag(0)
                     Text(trs("不顯示")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: svRomSaved) { if store.lang == 5 { store.zhRom = svRomSaved } }
                 // 瑞典語的意思: Chinese, English or both
                 Picker(tr("意思"), selection: $svMeanings) {
-                    Text(tr("中文和英文")).tag(0)
+                    Text(tr("中文和英文", en: "Both")).tag(0)
                     Text(tr("中文")).tag(1)
                     Text(tr("英文")).tag(2)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 Toggle(tr("由英文推測更多中文"), isOn: $svGuess)
             } header: {
                 Text(tr("瑞典語"))
@@ -604,7 +604,7 @@ private struct LanguageSettings: View {
                     Text(trs("英式")).tag(2)
                     Text(trs("不顯示")).tag(3)
                 }
-                .pickerStyle(.segmented)
+                .fitSegments()
                 .onChange(of: enRomSaved) { if store.lang == 6 { store.zhRom = enRomSaved } }
                 // 英語的解釋: any of English, Chinese and Swedish (at least one)
                 Toggle(tr("英文解釋"), isOn: $enShowEn).disabled(enShowEn && !enShowZh && !enShowSv)
@@ -614,7 +614,7 @@ private struct LanguageSettings: View {
                     Picker(tr("詞表"), selection: $store.zhList) {
                         ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
                     }
-                    .pickerStyle(.segmented)
+                    .fitSegments()
                 }
             } header: {
                 Text(tr("英語"))
@@ -724,7 +724,7 @@ private struct SearchOrderSection: View {
                 Text(tr("標準")).tag(0)
                 Text(tr("自己排")).tag(1)
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             if !list.isEmpty {
                 ForEach(Array(list.enumerated()), id: \.element) { i, id in
                     HStack(spacing: 10) {

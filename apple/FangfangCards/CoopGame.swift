@@ -285,7 +285,7 @@ struct CoopView: View {
         VStack(alignment: .leading, spacing: 8) {
             let names = link.playing ? link.order : [link.myName] + Array(link.players.values).sorted()
             ForEach(names, id: \.self) { n in
-                HStack(spacing: 8) {
+                FitRow(spacing: 8) {
                     if link.playing && link.answerer == n { Image(systemName: "arrowtriangle.right.fill").foregroundStyle(T.blueInk).ffFont(.caption) }
                     Text(n + (n == link.myName ? tr("（你）") : "")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                     if link.playing, let m = link.modes[n] { Text(trs(Self.modes[min(max(m, 0), 2)])).ffFont(.caption).foregroundStyle(T.muted) }
@@ -321,7 +321,7 @@ struct CoopView: View {
             Picker(tr("你怎麼答"), selection: $mode) {
                 ForEach(modeChoices, id: \.self) { Text(modeName($0)).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .fitSegments()
             .disabled(iAmReady)
             .onAppear { if store.isSv && mode == 0 { mode = 2 } }
             Stepper(tr("你答 \(rounds) 題"), value: $rounds, in: 1...20).disabled(iAmReady)

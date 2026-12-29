@@ -818,7 +818,7 @@ struct NotesView: View {
     }
 
     private func themeHeader(_ t: String, count: Int) -> some View {
-        HStack(spacing: 6) {
+        FitRow(spacing: 6) {
             Image(systemName: "folder")
             Text(t)
             Text("\(count)").foregroundStyle(T.muted)
@@ -1735,7 +1735,7 @@ struct NoteEditor: View {
 
     /// 排順序: how many picked, then move them under 1
     private var orderBar: some View {
-        HStack(spacing: 10) {
+        FitRow(spacing: 10) {
             Button(tr("取消")) { withAnimation(.snappy) { ordering = false; order = [] } }
                 .softButton()
             Spacer(minLength: 0)

@@ -251,7 +251,7 @@ struct NoteQuizView: View {
                 Text(tr("點一個部分選它（和它下面的部分）。")).ffFont(.subheadline).foregroundStyle(T.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) {
+            FitRow(spacing: 8) {
                 quick(tr("全選")) { chosen = all }
                 quick(tr("全不選")) { chosen = [] }
                 if !weak.isEmpty { quick(tr("不熟的")) { chosen = weak } }
@@ -489,7 +489,7 @@ struct NoteQuizView: View {
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.55)))
-                HStack(spacing: 10) {
+                FitRow(spacing: 10) {
                     if !weak.isEmpty {
                         Button {
                             only = weak
