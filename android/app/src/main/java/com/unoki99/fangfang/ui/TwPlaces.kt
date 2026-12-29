@@ -56,6 +56,9 @@ fun SwipePages(titles: List<String>, keptId: String, content: @Composable (Int) 
     val scope = rememberCoroutineScope()
     val at = remember { Animatable(page.toFloat()) }
     var width by remember { mutableIntStateOf(1) }
+    // (a source's name tapped: the page with the meanings first)
+    val light = LocalSenseLight.current
+    LaunchedEffect(light?.goTop) { if ((light?.goTop ?: 0) > 0) page = 0 }
     LaunchedEffect(page) { if (at.value != page.toFloat()) at.animateTo(page.toFloat(), tween(260)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

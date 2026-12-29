@@ -67,17 +67,22 @@ fun WordPickRow(words: List<String>, picked: Int?, onPick: (Int?) -> Unit) {
 
 /** a blue square with a number, the shape of the 詞類 chips */
 @Composable
-fun EnNum(n: Int) = Chip("$n", T.blue, T.blueEdge, T.blueInk)
+fun EnNum(n: Int, from: Char = 'w', modifier: Modifier = Modifier) { val (f, e, i) = sourceColors(from); Chip("$n", f, e, i, modifier) }
 
 /** the English meanings (CC-CEDICT separates them with ;), numbered; max = 0: all of them */
 @Composable
-fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE, style: TextStyle = ff(FF.Subheadline), numbers: List<Int>? = null) {
+fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE, style: TextStyle = ff(FF.Subheadline), numbers: List<Int>? = null,
+                sources: String? = null, links: List<List<Int>> = emptyList()) {
     val shown = if (max > 0) items.take(max) else items
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        for ((i, t) in shown.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            // (台語: the meaning each one is of, when not every one has English)
-            if (items.size > 1 || (numbers != null && numbers.isNotEmpty())) EnNum(numbers?.getOrNull(i) ?: (i + 1))
-            SeeText(t, style, T.glyph.copy(alpha = 0.9f), maxLines = maxLines)
+        for ((i, t) in shown.withIndex()) {
+            // (in an entry: the numbers of the boxes each one belongs to; 台語: where it's from, in its colour)
+            val to = links.getOrNull(i) ?: emptyList(); val from = sources?.getOrNull(i) ?: 'w'
+            Row(Modifier.senseLit(to, sourceColors(from).second, from), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // (台語: the meaning each one is of, when not every one has English)
+                if (items.size > 1 || (numbers != null && numbers.isNotEmpty()) || LocalSenseLight.current != null) EnNum(numbers?.getOrNull(i) ?: (i + 1), from, Modifier.senseTap(to))
+                SeeText(t, style, T.glyph.copy(alpha = 0.9f), maxLines = maxLines)
+            }
         }
         if (max > 0 && items.size > max) Txt(tr("還有 {0} 個意思", items.size - max), ff(FF.Caption), T.muted)
     }
@@ -87,7 +92,8 @@ fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE
  *  go with those numbers), beside the English ones; one under the other when there's no room */
 @Composable
 fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<String>, enNote: String? = null, sv: List<String> = emptyList(),
-                     zhPos: List<String> = emptyList(), more: List<String> = emptyList(), me: String = "", find: ((String) -> String?)? = null, open: (String) -> Unit = {}) {
+                     zhPos: List<String> = emptyList(), more: List<String> = emptyList(), me: String = "", find: ((String) -> String?)? = null,
+                     links: com.unoki99.fangfang.engine.MeaningLinks.Links = com.unoki99.fangfang.engine.MeaningLinks.Links(), open: (String) -> Unit = {}) {
     // (瑞典語: more Chinese words for the same meanings, after 更多)
     var expanded by remember(zh, more) { mutableStateOf(false) }
     if (zh.isEmpty() && en.isEmpty() && sv.isEmpty()) return
@@ -95,8 +101,8 @@ fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<Stri
     @Composable fun svCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(tr("瑞"), SV_FILL, SV_EDGE, SV_INK)
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            for ((i, t) in sv.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (sv.size > 1) Chip("${i + 1}", SV_FILL, SV_EDGE, SV_INK)
+            for ((i, t) in sv.withIndex()) Row(Modifier.senseLit(links.sv.getOrNull(i) ?: emptyList(), SV_EDGE, 'v'), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (sv.size > 1) Chip("${i + 1}", SV_FILL, SV_EDGE, SV_INK, Modifier.senseTap(links.sv.getOrNull(i) ?: emptyList()))
                 SeeText(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f), latin = 5)
             }
         }
@@ -104,8 +110,8 @@ fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<Stri
     @Composable fun zhCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(zhLabel, T.fn, T.fnEdge, T.muted)
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            for ((i, x) in zh.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (zh.size > 1) Chip("${x.first}", T.olive, T.oliveEdge, T.oliveInk)
+            for ((i, x) in zh.withIndex()) Row(Modifier.senseLit(links.zh.getOrNull(i) ?: emptyList(), T.oliveEdge, 'z'), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (zh.size > 1 || LocalSenseLight.current != null) Chip("${x.first}", T.olive, T.oliveEdge, T.oliveInk, Modifier.senseTap(links.zh.getOrNull(i) ?: emptyList()))
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     zhPos.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { Chip(it, T.fn, T.fnEdge, T.muted) }
                     SeeText(x.second, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f), me = me, find = find, open = open)
@@ -118,11 +124,11 @@ fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<Stri
     @Composable fun enCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip(tr("英"), T.fn, T.fnEdge, T.muted)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            EnglishList(en)
+            EnglishList(en, links = links.en)
             if (enNote != null) Txt(enNote, ff(FF.Caption2), T.muted)
         }
     }
-    BoxWithConstraints {
+    BoxWithConstraints(Modifier.sourcesGoHere()) {
         val n = listOf(zh.isNotEmpty(), en.isNotEmpty(), sv.isNotEmpty()).count { it }
         // (three, narrow: the first two side by side, the English under them)
         if (n == 3 && maxWidth < 620.dp) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

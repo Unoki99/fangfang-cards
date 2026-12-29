@@ -243,8 +243,14 @@ private fun ZhOverview(z: ZhDict, e: ZhEntry, shown: List<ShownSense>) {
         else -> shown.mapNotNull { x -> shortMeaning(x.s.text).takeIf { it.isNotEmpty() }?.let { x.no to it } }
     }
     // (瑞典語, 只有中文: no English)
+    val ens = if (z.isSv && e.svHideEnglish) emptyList() else e.enList
+    val svs = if (z.isEn) e.enSv else emptyList()
+    var links by remember(e.k) { mutableStateOf(MeaningLinks.Links()) }
+    LaunchedEffect(e.k, zhShort.size, ens.size, svs.size, Store.zh) {
+        links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { MeaningLinks.of(z, e, zhShort, lines.map { it.first }, ens, svs) }
+    }
     MeaningsOverview(zhShort, if (z.isSv) (if (e.svZhGuessed) tr("中（由英文推測）") else tr("中")) else if (z.isHak) tr("客") else tr("華"),
-        if (z.isSv && e.svHideEnglish) emptyList() else e.enList, sv = if (z.isEn) e.enSv else emptyList(), zhPos = lines.map { it.first },
+        ens, sv = svs, links = links, zhPos = lines.map { it.first },
         more = if (z.isSv && !z.isEn && Prefs.svMeanings.value != 2) e.svZhMore else emptyList(),
         me = e.h, find = if (z.isSv) null else ({ z.seeKey(it) }), open = { nav.push(Route.ZhEntry(it)) })
 }
@@ -396,7 +402,27 @@ private fun zhCharKeys(z: ZhDict, e: ZhEntry, syl: List<String>): List<String?> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ZhEntryBody(z: ZhDict, e: ZhEntry) = CompositionLocalProvider(LocalDefWords provides true) { ZhEntryIn(z, e) }
+fun ZhEntryBody(z: ZhDict, e: ZhEntry) = CompositionLocalProvider(LocalDefWords provides true) { SenseLights(e.k) { ZhEntryIn(z, e) } }
+
+/** where the entry's meanings are from, each in its numbers' colour */
+private fun zhSources(z: ZhDict, e: ZhEntry): List<EntrySource> {
+    val folkets = "Folkets lexikon（KTH，CC BY-SA 2.5）"
+    if (z.isEn) return listOfNotNull(EntrySource("ECDICT（MIT）", setOf('w', 'z'), T.blueEdge, T.blueInk), if (e.enSv.isEmpty()) null else EntrySource.swedish(folkets))
+    if (z.isSv) return listOfNotNull(if (e.svHideEnglish) EntrySource(folkets, emptySet(), T.fnEdge, T.muted) else EntrySource.english(folkets),
+        if (e.svZh.isEmpty()) null else EntrySource.own(tr("中文意思：維基詞典（CC BY-SA）")))
+    if (z.isJa) return listOf(EntrySource.english("JMdict（EDRDG，CC BY-SA 4.0）"))
+    if (z.isYue) return listOf(EntrySource.english(tr("CC-Canto、CC-CEDICT、維基詞典（CC BY-SA）")))
+    return listOfNotNull(if (e.extra) null else EntrySource.own(if (z.isHak) tr("教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）") else if (e.moe) tr("教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）") else tr("中華文化總會《兩岸常用詞典》（CC BY-NC-ND）")),
+        if (e.enList.isEmpty()) null else EntrySource.english("CC-CEDICT（CC BY-SA 4.0）"))
+}
+/** the rest of what it's made with */
+private fun zhSourceNote(z: ZhDict, e: ZhEntry): String =
+    if (z.isEn) tr("美式讀音：CMUdict（BSD）；例句：Folkets lexikon；正體字：CC-CEDICT（CC BY-SA）。")
+    else if (z.isSv) tr("常用詞：FrequencyWords（CC BY-SA 4.0）。詞的組成依規則推算，可能有誤。")
+    else if (z.isJa) tr("活用表依規則產生。")
+    else if (z.isHak) tr("英文是華語寫法相同的詞的。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
+    else if (z.isYue) tr("讀音：rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
+    else tr("拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + (if (e.pos.isNotEmpty()) tr("有些解釋的詞類是推測的。") else "")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -519,11 +545,7 @@ private fun ZhEntryIn(z: ZhDict, e: ZhEntry) {
         }
         if (reading != null) Txt(if (z.isYue) tr("資料：開放詞典《開放粵語字典》（CC BY 3.0）。") else tr("資料：教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW），g0v 萌典整理。只收字的解釋和用例，引用的古書省略。"), ff(FF.Caption2), T.muted)
         // (the dictionary's source: the very bottom)
-        Txt(if (z.isEn) tr("資料：ECDICT（MIT：英文解釋、中文解釋、詞頻、Collins 星級、考試詞表）；美式讀音：CMUdict（BSD）；瑞典文和例句：Folkets lexikon（KTH，CC BY-SA 2.5）；正體字：CC-CEDICT（CC BY-SA）。")
-            else if (z.isSv) tr("資料：Folkets lexikon（KTH，CC BY-SA 2.5）、維基詞典（kaikki.org，CC BY-SA）、FrequencyWords（CC BY-SA 4.0）、CC-CEDICT（CC BY-SA）。詞素依規則推算，可能有誤。")
-            else if (z.isJa) tr("資料：JMdict（EDRDG，CC BY-SA 4.0）。活用表依規則產生。") else if (z.isHak) tr("資料：教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT（華語寫法相同的詞）。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
-            else if (z.isYue) tr("資料：CC-Canto、CC-CEDICT（CC BY-SA）、維基詞典（CC BY-SA）、rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
-            else tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + (if (e.pos.isNotEmpty()) tr("有些解釋的詞類是推測的。") else ""), ff(FF.Caption2), T.muted)
+        EntrySources(zhSources(z, e), zhSourceNote(z, e))
     }
 }
 
@@ -1089,7 +1111,7 @@ private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry, shown: List<ShownSense>, overv
         }
         for (x0 in shown) {
             val s = x0.s
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
+            Column(Modifier.fillMaxWidth().senseBox(x0.no).clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
                 if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

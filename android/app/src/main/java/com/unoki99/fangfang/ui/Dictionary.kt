@@ -72,7 +72,7 @@ fun EntrySheetRoot(d: Dict, key: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DictEntryBody(d: Dict, key: String) = CompositionLocalProvider(LocalDefWords provides true) { DictEntry(d, key) }
+fun DictEntryBody(d: Dict, key: String) = CompositionLocalProvider(LocalDefWords provides true) { SenseLights(key) { DictEntry(d, key) } }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -176,11 +176,13 @@ private fun DictEntry(d: Dict, key: String) {
             if (out.isNotEmpty()) out else (d.gl[key] ?: emptyList()).mapIndexed { i, g -> (i + 1) to g.t }
         }
         val en = remember(key) { TwEnglish.meanings(key) }
+        // (the numbers of the boxes below, which the meanings up here light)
+        val boxes = remember(key) { d.senses(key).map { it.n }.toSet() }
         @Composable fun zhCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(tr("華"), T.fn, T.fnEdge, T.muted)
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                for ((n, t) in zhShort) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (zhShort.size > 1) Chip("$n", T.olive, T.oliveEdge, T.oliveInk)
+                for ((n, t) in zhShort) Row(Modifier.senseLit(if (n in boxes) listOf(n) else emptyList(), T.oliveEdge, 'z'), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Chip("$n", T.olive, T.oliveEdge, T.oliveInk, Modifier.senseTap(if (n in boxes) listOf(n) else emptyList()))
                     SeeText(t, ff(FF.Subheadline), T.glyph.copy(alpha = 0.9f), me = han)
                 }
             }
@@ -189,11 +191,14 @@ private fun DictEntry(d: Dict, key: String) {
             Chip(tr("英"), T.fn, T.fnEdge, T.muted)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // (numbered as the meanings below; where the English is from: the bottom of the entry)
-                EnglishList(en, max = 12, numbers = remember(key) { TwEnglish.numbers(key) })
+                val ns = remember(key) { TwEnglish.numbers(key) }
+                val from = remember(key) { TwEnglish.from(key).let { f -> if (f.length == en.size) f else String(CharArray(en.size) { f.firstOrNull() ?: 'w' }) } }
+                EnglishList(en, max = 12, numbers = ns, sources = from,
+                    links = en.indices.map { i -> (if (ns == null) i + 1 else ns.getOrNull(i)).let { n -> if (n != null && n in boxes) listOf(n) else emptyList() } })
             }
         }
         @Composable fun meanings() {
-            if (zhShort.isNotEmpty() || en.isNotEmpty()) androidx.compose.foundation.layout.BoxWithConstraints {
+            if (zhShort.isNotEmpty() || en.isNotEmpty()) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.sourcesGoHere()) {
                 if (zhShort.isNotEmpty() && en.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     zhCol(Modifier.weight(1f)); enCol(Modifier.weight(1f))
                 } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -250,7 +255,7 @@ private fun DictEntry(d: Dict, key: String) {
             // the words with this one in them, read the same way
             TwRelatedWords(d, key)
             // (where each part of the entry comes from: the very bottom)
-            Txt(remember(key, com.unoki99.fangfang.UILang.english) { twSourceLine(key) }, ff(FF.Caption2), T.muted)
+            EntrySources(EntrySource.of(key), tr("「推測」：依規則推算"))
         }
         if (d.raw.places.isEmpty()) meaningsAndSentences()
         else SwipePages(listOf(tr("解釋"), tr("各地讀音")), "entry.page") { page ->
@@ -258,14 +263,6 @@ private fun DictEntry(d: Dict, key: String) {
             else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { TwPlacesAndMap(d, key) }
         }
     }
-}
-
-/** where a 台語 entry is from, its English too */
-private fun twSourceLine(key: String): String {
-    val from = TwEnglish.from(key)
-    val en = listOf('h' to "方方詞卡照華語解釋翻譯（AI）", 'c' to "CC-CEDICT（CC BY-SA 4.0）", 'w' to "維基詞典（CC BY-SA 4.0）").filter { it.first in from }
-    return tr("資料：教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）") + (if (en.isEmpty()) "" else tr("；英文解釋：") + en.joinToString(if (com.unoki99.fangfang.UILang.english) ", " else "、") { tr(it.second) }) +
-        tr("。標「推測」的各地讀音是照規則推算的。")
 }
 
 @Composable
@@ -283,7 +280,7 @@ fun OtherRow(label: String, rom: String, zy: String) {
 @Composable
 private fun SenseBlock(d: Dict, key: String, s: DictSense) {
     val rom = Prefs.rom.value; val place = Prefs.place.value
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
+    Column(Modifier.fillMaxWidth().senseBox(s.n).clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Txt("${s.n}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)

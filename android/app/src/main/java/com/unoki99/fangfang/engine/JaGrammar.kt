@@ -739,7 +739,9 @@ object JaEnglish {
 // MARK: - 助詞: what each does, examples (written for this app), and where they sit in a sentence (the map)
 // In the examples, [ ] marks a particle and { } a grammatical suffix, so they get their colours.
 
-class JaParticle(val p: String, val group: String, val zh: String, val en: String, val ex: List<Pair<String, String>>)
+class JaParticle(val p: String, val group: String, val zh: String, val en: String, val ex: List<JaExample>)
+/** wrong: 助詞練習's other choices, ones that can't stand there (not が for は, or へ for に, which often can) */
+class JaExample(val ja: String, val en: String, val wrong: List<String>)
 
 object JaParticles {
     /** the groups of the map, in sentence order */
@@ -753,40 +755,74 @@ object JaParticles {
         "句末語氣" to "at the end: question, feeling",
     )
     val all = listOf(
-        JaParticle("は", "主題・主語", "主題：「說到…」。整句話在說它。唸 wa。", "topic marker: \"as for…\" (read wa)",
-            listOf("私[は]学生{です}。" to "I am a student.", "今日[は]暑い{です}[ね]。" to "It's hot today, isn't it.")),
-        JaParticle("が", "主題・主語", "主語：誰／什麼做了這件事，或新的訊息、喜歡／會的對象。", "subject marker; new information; the object of 好き・できる",
-            listOf("猫[が]寝{て}{いる}。" to "A cat is sleeping.", "私[は]寿司[が]好き{です}。" to "I like sushi.")),
-        JaParticle("も", "限定・強調", "「也、都」。代替は、が、を。", "\"also, too\" (takes the place of は・が・を)",
-            listOf("私[も]行き{ます}。" to "I'm going too.", "肉[も]魚[も]食べ{ます}。" to "I eat both meat and fish.")),
-        JaParticle("を", "對象", "受詞：動作的對象；也表示經過的地方。唸 o。", "direct object; the place passed through (read o)",
-            listOf("水[を]飲み{ます}。" to "I drink water.", "公園[を]散歩する。" to "I take a walk through the park.")),
-        JaParticle("に", "時間・地點", "時間點、存在的地方、去的目的地、給的對象。", "point in time, where something is, destination, to whom",
-            listOf("七時[に]起き{ます}。" to "I get up at seven.", "友達[に]本[を]あげ{た}。" to "I gave my friend a book.")),
-        JaParticle("で", "時間・地點", "動作發生的地方；也表示工具、方法、原因。", "where an action happens; by means of; because of",
-            listOf("図書館[で]勉強する。" to "I study at the library.", "バス[で]行き{ます}。" to "I go by bus.")),
-        JaParticle("へ", "時間・地點", "方向「往…」。唸 e。", "direction: \"towards\" (read e)",
-            listOf("日本[へ]行き{たい}。" to "I want to go to Japan.")),
-        JaParticle("から", "時間・地點", "起點「從…」；接在句子後面是「因為…」。", "\"from\"; after a clause: \"because\"",
-            listOf("九時[から]働き{ます}。" to "I work from nine.", "雨{だ}[から]、行か{ない}。" to "It's raining, so I won't go.")),
-        JaParticle("まで", "時間・地點", "終點「到…」。", "\"until, as far as\"",
-            listOf("駅[まで]歩き{ます}。" to "I walk to the station.", "五時[まで]待っ{た}。" to "I waited until five.")),
-        JaParticle("と", "方法・一起", "「和…（一起）」；完整列舉「A 和 B」；引用。", "\"with (someone)\"; \"A and B\" (all of them); quoting",
-            listOf("母[と]話し{た}。" to "I talked with my mother.", "ペン[と]紙[が]要る。" to "I need a pen and paper.")),
-        JaParticle("や", "連接・修飾", "不完整列舉「A 啦 B 啦（等等）」。", "\"A, B and so on\" (some of them)",
-            listOf("りんご[や]バナナ[を]買っ{た}。" to "I bought apples, bananas and such.")),
-        JaParticle("の", "連接・修飾", "「的」：連接兩個名詞。", "\"'s, of\": joins two nouns",
-            listOf("私[の]本" to "my book", "日本語[の]先生" to "a Japanese teacher")),
-        JaParticle("だけ", "限定・強調", "「只有、只」（中性）。", "\"only, just\" (neutral)",
-            listOf("水[だけ]飲ん{だ}。" to "I only drank water.")),
-        JaParticle("しか", "限定・強調", "「只…（不夠）」，後面一定是否定。", "\"nothing but\" (always with a negative verb)",
-            listOf("百円[しか]ない。" to "I only have a hundred yen.")),
-        JaParticle("か", "句末語氣", "疑問「…嗎？」；在名詞中間是「或」。", "question marker; between nouns: \"or\"",
-            listOf("これ[は]何{です}[か]。" to "What is this?", "お茶[か]コーヒー" to "tea or coffee")),
-        JaParticle("ね", "句末語氣", "「…吧、…呢」：希望對方同意。", "\"…isn't it?\": looking for agreement",
-            listOf("いい天気{です}[ね]。" to "Nice weather, isn't it.")),
-        JaParticle("よ", "句末語氣", "「…喔、…啦」：告訴對方他不知道的事。", "\"you know\": telling something new",
-            listOf("この店[は]安い{です}[よ]。" to "This shop is cheap, you know.")),
+        JaParticle("は", "主題・主語", "主題：「說到…」。整句話在說它。唸 wa。", "topic marker: \"as for…\" (read wa)", listOf(
+            JaExample("私[は]学生{です}。", "I am a student.", listOf("を", "に", "へ")),
+            JaExample("今日[は]暑い{です}[ね]。", "It's hot today, isn't it?", listOf("を", "へ", "と")),
+            JaExample("魚[は]食べ{ます}[が]、肉[は]食べ{ません}。", "I eat fish, but I don't eat meat.", listOf("に", "へ", "の")))),
+        JaParticle("が", "主題・主語", "主語：誰／什麼做了這件事，或新的訊息、喜歡／會的對象。", "subject marker; new information; the object of 好き・できる", listOf(
+            JaExample("猫[が]寝{て}{いる}。", "A cat is sleeping.", listOf("を", "へ", "の")),
+            JaExample("私[は]寿司[が]好き{です}。", "I like sushi.", listOf("に", "へ", "で")),
+            JaExample("駅[の]前[に]銀行[が]ある。", "There is a bank in front of the station.", listOf("を", "へ", "で")),
+            JaExample("誰[が]来{ました}[か]。", "Who came?", listOf("は", "を", "へ")))),
+        JaParticle("も", "限定・強調", "「也、都」。代替は、が、を。", "\"also, too\" (takes the place of は・が・を)", listOf(
+            JaExample("私[も]行き{ます}。", "I'm going too.", listOf("を", "に", "の")),
+            JaExample("肉[も]魚[も]食べ{ます}。", "I eat both meat and fish.", listOf("に", "へ", "で")),
+            JaExample("朝[から]何[も]食べ{て}{い}{ない}。", "I haven't eaten anything since this morning.", listOf("が", "に", "へ")))),
+        JaParticle("を", "對象", "受詞：動作的對象；也表示經過的地方。唸 o。", "direct object; the place passed through (read o)", listOf(
+            JaExample("水[を]飲み{ます}。", "I drink water.", listOf("に", "へ", "が")),
+            JaExample("公園[を]散歩する。", "I take a walk through the park.", listOf("が", "へ", "と")),
+            JaExample("七時[に]家[を]出{ます}。", "I leave home at seven.", listOf("で", "へ", "と")))),
+        JaParticle("に", "時間・地點", "時間點、存在的地方、去的目的地、給的對象；「去…（做）」的目的；變成什麼。", "point in time, where something is, destination, to whom; going to do something; what something becomes", listOf(
+            JaExample("七時[に]起き{ます}。", "I get up at seven.", listOf("を", "へ", "が")),
+            JaExample("机[の]上[に]本[が]ある。", "There is a book on the desk.", listOf("を", "へ", "で")),
+            JaExample("友達[に]本[を]あげ{た}。", "I gave my friend a book.", listOf("を", "で", "まで")),
+            JaExample("日本[に]行き{ます}。", "I'm going to Japan.", listOf("を", "が", "や")),
+            JaExample("映画[を]見[に]行く。", "I go to see a film.", listOf("を", "で", "へ")),
+            JaExample("医者[に]なり{たい}。", "I want to become a doctor.", listOf("を", "で", "へ")))),
+        JaParticle("で", "時間・地點", "動作發生的地方；也表示工具、方法、原因。", "where an action happens; by means of; because of", listOf(
+            JaExample("図書館[で]勉強する。", "I study at the library.", listOf("に", "を", "へ")),
+            JaExample("バス[で]行き{ます}。", "I go by bus.", listOf("を", "へ", "の")),
+            JaExample("風邪[で]学校[を]休ん{だ}。", "I was off school because of a cold.", listOf("へ", "を", "まで")),
+            JaExample("日本語[で]話し{て}{ください}。", "Please speak in Japanese.", listOf("が", "に", "へ")))),
+        JaParticle("へ", "時間・地點", "方向「往…」。唸 e。", "direction: \"towards\" (read e)", listOf(
+            JaExample("日本[へ]行き{たい}。", "I want to go to Japan.", listOf("を", "で", "が")),
+            JaExample("駅[へ]向かう。", "I head for the station.", listOf("で", "と", "を")))),
+        JaParticle("から", "時間・地點", "起點「從…」；接在句子後面是「因為…」。", "\"from\"; after a clause: \"because\"", listOf(
+            JaExample("九時[から]働き{ます}。", "I work from nine.", listOf("を", "と", "の")),
+            JaExample("東京[から]来{ました}。", "I came from Tokyo.", listOf("を", "と", "しか")),
+            JaExample("雨{だ}[から]、行か{ない}。", "It's raining, so I won't go.", listOf("を", "へ", "まで")))),
+        JaParticle("まで", "時間・地點", "終點「到…」。", "\"until, as far as\"", listOf(
+            JaExample("駅[まで]歩き{ます}。", "I walk as far as the station.", listOf("が", "や", "と")),
+            JaExample("五時[まで]待っ{た}。", "I waited until five.", listOf("を", "が", "へ")),
+            JaExample("月曜日[から]金曜日[まで]働き{ます}。", "I work from Monday to Friday.", listOf("を", "と", "が")))),
+        JaParticle("と", "方法・一起", "「和…（一起）」；完整列舉「A 和 B」；引用（說、想的內容）；接在動詞後面是「一…就…」。", "\"with (someone)\"; \"A and B\" (all of them); what is said or thought; after a verb: \"when, whenever\"", listOf(
+            JaExample("母[と]話し{た}。", "I talked with my mother.", listOf("を", "で", "や")),
+            JaExample("ペン[と]紙[が]要る。", "I need a pen and paper.", listOf("を", "に", "へ")),
+            JaExample("明日[は]雨{だ}[と]思う。", "I think it will rain tomorrow.", listOf("を", "に", "が")),
+            JaExample("春[に]なる[と]、桜[が]咲く。", "When spring comes, the cherry trees bloom.", listOf("を", "に", "へ")))),
+        JaParticle("や", "連接・修飾", "不完整列舉「A 啦 B 啦（等等）」。", "\"A, B and so on\" (some of them)", listOf(
+            JaExample("りんご[や]バナナ[を]買っ{た}。", "I bought apples, bananas and such.", listOf("を", "へ", "が")),
+            JaExample("机[の]上[に]本[や]ペン[が]ある。", "There are books, pens and other things on the desk.", listOf("を", "に", "へ")))),
+        JaParticle("の", "連接・修飾", "「的」：連接兩個名詞；代替名詞（我的）；把動詞變成名詞。", "\"'s, of\": joins two nouns; \"mine, the one\"; makes a verb a noun", listOf(
+            JaExample("私[の]本", "my book", listOf("を", "に", "で")),
+            JaExample("日本語[の]先生", "a teacher of Japanese", listOf("を", "に", "が")),
+            JaExample("これ[は]私[の]{です}。", "This is mine.", listOf("を", "に", "へ")),
+            JaExample("泳ぐ[の][が]好き{です}。", "I like swimming.", listOf("を", "に", "で")))),
+        JaParticle("だけ", "限定・強調", "「只有、只」（中性）。", "\"only, just\" (neutral)", listOf(
+            JaExample("水[だけ]飲ん{だ}。", "I drank only water.", listOf("に", "へ", "しか")),
+            JaExample("一人[だけ]来{た}。", "Only one person came.", listOf("を", "の", "しか")))),
+        JaParticle("しか", "限定・強調", "「只…（不夠）」，後面一定是否定。", "\"nothing but\" (always with a negative verb)", listOf(
+            JaExample("百円[しか]ない。", "I only have a hundred yen.", listOf("を", "に", "で")),
+            JaExample("水[しか]飲ま{ない}。", "I drink nothing but water.", listOf("に", "へ", "と")))),
+        JaParticle("か", "句末語氣", "疑問「…嗎？」；在名詞中間是「或」。", "question marker; between nouns: \"or\"", listOf(
+            JaExample("これ[は]何{です}[か]。", "What is this?", listOf("よ", "を", "に")),
+            JaExample("お茶[か]コーヒー[を]飲み{ます}。", "I drink tea or coffee.", listOf("を", "に", "へ")))),
+        JaParticle("ね", "句末語氣", "「…吧、…呢」：希望對方同意。", "\"…isn't it?\": looking for agreement", listOf(
+            JaExample("いい天気{です}[ね]。", "Nice weather, isn't it?", listOf("を", "に", "へ")),
+            JaExample("この花、きれい{です}[ね]。", "This flower is pretty, isn't it?", listOf("を", "に", "の")))),
+        JaParticle("よ", "句末語氣", "「…喔、…啦」：告訴對方他不知道的事。", "\"you know\": telling something new", listOf(
+            JaExample("この店[は]安い{です}[よ]。", "This shop is cheap, you know.", listOf("を", "に", "へ")),
+            JaExample("もう九時{だ}[よ]。", "It's nine o'clock already!", listOf("を", "に", "へ")))),
     )
     /** the sentence the map draws: each particle in its place */
     const val mapSentence = "私[は]昨日友達[と]駅[から]学校[まで]バス[で]行っ{た}。"

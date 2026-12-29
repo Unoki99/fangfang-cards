@@ -211,7 +211,7 @@ fun JaParticlesPage(onBack: () -> Unit) {
                         Txt(p.p, sz(26f, FontWeight.SemiBold), Color(JaColors.particle), Modifier.widthIn(min = 48.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Txt(tr(p.zh), ff(FF.Subheadline), T.glyph)
-                            p.ex.firstOrNull()?.let { Txt(JaInk.styled(JaInk.marked(it.first)).annotated(), sz(17f)) }
+                            p.ex.firstOrNull()?.let { Txt(JaInk.styled(JaInk.marked(it.ja)).annotated(), sz(17f)) }
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(18.dp))
                     }
@@ -238,12 +238,12 @@ private fun JaParticleDialog(p: JaParticle, close: () -> Unit) {
             Column(Modifier.dragScrollY(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Txt(tr(p.zh), ff(FF.Body), T.glyph)
                 Txt(p.en, ff(FF.Subheadline), T.muted)
-                for ((jp, en) in p.ex) Column(Modifier.jaPanel().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (x in p.ex) Column(Modifier.jaPanel().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Txt(JaInk.styled(JaInk.marked(jp)).annotated(), sz(22f), modifier = Modifier.weight(1f))
-                        PlayButton("tts:" + JaInk.plainText(jp))
+                        Txt(JaInk.styled(JaInk.marked(x.ja)).annotated(), sz(22f), modifier = Modifier.weight(1f))
+                        PlayButton("tts:" + JaInk.plainText(x.ja))
                     }
-                    Txt(en, ff(FF.Subheadline), T.muted)
+                    Txt(x.en, ff(FF.Subheadline), T.muted)
                 }
             }
         })
@@ -253,16 +253,15 @@ private fun JaParticleDialog(p: JaParticle, close: () -> Unit) {
 
 private class JaQuizQ(val p: JaParticle, val before: String, val after: String, val english: String, val choices: List<String>)
 
-private fun jaQuizNext(): JaQuizQ? {
+private fun jaQuizNext(not: String? = null): JaQuizQ? {
     repeat(20) {
         val p = JaParticles.all.random()
         val ex = p.ex.random()
         val mark = "[" + p.p + "]"
-        val at = ex.first.indexOf(mark)
-        if (at < 0) return@repeat
-        val cs = mutableListOf(p.p)
-        for (o in JaParticles.all.map { it.p }.shuffled()) if (o !in cs && cs.size < 4) cs.add(o)
-        return JaQuizQ(p, ex.first.substring(0, at), ex.first.substring(at + mark.length), ex.second, cs.shuffled())
+        // (not the same sentence twice in a row; a particle that's there twice (肉も魚も): the first one is asked for)
+        val at = ex.ja.indexOf(mark)
+        if (at < 0 || ex.en == not) return@repeat
+        return JaQuizQ(p, ex.ja.substring(0, at), ex.ja.substring(at + mark.length), ex.en, (ex.wrong + p.p).shuffled())
     }
     return null
 }
@@ -292,12 +291,8 @@ fun JaParticleQuiz(onClose: () -> Unit) {
                     for (c in line) {
                         val p = picked
                         val isRight = c == cur.p.p
-                        val fill = if (p == null) T.fn.copy(alpha = 0.85f) else if (isRight) T.green else if (c == p) T.rust else T.fn.copy(alpha = 0.6f)
-                        val edge = if (p == null) T.fnEdge else if (isRight) T.greenEdge else if (c == p) T.rustEdge else T.fnEdge.copy(alpha = 0.5f)
-                        val ink = if (p == null) Color(JaColors.particle) else if (isRight) T.greenInk else if (c == p) T.rustInk else T.muted
-                        Box(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(fill)
-                            .border(1.5.dp, edge, RoundedCornerShape(16.dp))
-                            .clickable(enabled = p == null) { picked = c; done++; if (isRight) right++ },
+                        val ink = if (p == null) Color(JaColors.particle) else if (isRight || c == p) AnswerShine.colour(isRight) else T.muted
+                        Box(Modifier.weight(1f).heightIn(min = 64.dp).answerOption(p != null, p != null && isRight, c == p && !isRight) { picked = c; done++; if (isRight) right++ },
                             contentAlignment = Alignment.Center) {
                             Txt(c, sz(26f, FontWeight.SemiBold), ink)
                         }
@@ -306,7 +301,7 @@ fun JaParticleQuiz(onClose: () -> Unit) {
             }
             if (picked != null) {
                 Txt(tr(cur.p.zh), ff(FF.Subheadline).copy(textAlign = TextAlign.Center), T.glyph)
-                ProminentButton(onClick = { picked = null; q = jaQuizNext() }, Modifier.widthIn(min = 220.dp)) { Text(tr("下一題")) }
+                ProminentButton(onClick = { picked = null; q = jaQuizNext(q?.english) }, Modifier.widthIn(min = 220.dp)) { Text(tr("下一題")) }
             }
         }
     }

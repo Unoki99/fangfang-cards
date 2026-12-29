@@ -99,9 +99,9 @@ private fun cjk(cp: Int) = cp in 0x3000..0x30FF || cp in 0x31F0..0x31FF || cp in
 // MARK: little labels
 
 @Composable
-fun Chip(text: String, fill: Color = T.olive, edge: Color = T.oliveEdge, ink: Color = T.oliveInk) {
+fun Chip(text: String, fill: Color = T.olive, edge: Color = T.oliveEdge, ink: Color = T.oliveInk, modifier: Modifier = Modifier) {
     Text(text, style = ff(FF.Caption, FontWeight.Bold), color = ink,
-        modifier = Modifier.background(fill.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).border(1.dp, edge.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
+        modifier = modifier.background(fill.copy(alpha = 0.85f), RoundedCornerShape(8.dp)).border(1.dp, edge.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp))
 }
 

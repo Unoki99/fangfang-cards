@@ -41,6 +41,8 @@ object ZhSynonyms {
     @Volatile private var ref: java.lang.ref.WeakReference<ZhDict>? = null
     private var rev: Pair<Int, Map<String, List<String>>>? = null
     fun use(d: ZhDict) { if (d.lang == 1) { ref = java.lang.ref.WeakReference(d) } }
+    /** the 華語 dictionary, while the app keeps it */
+    val dict: ZhDict? get() = ref?.get()
     @Synchronized fun of(q: String): List<String> {
         val d = ref?.get() ?: return emptyList()
         if (d.lang != 1) return emptyList()

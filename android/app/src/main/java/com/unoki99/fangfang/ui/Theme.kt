@@ -99,6 +99,12 @@ object T {
     val greenEdge get() = CustomColors.c("green.e", P.now.greenEdge)
     val greenInk get() = CustomColors.c("green.i", P.now.greenInk)
     val purpleInk get() = hex(P.now.purpleInk)
+    /** the theme's own light (a meaning's box, lit under the pointer): moonlight, a candle, a nebula, moss, ice, petals,
+     *  maple leaves */
+    val themeLight: Color get() = when (AppTheme.current) {
+        AppTheme.NIGHT -> hex(0xAAB6F2); AppTheme.WITCH -> hex(0xF0A848); AppTheme.SPACE -> hex(0x8F7DFF); AppTheme.GOBLIN -> hex(0xA6C64E)
+        AppTheme.WINTER -> hex(0x8FD3FF); AppTheme.SAKURA -> hex(0xFF9CCB); AppTheme.MOMIJI -> hex(0xFF7D3F)
+    }
     /** buttons in the language's colour: 台語 green, 華語 blue, 粵語 yellow, 客語 red, 日語 pink */
     val btn get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enFill; 5 -> svFill; 4 -> jaFill; 3 -> hakFill; 2 -> yueFill; 1 -> zhFill; else -> twFill }
     val btnEdge get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enEdge; 5 -> svEdge; 4 -> jaEdge; 3 -> hakEdge; 2 -> yueEdge; 1 -> zhEdge; else -> twEdge }
