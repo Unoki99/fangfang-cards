@@ -4,7 +4,8 @@ import SwiftUI
 //
 // With a pointer on a meaning at the top of an entry (華語, English, Swedish), the same meaning in the other column and
 // its box below, with its sentences, light up; on a box, its meanings at the top do. (As 各地讀音 and the map.) A tap on
-// a meaning's number goes to its box.
+// a meaning's number goes to its box; on a source's name at the bottom, to the meanings at the top, and the ones from that
+// source light up.
 
 /// which meanings are pointed at (one for each entry shown)
 @MainActor
@@ -13,6 +14,9 @@ final class SenseLight: ObservableObject {
     /// (a tap: the box to go to)
     @Published private(set) var goTo: Goal?
     struct Goal: Equatable { let n: Int; let id = UUID() }
+    /// (a source's name tapped: its meanings lit, by the columns' and TwEnglish's letters: z 華語, v Swedish, c h w e English)
+    @Published private(set) var sources: Set<Character> = []
+    @Published private(set) var goTop: UUID?
     private var clear: Task<Void, Never>?
 
     func point(_ ns: Set<Int>, _ here: Bool) {
@@ -21,9 +25,15 @@ final class SenseLight: ObservableObject {
     }
     func go(_ ns: Set<Int>) {
         clear?.cancel()
-        on = ns
+        on = ns; sources = []
         if let n = ns.min() { goTo = Goal(n: n) }
         clear = Task { try? await Task.sleep(nanoseconds: 1_800_000_000); if !Task.isCancelled { on = [] } }
+    }
+    func go(sources s: Set<Character>) {
+        clear?.cancel()
+        on = []; sources = s
+        goTop = UUID()
+        clear = Task { try? await Task.sleep(nanoseconds: 2_600_000_000); if !Task.isCancelled { sources = [] } }
     }
 }
 
@@ -42,9 +52,10 @@ private struct SenseLit: ViewModifier {
     let ns: Set<Int>
     let box: Bool
     let color: Color
+    var from: Character? = nil
     @Environment(\.senseLight) private var light
     @ViewBuilder func body(content: Content) -> some View {
-        if let light, !ns.isEmpty { content.modifier(SenseLitOn(light: light, ns: ns, box: box, color: color)) } else { content }
+        if let light, !ns.isEmpty || from != nil { content.modifier(SenseLitOn(light: light, ns: ns, box: box, color: color, from: from)) } else { content }
     }
 }
 
@@ -53,8 +64,9 @@ private struct SenseLitOn: ViewModifier {
     let ns: Set<Int>
     let box: Bool
     let color: Color
+    var from: Character? = nil
     func body(content: Content) -> some View {
-        let hot = !light.on.isDisjoint(with: ns)
+        let hot = !light.on.isDisjoint(with: ns) || (from.map { light.sources.contains($0) } ?? false)
         let shape = RoundedRectangle(cornerRadius: box ? 14 : 8)
         content
             .background(shape.fill(color.opacity(hot ? (box ? 0.16 : 0.32) : 0)).padding(box ? 0 : -4))
@@ -62,7 +74,7 @@ private struct SenseLitOn: ViewModifier {
             .shadow(color: color.opacity(hot && box ? 0.45 : 0), radius: hot && box ? 8 : 0)
             .background { if box, let n = ns.first { ScrollHere(goal: light.goTo.flatMap { $0.n == n ? $0.id : nil }) } }
             .contentShape(Rectangle())
-            .onHover { light.point(ns, $0) }
+            .onHover { if !ns.isEmpty { light.point(ns, $0) } }
             .animation(.easeInOut(duration: 0.2), value: hot)
     }
 }
@@ -82,10 +94,76 @@ extension View {
     /// the entry whose meanings light up together
     func senseLights() -> some View { modifier(SenseLights()) }
     /// a meaning at the top (ns: the numbers of its boxes), lit in its number's colour
-    func senseLit(_ ns: [Int], _ color: Color) -> some View { modifier(SenseLit(ns: Set(ns), box: false, color: color)) }
+    /// from: where it's from (its source tapped lights it)
+    func senseLit(_ ns: [Int], _ color: Color, from: Character? = nil) -> some View { modifier(SenseLit(ns: Set(ns), box: false, color: color, from: from)) }
+    /// the meanings at the top: where a tap on a source's name goes
+    func sourcesGoHere() -> some View { modifier(SourceTop()) }
+    /// done when a source's name is tapped (the page with the meanings shown first)
+    func onSourceTap(_ act: @escaping () -> Void) -> some View { modifier(SourceTapped(act: act)) }
     /// a meaning's box, lit in the theme's own colour
     func senseBox(_ n: Int) -> some View { modifier(SenseLit(ns: [n], box: true, color: T.themeLight)) }
     func senseTap(_ ns: [Int]) -> some View { modifier(SenseTap(ns: Set(ns))) }
+}
+
+private struct SourceTop: ViewModifier {
+    @Environment(\.senseLight) private var light
+    @ViewBuilder func body(content: Content) -> some View {
+        if let light { content.modifier(SourceTopOn(light: light)) } else { content }
+    }
+}
+private struct SourceTopOn: ViewModifier {
+    @ObservedObject var light: SenseLight
+    func body(content: Content) -> some View { content.background { ScrollHere(goal: light.goTop) } }
+}
+private struct SourceTapped: ViewModifier {
+    let act: () -> Void
+    @Environment(\.senseLight) private var light
+    @ViewBuilder func body(content: Content) -> some View {
+        if let light { content.modifier(SourceTappedOn(light: light, act: act)) } else { content }
+    }
+}
+private struct SourceTappedOn: ViewModifier {
+    @ObservedObject var light: SenseLight
+    let act: () -> Void
+    func body(content: Content) -> some View { content.onChange(of: light.goTop) { act() } }
+}
+
+/// where an entry is from, at its very bottom: each source's name in its numbers' colour; a tap goes up to its meanings
+struct EntrySources: View {
+    struct Source { let name: String; let from: Set<Character>; let edge: Color; let ink: Color }
+    let list: [Source]
+    var note = ""
+
+    /// (the dictionary's own meanings, the yellow numbers)
+    static func own(_ name: String, _ from: Set<Character> = ["z"]) -> Source { Source(name: name, from: from, edge: T.oliveEdge, ink: T.oliveInk) }
+    static func english(_ name: String, _ c: Character = "w") -> Source {
+        let k = TwEnglish.colors(c)
+        return Source(name: name, from: [c], edge: k.edge, ink: k.ink)
+    }
+    static func swedish(_ name: String) -> Source { Source(name: name, from: ["v"], edge: T.svEdge, ink: T.svInk) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FlowLayout(spacing: 6) { ForEach(list.indices, id: \.self) { i in SourceButton(s: list[i]) } }
+            if !note.isEmpty { Text(note).ffFont(.caption2).foregroundStyle(T.muted) }
+        }
+    }
+}
+
+private struct SourceButton: View {
+    let s: EntrySources.Source
+    @Environment(\.senseLight) private var light
+    var body: some View {
+        let name = Text(s.name).ffFont(.caption2, .semibold).foregroundStyle(s.ink).multilineTextAlignment(.leading)
+        if let light, !s.from.isEmpty {
+            Button { light.go(sources: s.from) } label: { name }
+                .softButton().controlSize(.small)
+                .buttonBorderShape(.roundedRectangle(radius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(s.edge, lineWidth: 1.5).allowsHitTesting(false))
+        } else {
+            name.padding(.vertical, 4)
+        }
+    }
 }
 
 /// scrolls the page it's on until it can be seen, each time it gets another goal
@@ -107,7 +185,7 @@ private struct ScrollHere: UIViewRepresentable {
             // (the page's own scrolling: not the sideways one between 解釋 and 各地讀音)
             var up = v.superview
             while let s = up {
-                if let sc = s as? UIScrollView, !sc.isPagingEnabled, sc.contentSize.height > sc.bounds.height + 1 {
+                if let sc = s as? UIScrollView, !sc.isPagingEnabled, sc.contentSize.width <= sc.bounds.width + 1, sc.contentSize.height > sc.bounds.height + 1 {
                     let r = v.convert(v.bounds, to: sc)
                     let top = sc.adjustedContentInset.top, room = sc.bounds.height - top - sc.adjustedContentInset.bottom
                     let y = sc.contentOffset.y + top

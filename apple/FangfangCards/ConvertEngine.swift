@@ -42,6 +42,8 @@ private enum Atom {
 final class ConvertEngine {
     let d: Dict
     var latinMode: LatinMode = .auto
+    /// 加一個詞: read only in the spelling chosen (tshue in 白話字 isn't quietly read as 台羅)
+    var onlyMode = false
     private var mem: [String: String]
     /// 歌詞: the song (title|singer) the text is the lyrics of. A reading picked in it is kept for that song and
     /// always used in it, wherever its lyrics show (the page, the bar, 卡拉 OK)
@@ -166,6 +168,16 @@ final class ConvertEngine {
         return s + tone
     }
 
+    /// 白話字 written another way, as the app also shows it: o͘ⁿ for oⁿ, ihⁿ for iⁿh, chhing for chheng
+    static func pojSame(_ k: String) -> String {
+        var t = k.replacingOccurrences(of: "oonn", with: "onn")
+            .replacingOccurrences(of: "oohnn", with: "ohnn")
+            .replacingOccurrences(of: #"hnn1$"#, with: "nnh4", options: .regularExpression)
+            .replacingOccurrences(of: #"hnn(?=\d$)"#, with: "nnh", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"ing(?=\d$)"#, with: "eng", options: .regularExpression)
+        return t
+    }
+
     // MARK: splitting the text into atoms
 
     private func atomize(_ text: String, into res: inout ConvResult) -> [Atom] {
@@ -198,9 +210,15 @@ final class ConvertEngine {
         // Latin words: 皓羅, 台羅 or 白話字. Auto mode votes with spellings only one system has.
         func look(_ sys: String, _ w: String, _ rk: String?) -> [String]? {
             switch sys {
-            case "lat": return d.latRev[w.lowercased()]
+            case "lat":
+                if let c = d.latRev[w.lowercased()] { return c }
+                // (皓羅 with the tone as a number: tng5)
+                guard onlyMode, let n = w.last, n.isNumber else { return nil }
+                let letters = Dict.plainKey(String(w.dropLast()))
+                let cs = (d.plainRev[letters] ?? []).filter { $0.last == n && Dict.plainKey(d.syl($0, 0, -1)) == letters }
+                return cs.isEmpty ? nil : cs
             case "tl": return (rk != nil && !w.contains("ⁿ") && !w.unicodeScalars.contains { ConvertEngine.pojDots.contains($0.value) }) ? d.tlRev[rk!] : nil
-            default: return rk.flatMap { d.pojRev[$0] }
+            default: return rk.flatMap { d.pojRev[$0] ?? d.pojRev[ConvertEngine.pojSame($0)] }
             }
         }
         var votes = ["lat": 0.0, "tl": 0.0, "poj": 0.0]
@@ -216,7 +234,7 @@ final class ConvertEngine {
         for k in ["tl", "poj"] where votes[k]! > votes[auto]! + 1e-6 { auto = k }
         res.autoLatin = auto
         let used = latinMode == .auto ? auto : latinMode.rawValue
-        let order = [used] + ["lat", "tl", "poj"].filter { $0 != used }
+        let order = onlyMode ? [used] : [used] + ["lat", "tl", "poj"].filter { $0 != used }
         return atoms.map { (a: Atom) -> Atom in
             guard case .latin(let w) = a else { return a }
             let rk = ConvertEngine.romKey(w)

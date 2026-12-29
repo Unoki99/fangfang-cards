@@ -804,23 +804,42 @@ struct ZhEntryBody: View {
             // 《重編國語辭典修訂本》 (a character's)
             moeChar
             // (where each part of the entry comes from: the very bottom)
-            Text(dict.isEn
-                 ? tr("資料：ECDICT（MIT：英文解釋、中文解釋、詞頻、Collins 星級、考試詞表）；美式讀音：CMUdict（BSD）；瑞典文和例句：Folkets lexikon（KTH，CC BY-SA 2.5）；正體字：CC-CEDICT（CC BY-SA）。")
-                 : dict.isSv
-                 ? tr("資料：Folkets lexikon（KTH，CC BY-SA 2.5）；中文意思：維基詞典（CC BY-SA）；常用詞：FrequencyWords（CC BY-SA 4.0）。詞的組成依規則推算，可能有誤。")
-                 : dict.isJa
-                 ? tr("資料：JMdict（EDRDG，CC BY-SA 4.0）。活用表依規則產生。")
-                 : dict.isHak
-                 ? tr("資料：教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）；英文解釋：CC-CEDICT（華語寫法相同的詞）。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
-                 : dict.isYue
-                 ? tr("資料：CC-Canto、CC-CEDICT（CC BY-SA）、維基詞典（CC BY-SA）、rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
-                 : tr("資料：中華文化總會《兩岸常用詞典》（CC BY-NC-ND）。拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + guessNote)
-                .ffFont(.caption2).foregroundStyle(T.muted)
+            EntrySources(list: sourceList, note: sourceNote)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
         .defWordsOpen()
         .senseLights()
+    }
+
+    /// where the entry's meanings are from, each in its numbers' colour
+    private var sourceList: [EntrySources.Source] {
+        let moe = trs("教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）")
+        if dict.isEn {
+            return [EntrySources.Source(name: "ECDICT（MIT）", from: ["w", "z"], edge: T.blueEdge, ink: T.blueInk), EntrySources.swedish("Folkets lexikon（KTH，CC BY-SA 2.5）")].filter { $0.from != ["v"] || !entry.enSv.isEmpty }
+        }
+        if dict.isSv {
+            var l: [EntrySources.Source] = []
+            let f = "Folkets lexikon（KTH，CC BY-SA 2.5）"
+            l.append(entry.svHideEnglish ? EntrySources.Source(name: f, from: [], edge: T.fnEdge, ink: T.muted) : EntrySources.english(f))
+            if !entry.svZh.isEmpty { l.append(EntrySources.own(trs("中文意思：維基詞典（CC BY-SA）"))) }
+            return l
+        }
+        if dict.isJa { return [EntrySources.english("JMdict（EDRDG，CC BY-SA 4.0）")] }
+        if dict.isYue { return [EntrySources.english(trs("CC-Canto、CC-CEDICT、維基詞典（CC BY-SA）"))] }
+        var l = [EntrySources.own(dict.isHak ? trs("教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）") : entry.moe ? moe : trs("中華文化總會《兩岸常用詞典》（CC BY-NC-ND）"))]
+        if entry.extra { l = [] }
+        if !entry.enList.isEmpty { l.append(EntrySources.english("CC-CEDICT（CC BY-SA 4.0）")) }
+        return l
+    }
+    /// the rest of what it's made with
+    private var sourceNote: String {
+        if dict.isEn { return trs("美式讀音：CMUdict（BSD）；例句：Folkets lexikon；正體字：CC-CEDICT（CC BY-SA）。") }
+        if dict.isSv { return trs("常用詞：FrequencyWords（CC BY-SA 4.0）。詞的組成依規則推算，可能有誤。") }
+        if dict.isJa { return trs("活用表依規則產生。") }
+        if dict.isHak { return trs("英文是華語寫法相同的詞的。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") }
+        if dict.isYue { return trs("讀音：rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。") }
+        return trs("拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + guessNote
     }
 
     /// two pages, 解釋 and 組成・相關詞
@@ -886,6 +905,7 @@ struct ZhEntryBody: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(entry.senses, id: \.n) { s in jaSense(s) }
                 }
+                .sourcesGoHere()
             } else {
                 ForEach(shown, id: \.s.n) { x in sense(x.s, no: x.no) }
             }
@@ -989,6 +1009,7 @@ struct ZhEntryBody: View {
             Spacer(minLength: 4)
             SenseSaveButton(item: SavedSense(key: entry.k, sense: s.n - 1), store: store)
         }
+        .senseLit([], T.blueEdge, from: "w")
     }
 
     @ViewBuilder private func links(_ name: String, _ es: [ZhEntry], _ fill: Color, _ edge: Color, _ ink: Color) -> some View {

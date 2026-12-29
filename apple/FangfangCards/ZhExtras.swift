@@ -156,7 +156,7 @@ struct MeaningsOverview: View {
         // phone: the first two side by side, the third under them)
         let n = (zh.isEmpty ? 0 : 1) + (en.isEmpty ? 0 : 1) + (sv.isEmpty ? 0 : 1)
         if n > 0 {
-            if n == 3 && hSize == .compact {
+            Group { if n == 3 && hSize == .compact {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top, spacing: 12) {
                         zhPart.frame(maxWidth: .infinity, alignment: .leading)
@@ -170,7 +170,8 @@ struct MeaningsOverview: View {
                     if !en.isEmpty { enPart.frame(maxWidth: .infinity, alignment: .leading) }
                     if !sv.isEmpty { svPart.frame(maxWidth: .infinity, alignment: .leading) }
                 }
-            }
+            } }
+            .sourcesGoHere()
         }
     }
 
@@ -185,7 +186,7 @@ struct MeaningsOverview: View {
                         SeeText(text: t, latin: 5, find: { _ in nil }, open: { _ in })
                             .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                     }
-                    .senseLit(links.sv.indices.contains(i) ? links.sv[i] : [], T.svEdge)
+                    .senseLit(links.sv.indices.contains(i) ? links.sv[i] : [], T.svEdge, from: "v")
                 }
             }
         }
@@ -207,7 +208,7 @@ struct MeaningsOverview: View {
                                 .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                         }
                     }
-                    .senseLit(to, T.oliveEdge)
+                    .senseLit(to, T.oliveEdge, from: "z")
                 }
                 if expanded {
                     SeeText(text: more.joined(separator: "、"), find: { _ in nil }, open: { _ in }).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
@@ -256,7 +257,7 @@ struct ZhEnglishList: View {
                         .senseTap(to)
                     SeeText(text: t, find: { _ in nil }, open: { _ in }).ffFont(font).foregroundStyle(T.glyph.opacity(0.9)).lineLimit(lineLimit).textSelection(.enabled)
                 }
-                .senseLit(to, TwEnglish.colors(from).edge)
+                .senseLit(to, TwEnglish.colors(from).edge, from: from)
             }
             if max > 0 && items.count > max {
                 Text(tr("還有 \(items.count - max) 個意思")).ffFont(.caption).foregroundStyle(T.muted)

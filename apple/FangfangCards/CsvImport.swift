@@ -54,13 +54,22 @@ enum CsvText {
 enum OwnWordCheck {
     enum Result { case ok([String]), problem(String) }
 
-    static func check(han hanIn: String, reading: String, engine: ConvertEngine, dict: Dict, store: Store) -> Result {
+    /// system: only this spelling (0 皓羅, 1 台羅, 2 白話字, 3 方音); -1: whichever it's written in
+    static func check(han hanIn: String, reading: String, system: Int = -1, engine: ConvertEngine, dict: Dict, store: Store) -> Result {
         let h = hanIn.trimmingCharacters(in: .whitespaces)
         let chars = h.unicodeScalars.filter { ConvertEngine.isHan($0.value) }
         if h.isEmpty { return .problem(trs("先寫漢字。")) }
         if chars.count != h.unicodeScalars.count { return .problem(trs("漢字欄只能寫漢字。")) }
         if reading.trimmingCharacters(in: .whitespaces).isEmpty { return .problem(trs("再寫讀音。")) }
         var codes: [String] = []
+        if system >= 0 {
+            engine.latinMode = [.lat, .tl, .poj, .auto][min(system, 3)]
+            engine.onlyMode = system < 3
+            let us = reading.unicodeScalars
+            if us.contains(where: { system == 3 ? ConvertEngine.isLatinLetter($0.value) : (0x3100...0x31BF).contains($0.value) }) {
+                return .problem(trs("看不懂這個讀音。"))
+            }
+        }
         for it in engine.convert(reading).items {
             if it.space || it.newline { continue }
             if let raw = it.raw {

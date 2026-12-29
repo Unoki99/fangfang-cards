@@ -72,13 +72,17 @@ enum TwEnglish {
         }
     }
 
-    /// the entry's sources as they're shown at its bottom, each English one's name in its colour
-    static func sourceText(_ key: String) -> AttributedString {
-        var a = AttributedString(sourceLine(key))
-        for (c, name) in [("h", trs("方方詞卡照華語解釋翻譯（AI）")), ("c", "CC-CEDICT（CC BY-SA 4.0）"), ("w", trs("維基詞典（CC BY-SA 4.0）"))] as [(Character, String)] {
-            if let r = a.range(of: name) { a[r].foregroundColor = colors(c).ink }
-        }
-        return a
+    /// the entry's sources as they're shown at its bottom, each in its numbers' colour
+    @MainActor static func sourceList(_ key: String) -> [EntrySources.Source] {
+        var out = [EntrySources.own(trs("教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 TW）"))]
+        guard !meanings(key).isEmpty else { return out }
+        lock.lock()
+        let l = told ? (from[key] ?? "c") : "w"
+        lock.unlock()
+        if l.contains("h") { out.append(EntrySources.english(trs("方方詞卡照華語解釋翻譯（AI）"), "h")) }
+        if l.contains("c") { out.append(EntrySources.english("CC-CEDICT（CC BY-SA 4.0）", "c")) }
+        if l.contains("w") { out.append(EntrySources.english(trs("維基詞典（CC BY-SA 4.0）"), "w")) }
+        return out
     }
 
     /// the entry's sources, with where this word's own English is from

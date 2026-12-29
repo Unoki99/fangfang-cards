@@ -121,16 +121,27 @@ struct OwnPane: View {
 struct AddOwnWordSheet: View {
     let dict: Dict
     var han0 = ""
-    var reading0 = ""
+    /// (a reading known already, written in the spelling chosen)
+    var codes0: [String] = []
     var meaning0 = ""
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("rom") private var rom = 0
+    /// the spelling the reading is written in (0 皓羅, 1 台羅, 2 白話字, 3 方音), as last picked; -1: not yet, the app's own
+    @AppStorage("ownRom") private var picked = -1
     @State private var han = ""
     @State private var reading = ""
     @State private var meaning = ""
     @State private var example = ""
     @State private var engine: ConvertEngine?
+
+    private var system: Int { (0...3).contains(picked) ? picked : TwRom.lat(rom) }
+    private func filled(_ s: Int) -> String { codes0.isEmpty ? "" : dict.codes(codes0.joined(separator: " "), s, -1) }
+    /// 揣頭路 in that spelling
+    private var hint: String {
+        let c = dict.hanMap["揣頭路"]?.first ?? ""
+        return c.isEmpty ? tr("讀音") : trs("例：") + " " + dict.codes(c, system, -1)
+    }
 
     var body: some View {
         NavigationStack {
@@ -140,16 +151,23 @@ struct AddOwnWordSheet: View {
                         .autocorrectionDisabled()
                         .clearButton($han)
                 }
-                Section {
-                    TextField(tr("例：tshuē-thâu-lōo"), text: $reading)
+                Section(tr("讀音")) {
+                    Picker(tr("讀音的寫法"), selection: Binding(get: { system }, set: { s in
+                        // (one filled in and not changed: written anew)
+                        if !codes0.isEmpty, reading == filled(system) { reading = filled(s) }
+                        picked = s
+                    })) {
+                        Text(tr("皓羅")).tag(0)
+                        Text(tr("台羅")).tag(1)
+                        Text(tr("白話字")).tag(2)
+                        Text(tr("方音")).tag(3)
+                    }
+                    .pickerStyle(.segmented)
+                    TextField(hint, text: $reading)
                         .latFont(17)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .clearButton($reading)
-                } header: {
-                    Text(tr("讀音"))
-                } footer: {
-                    Text(tr("用皓羅、台羅、白話字或方音都可以。寫聲調比較準；沒寫聲調的話，請看下面的結果對不對。"))
                 }
                 Section {
                     TextField(tr("意思（可以不寫）"), text: $meaning, axis: .vertical)
@@ -191,7 +209,7 @@ struct AddOwnWordSheet: View {
             }
             .onAppear {
                 if han.isEmpty { han = han0 }
-                if reading.isEmpty { reading = reading0 }
+                if reading.isEmpty { reading = filled(system) }
                 if meaning.isEmpty { meaning = meaning0 }
                 if engine == nil { engine = ConvertEngine(dict: dict) }
             }
@@ -203,7 +221,7 @@ struct AddOwnWordSheet: View {
     /// the reading as syllable codes, one per 漢字 (the same check as a CSV file's words)
     private var check: Check {
         guard let engine else { return .problem("") }
-        switch OwnWordCheck.check(han: han, reading: reading, engine: engine, dict: dict, store: store) {
+        switch OwnWordCheck.check(han: han, reading: reading, system: system, engine: engine, dict: dict, store: store) {
         case .ok(let c): return .ok(c)
         case .problem(let p): return .problem(p)
         }

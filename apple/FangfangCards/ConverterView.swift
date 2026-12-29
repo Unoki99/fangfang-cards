@@ -1052,7 +1052,7 @@ struct WordSheet: View {
                                             .padding(.top, 4)
                                             .sheet(isPresented: $addingOwn) {
                                                 AddOwnWordSheet(dict: dict, han0: h,
-                                                                reading0: it.current.codes.map { dict.codes($0.joined(separator: " "), 1, -1) } ?? "")
+                                                                codes0: it.current.codes ?? [])
                                                     .environmentObject(store)
                                                     .onDisappear { model.run() }
                                             }
@@ -1711,8 +1711,7 @@ struct DictEntryBody: View {
             // the words with this one in them, read the same way
             TwRelatedWords(dict: dict, key: key)
             // (where each part of the entry comes from: the very bottom)
-            Text(TwEnglish.sourceText(key) + AttributedString(trs("。標「推測」的各地讀音是照規則推算的。")))
-                .ffFont(.caption2).foregroundStyle(T.muted)
+            EntrySources(list: TwEnglish.sourceList(key), note: trs("標「推測」的各地讀音是照規則推算的。"))
         }
     }
 
@@ -1749,7 +1748,7 @@ struct DictEntryBody: View {
                             find: { dict.seeKey($0) }, open: { tapped = DictKey(k: $0) })
                         .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)
                 }
-                .senseLit(boxes.contains(x.n) ? [x.n] : [], T.oliveEdge)
+                .senseLit(boxes.contains(x.n) ? [x.n] : [], T.oliveEdge, from: "z")
             }
             // (臺華共同詞 in the dictionary: written the same and meaning the same in 華語, a real 台語 word, not one
             // that came over from the 華語 side)
@@ -1773,6 +1772,7 @@ struct DictEntryBody: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .sourcesGoHere()
         }
     }
 
@@ -4651,25 +4651,13 @@ struct SwipePages<A: View, B: View>: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { i, t in
-                    Button {
-                        guard page != i else { return }
-                        moving = true
-                        withAnimation(.snappy) { pos = i }
-                        Task { try? await Task.sleep(nanoseconds: 900_000_000); moving = false }
-                    } label: {
-                        Text(t).ffFont(.caption, .bold).foregroundStyle(page == i ? T.btnInk : T.muted)
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Capsule().fill(page == i ? T.btn : T.fn.opacity(0.6)))
-                    }
-                    .buttonStyle(.fangPlain)
-                }
-                Spacer()
-                ForEach(titles.indices, id: \.self) { i in
-                    Circle().fill(page == i ? T.btnInk : T.muted.opacity(0.4)).frame(width: 6, height: 6)
+                    if page == i { tab(i, t).prominentButton(T.btnEdge).accessibilityAddTraits(.isSelected) } else { tab(i, t).softButton() }
                 }
             }
+            .buttonBorderShape(.capsule)
+            .frame(maxWidth: .infinity)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
                     // (a little room inside each page: the boxes' edges (華, 英, 通行) were cut at the top and left,
@@ -4698,6 +4686,18 @@ struct SwipePages<A: View, B: View>: View {
             .onAppear { if pos == nil { pos = min(max(page, 0), titles.count - 1) } }
             .onChange(of: pos) { _, p in if let p, p != page { page = p } }
         }
+        // (a source tapped on the other page, or under both: its meanings are on the first)
+        .onSourceTap { go(0) }
+    }
+
+    private func go(_ i: Int) {
+        guard page != i else { return }
+        moving = true
+        withAnimation(.snappy) { pos = i }
+        Task { try? await Task.sleep(nanoseconds: 900_000_000); moving = false }
+    }
+    private func tab(_ i: Int, _ t: String) -> some View {
+        Button { go(i) } label: { Text(t).ffFont(.subheadline, .semibold).padding(.horizontal, 6) }
     }
 }
 
