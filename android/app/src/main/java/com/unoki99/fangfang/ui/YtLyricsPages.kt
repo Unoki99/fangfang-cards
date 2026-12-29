@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -64,7 +65,10 @@ object YtLyricsState {
     var offset by mutableDoubleStateOf(0.0)
     var repeatAt by mutableStateOf<Int?>(null)
     var stopEach by mutableStateOf(false)
-    var slow by mutableStateOf(false)
+    /** 速度: 1 the song's own */
+    var speed by mutableDoubleStateOf(1.0)
+    /** no subtitles on the video (使用影片字幕) */
+    var noSubs by mutableStateOf(false)
     /** where your lyrics just saved went (shown on the lyrics page) */
     var savedNote by mutableStateOf<String?>(null)
     /** lyrics without times imported on the lyrics page: the editor opens with them, to time them */
@@ -93,7 +97,9 @@ object YtLyricsState {
         forKey = keyOf(s)
         query = s.title + if (s.artist.isNotEmpty()) " " + s.artist else ""
         repeatAt = null; offset = 0.0
-        if (slow) { slow = false; YtLink.rate(1.0) }
+        noSubs = false
+        // (速度: kept for the next songs too)
+        if (speed != 1.0) YtLink.rate(speed)
         lookFor(s.title, s.artist, s.d, s.site == "music", ownId(s))
     }
 
@@ -106,10 +112,13 @@ object YtLyricsState {
         }
         scope.launch {
             val mine = (own?.let { OwnLyrics.get(it) } ?: OwnLyrics.byName(title, artist))?.let { YtLyrics.ofOwn(it) }
+            // (YouTube 歌詞來源 = 影片的字幕: those first, LRCLIB when it has none)
+            val subsFirst = Prefs.ytLyricSource.value == 1 && mine == null && own?.startsWith("yt-") == true
+            var made: TimedLyrics? = null
+            if (subsFirst) made = YtLyrics.fromSubtitles(own!!.removePrefix("yt-"))?.let { TimedLyrics(-2, title, tr("影片的字幕"), d, LRC.lines(it)) }
             val found = YtLyrics.find(title, artist, d, music)
             // (none on LRCLIB: the video's own subtitles, kept in the 歌詞 folder for next time)
-            var made: TimedLyrics? = null
-            if (mine == null && found.isEmpty() && own != null && own.startsWith("yt-")) {
+            if (!subsFirst && mine == null && found.isEmpty() && own != null && own.startsWith("yt-")) {
                 val lrc = YtLyrics.fromSubtitles(own.removePrefix("yt-"))
                 if (lrc != null && n == asked) {
                     val x = OwnLyric(own, title, artist, if (d > 0) d else null, lrc, System.currentTimeMillis())
@@ -122,6 +131,19 @@ object YtLyricsState {
             hits = listOfNotNull(mine ?: made) + found
             pick = hits?.firstOrNull()
             busy = false
+        }
+    }
+
+    /** 使用影片字幕: the video's own subtitles as the lyrics */
+    fun useSubtitles() {
+        val s = YtLink.song ?: return
+        if (s.id.isEmpty() || busy) return
+        busy = true; noSubs = false
+        val n = ++asked
+        scope.launch {
+            val lrc = YtLyrics.fromSubtitles(s.id)
+            if (n != asked) return@launch
+            if (lrc == null) { noSubs = true; busy = false } else useQueued(TimedLyrics(-2, s.title, tr("影片的字幕"), s.d, LRC.lines(lrc)))
         }
     }
 
@@ -210,6 +232,7 @@ fun YtLyricsScreen() {
     val pos = rememberSongPos()
     val lines = st.lines
     val cur = st.lineAt(pos)
+    val trans = LyricsTrans.shown(song)
 
     // 重複 and 一句一停, done here as the song goes
     var lastLine by remember { mutableIntStateOf(-1) }
@@ -249,6 +272,8 @@ fun YtLyricsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("YouTube 歌詞"), { UI.ytLyricsOpen = false }, settings = false) {
+            // 譯: each line's translation under it
+            LyricsTransMenu(song)
             // 簡 / 繁: the lyrics as written, or in 正體 (only when they have 簡體 in them)
             val raw = st.pick?.lines?.joinToString("\n") { it.text } ?: ""
             if (LyricsScript.canSwitch(raw)) TextButton(onClick = { LyricsScript.keepSimplified = !LyricsScript.keepSimplified }) {
@@ -259,6 +284,10 @@ fun YtLyricsScreen() {
             // 浮動歌詞: the line being sung in a small window over everything
             IconButton(onClick = { UI.lyricsFloat = !UI.lyricsFloat }) {
                 Icon(Icons.Rounded.PictureInPicture, tr("浮動歌詞"), tint = if (UI.lyricsFloat) T.btnInk else T.glyph)
+            }
+            // the song's language, the readings, 跳跳球, 正在唱的字, 歌詞來源: behind one button, so the lyrics have the page
+            IconButton(onClick = { Prefs.lyricsTools.value = !Prefs.lyricsTools.value }) {
+                Icon(Icons.Rounded.Tune, tr("歌詞的設定"), tint = if (Prefs.lyricsTools.value) T.btnInk else T.glyph)
             }
             // 分享: 從檔案匯入 and 匯出成 .lrc 檔
             if (live && song?.id?.isNotEmpty() == true) LyricsShareMenu()
@@ -274,7 +303,8 @@ fun YtLyricsScreen() {
                 if (song.artist.isNotEmpty()) Txt(song.artist, ff(FF.Footnote), T.muted, maxLines = 1)
             }
         }
-        if (live && song != null) SongLangRow(st.picksKey(song))
+        val tools = Prefs.lyricsTools.value
+        if (tools && live && song != null) SongLangRow(st.picksKey(song))
         st.savedNote?.let { n ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(T.fn.copy(alpha = 0.6f))
                 .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -287,19 +317,25 @@ fun YtLyricsScreen() {
             Box(Modifier.weight(1f).onFocusChanged { SpaceKeys.typing = it.hasFocus }) { SearchField(st.query, { st.query = it }, tr("歌名或歌手"), onSubmit = find) }
             TextButton(onClick = find) { Text(tr("找"), color = T.btnInk) }
         }
-        Row(Modifier.fillMaxWidth().clickable { Prefs.lyricsReadings.value = !showReadings }.padding(horizontal = 16.dp, vertical = 2.dp),
+        if (tools) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Txt(tr("YouTube 歌詞來源"), ff(FF.Subheadline), T.glyph)
+            Segmented(listOf(0 to tr("歌詞資料庫"), 1 to tr("影片的字幕")), Prefs.ytLyricSource.value, { Prefs.ytLyricSource.value = it }, Modifier.weight(1f))
+            SoftButton({ st.useSubtitles() }, enabled = live && !st.busy) { Text(if (st.noSubs) tr("影片沒有字幕") else tr("使用影片字幕")) }
+        }
+        if (tools) Row(Modifier.fillMaxWidth().clickable { Prefs.lyricsReadings.value = !showReadings }.padding(horizontal = 16.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Txt(tr("顯示讀音"), ff(FF.Subheadline), T.glyph, Modifier.weight(1f))
             Switch(showReadings, { Prefs.lyricsReadings.value = it },
                 colors = SwitchDefaults.colors(checkedTrackColor = T.btnEdge, checkedThumbColor = T.btnInk))
         }
-        BallSettings()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (tools) BallSettings()
+        if (tools) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
             Segmented(listOf(1 to tr("變大"), 2 to tr("亮起來")), Prefs.lyricsWord.value, { Prefs.lyricsWord.value = it }, Modifier.weight(1f))
         }
         // 浮動歌詞: the letters' size and the reading, set here (the window itself has only play / pause and close)
         if (UI.lyricsFloat) FloatSettings()
+        LyricsTransRow(song)
         if (st.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(12.dp), color = T.btnEdge, trackColor = T.fnEdge)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -332,13 +368,11 @@ fun YtLyricsScreen() {
                         if (showReadings) readings[line.text.trim()]?.let {
                             Box(Modifier.graphicsLayer { alpha = if (on) 1f else 0.55f }) { Txt(it, lat(if (on) 15f else 13f), T.readingInk) }
                         }
+                        trans?.get(line.text.trim())?.takeIf { it.isNotEmpty() }?.let {
+                            Box(Modifier.graphicsLayer { alpha = if (on) 1f else 0.6f }) { Txt(it, ff(if (on) FF.Body else FF.Footnote), T.transInk) }
+                        }
                     }
                 }
-            }
-            if (st.pick != null) item {
-                Txt(tr("點一行的時間（或一行旁邊空的地方），歌會跳到那裡；點一個詞看它的意思。") +
-                    if (st.pick?.own != null) tr("這是你自己的歌詞（存在備份資料夾的「歌詞」）。") else tr("歌詞來自 LRCLIB（lrclib.net），不會存起來。"),
-                    ff(FF.Footnote), T.muted, Modifier.padding(top = 10.dp))
             }
             item { Spacer(Modifier.height(30.dp)) }
         }
@@ -424,14 +458,22 @@ private fun SongControls(cur: Int, pos: Double, playing: Boolean) {
             Ctl(Icons.Rounded.Repeat, tr("重複"), Modifier.weight(1f), on = st.repeatAt != null) {
                 st.repeatAt = if (st.repeatAt != null) null else maxOf(cur, 0)
             }
-            Ctl(Icons.Rounded.SlowMotionVideo, tr("慢速"), Modifier.weight(1f), on = st.slow) {
-                st.slow = !st.slow; YtLink.rate(if (st.slow) 0.75 else 1.0)
+            // 速度: 0.5× to 1.5×; the lyrics follow
+            Box(Modifier.weight(1f)) {
+                var menu by remember { mutableStateOf(false) }
+                Ctl(Icons.Rounded.SlowMotionVideo, tr("速度") + " " + speedName(st.speed), Modifier.fillMaxWidth(), on = st.speed != 1.0) { menu = true }
+                DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
+                    for (v in listOf(0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5)) DropdownMenuItem(
+                        text = { Text(speedName(v), color = if (v == st.speed) T.greenInk else T.glyph) }, onClick = { st.speed = v; YtLink.rate(v); menu = false })
+                }
             }
             Ctl(Icons.Rounded.PauseCircle, tr("一句一停"), Modifier.weight(1f), on = st.stopEach) { st.stopEach = !st.stopEach }
         }
         OffsetRow()
     }
 }
+
+private fun speedName(v: Double) = (if (v == Math.floor(v)) v.toInt().toString() else v.toString()) + "×"
 
 /** 對時: the lyrics a second or a quarter of a second later / sooner, as on the iPhone / iPad; the time: back to 0
  *  (the lyrics page and 卡拉 OK) */
@@ -851,6 +893,7 @@ fun floatingLyricsWidth(): Float = Prefs.lyricsFloatWidth.value.coerceIn(320f, 2
 
 /** the editor: ① 歌詞 (type, paste, or the lyrics found to fix), ② 對時間 (one click as each line starts). Saved as
  *  your own lyrics (LRC) for this song, in the backup folder's 歌詞 like the iPhone / iPad's */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun YtLyricsEditor() {
     val st = YtLyricsState
@@ -862,6 +905,7 @@ private fun YtLyricsEditor() {
     var text by remember { mutableStateOf(imported ?: st.lines.joinToString("\n") { it.text }) }
     var next by remember { mutableIntStateOf(0) }
     var saved by remember { mutableStateOf(false) }
+    var langs by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     val pos = rememberSongPos()
     // 從檔案匯入: lyrics from a file (.lrc with its times, or plain text to time here)
@@ -900,7 +944,7 @@ private fun YtLyricsEditor() {
         lines.clear(); lines.addAll(sn.lines); next = sn.next; ci = sn.ci; canUndo = undo.isNotEmpty(); saved = false
     }
     // (a key comes a little after the singer: the time taken a bit before)
-    fun now() = Math.round(maxOf(0.0, YtLink.position() - 0.1) * 100) / 100.0
+    fun now() = Math.round(maxOf(0.0, YtLink.position() - Prefs.lrcReaction.value) * 100) / 100.0
     /** 空白鍵: this line starts now (逐字: this character, the line's first one its time too) */
     fun stamp() {
         if (next !in lines.indices) return
@@ -923,6 +967,13 @@ private fun YtLyricsEditor() {
         lines[next] = l.copy(t = start, words = fillWords(got, ps.size, end))
         ci = c + 1
         if (ci >= ps.size) { next++; ci = 0 }
+    }
+    // 重複這一句: the line chosen over and over, to time it
+    var loop by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pos) {
+        val i = loop ?: return@LaunchedEffect
+        val t = lines.getOrNull(i)?.t; val e = editEnd(lines, i)
+        if (t == null) loop = null else if (pos < t - 1 || pos > (e ?: (t + 8)) + 0.2) YtLink.seek(maxOf(0.0, t - 0.4))
     }
     /** Enter: an empty line (a break) right after the line being worked on */
     fun addBreak() { snap(); lines.add(minOf(next + 1, lines.size), TimedLine("", null)) }
@@ -968,6 +1019,8 @@ private fun YtLyricsEditor() {
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("歌詞對時"), { UI.ytEditOpen = false }, settings = false) {
+            // 這幾行的語言: a song in more than one language
+            IconButton(onClick = { if (page != 0) toText(); langs = true }) { Icon(Icons.Rounded.Translate, tr("這幾行的語言"), tint = T.glyph) }
             TextButton(onClick = { save(); UI.ytEditOpen = false }) { Text(tr("儲存"), color = T.btnInk) }
         }
         // the song: its name, play / pause, back 5 seconds, where it is
@@ -990,10 +1043,6 @@ private fun YtLyricsEditor() {
             Ctl(Icons.Rounded.Timer, tr("② 對時間"), Modifier.weight(1f), on = page == 1) { if (page != 1) toTiming() }
         }
         if (page == 0) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Txt(tr("打或貼上歌詞，一行一句；空一行是間奏。找到的歌詞可以在這裡改。改好以後到「對時間」。"), ff(FF.Footnote), T.muted, Modifier.weight(1f))
-            }
             note?.let { Txt(it, ff(FF.Footnote), T.btnInk, Modifier.padding(horizontal = 16.dp)) }
             Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f))
                 .border(1.dp, T.fnEdge, RoundedCornerShape(12.dp)).padding(12.dp)) {
@@ -1001,9 +1050,23 @@ private fun YtLyricsEditor() {
                     textStyle = TextStyle(fontSize = 18.sp, color = T.glyph), cursorBrush = SolidColor(T.btnInk))
             }
         } else {
-            Txt(if (byChar) tr("逐字：每個字開始唱的時候按空白鍵（或「這個字」）。一句的第一個字也是這一句的時間。")
-                else tr("每一句開始唱的時候按空白鍵（或「這一句開始」）。Enter：在這一行後面加空行；↑ ↓：換行；← →：歌退後或往前 2 秒（Shift：5 秒）；Backspace 或 Ctrl+Z：復原。點一行，歌跳到那裡。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            // 按的時候提早; 全部重新對時; 重複這一句
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    var menu by remember { mutableStateOf(false) }
+                    val r = Prefs.lrcReaction.value
+                    SoftButton({ menu = true }) { Text(tr("按的時候提早") + "：" + if (r == 0f) tr("不提早") else "$r s") }
+                    DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
+                        for (v in listOf(0f, 0.1f, 0.15f, 0.2f, 0.3f)) DropdownMenuItem(text = { Text(if (v == 0f) tr("不提早") else "$v s", color = if (v == r) T.greenInk else T.glyph) },
+                            onClick = { Prefs.lrcReaction.value = v; menu = false })
+                    }
+                }
+                SoftButton({ snap(); for (i in lines.indices) lines[i] = lines[i].copy(t = null, words = null); next = 0; ci = 0; loop = null; YtLink.seek(0.0) }) { Text(tr("全部重新對時")) }
+                SoftButton({ loop = if (loop != null) null else next.coerceAtMost(lines.size - 1).takeIf { lines.getOrNull(it)?.t != null } ?: playingNow(lines, pos) }) {
+                    Icon(Icons.Rounded.Repeat, null, tint = if (loop != null) T.greenInk else T.glyph, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if (loop != null) tr("不重複") else tr("重複這一句"))
+                }
+            }
             // (the line being sung, big, lighting up character by character: to see whether the times are right)
             val playingLine = lines.indexOfLast { it.t != null && it.t <= pos }
             Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.6f))
@@ -1020,7 +1083,8 @@ private fun YtLyricsEditor() {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                         .background(if (isNext) T.btnEdge.copy(alpha = 0.18f) else if (i == playingLine) T.fn.copy(alpha = 0.6f) else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (isNext) Modifier.border(1.dp, T.btnEdge, RoundedCornerShape(8.dp)) else Modifier)
-                        .clickable { next = i; ci = 0; l.t?.let { YtLink.seek(it) } }
+                        // (a click: that line is the one to work on; two: the song goes there)
+                        .combinedClickable(onDoubleClick = { next = i; ci = 0; l.t?.let { YtLink.seek(it) } }) { next = i; ci = 0; if (loop != null && l.t != null) loop = i }
                         .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Txt(l.t?.let { LRC.shown(it) } ?: "—", lat(13f), if (l.t != null) T.btnInk else T.muted, Modifier.widthIn(min = 52.dp))
                         if (l.text.isEmpty()) Txt(tr("（間奏）"), sz(17f), T.muted, Modifier.weight(1f))
@@ -1045,10 +1109,46 @@ private fun YtLyricsEditor() {
             }
         }
         // (your own lyrics for this song: delete them, back to LRCLIB's)
+        if (page == 0 && langs) LineLangDialog(st.picksKey(song), text.split("\n").map { it.trim() }.filter { it.isNotEmpty() }) { langs = false }
         val own = st.ownId(song)?.let { OwnLyrics.get(it) }
         if (own != null) TextButton(onClick = { OwnLyrics.remove(own.id); st.reloadOwn(); syncInBackground { }; UI.ytEditOpen = false },
             Modifier.align(Alignment.CenterHorizontally)) { Text(tr("刪掉自己的歌詞"), color = T.muted) }
     }
+}
+
+private fun playingNow(lines: List<TimedLine>, pos: Double): Int? = lines.indexOfLast { it.t != null && it.t <= pos }.takeIf { it >= 0 }
+
+/** 這幾行的語言: click the first line, then the last one, then a language; unmarked lines follow the song's */
+@Composable
+private fun LineLangDialog(key: String?, lines: List<String>, close: () -> Unit) {
+    if (key == null) { close(); return }
+    LyricPicks.version
+    var a by remember { mutableStateOf<Int?>(null) }
+    var b by remember { mutableStateOf<Int?>(null) }
+    val base = SongLangs.get(key) ?: LyricPicks.lang ?: Store.lang
+    AlertDialog(onDismissRequest = close, containerColor = T.bg, title = { Txt(tr("這幾行的語言"), ff(FF.Headline), T.glyph) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Flow(Modifier.fillMaxWidth(), spacing = 6.dp, lineSpacing = 6.dp) {
+                    val x = a; val y = b
+                    for ((v, name) in listOf<Pair<Int?, String>>(null to tr("跟隨整首歌")) + com.unoki99.fangfang.engine.Lang.names.mapIndexed { i, n -> i to tr(n) })
+                        SoftButton({ if (x != null && y != null) { LineLangs.set(key, lines.subList(minOf(x, y), maxOf(x, y) + 1), v); a = null; b = null } }, enabled = x != null) { Text(name) }
+                }
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+                    itemsIndexed(lines) { i, t ->
+                        val x = a; val y = b
+                        val on = x != null && y != null && i in minOf(x, y)..maxOf(x, y)
+                        val l = LineLangs.get(key, t)
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) T.btnEdge.copy(alpha = 0.25f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { if (x != null && y == x && i != x) b = i else { a = i; b = i } }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Txt(t, ff(FF.Body), T.glyph, Modifier.weight(1f))
+                            if (l != null && l != base) Chip(tr(com.unoki99.fangfang.engine.Lang.names[l.coerceIn(0, 6)]), T.btn, T.btnEdge, T.btnInk)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(tr("完成"), color = T.btnInk) } })
 }
 
 /** a control under the lyrics: its icon and name; on: lit */
@@ -1247,6 +1347,7 @@ private fun YtKaraoke() {
     val showRd = Prefs.karaokeReadings.value
     Column(Modifier.fillMaxSize().background(T.bg)) {
         TopBar(tr("卡拉 OK"), { UI.karaokeOpen = false }, close = true, settings = false) {
+            LyricsTransMenu(song)
             TextButton(onClick = { Prefs.karaokeSize.value = (size - 4f).coerceAtLeast(24f) }) { Text("A−", color = T.btnInk) }
             TextButton(onClick = { Prefs.karaokeSize.value = (size + 4f).coerceAtMost(96f) }) { Text("A+", color = T.btnInk) }
             TextButton(onClick = { Prefs.karaokeReadings.value = !showRd }) { Text(tr("讀音"), color = if (showRd) T.btnInk else T.muted) }
@@ -1322,6 +1423,7 @@ internal fun KaraokeLines(modifier: Modifier) {
                         val rd = remember(l.text, zk, Store.lang, LyricPicks.lang, LyricPicks.version) { lyricReading(l.text.trim()) }
                         rd?.let { Text(it, style = lat(size * 0.5f), color = T.readingInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                     }
+                    LyricsTrans.shown(song)?.get(l.text.trim())?.takeIf { it.isNotEmpty() }?.let { Text(it, style = sz(size * 0.45f), color = T.transInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                 }
                 var shown = 0
                 for (j in at + 1 until lines.size) {

@@ -312,6 +312,18 @@ object Prefs : KeyValue {
     val dictFont = Pref("dictFontAndroid", 0)
     /** 加一個詞: the spelling the reading is written in (0 皓羅, 1 台羅, 2 白話字, 3 方音), as last picked; -1: the app's own */
     val ownRom = Pref("ownRom", -1)
+    /** 歌詞翻譯: shown under the lines; into which language; the translations made (JSON: song|language → source, lines) */
+    val lyricsTrans = Pref("lyricsTrans", false)
+    val lyricsTransLang = Pref("lyricsTransLang", "English")
+    val lyricsTransLines = Pref("lyricsTransLines", "")
+    /** the lines of a song sung in another language (JSON: song → line's words → language) */
+    val songLineLangs = Pref("songLineLangs", "")
+    /** 歌詞對時, 按的時候提早: seconds */
+    val lrcReaction = Pref("lrcReactionK", 0.1f)
+    /** YouTube 歌詞來源: 0 歌詞資料庫, 1 影片的字幕 */
+    val ytLyricSource = Pref("ytLyricSource", 0)
+    /** the lyrics page's settings open */
+    val lyricsTools = Pref("lyricsTools", false)
     /** 今天要學的詞: how many new words a day (0 = 不限) */
     val dailyNew = Pref("dailyNew", 10)
     /** en 或 ett 遊戲's best */
@@ -326,7 +338,7 @@ object Prefs : KeyValue {
         swaps, swapOff, compareA, compareB, backupFolder, lastBackup, deviceId,
         lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, entryBoxes, imeOn, imeCJ, imeWB, imeLiu,
         copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, hideReading, practiceWrite, themeMotion, motionSaver,
-        zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, dailyNew, ownRom, svGenderBest, dictFont, lyricsReadings, lyricsWord, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, lyricsFloatWord, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings)
+        zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, dailyNew, lyricsTrans, lyricsTransLang, lyricsTransLines, songLineLangs, lrcReaction, ytLyricSource, ownRom, svGenderBest, dictFont, lyricsReadings, lyricsWord, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, lyricsFloatWord, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings)
 
     /** 使用者 (Profiles): the settings that are a user's (all but the device's own: the backup folder, its id) */
     fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== syncDevices }

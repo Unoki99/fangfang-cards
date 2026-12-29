@@ -32,6 +32,33 @@ object LyricPicks {
     fun keyOf(title: String, artist: String) = (title + "|" + artist).lowercase().trim()
     /** 歌的語言 of the song whose lyrics show (null: the app's language) */
     var lang by mutableStateOf<Int?>(null)
+    /** the language a line is sung in: its own (這幾行的語言), or the song's */
+    fun langOf(line: String): Int? = LineLangs.get(songKey, line) ?: lang
+}
+
+/** 這幾行的語言: a song in more than one language, the lines marked as sung in another one (kept by their words) */
+object LineLangs {
+    private var kept: HashMap<String, HashMap<String, Int>>? = null
+    private fun load(): HashMap<String, HashMap<String, Int>> = kept ?: HashMap<String, HashMap<String, Int>>().also { m ->
+        try {
+            (JReader(Prefs.songLineLangs.value.ifEmpty { "{}" }).any() as? Map<*, *>)?.forEach { (k, v) ->
+                val l = HashMap<String, Int>()
+                (v as? Map<*, *>)?.forEach { (t, n) -> if (t is String && n is Number) l[t] = n.toInt() }
+                if (k is String) m[k] = l
+            }
+        } catch (_: Exception) {}
+        kept = m
+    }
+    fun get(song: String?, line: String): Int? = song?.let { load()[it]?.get(line.trim()) }
+    fun any(song: String?): Boolean = song != null && !load()[song].isNullOrEmpty()
+    /** null: the song's language again */
+    fun set(song: String, lines: List<String>, lang: Int?) {
+        val m = load(); val l = m.getOrPut(song) { HashMap() }
+        for (x in lines) if (x.isNotBlank()) { if (lang == null) l.remove(x.trim()) else l[x.trim()] = lang }
+        if (l.isEmpty()) m.remove(song)
+        Prefs.songLineLangs.value = JWriter.any(m)
+        LyricPicks.version++
+    }
 }
 
 /** 歌的語言: a song tagged with the language it's sung in. Its lyrics are read in that language (the words, their tone
@@ -71,23 +98,23 @@ private fun letters(s: String): Int {
 
 /** read the lyrics with the 華語 / 粵語 / 客語 dictionary (the app on it, and the song not tagged 台語); else as 台語
  *  (its dictionary is always there) */
-private fun readAsZh(z: ZhDict?, note: Boolean = false): Boolean {
+private fun readAsZh(z: ZhDict?, note: Boolean, line: String): Boolean {
     if (z == null) return false
     // (筆記: read in the app's own language, whatever song is tagged)
     if (note) return z === Store.zh && Store.isZh
     // (the computer, the song tagged: its language decides, whatever the app is on. The 華語 dictionary kept loaded
     // in 台語 (for its 近義詞) is the app's own Store.zh, and was taken as "the app's, which is on 台語": the lyrics were
     // read as 台語 half the time)
-    val tag = LyricPicks.lang
+    val tag = LyricPicks.langOf(line)
     if (EngineSettings.desktop && tag != null) return tag != 0
     return z !== Store.zh || (Store.isZh && (tag ?: Store.lang) != 0)
 }
 
 /** the dictionary that reads the lyrics: the song's language's (on the computer, whatever the app is on), else the
  *  app's; null: 台語 */
-private fun lyricZh(note: Boolean = false): ZhDict? {
+private fun lyricZh(note: Boolean, line: String): ZhDict? {
     if (note) return Store.zh
-    val tag = LyricPicks.lang
+    val tag = LyricPicks.langOf(line)
     if (EngineSettings.desktop && tag != null) return if (tag == 0) null else LyricDicts.get(tag)
     return Store.zh
 }
@@ -95,17 +122,18 @@ private fun lyricZh(note: Boolean = false): ZhDict? {
 /** 歌的語言 on the computer: the dictionary of the song's language, read for the lyrics alone (the app's own stays as
  *  it is). One kept besides the app's. version (LyricPicks') bumped when it's read */
 object LyricDicts {
-    @Volatile private var held: ZhDict? = null
+    /** (a song in two languages besides the app's: two; the one used last at the end) */
+    private val kept = java.util.concurrent.CopyOnWriteArrayList<ZhDict>()
     @Volatile private var loading = -1
     fun get(lang: Int): ZhDict? {
         Store.zh?.let { if (it.lang == lang) return it }
-        held?.let { if (it.lang == lang) return it }
+        kept.firstOrNull { it.lang == lang }?.let { return it }
         val name = listOf("zh", "zh", "yue", "hak", "ja", "sv", "en").getOrNull(lang) ?: return null
         if (loading != lang && DataFiles.has(name)) {
             loading = lang
             Thread {
                 val d = try { DataFiles.reader(name)?.let { ZhDict(it, Prefs.hakAccent.value.coerceIn(0, 5)) } } catch (_: Throwable) { null }
-                held = d ?: held
+                if (d != null) { kept.add(d); while (kept.size > 2) kept.removeAt(0) }
                 loading = -1
                 LyricPicks.version++
             }.apply { isDaemon = true }.start()
@@ -113,19 +141,19 @@ object LyricDicts {
         return null
     }
     /** the one kept, when it's this language's (nothing read) */
-    fun held(lang: Int): ZhDict? = held?.takeIf { it.lang == lang }
+    fun held(lang: Int): ZhDict? = kept.firstOrNull { it.lang == lang }
     /** the dictionary a word's key is of, when it's the lyrics' one and not the app's */
     fun forKey(k: String): ZhDict? {
         val kind = Lang.kind(k)
         if (Store.zh?.lang == kind) return null
-        return held?.takeIf { it.lang == kind }
+        return kept.firstOrNull { it.lang == kind }
     }
 }
 
 /** (the computer) the song is tagged 華語, 粵語… and that dictionary is still being read: the line plain meanwhile, not
  *  read as 台語 */
-private fun waitingForSongDict(): Boolean {
-    val tag = LyricPicks.lang
+private fun waitingForSongDict(line: String): Boolean {
+    val tag = LyricPicks.langOf(line)
     return EngineSettings.desktop && tag != null && tag != 0
 }
 
@@ -134,9 +162,9 @@ internal fun lyricWords(line: String, note: String? = null): List<LyricWord> = t
     // (筆記: note is where the line is in the note: a 台語 reading picked is kept for that place, as a song's is)
     val n = note != null
     val sk = note ?: LyricPicks.songKey
-    val z = lyricZh(n); val d = Store.dict
+    val z = lyricZh(n, line); val d = Store.dict
     if (d == null) Store.loadDict()
-    if (readAsZh(z, n) && z!!.isSv) {
+    if (readAsZh(z, n, line) && z!!.isSv) {
         // 瑞典語: each word in its morphemes' colours (tap it to open it)
         val colours = Prefs.toneSys.value != 0
         line.split(" ").filter { it.isNotEmpty() }.map { w ->
@@ -148,13 +176,13 @@ internal fun lyricWords(line: String, note: String? = null): List<LyricWord> = t
             val t = st.annotated()
             LyricWord(t, letters(t.text), if (k != null) ({ UI.open(Sheet.ZhWord(k)) }) else null, key = k, zh = true)
         }
-    } else if (readAsZh(z, n)) {
+    } else if (readAsZh(z, n, line)) {
         z!!.convertPieces(line).map { p ->
             val k = if (p.tw != null) z.entryFor(p)?.k else null
             val t = z.sentenceHan(listOf(p), Prefs.zhPlace.value, T.glyph.argbInt()).annotated()
             LyricWord(t, letters(t.text), if (k != null) ({ UI.open(Sheet.ZhWord(k)) }) else null, key = k, zh = true)
         }
-    } else if (d != null && (n || !waitingForSongDict())) {
+    } else if (d != null && (n || !waitingForSongDict(line))) {
         val e = twEngine(d)
         e.songKey = sk
         val items = e.convert(line).items
@@ -189,10 +217,10 @@ internal fun lyricWords(line: String, note: String? = null): List<LyricWord> = t
 
 /** (卡拉 OK) each word's reading, one for each of lyricWords's words (null: not for this language, or they don't line up) */
 internal fun lyricWordReadings(line: String): List<AnnotatedString>? = try {
-    val z = lyricZh(false); val d = Store.dict
-    if (readAsZh(z, false) && (z!!.isEn || z.isSv)) null
-    else if (readAsZh(z, false)) z!!.convertPieces(line).map { p -> z.sentence(listOf(p), Prefs.zhRom.value, Prefs.zhPlace.value).annotated() }
-    else if (d != null && !waitingForSongDict()) {
+    val z = lyricZh(false, line); val d = Store.dict
+    if (readAsZh(z, false, line) && (z!!.isEn || z.isSv)) null
+    else if (readAsZh(z, false, line)) z!!.convertPieces(line).map { p -> z.sentence(listOf(p), Prefs.zhRom.value, Prefs.zhPlace.value).annotated() }
+    else if (d != null && !waitingForSongDict(line)) {
         val e = twEngine(d)
         e.songKey = LyricPicks.songKey
         val items = e.convert(line).items
@@ -210,12 +238,12 @@ internal fun lyricWordReadings(line: String): List<AnnotatedString>? = try {
 /** the line's reading (華語: 拼音／注音; 台語: in the spelling chosen), in tone colours when they're on */
 internal fun lyricReading(line: String, note: String? = null): AnnotatedString? = try {
     val n = note != null
-    val z = lyricZh(n); val d = Store.dict
-    if (readAsZh(z, n) && z!!.isEn) (if (Prefs.enRom.value == 3) null else enIpaLine(z, line))
+    val z = lyricZh(n, line); val d = Store.dict
+    if (readAsZh(z, n, line) && z!!.isEn) (if (Prefs.enRom.value == 3) null else enIpaLine(z, line))
     // (瑞典語: no second side with the words split into morphemes)
-    else if (readAsZh(z, n) && z!!.isSv) null
-    else if (readAsZh(z, n)) z!!.sentence(z.convertPieces(line), Prefs.zhRom.value, Prefs.zhPlace.value).annotated()
-    else if (d != null && (n || !waitingForSongDict())) {
+    else if (readAsZh(z, n, line) && z!!.isSv) null
+    else if (readAsZh(z, n, line)) z!!.sentence(z.convertPieces(line), Prefs.zhRom.value, Prefs.zhPlace.value).annotated()
+    else if (d != null && (n || !waitingForSongDict(line))) {
         val e = twEngine(d)
         e.songKey = note ?: LyricPicks.songKey
         val items = e.convert(line).items
