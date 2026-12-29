@@ -10,6 +10,11 @@ Brought over in 2.8 (詞典) and 2.22 (練習, 歌詞, 筆記, 語法, the wordi
 web page (saved as PDF from the browser's print). 問號 finds its buttons by the label shown (HelpButton.kt), so a button
 whose name isn't in assets/help.json has no card; keep that file the same as apple/FangfangCards/help.json.
 
+## Android and desktop: after 2.22
+
+- 2.23 (iOS): the entry's page tabs (解釋 / 各地讀音, 組成・相關詞) are plain glass, the one shown with its words lit in the borders'
+  colour (T.edgeLight), the others white.
+
 ## Round of 2026-11-27 (iPhone / iPad first, then Android and desktop)
 
 Done on iOS, Android and desktop this round; what's left is the **Firefox add-on**. (Items done everywhere were

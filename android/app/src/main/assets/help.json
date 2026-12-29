@@ -192,8 +192,12 @@
   "e": "After you pick a reading, also pick which place's way of saying it."
  },
  "拍文字": {
-  "t": "用相機或照片讀出文字，放進輸入框。照片不會傳出去。",
-  "e": "Reads text from the camera or a photo into the box. The photo never leaves the device."
+  "t": "用相機或照片讀出文字，放進輸入框。照片只有按「用 AI 辨識」才會傳出去。",
+  "e": "Reads text from the camera or a photo into the box. The photo only leaves the device if you use Read with AI."
+ },
+ "用 AI 辨識": {
+  "t": "把照片傳給 Gemini 讀，調號和台語特有的字比較準。",
+  "e": "Has Gemini read the photo: better with tone marks and Taiwanese-only characters."
  },
  "羅馬字": {
   "t": "把打的羅馬字當作哪一種拼寫來讀。",

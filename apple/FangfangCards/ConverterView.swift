@@ -4653,7 +4653,7 @@ struct SwipePages<A: View, B: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 ForEach(Array(titles.enumerated()), id: \.offset) { i, t in
-                    if page == i { tab(i, t).prominentButton(T.btnEdge).accessibilityAddTraits(.isSelected) } else { tab(i, t).softButton() }
+                    tab(i, t).softButton().accessibilityAddTraits(page == i ? .isSelected : [])
                 }
             }
             .buttonBorderShape(.capsule)
@@ -4697,7 +4697,15 @@ struct SwipePages<A: View, B: View>: View {
         Task { try? await Task.sleep(nanoseconds: 900_000_000); moving = false }
     }
     private func tab(_ i: Int, _ t: String) -> some View {
-        Button { go(i) } label: { Text(t).ffFont(.subheadline, .semibold).padding(.horizontal, 6) }.tip(t)
+        // (plain glass; the one shown has its words lit in the colour of the app's borders)
+        let on = page == i, light = T.edgeLight
+        return Button { go(i) } label: {
+            Text(t).ffFont(.subheadline, .semibold)
+                .foregroundStyle(on ? light : T.glyph)
+                .shadow(color: light.opacity(on ? 0.8 : 0), radius: on ? 6 : 0)
+                .padding(.horizontal, 6)
+                .animation(.easeInOut(duration: 0.2), value: on)
+        }.tip(t)
     }
 }
 

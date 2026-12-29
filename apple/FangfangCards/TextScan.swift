@@ -13,6 +13,9 @@ import UIKit
 // readings of each line are asked for, and the one with the most 台語 dictionary words is kept. Then the characters
 // it often reads in place of a 台語 one (因 for 𪜶, 母 for 毋…) are put right where that makes a word of the dictionary,
 // and the ones it can't be sure of are listed to change with a tap. The text can be edited before it goes in.
+//
+// It reads romanization without its tone marks (ā, a̍ and n̂ are in none of its languages): they're read from the photo
+// itself, a word at a time (RomanMarks.swift). With Gemini set up, 用 AI 辨識 has it read the photo instead.
 
 /// a 台語 character the recognition often reads as another one: what it reads → what it may be
 enum TaigiLookalikes {
@@ -47,8 +50,8 @@ enum TextScan {
 
     /// the photo's lines, top to bottom (each the reading that has the most 台語 words), and the changes
     static func read(_ image: UIImage, dict: Dict?) async -> (text: String, fixes: [Fix]) {
-        guard let cg = image.cgImage else { return ("", []) }
-        let lines: [[String]] = await withCheckedContinuation { cont in
+        guard let cg = upright(image) else { return ("", []) }
+        let lines: [[Line]] = await withCheckedContinuation { cont in
             // (answered once: the request's own answer, or its failure)
             let once = Once()
             let req = VNRecognizeTextRequest { req, _ in
@@ -58,24 +61,32 @@ enum TextScan {
                     abs(a.boundingBox.midY - b.boundingBox.midY) > 0.01 ? a.boundingBox.midY > b.boundingBox.midY
                                                                          : a.boundingBox.minX < b.boundingBox.minX
                 }
-                if once.first() { cont.resume(returning: sorted.map { $0.topCandidates(5).map(\.string) }) }
+                if once.first() { cont.resume(returning: sorted.map { $0.topCandidates(5).map(Line.init) }) }
             }
             req.recognitionLevel = .accurate
             // (the correction would turn 台語 words into 華語 ones)
             req.usesLanguageCorrection = false
             req.recognitionLanguages = ["zh-Hant", "zh-Hans", "en-US"]
-            let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation(image.imageOrientation))
+            let handler = VNImageRequestHandler(cgImage: cg)
             DispatchQueue.global(qos: .userInitiated).async {
                 do { try handler.perform([req]) } catch { if once.first() { cont.resume(returning: []) } }
             }
         }
         var out: [String] = []
         for cands in lines where !cands.isEmpty {
-            out.append(cands.max { score($0, dict) < score($1, dict) } ?? cands[0])
+            let best = cands.max { score($0.text, dict) < score($1.text, dict) } ?? cands[0]
+            out.append(RomanMarks.put(best, cg))
         }
         var text = out.joined(separator: "\n")
         var fixes: [Fix] = []
         guard let dict else { return (text, []) }
+        // a 6 between two characters is often ê (not in a date, or counting something): offered
+        let all = Array(text)
+        for i in all.indices where all[i] == "6" && i > 0 && i + 1 < all.count {
+            if RomanMarks.isHan(all[i - 1]), RomanMarks.isHan(all[i + 1]), !RomanMarks.counted.contains(all[i + 1]) {
+                fixes.append(Fix(at: i, read: "6", maybe: "ê", done: false))
+            }
+        }
         // 台語 characters read as others: put right where it makes a (longer) word of the dictionary; offered otherwise
         var chars = Array(text)
         for i in chars.indices {
@@ -125,18 +136,63 @@ enum TextScan {
         return best
     }
 
-    private static func orientation(_ o: UIImage.Orientation) -> CGImagePropertyOrientation {
-        switch o {
-        case .up: .up
-        case .down: .down
-        case .left: .left
-        case .right: .right
-        case .upMirrored: .upMirrored
-        case .downMirrored: .downMirrored
-        case .leftMirrored: .leftMirrored
-        case .rightMirrored: .rightMirrored
-        @unknown default: .up
+    /// a line read, and where its romanized words are in the photo (0–1, y from the bottom)
+    struct Line: Sendable {
+        let text: String
+        /// (from and up to which character, where)
+        var words: [(Range<Int>, CGRect)] = []
+
+        init(_ t: VNRecognizedText) {
+            // (letters read as full-width ones: plain; as many characters as before)
+            text = String(t.string.map { c -> Character in
+                guard let u = c.unicodeScalars.first, c.unicodeScalars.count == 1, (0xFF21...0xFF5A).contains(u.value),
+                      let v = Unicode.Scalar(u.value - 0xFEE0) else { return c }
+                return Character(v)
+            })
+            for r in RomanMarks.runs(Array(text)) {
+                let s = t.string
+                let from = s.index(s.startIndex, offsetBy: r.lowerBound), to = s.index(s.startIndex, offsetBy: r.upperBound)
+                if let box = try? t.boundingBox(for: from..<to) { words.append((r, box.boundingBox)) }
+            }
         }
+    }
+
+    /// the photo the right way up
+    private static func upright(_ im: UIImage) -> CGImage? {
+        if im.imageOrientation == .up { return im.cgImage }
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = im.scale
+        f.opaque = true
+        return UIGraphicsImageRenderer(size: im.size, format: f).image { _ in im.draw(at: .zero) }.cgImage
+    }
+
+    // MARK: 用 AI 辨識
+
+    /// Gemini set up (Apple 智慧 can't read a photo)
+    static var canAskAI: Bool { Gemini.on && !Gemini.useApple }
+
+    /// the photo read by Gemini, tone marks and 台語 characters as printed
+    static func readByAI(_ image: UIImage) async throws -> String {
+        let long = max(image.size.width, image.size.height), k = min(1, 2600 / max(long, 1))
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        f.opaque = true
+        let size = CGSize(width: image.size.width * k, height: image.size.height * k)
+        let small = UIGraphicsImageRenderer(size: size, format: f).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        guard let jpg = small.jpegData(compressionQuality: 0.85) else { throw Gemini.Failure.empty }
+        let prompt = """
+        Copy out the text in this photo exactly as printed. It is Taiwanese (台語), written in 漢字, in romanization (台羅 or 白話字), or both mixed.
+        - Keep every tone mark exactly: á à â ā a̍, ê, n̂g, m̄, and also o͘ and ⁿ. A lone e between 漢字 is nearly always ê: look at its mark.
+        - Keep the characters only Taiwanese uses as printed (𪜶 毋 𤆬 𨑨迌 𠢕 佇 媠 𫝛 𠕇 and others); don't change them, or any word, into the Mandarin ones.
+        - Don't correct, translate, explain or leave anything out. A part you can't read: write what you can see, never make it up.
+        - A line that only goes on because the page ended there is joined to the next; a new paragraph starts a new line.
+        - Leave out page numbers and running heads.
+        Answer JSON only: {"text":"…"}
+        """
+        let j = try await Gemini.askAboutFiles(prompt, files: [(mime: "image/jpeg", data: jpg)], think: false)
+        let t = (j["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { throw Gemini.Failure.empty }
+        return t.precomposedStringWithCanonicalMapping
     }
 }
 
@@ -180,6 +236,9 @@ struct TextScanSheet: View {
     @State private var text = ""
     @State private var fixes: [TextScan.Fix] = []
     @State private var reading = false
+    @State private var error: String?
+    /// which photo's reading is on (a new one chosen meanwhile: the old one's answer isn't used)
+    @State private var turn = 0
     let hasText: Bool
 
     init(onDone: @escaping (String, Bool) -> Void, hasText: Bool) {
@@ -212,6 +271,11 @@ struct TextScanSheet: View {
                     if reading {
                         HStack { ProgressView(); Text(tr("辨識中…")).ffFont(.subheadline).foregroundStyle(T.muted) }
                     } else if image != nil {
+                        if TextScan.canAskAI {
+                            Button { readByAI() } label: { Label(tr("用 AI 辨識"), systemImage: "sparkles") }.tip("用 AI 辨識")
+                                .softButton()
+                        }
+                        if let error { Text(error).ffFont(.footnote).foregroundStyle(T.rustInk) }
                         Text(tr("辨識結果")).ffFont(.caption, .bold).foregroundStyle(T.muted)
                         TextEditor(text: $text)
                             .scaledFont(18)
@@ -225,7 +289,7 @@ struct TextScanSheet: View {
                             Text(tr("未辨識到文字")).ffFont(.footnote).foregroundStyle(T.muted)
                         }
                     }
-                    HelpNote(tr("在手機上讀，照片不會傳出去。台語特有的字（𪜶、毋、𤆬…）常常被讀成別的字：會照詞典改，改不了的列在上面，點一下換。"))
+                    HelpNote(tr("在手機上讀，照片不會傳出去（「用 AI 辨識」會傳給 Google）。羅馬字的調號從照片上讀，拍得越清楚越準。台語特有的字（𪜶、毋、𤆬…）常常被讀成別的字：會照詞典改，改不了的列在上面，點一下換。"))
                         .ffFont(.caption).foregroundStyle(T.muted)
                 }
                 .padding()
@@ -290,11 +354,31 @@ struct TextScanSheet: View {
     }
 
     private func read(_ img: UIImage) {
-        image = img; reading = true; text = ""; fixes = []
-        let dict = store.dict
+        image = img; reading = true; text = ""; fixes = []; error = nil
+        turn += 1
+        let dict = store.dict, mine = turn
         Task {
             let r = await TextScan.read(img, dict: dict)
+            guard mine == turn else { return }
             text = r.text; fixes = r.fixes; reading = false
+        }
+    }
+
+    private func readByAI() {
+        guard let img = image, !reading else { return }
+        reading = true; error = nil
+        turn += 1
+        let mine = turn
+        Task {
+            do {
+                let t = try await TextScan.readByAI(img)
+                guard mine == turn else { return }
+                text = t; fixes = []
+            } catch {
+                guard mine == turn else { return }
+                self.error = Gemini.message(error)
+            }
+            reading = false
         }
     }
 }

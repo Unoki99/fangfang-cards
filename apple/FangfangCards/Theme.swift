@@ -142,6 +142,12 @@ enum T {
         case .scroll: return Color(hex: AppTheme.paper ? 0xb23a22 : 0xdd6a4c)
         }
     }
+    /// the borders' colour as light, bright enough to read words in (borders without a hue of their own: the theme's light)
+    static var edgeLight: Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard UIColor(fnEdge).getHue(&h, saturation: &s, brightness: &b, alpha: &a), s >= 0.15 else { return themeLight }
+        return AppTheme.paper ? Color(hue: h, saturation: max(s, 0.75), brightness: 0.5) : Color(hue: h, saturation: min(s, 0.6), brightness: 0.94)
+    }
     /// buttons (what used to be green): 華語 blue, 台語 purple
     /// 華語 or 台語 now (kept in step by Store, readable from anywhere)
     nonisolated(unsafe) static var zh = false
