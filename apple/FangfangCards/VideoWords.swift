@@ -2,8 +2,10 @@ import SwiftUI
 
 // 每天的影片 → a video → its words: the words of a video's subtitles you didn't know when you watched it (不熟, or
 // never marked), as Safari 查詞 / the add-on sends them with 傳到 App, each with the subtitle line it was in. Kept in a
-// file of their own (videoWords.json): not in your progress, not in 備份與同步, and read only when a video's words are
-// looked at, so they cost nothing meanwhile. 清掉 empties the lists only: what's 熟悉 and 不熟 stays as it is.
+// file of their own (videoWords.json), not in your progress, and read only when a video's words are looked at or synced.
+// 備份與同步 takes the newest videos' lists along: a video watched on the iPad has its words on the iPhone too (they only
+// were on the device the add-on sent them to). 清掉 empties the lists only: what's 熟悉 and 不熟 stays as it is; it's
+// remembered when a list was cleared, so another device doesn't bring it back.
 
 @MainActor
 final class VideoWords: ObservableObject {
@@ -58,9 +60,61 @@ final class VideoWords: ObservableObject {
     }
 
     /// one video's list taken away (its words stay 熟悉 / 不熟 as they are)
-    func clear(_ id: String) { load(); lists[id] = nil; save() }
+    func clear(_ id: String) { load(); lists[id] = nil; cleared([id]); save() }
     /// every list taken away (the words' 熟悉 / 不熟 untouched)
-    func clearAll() { lists = [:]; read = true; save() }
+    func clearAll() { load(); cleared(Array(lists.keys)); lists = [:]; save() }
+
+    // MARK: 備份與同步
+
+    private static let clearedKey = "videoWordsCleared"
+    private var gone: [String: Double] {
+        get { UserDefaults.standard.dictionary(forKey: Self.clearedKey) as? [String: Double] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: Self.clearedKey) }
+    }
+    private func cleared(_ ids: [String]) {
+        var g = gone
+        for id in ids { g[id] = Date().timeIntervalSince1970 }
+        gone = g
+    }
+
+    /// the newest 40 videos' lists (seen: each video's [懂 %, when]), and when lists were cleared
+    func syncObject(_ seen: [String: [Double]]) -> [String: Any] {
+        load()
+        func when(_ id: String) -> Double { seen[id].flatMap { $0.count > 1 ? $0[1] : nil } ?? 0 }
+        let ids = lists.keys.sorted { when($0) > when($1) }.prefix(40)
+        return ["lists": Dictionary(uniqueKeysWithValues: ids.map { ($0, lists[$0] ?? []) }), "cleared": gone]
+    }
+
+    /// another device's (or the add-on's file's): the lists cleared since the video was last watched stay away
+    func merge(_ o: Any?, seen theirs: [String: [Double]], mine: [String: [Double]]) {
+        guard let o = o as? [String: Any] else { return }
+        load()
+        func when(_ id: String) -> Double {
+            max(theirs[id].flatMap { $0.count > 1 ? $0[1] : nil } ?? 0, mine[id].flatMap { $0.count > 1 ? $0[1] : nil } ?? 0)
+        }
+        var g = gone
+        for (id, t) in o["cleared"] as? [String: Double] ?? [:] where t > g[id] ?? 0 { g[id] = t }
+        if g != gone { gone = g }
+        let drop = lists.keys.filter { (g[$0] ?? 0) > when($0) }
+        for id in drop { lists[id] = nil }
+        let come = (o["lists"] as? [String: [[String]]] ?? [:]).filter { id, _ in (g[id] ?? 0) <= when(id) }
+        // (only what isn't here yet: the same lists come with every sync)
+        let new = come.filter { id, ws in
+            let have = Set((lists[id] ?? []).compactMap(\.first))
+            return ws.contains { !have.contains($0.first ?? "") }
+        }
+        if !new.isEmpty { add(new) } else if !drop.isEmpty { save() }
+    }
+
+    /// a video's words: the ones sent, then the ones you picked from it (影片詞組) that aren't among them
+    static func words(_ id: String, _ store: Store) -> [[String]] {
+        let sent = shared.lists[id] ?? []
+        let have = Set(sent.compactMap(\.first))
+        let p = id + "\u{1}"
+        let picked = store.progress.groupWords.filter { $0.value > 0 && $0.key.hasPrefix(p) }.sorted { $0.value < $1.value }
+            .map { String($0.key.dropFirst(p.count)) }.filter { !have.contains($0) }
+        return sent + picked.map { [$0, store.progress.found[$0]?.last ?? ""] }
+    }
 }
 
 /// a video's words: tap one to mark it 熟悉 (tapped again: 不熟), or swipe; 完成 puts the ones not marked into 不熟
@@ -82,7 +136,7 @@ struct VideoWordsView: View {
 
     struct VideoWordEntry: Identifiable { let id: String }
 
-    private var words: [[String]] { vw.lists[id] ?? [] }
+    private var words: [[String]] { VideoWords.words(id, store) }
     private func status(_ k: String) -> Int { local[k] ?? store.progress.status[k] ?? 0 }
 
     var body: some View {
@@ -120,7 +174,7 @@ struct VideoWordsView: View {
             Section {
                 ForEach(shown, id: \.self) { w in row(w[0], w.count > 1 ? w[1] : "") }
                 if shown.isEmpty {
-                    Text(tr("這裡沒有詞。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                    Text(all.isEmpty ? tr("用查詞再看一次這部影片，然後按「傳到 App」") : tr("這裡沒有詞。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
                 }
             }
             if unmarked > 0 {

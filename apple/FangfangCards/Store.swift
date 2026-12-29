@@ -2016,6 +2016,7 @@ final class Store: ObservableObject {
         Notes.shared.merge(obj["notes"])
         SongList.shared.merge(obj["songs"])
         MusicLibrary.shared.merge(obj["music"])
+        VideoWords.shared.merge(obj["videoWords"], seen: obj["seen"] as? [String: [Double]] ?? [:], mine: progress.seen)
     }
 
     /// the merge itself, on a copy. The words (status) can be done a slice at a time: from..<to of them, in key
@@ -2158,6 +2159,8 @@ final class Store: ObservableObject {
             // 我的歌; Apple Music's 收藏 and 歌單
             "songs": SongList.shared.syncObject(),
             "music": MusicLibrary.shared.syncObject(),
+            // 每天的影片's words
+            "videoWords": VideoWords.shared.syncObject(progress.seen),
         ]
         return obj
     }

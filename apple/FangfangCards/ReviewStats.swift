@@ -275,7 +275,9 @@ struct ReviewStatsView: View {
     /// (colors: the bottom part and the part on top; nil: answers, green and red)
     private func bars(_ values: [(Double, Double)], labels: [String], showNumbers: Bool, colors: (Color, Color)? = nil) -> some View {
         // (every bar the same width; the dates under them don't widen theirs)
-        EqualBars(values: values, labels: labels, numbers: showNumbers,
+        // (30 days: a scale at the side, and a tap on a day for its numbers)
+        EqualBars(values: values, labels: labels, numbers: showNumbers, scale: !showNumbers,
+                  days: showNumbers ? [] : values.indices.map { dayLabel($0 - values.count + 1) },
                   colors: colors ?? (showNumbers ? T.btnInk : T.greenInk, T.rustInk), height: 110)
     }
 }
@@ -355,6 +357,8 @@ struct ProfileView: View {
                     .frame(maxWidth: 1100, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
+                    // (成就: the medals of the language shown)
+                    card { AchievementsCard() }
                     // (studying first, then the videos, the levels last)
                     tile(tr("近 30 天練習"), "graduationcap") { practiceTile }
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }
@@ -544,6 +548,16 @@ struct ProfileView: View {
         return (0..<30).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: Date()) }
     }
 
+    /// "12/16", and under the bars every seventh day's
+    private static func short(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.month, .day], from: d)
+        return "\(c.month ?? 0)/\(c.day ?? 0)"
+    }
+    private var weekLabels: [String] { days.enumerated().map { $0.offset % 7 == 2 ? Self.short($0.element) : "" } }
+    private func legend(_ c: Color, _ t: String) -> some View {
+        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 10, height: 10); Text(t).ffFont(.caption).foregroundStyle(T.muted) }
+    }
+
     private var practiceTile: some View {
         let per = days.map { d -> (right: Int, wrong: Int, learned: Int) in
             var r = 0, w = 0, l = 0
@@ -554,7 +568,6 @@ struct ProfileView: View {
             return (r, w, l)
         }
         let right = per.reduce(0) { $0 + $1.right }, wrong = per.reduce(0) { $0 + $1.wrong }
-        let top = max(1, per.map { $0.right + $0.wrong }.max() ?? 1)
         // (days in a row with practice, up to today)
         // (today without practice yet doesn't break it)
         var streak = 0
@@ -568,17 +581,9 @@ struct ProfileView: View {
                 big("\(per.reduce(0) { $0 + $1.learned })", trs("學會"), T.blueInk)
                 big("\(streak)", trs("連續天數"), T.pinkInk)
             }
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(per.indices, id: \.self) { i in
-                    VStack(spacing: 0) {
-                        Rectangle().fill(T.muted.opacity(0.5)).frame(height: 60 * CGFloat(per[i].wrong) / CGFloat(top))
-                        Rectangle().fill(T.btnEdge).frame(height: 60 * CGFloat(per[i].right) / CGFloat(top))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: 60, alignment: .bottom)
-                }
-            }
-            .frame(height: 60)
-            Text(tr("綠：答對　灰：答錯")).ffFont(.caption2).foregroundStyle(T.muted)
+            EqualBars(values: per.map { (Double($0.right), Double($0.wrong)) }, labels: weekLabels, scale: true, days: days.map(Self.short),
+                      colors: (T.greenInk, T.rustInk), height: 80)
+            FitRow(spacing: 14) { legend(T.greenInk, tr("答對")); legend(T.rustInk, tr("答錯")) }
         }
     }
 
@@ -588,25 +593,15 @@ struct ProfileView: View {
         let per = days.map { store.progress.listen[f.string(from: $0)] ?? [0, 0] }
         let radio = per.reduce(0) { $0 + ($1.first ?? 0) }, video = per.reduce(0) { $0 + ($1.count > 1 ? $1[1] : 0) }
         let allTime = store.progress.listen.values.reduce(0) { $0 + $1.reduce(0, +) }
-        let top = max(1, per.map { $0.reduce(0, +) }.max() ?? 1)
         return VStack(alignment: .leading, spacing: 10) {
             FitRow {
                 big("\(Int(radio.rounded()))", trs("分鐘電台"))
                 big("\(Int(video.rounded()))", trs("分鐘影片"), T.blueInk)
                 big("\(Int((allTime / 60).rounded()))", trs("小時（全部）"), T.oliveInk)
             }
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(per.indices, id: \.self) { i in
-                    let r = per[i].first ?? 0, v = per[i].count > 1 ? per[i][1] : 0
-                    VStack(spacing: 0) {
-                        Rectangle().fill(T.blueEdge).frame(height: 60 * v / top)
-                        Rectangle().fill(T.btnEdge).frame(height: 60 * r / top)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: 60, alignment: .bottom)
-                }
-            }
-            .frame(height: 60)
-            Text(tr("綠：電台　藍：影片")).ffFont(.caption2).foregroundStyle(T.muted)
+            EqualBars(values: per.map { ($0.first ?? 0, $0.count > 1 ? $0[1] : 0) }, labels: weekLabels, scale: true, days: days.map(Self.short),
+                      colors: (T.blueInk, T.oliveInk), height: 80)
+            FitRow(spacing: 14) { legend(T.blueInk, tr("分鐘電台")); legend(T.oliveInk, tr("分鐘影片")) }
         }
     }
 
@@ -768,7 +763,6 @@ struct VideoDaysView: View {
                     FitRow {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tr("影片詞清單：\(total) 個詞")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
-                            Text(tr("打開一天，點影片的「詞」看它的詞。")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                         Spacer()
                         Button(role: .destructive) { askClear = true } label: { Label(tr("清掉"), systemImage: "trash") }.tip("清掉")
@@ -830,13 +824,12 @@ struct VideoDaysView: View {
                         Spacer(minLength: 6)
                         Text(trs("懂") + " \(Int((v.pct * 100).rounded()))%").ffFont(.caption, .semibold).monospacedDigit().foregroundStyle(T.blueInk)
                         // (its words you didn't know, if they were sent)
-                        let n = vw.count(v.id)
-                        if n > 0 {
-                            NavigationLink { VideoWordsView(id: v.id, name: v.name).environmentObject(store) } label: {
-                                Label(tr("詞 \(n)"), systemImage: "list.bullet").ffFont(.caption, .semibold)
-                            }.tip("詞 {0}")
-                            .softButton()
-                        }
+                        // (always there: with none sent, the words picked from it, or how to get them)
+                        let n = VideoWords.words(v.id, store).filter { store.progress.status[$0[0]] != 1 }.count
+                        NavigationLink { VideoWordsView(id: v.id, name: v.name).environmentObject(store) } label: {
+                            Label(n > 0 ? tr("生詞 \(n)") : tr("生詞"), systemImage: "list.bullet").ffFont(.caption, .semibold)
+                        }.tip("詞 {0}")
+                        .softButton()
                         if links, let u = v.url {
                             Link(destination: u) {
                                 Image(systemName: "arrow.up.right.square").ffFont(.body)

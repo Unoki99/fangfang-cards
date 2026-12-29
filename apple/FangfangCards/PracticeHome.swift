@@ -78,32 +78,54 @@ enum PracticeNumbers {
 
 /// bars of the same width each, side by side; a: the bottom part, b: on top of it. The labels under them are drawn
 /// over the row, so a long one ("12/27") doesn't make its bar wider
+/// (scale: numbers at the left with a line across at each; days: each bar's own day, then a tap on a bar (or the pointer
+/// over it) tells the day and its numbers over the bars)
 struct EqualBars: View {
     let values: [(Double, Double)]
     let labels: [String]
     var numbers = false
+    var scale = false
+    var days: [String] = []
+    @State var on: Int? = nil
     var colors: (Color, Color) = (T.greenInk, T.rustInk)
     var height: CGFloat = 110
 
     var body: some View {
-        let top = max(1, values.map { $0.0 + $0.1 }.max() ?? 1)
+        let most = max(1, values.map { $0.0 + $0.1 }.max() ?? 1)
+        // (a round number at the top, and a line at each step to it)
+        let step = Self.step(most)
+        let top = scale ? (most / step).rounded(.up) * step : most
         let gap: CGFloat = values.count > 10 ? 3 : 8
+        let head: CGFloat = numbers ? 16 : scale ? 24 : 0
+        let left: CGFloat = scale ? CGFloat(Self.short(top).count) * 7 + 8 : 0
         GeometryReader { g in
             let n = CGFloat(max(1, values.count))
-            let w = max(2, (g.size.width - gap * (n - 1)) / n)
-            let barTop: CGFloat = numbers ? 16 : 0
+            let w = max(2, (g.size.width - left - gap * (n - 1)) / n)
+            let barTop: CGFloat = head
             ZStack(alignment: .topLeading) {
+                if scale {
+                    ForEach(0...Int((top / step).rounded()), id: \.self) { i in
+                        let y: CGFloat = barTop + height * CGFloat(1 - Double(i) * step / top)
+                        Rectangle().fill(T.muted.opacity(i == 0 ? 0.45 : 0.2)).frame(width: max(0, g.size.width - left), height: 1)
+                            .offset(x: left, y: y - 0.5)
+                        Text(Self.short(Double(i) * step)).font(.system(size: 10, weight: .medium)).monospacedDigit().foregroundStyle(T.muted)
+                            .frame(width: left - 6, alignment: .trailing)
+                            .offset(y: y - 6)
+                    }
+                    if let i = on, values.indices.contains(i) { told(i, g.size.width, left + CGFloat(i) * (w + gap) + w / 2) }
+                }
                 ForEach(values.indices, id: \.self) { i in
                     let v = values[i]
                     let hb = height * v.1 / top
                     let ha = max(v.0 > 0 ? 3 : 0, height * v.0 / top)
-                    let x = CGFloat(i) * (w + gap)
+                    let x = left + CGFloat(i) * (w + gap)
                     VStack(spacing: 0) {
                         if hb > 0 { bar(colors.1).frame(height: hb) }
                         if ha > 0 { bar(colors.0).frame(height: ha) }
                     }
                     .frame(width: w)
                     .clipShape(RoundedRectangle(cornerRadius: min(5, w / 2), style: .continuous))
+                    .opacity(on == nil || on == i ? 1 : 0.45)
                     .frame(width: w, height: height, alignment: .bottom)
                     .offset(x: x, y: barTop)
                     if numbers && v.0 + v.1 > 0 {
@@ -118,9 +140,47 @@ struct EqualBars: View {
                     }
                 }
             }
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture().onEnded { t in
+                let i = Int((t.location.x - left + gap / 2) / (w + gap))
+                on = t.location.x < left || !values.indices.contains(i) || on == i ? nil : i
+            }, including: days.isEmpty ? .none : .all)
+            .onContinuousHover { h in
+                guard !days.isEmpty else { return }
+                if case .active(let at) = h {
+                    let i = Int((at.x - left + gap / 2) / (w + gap))
+                    on = at.x >= left && values.indices.contains(i) ? i : nil
+                } else { on = nil }
+            }
         }
-        .frame(height: height + (numbers ? 16 : 0) + 20)
+        .frame(height: height + head + 20)
     }
+
+    /// the bar chosen: its day and numbers, over it (kept inside the chart)
+    private func told(_ i: Int, _ width: CGFloat, _ x: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            if i < days.count { Text(days[i]).foregroundStyle(T.glyph) }
+            Text(Self.short(values[i].0)).foregroundStyle(colors.0)
+            Text(Self.short(values[i].1)).foregroundStyle(colors.1)
+        }
+        .font(.system(size: 12, weight: .bold)).monospacedDigit()
+        .padding(.horizontal, 8).padding(.vertical, 2)
+        .background(Capsule().fill(T.fn))
+        .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1))
+        .fixedSize()
+        .position(x: min(max(x, 60), max(60, width - 60)), y: 8)
+        .allowsHitTesting(false)
+    }
+
+    /// 1, 2 or 5 (times ten…), so there are two to five lines
+    static func step(_ most: Double) -> Double {
+        var s = 1.0
+        while true {
+            for k in [1.0, 2, 5] where most / (s * k) <= 4 { return s * k }
+            s *= 10
+        }
+    }
+    static func short(_ v: Double) -> String { Int(v.rounded()).formatted() }
 
     private func bar(_ c: Color) -> some View {
         Rectangle().fill(c)
@@ -193,7 +253,7 @@ struct PracticeStatsCard: View {
             }
             // the last 7 days' answers
             EqualBars(values: week.map { (Double($0.right), Double($0.wrong)) },
-                      labels: (0..<7).map { PracticeNumbers.weekday($0 - 6) }, height: 56)
+                      labels: (0..<7).map { PracticeNumbers.weekday($0 - 6) }, numbers: true, height: 56)
             // where the words are
             WordSpread(counts: c)
             // 要複習

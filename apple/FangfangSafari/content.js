@@ -2069,7 +2069,18 @@
         // (and each video's 懂 %, for the app's 影片懂多少)
         if (Object.keys(seenCache).length) { w += "&vk=" + pack(seenCache); seenCache = {}; storeMerge("ffSeen", () => ({})); }
         // (and each video's words you didn't know, for the app's 每天的影片 → the video → its words)
-        if (Object.keys(vidWords).length) { w += "&vw=" + pack(vidWords); vidWords = {}; storeMerge("ffVidWords", () => ({})); }
+        // (as many as fit in a link: a very long one may not open the app; the rest wait for the next time)
+        if (Object.keys(vidWords).length) {
+            const now = {}, later = {};
+            let n = 0;
+            for (const id of Object.keys(vidWords).reverse()) {
+                const l = JSON.stringify(vidWords[id]).length;
+                if (n && n + l > 250000) later[id] = vidWords[id]; else { now[id] = vidWords[id]; n += l; }
+            }
+            w += "&vw=" + pack(now);
+            vidWords = later;
+            storeMerge("ffVidWords", o => { for (const id of Object.keys(now)) delete o[id]; return o; });
+        }
         const a = document.createElement("a");
         // (on Android, Firefox hands an intent:// link to the app)
         a.href = /Android/i.test(navigator.userAgent) ? "intent://safari?ops=" + pack(ops) + w + "#Intent;scheme=fangfangcards;end"

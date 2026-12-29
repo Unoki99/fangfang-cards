@@ -253,6 +253,17 @@ function ffOneLang(prefs, pick) {
 }
 function ffSave(prefs) { return ffStore.set({ ffPrefs: prefs }).catch(() => {}); }
 
+/// the newest videos' word lists that fit in a link (a very long one may not open the app): [these, the ones that wait]
+function ffVidFit(lists) {
+    const now = {}, rest = {};
+    let n = 0;
+    for (const id of Object.keys(lists).reverse()) {
+        const l = JSON.stringify(lists[id]).length;
+        if (n && n + l > 250000) rest[id] = lists[id]; else { now[id] = lists[id]; n += l; }
+    }
+    return [now, rest];
+}
+
 /// the words chosen (加到不熟 / 收藏) and the minutes watched with the subtitle panel, to the app
 async function ffSend(queue, watch, seen) {
     const pack = o => btoa((b => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; })(new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -262,7 +273,7 @@ async function ffSend(queue, watch, seen) {
     for (const x of queue) if (x.g) groups[x.g] = [x.gn || x.g, x.gu || ""];
     const ops = queue.map(ffOp(op));
     // (each video's words you didn't know, for the app's 每天的影片 → the video → its words)
-    const vw = (await ffStore.get(["ffVidWords"]).catch(() => ({}))).ffVidWords || {};
+    const [vw, vwLater] = ffVidFit((await ffStore.get(["ffVidWords"]).catch(() => ({}))).ffVidWords || {});
     // (使用者: whose words these are)
     const me = (await ffUsers()).cur;
     const who = me ? "&p=" + encodeURIComponent(me.id) + "&pn=" + encodeURIComponent(me.name) + "&pc=" + (me.color || 0) : "";
@@ -272,7 +283,7 @@ async function ffSend(queue, watch, seen) {
         (Object.keys(vw).length ? "&vw=" + pack(vw) : ""));
     try { await browser.tabs.update({ url }); } catch (e) { window.open(url); }
     await ffKeepMine(queue);
-    await ffStore.set({ ffQueue: [], ffWatch: {}, ffSeen: {}, ffVidWords: {} }).catch(() => {});
+    await ffStore.set({ ffQueue: [], ffWatch: {}, ffSeen: {}, ffVidWords: vwLater }).catch(() => {});
     return url;
 }
 
@@ -464,7 +475,9 @@ async function ffFolderBuild(queue) {
     const keptS = new Set(Object.values(found).flat());
     for (const [s, i] of Object.entries(mine.fi || {})) if (keptS.has(s)) foundInfo[s] = i;
     const obj = { app: "fangfang-cards", version: 1, exported: new Date().toISOString(), from: "add-on", status, added, saved,
-        streak: {}, own: {}, ownInfo: {}, senses: {}, week: {}, weekStart: {}, srs: {}, log: {}, groupTime: {}, groupInfo, groupWords: {}, seen, found, foundInfo };
+        streak: {}, own: {}, ownInfo: {}, senses: {}, week: {}, weekStart: {}, srs: {}, log: {}, groupTime: {}, groupInfo, groupWords: {}, seen, found, foundInfo,
+        // (the videos' words not sent to the app yet)
+        videoWords: { lists: (await ffStore.get(["ffVidWords"]).catch(() => ({}))).ffVidWords || {}, cleared: {} } };
     const name = ffUserPrefix((await ffUsers()).cur) + "查詞-" + browserName + "-" + id + ".json";
     const text = JSON.stringify(obj, null, 1);
     const n = Object.keys(status).length + Object.keys(saved).length;

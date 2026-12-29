@@ -15,6 +15,10 @@ whose name isn't in assets/help.json has no card; keep that file the same as app
 - 2.23 (iOS): the entry's page tabs (解釋 / 各地讀音, 組成・相關詞) are plain glass, the one shown with its words lit in the borders'
   colour (T.edgeLight), the others white.
 
+- 2.25 (iOS): 成就 (Achievements.swift) in 我的進度; the 30-day charts have a scale and tell a day's numbers when tapped
+  (EqualBars); 每天的影片's words come along in 備份與同步 ("videoWords": {lists, cleared} in the backup file; the apps
+  that don't know it leave it alone) and every video has its 生詞 button.
+
 ## Round of 2026-11-27 (iPhone / iPad first, then Android and desktop)
 
 Done on iOS, Android and desktop this round; what's left is the **Firefox add-on**. (Items done everywhere were

@@ -2608,5 +2608,15 @@
  "SettingsView|隱藏讀音": {
   "t": "卡片先不顯示讀音，點一下才出現。",
   "e": "Cards hide the reading until you tap."
+ },
+ "成就": {
+   "t": "這個語言的獎章，和離下一個還有多遠。",
+   "e": "This language's medals, and how far the next ones are."
+ },
+ "#獎章": {
+   "t": "看這個成就的每一級，和還差多少。",
+   "e": "Shows every step of this achievement and what's left.",
+   "n": "獎章",
+   "m": "Medal"
  }
 }
