@@ -571,11 +571,29 @@ final class Store: ObservableObject {
     }
     /// (a day as "2026-11-14": the video minutes Safari 查詞 sends)
     func addListening(day: String, _ minutes: Double, kind: Int) {
-        guard minutes > 0, kind >= 0, kind < 2 else { return }
+        guard minutes > 0, kind >= 0, kind < 3 else { return }
         var v = progress.listen[day] ?? [0, 0]
-        while v.count < 2 { v.append(0) }
+        while v.count < max(2, kind + 1) { v.append(0) }
         v[kind] += minutes
         progress.listen[day] = v
+        save()
+    }
+
+    /// 成就: minutes of the radio (0), videos (1) or music (2) in one language
+    func addHeard(day: String? = nil, _ minutes: Double, kind: Int, lang: Int) {
+        guard minutes > 0, (0..<3).contains(kind), Lang.names.indices.contains(lang) else { return }
+        let device = UIDevice.current.identifierForVendor?.uuidString.prefix(4) ?? "0000"
+        let k = Lang.names[lang] + "|" + (day ?? PracticeNumbers.dayString(Date())) + "|" + device
+        var v = progress.heard[k] ?? [0, 0, 0]
+        while v.count < 3 { v.append(0) }
+        v[kind] += minutes
+        progress.heard[k] = v
+        save()
+    }
+    /// 成就: a song listened to (a good part of it)
+    func addHeardSong(_ song: String, lang: Int) {
+        guard !song.isEmpty, Lang.names.indices.contains(lang) else { return }
+        progress.heardSongs[Lang.names[lang] + "|" + song] = Date().timeIntervalSince1970
         save()
     }
 
@@ -2085,6 +2103,12 @@ final class Store: ObservableObject {
             for (k, v) in obj["srs"] as? [String: [Double]] ?? [:] where v.count >= 6 && v[5] > ((p.srs[k]?.count ?? 0) >= 6 ? p.srs[k]![5] : -1) {
                 p.srs[k] = v
             }
+            // 成就: each device's minutes only grow; the songs
+            for (d, v) in obj["heard"] as? [String: [Double]] ?? [:] {
+                let m = p.heard[d] ?? []
+                p.heard[d] = (0..<max(v.count, m.count)).map { max($0 < v.count ? v[$0] : 0, $0 < m.count ? m[$0] : 0) }
+            }
+            for (k, t) in obj["heardSongs"] as? [String: Double] ?? [:] where t > (p.heardSongs[k] ?? 0) { p.heardSongs[k] = t }
             for (d, v) in obj["log"] as? [String: [Int]] ?? [:] {
                 let m = p.log[d] ?? []
                 p.log[d] = (0..<max(v.count, m.count)).map { max($0 < v.count ? v[$0] : 0, $0 < m.count ? m[$0] : 0) }
@@ -2153,7 +2177,7 @@ final class Store: ObservableObject {
             "status": progress.status, "added": progress.added, "streak": progress.streak,
             "saved": progress.saved, "own": progress.own, "ownInfo": progress.ownInfo, "senses": progress.senses,
             "week": progress.week, "weekStart": progress.weekStart,
-            "srs": progress.srs, "log": progress.log,
+            "srs": progress.srs, "log": progress.log, "heard": progress.heard, "heardSongs": progress.heardSongs,
             "groupTime": progress.groupTime, "groupInfo": progress.groupInfo, "groupWords": progress.groupWords,
             "seen": progress.seen, "found": progress.found, "foundInfo": progress.foundInfo,
             // 語法點 (with the ones deleted, so they stay deleted on the other devices)

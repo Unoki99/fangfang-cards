@@ -483,6 +483,7 @@ final class SongPlayer: ObservableObject {
     }
 
     private func halt() {
+        MediaClock.tick(false, kind: 2, id: "")
         lyricsJob?.cancel()
         watchdog?.cancel()
         timer?.invalidate(); timer = nil
@@ -514,6 +515,7 @@ final class SongPlayer: ObservableObject {
             #endif
         case .preview: now = av?.timeControlStatus == .playing
         }
+        MediaClock.tick(now, kind: 2, id: song.map { "s\($0.id)" } ?? "")
         if now != playing { playing = now; nowPlaying() }
         // (動態島的歌詞: its silent sound still playing, so the app keeps running behind Apple Music)
         if now, mode == .full { LyricsIsland.shared.wake() }

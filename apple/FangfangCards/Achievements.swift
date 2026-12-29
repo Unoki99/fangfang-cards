@@ -45,8 +45,8 @@ enum MedalTier: Int, CaseIterable {
 /// one achievement of the language shown, with how far it is
 struct Achievement: Identifiable {
     enum Group: Int, CaseIterable {
-        case words, practice, finding, making
-        var title: String { [trs("詞彙"), trs("練習"), trs("找新詞"), trs("筆記與語法")][rawValue] }
+        case words, practice, finding, media, making
+        var title: String { [trs("詞彙"), trs("練習"), trs("找新詞"), trs("影音"), trs("筆記與語法")][rawValue] }
     }
     let id: String
     let group: Group
@@ -138,8 +138,12 @@ enum Achievements {
         if rare > 0 || store.cards.count > 5000 {
             out.append(a("rare", .words, trs("冷門詞收藏家"), trs("熟悉的冷門詞（常用度 5000 名以後）"), "sparkle.magnifyingglass", [10, 50, 150, 400, 1000, 2000, 4000, 8000], rare))
         }
-        if lang == 1 || counts.chars[lang] > 0 {
-            out.append(a("chars", .words, trs("識字"), trs("從漢字卡認得的字"), "character.book.closed.fill", [50, 200, 500, 1000, 1500, 2000, 3000, 4000], counts.chars[lang]))
+        // (漢字: the same count as 學習進度's 認識的漢字: the characters of the words you know, and the character cards)
+        if lang <= 4 {
+            let known = store.zhCharSets().known.count
+            if known > 0 {
+                out.append(a("chars", .words, trs("識字"), trs("認識的漢字"), "character.book.closed.fill", [50, 200, 500, 1000, 1500, 2000, 3000, 4000], known))
+            }
         }
         out += [
             a("learned", .practice, trs("學以致用"), trs("練習學會的詞"), "graduationcap.fill", [10, 50, 150, 400, 1000, 2000, 4000, 8000], learned),
@@ -153,13 +157,28 @@ enum Achievements {
             a("picked", .finding, trs("新詞獵人"), trs("從網頁、影片和歌詞找到的詞"), "binoculars.fill", [10, 50, 150, 400, 1000, 2000, 4000, 8000], picked.count),
             a("saved", .finding, trs("愛不釋手"), trs("收藏的詞"), "bookmark.fill", [10, 30, 100, 250, 600, 1200, 2500, 5000], saved),
         ]
+        // 影音
         if lang != 4 {
             // (日語 has no subtitles in Safari 查詞)
             out += [
-                a("videos", .finding, trs("追劇達人"), trs("用查詞看過的影片"), "play.rectangle.fill", [1, 5, 15, 40, 100, 200, 400, 800], videos.count),
-                a("understood", .finding, trs("不用字幕"), trs("看懂九成以上的影片"), "captions.bubble.fill", [1, 3, 10, 25, 60, 120, 250, 500], understood),
+                a("videos", .media, trs("追劇達人"), trs("看過的影片"), "play.rectangle.fill", [1, 5, 15, 40, 100, 200, 400, 800], videos.count),
+                a("understood", .media, trs("不用字幕"), trs("看懂九成以上的影片"), "captions.bubble.fill", [1, 3, 10, 25, 60, 120, 250, 500], understood),
             ]
         }
+        var heard = [0.0, 0.0, 0.0], perDay: [String: Double] = [:]
+        for (k, v) in p.heard where k.hasPrefix(prefix) {
+            for i in 0..<min(3, v.count) { heard[i] += v[i] }
+            perDay[String(k.dropFirst(prefix.count).prefix(10)), default: 0] += v.reduce(0, +)
+        }
+        let minutes = [10, 60, 300, 900, 1800, 3600, 7200, 15_000]
+        out += [
+            a("watch", .media, trs("沙發馬鈴薯"), trs("看影片的分鐘數"), "popcorn.fill", minutes, Int(heard[1])),
+            a("radio", .media, trs("空中知音"), trs("聽電台的分鐘數"), "radio.fill", minutes, Int(heard[0])),
+            a("music", .media, trs("耳蟲"), trs("聽歌的分鐘數"), "headphones", minutes, Int(heard[2])),
+            a("songs", .media, trs("點歌王"), trs("聽過的歌"), "music.note.list", [1, 5, 15, 40, 100, 200, 400, 800], p.heardSongs.keys.filter { $0.hasPrefix(prefix) }.count),
+            a("mysongs", .media, trs("私房歌單"), trs("「我的歌」裡的歌"), "heart.fill", [1, 5, 10, 25, 50, 100, 200, 400], SongList.shared.songs.filter { $0.lang == lang }.count),
+            a("ears", .media, trs("每天聽一點"), trs("聽或看了 10 分鐘以上的天數"), "ear.fill", [1, 7, 20, 50, 100, 200, 365, 600], perDay.values.filter { $0 >= 10 }.count),
+        ]
         out += [
             a("own", .making, trs("造詞者"), trs("自己加的詞"), "plus.square.fill", [1, 5, 15, 40, 100, 200, 400, 800], own),
             a("grammar", .making, trs("語法通"), trs("練到第 3 級的語法點"), "text.book.closed.fill", [1, 3, 8, 15, 30, 50, 80, 120], grammar.filter { $0.level >= 3 }.count),
@@ -186,6 +205,49 @@ enum Achievements {
         var seen = UserDefaults.standard.dictionary(forKey: seenKey) as? [String: Int] ?? [:]
         for a in list { seen["\(lang)|\(a.id)"] = a.tier.rawValue }
         UserDefaults.standard.set(seen, forKey: seenKey)
+    }
+}
+
+/// 成就's clock for songs and videos played in the app: how long, in which language, and which songs
+@MainActor
+enum MediaClock {
+    private static var last: (kind: Int, id: String, at: Date)?
+    private static var waiting: [String: (kind: Int, lang: Int, seconds: Double)] = [:]
+    private static var song = (id: "", seconds: 0.0, done: false)
+
+    /// called over and over by the player, playing or not
+    static func tick(_ playing: Bool, kind: Int, id: String) {
+        guard playing, !id.isEmpty else {
+            if last?.kind == kind || last == nil { last = nil; flush() }
+            return
+        }
+        let now = Date()
+        defer { last = (kind, id, now) }
+        guard let l = last, l.kind == kind, l.id == id else { return }
+        let dt = min(3, max(0, now.timeIntervalSince(l.at)))
+        // (its language: the song's own, else the one its lyrics are in; no lyrics: not known, so not counted)
+        let b = LyricsBridge.shared
+        guard let h = b.song, !b.lineTexts.isEmpty else { return }
+        let lang = SongLanguage.shared.lang(h, Store.shared)
+        waiting["\(kind)|\(lang)", default: (kind, lang, 0)].seconds += dt
+        if song.id != id { song = (id, 0, false) }
+        song.seconds += dt
+        if kind == 2, !song.done, song.seconds >= 45 {
+            song.done = true
+            Store.shared.addHeardSong(SongLanguage.songKey(h.trackName, h.artistName), lang: lang)
+        }
+        if waiting.values.reduce(0, { $0 + $1.seconds }) >= 120 { flush() }
+    }
+
+    /// (into the progress every two minutes, and when it stops)
+    private static func flush() {
+        guard !waiting.isEmpty else { return }
+        let w = waiting
+        waiting = [:]
+        for v in w.values where v.seconds >= 1 {
+            Store.shared.addListening(v.seconds / 60, kind: v.kind)
+            Store.shared.addHeard(v.seconds / 60, kind: v.kind, lang: v.lang)
+        }
     }
 }
 
@@ -235,25 +297,33 @@ struct MedalView: View {
         } else { coin }
     }
 
-    /// 銅, 銀, 金, 白金 (and none yet): a struck coin
+    /// 銅, 銀, 金, 白金 (and none yet): a struck coin (drawn in one picture, as the stones: as circles laid on each other its
+    /// face came out beside its edge)
     private var coin: some View {
         let (dark, mid, light) = tier.shades
-        return GeometryReader { g in
-            let s = min(g.size.width, g.size.height)
-            ZStack {
-                Circle().fill(AngularGradient(colors: [mid, light, mid, dark, mid, light, mid, dark, mid], center: .center, angle: .degrees(-60)))
-                Circle().strokeBorder(dark.opacity(0.7), lineWidth: s * 0.02)
-                Circle().inset(by: s * 0.1).fill(LinearGradient(colors: [light, mid, dark], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Circle().inset(by: s * 0.1).stroke(dark.opacity(0.55), lineWidth: s * 0.02)
-                Circle().inset(by: s * 0.13).fill(mid.opacity(0.75))
-                Image(systemName: icon).font(.system(size: s * 0.34, weight: .bold))
-                    .foregroundStyle(tier == .none ? light.opacity(0.7) : dark)
-                    .shadow(color: light.opacity(tier == .none ? 0 : 0.8), radius: 0, x: 0, y: s * 0.012)
+        let none = tier == .none
+        return ZStack {
+            Canvas { ctx, size in
+                let r = min(size.width, size.height) / 2, c = CGPoint(x: size.width / 2, y: size.height / 2)
+                func disc(_ k: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r * k, y: c.y - r * k, width: r * k * 2, height: r * k * 2)) }
+                let line = max(0.5, r * 0.04)
+                ctx.fill(disc(1), with: .conicGradient(Gradient(colors: [mid, light, mid, dark, mid, light, mid, dark, mid]), center: c, angle: .degrees(-60)))
+                ctx.stroke(disc(0.98), with: .color(dark.opacity(0.7)), lineWidth: line)
+                ctx.fill(disc(0.8), with: .linearGradient(Gradient(colors: [light, mid, dark]), startPoint: CGPoint(x: c.x - r * 0.57, y: c.y - r * 0.57),
+                                                          endPoint: CGPoint(x: c.x + r * 0.57, y: c.y + r * 0.57)))
+                ctx.stroke(disc(0.8), with: .color(dark.opacity(0.55)), lineWidth: line)
+                ctx.fill(disc(0.73), with: .color(mid.opacity(0.75)))
             }
-            .shadow(color: tier == .none ? .clear : mid.opacity(0.45), radius: s * 0.08)
-            .frame(width: g.size.width, height: g.size.height)
+            GeometryReader { g in
+                let s = min(g.size.width, g.size.height)
+                Image(systemName: icon).font(.system(size: s * 0.34, weight: .bold))
+                    .foregroundStyle(none ? light.opacity(0.7) : dark)
+                    .shadow(color: light.opacity(none ? 0 : 0.8), radius: 0, x: 0, y: s * 0.012)
+                    .frame(width: g.size.width, height: g.size.height)
+            }
         }
-        .opacity(tier == .none ? 0.75 : 1)
+        .shadow(color: none ? .clear : mid.opacity(0.45), radius: size * 0.06)
+        .opacity(none ? 0.75 : 1)
     }
 
     /// 粉晶, 祖母綠, 紅寶石, 鑽石: a cut stone, each facet with its own light

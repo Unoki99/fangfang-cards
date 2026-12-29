@@ -328,6 +328,7 @@ final class YtPlayer: ObservableObject {
         if SongPlayer.shared.active || RadioPlayer.shared.isOn { return }
         let n = YtNow(id: x.id, title: x.title, artist: x.artist, d: x.d, music: x.music)
         if now != n { now = n }
+        MediaClock.tick(playing, kind: n.music ? 2 : 1, id: n.id)
         // (影片懂多少: a video watched here counts too, after 45 seconds of it, and again every 2 minutes)
         if n.id != watchedId { watchedId = n.id; watched = 0; seenAt = -1 }
         else if playing { watched += min(2, max(0, since)) }

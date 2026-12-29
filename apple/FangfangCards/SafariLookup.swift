@@ -10,6 +10,7 @@ import SwiftUI
 //      found again in its video's subtitles)
 //     (a fourth: the 影片詞組 the word was chosen in, its id in gr)
 //     &w=<base64url of {"2026-11-14": minutes watched with the subtitle panel, …}> (optional)
+//     &wl=<base64url of {"2026-11-14|sv": minutes, …}> (optional: the same by the subtitles' language)
 //     &gr=<base64url of {"yt:abc123": [the video's name, its address], …}> (optional: 影片詞組)
 //     &vk=<base64url of {"yt:abc123": [the video's name, its address, 懂 %, when], …}> (optional: 影片懂多少)
 //     &vw=<base64url of {"yt:abc123": [[key, the subtitle line], …], …}> (optional: the words of each video you didn't
@@ -43,6 +44,14 @@ enum SafariImport {
         if let w = items.first(where: { $0.name == "w" })?.value, let d = unpack(w),
            let days = try? JSONSerialization.jsonObject(with: d) as? [String: Double] {
             for (day, m) in days { store.addListening(day: day, m, kind: 1) }
+        }
+        // (成就: the same minutes by language, {"2026-12-30|sv": minutes})
+        if let w = items.first(where: { $0.name == "wl" })?.value, let d = unpack(w),
+           let days = try? JSONSerialization.jsonObject(with: d) as? [String: Double] {
+            for (k, m) in days {
+                let p = k.split(separator: "|").map(String.init)
+                if p.count == 2, let l = SafariKnownSync.langCodes.firstIndex(of: p[1]) { store.addHeard(day: p[0], m, kind: 1, lang: l) }
+            }
         }
         // (影片懂多少: each video's 懂 %, {"yt:abc123": [its name, address, %, when in seconds], …})
         if let vk = items.first(where: { $0.name == "vk" })?.value, let d = unpack(vk),

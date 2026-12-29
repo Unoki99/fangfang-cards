@@ -254,10 +254,12 @@ final class RadioPlayer: ObservableObject {
     @Published private(set) var state: State = .idle { didSet { listenClock() } }
     /// (練習統計: the minutes listened, added to the day every few minutes and when the radio stops)
     private var listeningSince: Date?
+    /// (the language of the station being listened to)
+    private var listeningLang: Int?
     private var clockTask: Task<Void, Never>?
     private func listenClock() {
         if state == .playing {
-            if listeningSince == nil { listeningSince = Date() }
+            if listeningSince == nil { listeningSince = Date(); listeningLang = current?.lang }
             if clockTask == nil {
                 clockTask = Task { [weak self] in
                     while !Task.isCancelled {
@@ -276,6 +278,7 @@ final class RadioPlayer: ObservableObject {
         guard let t = listeningSince else { return }
         let now = Date()
         Store.shared.addListening(now.timeIntervalSince(t) / 60, kind: 0)
+        if let l = listeningLang { Store.shared.addHeard(now.timeIntervalSince(t) / 60, kind: 0, lang: l) }
         listeningSince = state == .playing ? now : nil
     }
     /// what the station says is playing (a song's name), when it says

@@ -18,6 +18,7 @@ whose name isn't in assets/help.json has no card; keep that file the same as app
 - 2.25 (iOS): 成就 (Achievements.swift) in 我的進度; the 30-day charts have a scale and tell a day's numbers when tapped
   (EqualBars); 每天的影片's words come along in 備份與同步 ("videoWords": {lists, cleared} in the backup file; the apps
   that don't know it leave it alone) and every video has its 生詞 button.
+- 2.27 (iOS): minutes by language ("heard" and "heardSongs" in the backup file; the add-on's "wl" in its link) for 成就's 影音.
 
 ## Round of 2026-11-27 (iPhone / iPad first, then Android and desktop)
 

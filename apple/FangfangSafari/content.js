@@ -170,6 +170,7 @@
     // (a word of one language: known there; without the app's words by language, known in any)
     const isKnownIn = (w, l) => localHas(w, l) || (knownBy[l] ? knownBy[l].has(w) : !!(knownSet && knownSet.has(w)));
     const learnIn = (w, l) => learnBy[l] ? learnBy[l].has(w) : learnSet.has(w);
+    let watchLang = {};           // the same by the subtitles' language: {"2026-11-14|sv": minutes}
     let watchCache = {};          // {"2026-11-14": minutes watched with the subtitle panel}, sent with 傳到 App
     // (the sentences the app's 不熟 / 收藏 words were chosen from, of the words in no 影片詞組 yet: normalized
     // sentence → their keys. Found again in a video's subtitles, those words go into that video's group)
@@ -194,7 +195,8 @@
     }
     const store = browser.storage && browser.storage.local;
     if (store) {
-        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffKept"]).then(r => {
+        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffKept", "ffWatchLang"]).then(r => {
+            watchLang = r.ffWatchLang || {};
             // (a new storage: what was in it before the app was installed again brought back, background.js; it comes
             // through onChanged below)
             if (!r.ffKept) browser.runtime.sendMessage({ op: "kept" }).catch(() => {});
@@ -216,7 +218,8 @@
         // without the other page's videos)
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState !== "visible") return;
-            store.get(["ffQueue", "ffSaved", "ffWatch", "ffSeen", "ffSeenAll", "ffVidWords", "ffKnownLocal", "ffGrouped"]).then(r => {
+            store.get(["ffQueue", "ffSaved", "ffWatch", "ffSeen", "ffSeenAll", "ffVidWords", "ffKnownLocal", "ffGrouped", "ffWatchLang"]).then(r => {
+                watchLang = r.ffWatchLang || {};
                 queue = r.ffQueue || []; saved = r.ffSaved || [];
                 watchCache = r.ffWatch || {}; seenCache = r.ffSeen || {}; seenAll = r.ffSeenAll || {}; vidWords = r.ffVidWords || {};
                 localKnown = new Set(r.ffKnownLocal || []); grouped = new Set(r.ffGrouped || []);
@@ -230,6 +233,7 @@
             if (ch.ffQueue) queue = ch.ffQueue.newValue || [];
             if (ch.ffSaved) saved = ch.ffSaved.newValue || [];
             if (ch.ffWatch) watchCache = ch.ffWatch.newValue || {};
+            if (ch.ffWatchLang) watchLang = ch.ffWatchLang.newValue || {};
             if (ch.ffSeen) seenCache = ch.ffSeen.newValue || {};
             if (ch.ffSeenAll) seenAll = ch.ffSeenAll.newValue || {};
             if (ch.ffVidWords) vidWords = ch.ffVidWords.newValue || {};
@@ -2066,6 +2070,7 @@
         let w = Object.keys(groups).length ? "&gr=" + pack(groups) : "";
         // (added to the groups, not in their place: they were lost when there were minutes too)
         if (Object.keys(watchCache).length) { w += "&w=" + pack(watchCache); watchCache = {}; storeMerge("ffWatch", () => ({})); }
+        if (Object.keys(watchLang).length) { w += "&wl=" + pack(watchLang); watchLang = {}; storeMerge("ffWatchLang", () => ({})); }
         // (and each video's 懂 %, for the app's 影片懂多少)
         if (Object.keys(seenCache).length) { w += "&vk=" + pack(seenCache); seenCache = {}; storeMerge("ffSeen", () => ({})); }
         // (and each video's words you didn't know, for the app's 每天的影片 → the video → its words)
@@ -5270,6 +5275,11 @@
             const d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
             watchCache[day] = (watchCache[day] || 0) + add / 60;
             storeMerge("ffWatch", o => { o[day] = (o[day] || 0) + add / 60; return o; }).then(o => { watchCache = o; });
+            if (subs && subs.lang) {
+                const k = day + "|" + subs.lang;
+                watchLang[k] = (watchLang[k] || 0) + add / 60;
+                storeMerge("ffWatchLang", o => { o[k] = (o[k] || 0) + add / 60; return o; }).then(o => { watchLang = o; });
+            }
         }
     }
 
