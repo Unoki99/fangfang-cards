@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,7 +76,7 @@ class Note(val o: JSONObject) {
     fun matches(q: String): Boolean {
         if (q.isBlank()) return true
         if (title.contains(q, true) || theme.contains(q, true)) return true
-        return blocks().any { b -> b.text.contains(q, true) || b.word.contains(q, true) || b.trans.contains(q, true) }
+        return blocks().any { b -> b.text.contains(q, true) || b.plain.contains(q, true) || b.word.contains(q, true) || b.trans.contains(q, true) }
     }
     fun copy(): Note = Note(JSONObject(o.toString()))
 }
@@ -127,6 +129,9 @@ object Notes {
         save()
     }
 
+    /** a whole note made elsewhere (from files): kept as it is */
+    fun insert(n: Note) { load(); all.removeAll { it.id == n.id }; all.add(n); save() }
+
     fun remove(id: String) { all.removeAll { it.id == id }; deleted[id] = nowRef(); save() }
 
     fun setTheme(id: String, theme: String) { note(id)?.copy()?.let { it.o.put("theme", theme); update(it) } }
@@ -161,7 +166,9 @@ object Notes {
             if (dd != null && dd >= q.edited) continue
             val i = all.indexOfFirst { it.id == q.id }
             if (i < 0) { all.add(q); changed = true }
-            else if (q.edited > all[i].edited) { all[i] = q; changed = true }
+            else if (q.edited > all[i].edited) { q.keepFrom(all[i]); all[i] = q; changed = true }
+            // (this copy is the newer one but lost its 內容圖: the older copy's put back)
+            else if (all[i].tree.isEmpty() && q.tree.isNotEmpty()) { all[i].keepFrom(q); all[i].o.put("edited", nowRef()); changed = true }
         }
         if (changed) save()
     }
@@ -186,6 +193,7 @@ fun NotesPane() {
     Notes.version
     var query by remember { mutableStateOf("") }
     var theme by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
     var askNew by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -196,11 +204,9 @@ fun NotesPane() {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton({ newTitle = ""; askNew = true }) { Txt(tr("新筆記"), ff(FF.Body, FontWeight.SemiBold)) }
+                GlassCircle(Icons.Rounded.UploadFile, tr("從檔案製作筆記"), size = 38.dp) { importing = true }
                 OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, placeholder = { Txt(tr("找筆記"), ff(FF.Body), T.muted) })
             }
-        }
-        if (Notes.of(lang).isEmpty()) item {
-            Txt(tr("寫下你學到的東西。用要學的語言寫的字會自動連到詞典：有聲調顏色，點一下就看詞典。選一個詞按「加意思」可以從詞典挑意思和例句。幾篇筆記可以放在同一個主題下。"), ff(FF.Footnote), T.muted)
         }
         if (themes.isNotEmpty()) item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,11 +237,11 @@ fun NotesPane() {
             }
         }
     }
+    if (importing) NoteImportSheet(theme ?: "", { importing = false }) { importing = false; nav.push(Route.NotePage(it)) }
     if (askNew) AlertDialog(onDismissRequest = { askNew = false },
         title = { Txt(tr("新筆記"), ff(FF.Headline)) },
         text = {
             Column {
-                Txt(tr("每篇筆記都要有標題。"), ff(FF.Footnote), T.muted)
                 OutlinedTextField(newTitle, { newTitle = it }, singleLine = true, placeholder = { Txt(tr("標題"), ff(FF.Body), T.muted) })
             }
         },
@@ -257,7 +263,7 @@ fun NotesPane() {
 }
 
 @Composable
-private fun NoteChip(t: String, on: Boolean, onTap: () -> Unit) {
+internal fun NoteChip(t: String, on: Boolean, onTap: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) T.btn.copy(alpha = 0.7f) else T.fn.copy(alpha = 0.6f))
         .border(1.dp, if (on) T.fnEdge else T.fn.copy(alpha = 0f), RoundedCornerShape(50)).clickable(onClick = onTap)
         .padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -274,15 +280,59 @@ fun NotePage(id: String, onBack: () -> Unit) {
     if (n == null) { Column { TopBar(tr("筆記"), onBack = onBack); Txt(tr("這篇筆記已經刪掉了。"), ff(FF.Body), T.muted, Modifier.padding(16.dp)) }; return }
     var editing by remember(id) { mutableStateOf(n.blocks().none { !(it.isWriting && it.text.isEmpty()) }) }
     val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
     var askDelete by remember { mutableStateOf(false) }
+    /** what a tap on a line does: open its words, 螢光筆, 重點, pick it for the AI */
+    var mode by remember { mutableStateOf(NoteMode.READ) }
+    var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var menu by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf("") }
+    var jump by remember { mutableStateOf<String?>(null) }
+    var making by remember { mutableStateOf<NoteAI.Make?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun tool(m: NoteMode) { mode = if (mode == m) NoteMode.READ else m; picked = emptySet(); error = null }
     Column(Modifier.fillMaxSize()) {
         TopBar(if (editing) "" else n.title, onBack = onBack) {
-            if (!editing) TextButton({ Prefs.noteReadings.value = !Prefs.noteReadings.value }) {
-                Txt(if (Prefs.noteReadings.value) tr("藏讀音") else tr("讀音"), ff(FF.Footnote), T.btnInk)
+            if (!editing) {
+                IconButton({ tool(NoteMode.PICK) }) { Icon(Icons.Rounded.AutoFixHigh, tr("AI 說明"), tint = if (mode == NoteMode.PICK) T.btnInk else T.glyph) }
+                IconButton({ tool(NoteMode.MARK) }) { Icon(Icons.Rounded.BorderColor, tr("螢光筆"), tint = if (mode == NoteMode.MARK) NoteMarkStyle.base(Prefs.noteMarkColor.value) else T.glyph) }
+                IconButton({ tool(NoteMode.SAVE) }) { Icon(if (mode == NoteMode.SAVE) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, tr("重點"), tint = if (mode == NoteMode.SAVE) T.blueInk else T.glyph) }
             }
-            TextButton({ editing = !editing }) { Txt(if (editing) tr("完成") else tr("編輯"), ff(FF.Body, FontWeight.SemiBold), T.btnInk) }
+            Box {
+                if (!editing) IconButton({ menu = true }) { Icon(Icons.Rounded.MoreHoriz, tr("更多"), tint = T.glyph) }
+                DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
+                    val saves = n.placed("saves").size
+                    @Composable fun row(t: String, on: Boolean = false, act: () -> Unit) = DropdownMenuItem({ Txt(t, ff(FF.Body), if (on) T.greenInk else T.glyph) }, { menu = false; act() })
+                    row(if (saves == 0) tr("重點") else tr("重點（{0}）", saves)) { sheet = "marks" }
+                    row(tr("備份")) { sheet = "versions" }
+                    row(tr("讀音"), Prefs.noteReadings.value) { Prefs.noteReadings.value = !Prefs.noteReadings.value }
+                    if (n.lang == 1) NoteScript.names.forEachIndexed { i, t -> row(tr("字形・") + tr(t), Prefs.noteScript.value == i) { Prefs.noteScript.value = i } }
+                }
+            }
+            if (!editing) NoteExportButton(n)
+            TextButton({ if (!editing) NoteVersions.keep(n, 1); editing = !editing; mode = NoteMode.READ }) { Txt(if (editing) tr("完成") else tr("編輯"), ff(FF.Body, FontWeight.SemiBold), T.btnInk) }
         }
-        if (editing) NoteEditor(n) { askDelete = true } else NoteEntry(n)
+        // (the tool on: its colours, or what to make of the lines picked)
+        if (!editing && mode != NoteMode.READ) Flow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), spacing = 10.dp, lineSpacing = 6.dp) {
+            Txt(when (mode) { NoteMode.MARK -> tr("點選要標示的行"); NoteMode.SAVE -> tr("點選要加入重點的行"); else -> making?.let { tr("製作{0}中…", it.title) } ?: if (picked.isEmpty()) tr("選擇要說明的行") else tr("已選 {0} 行：製作", picked.size) },
+                ff(FF.Subheadline, FontWeight.SemiBold), T.glyph, Modifier.padding(vertical = 6.dp))
+            if (mode == NoteMode.MARK) NoteMarkColours(Prefs.noteMarkColor.value) { Prefs.noteMarkColor.value = it }
+            if (mode == NoteMode.PICK && picked.isNotEmpty()) for (m in NoteAI.Make.entries) SoftButton({
+                making = m; error = null
+                scope.launch {
+                    try { NoteAI.make(m, n.id, picked)?.let { jump = it }; mode = NoteMode.READ; picked = emptySet() } catch (e: Throwable) { error = Gemini.message(e) }
+                    making = null
+                }
+            }, enabled = making == null && Gemini.on) { Text(m.title) }
+            if (mode == NoteMode.PICK && !Gemini.on) Txt(tr("請先開啟 AI 功能（設定 → 詞典）"), ff(FF.Footnote), T.muted)
+            error?.let { Txt(it, ff(FF.Footnote), T.rustInk) }
+        }
+        if (editing) NoteEditor(n) { askDelete = true } else NoteEntry(n, mode, picked, { picked = if (it in picked) picked - it else picked + it }, jump, { jump = null }) { sheet = "quiz" }
+    }
+    when (sheet) {
+        "marks" -> NoteMarksSheet(n, { sheet = "" }) { jump = it }
+        "versions" -> NoteVersionsSheet(n.id) { sheet = "" }
+        "quiz" -> NoteQuizSheet(n.id) { sheet = "" }
     }
     if (askDelete) AlertDialog(onDismissRequest = { askDelete = false },
         title = { Txt(tr("刪掉「{0}」？", n.title), ff(FF.Headline)) },
@@ -290,54 +340,101 @@ fun NotePage(id: String, onBack: () -> Unit) {
         dismissButton = { TextButton({ askDelete = false }) { Txt(tr("取消"), ff(FF.Body)) } })
 }
 
+/** the marks, saves and picked lines of the note shown, by "block|line" */
+class NoteLooks(val note: Note, val mode: NoteMode, val marks: Map<String, Int>, val saves: Set<String>, val picked: Set<String>, val flash: String?, val pick: (String) -> Unit)
+
+@Composable
+private fun NoteMarked(l: NoteLooks?, b: NoteBlock, li: Int, text: String, content: @Composable () -> Unit) {
+    if (l == null) { content(); return }
+    val spot = b.id + "|" + li
+    NoteLineBox(l.mode, NoteLineLook(l.marks[spot], spot in l.saves, spot in l.picked, l.flash == b.id, tap = {
+        if (l.mode == NoteMode.PICK) l.pick(spot)
+        else Notes.note(l.note.id)?.copy()?.let { c -> if (l.mode == NoteMode.MARK) c.pen(b.id, li, text, Prefs.noteMarkColor.value) else c.toggleSave(b.id, li, text); Notes.update(c) }
+    }), content)
+}
+
 /** a note when it's done: like a dictionary entry */
 @Composable
-private fun NoteEntry(n: Note) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LyricWords(n.title, 32f, T.glyph, weight = FontWeight.SemiBold, note = "note:t:" + n.id)
-            if (Prefs.noteReadings.value) lyricReading(n.title, "note:t:" + n.id)?.let { Text(it, style = lat(16f), color = T.readingInk) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (n.theme.isNotEmpty()) Chip(n.theme)
+fun NoteEntry(n: Note, mode: NoteMode = NoteMode.READ, picked: Set<String> = emptySet(), pick: (String) -> Unit = {}, jump: String? = null, onJumped: () -> Unit = {}, onQuiz: (() -> Unit)? = null) {
+    val v = Notes.version
+    val blocks = remember(n, v) { n.blocks() }
+    val tree = remember(n, v) { n.tree }
+    val nums = remember(n, v) { noteNumbers(tree) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var flash by remember { mutableStateOf<String?>(null) }
+    val looks = remember(n, v, mode, picked, flash) { NoteLooks(n, mode, n.placed("marks").associate { it.spot to it.mark.color }, n.placed("saves").map { it.spot }.toSet(), picked, flash, pick) }
+    val quiz = onQuiz != null && mode != NoteMode.MARK && remember(n, v) { NoteQuiz.canTest(n) }
+    val before = 1 + (if (tree.isNotEmpty()) 1 else 0) + if (quiz) 1 else 0
+    LaunchedEffect(jump) {
+        val i = blocks.indexOfFirst { it.id == jump }
+        if (jump != null && i >= 0) { list.animateScrollToItem(before + i, -80); flash = jump; onJumped(); kotlinx.coroutines.delay(1600); flash = null }
+    }
+    // (lazy: only the parts on screen are made; a long note stays quick)
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item(key = "head") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LyricWords(NoteScript.show(n.title), 32f, T.glyph, weight = FontWeight.SemiBold, note = "note:t:" + n.id)
+                if (Prefs.noteReadings.value) lyricReading(n.title, "note:t:" + n.id)?.let { Text(it, style = lat(16f), color = T.readingInk) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (n.theme.isNotEmpty()) Chip(n.theme)
+                    Txt(noteDate(n.edited), ff(FF.Caption), T.muted)
+                }
             }
         }
-        for (b in n.blocks()) NoteBlockView(b)
+        // (made from files: the 內容圖; click a part: its part of the note)
+        if (tree.isNotEmpty()) item(key = "tree") { NoteTreeView(n) { part -> val i = blocks.indexOfFirst { it.kind == 1 && it.key == part }; if (i >= 0) scope.launch { list.animateScrollToItem(before + i) } } }
+        if (quiz) item(key = "quiz") { NoteQuizCard(n) { onQuiz?.invoke() } }
+        items(blocks, key = { it.id }) { b -> NoteBlockView(b, looks, nums[b.key].takeIf { b.kind == 1 }, tree.isNotEmpty()) }
     }
 }
 
 /** what's written, a line at a time, each with how it's read under it */
 @Composable
-private fun NoteLines(b: NoteBlock, size: Float, weight: FontWeight? = null) {
+private fun NoteLines(b: NoteBlock, size: Float, weight: FontWeight? = null, look: NoteLooks? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         b.text.split("\n").forEachIndexed { li, s ->
             if (s.isBlank()) Spacer(Modifier.height((size * 0.5f).dp))
             else {
                 val scope = "note:" + b.id + "|" + li
-                LyricWords(s, size, T.glyph, weight = weight, note = scope)
-                if (Prefs.noteReadings.value) lyricReading(s, scope)?.let { Text(it, style = lat(size * 0.72f), color = T.readingInk) }
+                NoteMarked(look, b, li, s) { Column {
+                    LyricWords(NoteScript.show(s), size, T.glyph, weight = weight, note = scope)
+                    if (Prefs.noteReadings.value) lyricReading(s, scope)?.let { Text(it, style = lat(size * 0.72f), color = T.readingInk) }
+                } }
             }
         }
-        if (b.trans.isNotEmpty()) Txt(b.trans, ff(FF.Subheadline), T.muted)
+        if (b.trans.isNotEmpty() && b.isWriting) Txt(b.trans, ff(FF.Subheadline), T.muted)
     }
 }
 
 @Composable
-private fun NoteBlockView(b: NoteBlock) {
+private fun NoteBlockView(b: NoteBlock, look: NoteLooks, number: String?, tree: Boolean) {
     when (b.kind) {
-        1 -> Column(Modifier.padding(top = 8.dp)) {
-            NoteLines(b, 26f, FontWeight.SemiBold)
-            Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(T.fnEdge))
+        // (in a note made from files: a grammar pattern's form, as a tag of its own over how it's used)
+        1 -> if (tree && b.key.isEmpty() && b.sense == 2) Box(Modifier.background(T.btn.copy(alpha = 0.35f), RoundedCornerShape(10.dp)).border(1.dp, T.btnEdge.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) { NoteLines(b, 20f, FontWeight.SemiBold, look) }
+        else {
+            // (a part of the 內容圖: as deep as it is in it, its number beside it in its branch's colour)
+            val level = b.sense.coerceIn(0, 2)
+            Column(Modifier.padding(top = listOf(8, 4, 0)[level].dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    number?.let { Txt(it, sz(listOf(20f, 17f, 15f)[level], FontWeight.Bold), noteTint(it), Modifier.padding(top = 7.dp)) }
+                    Box(Modifier.weight(1f)) { NoteLines(b, listOf(26f, 22f, 19f)[level], FontWeight.SemiBold, look) }
+                }
+                if (level < 2) Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(T.fnEdge.copy(alpha = if (level == 0) 1f else 0.5f)))
+            }
         }
         4 -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.olive.copy(alpha = 0.35f))
-            .border(1.dp, T.oliveEdge, RoundedCornerShape(12.dp)).padding(12.dp)) { NoteLines(b, 19f) }
+            .border(1.dp, T.oliveEdge, RoundedCornerShape(12.dp)).padding(12.dp)) { NoteLines(b, 19f, null, look) }
         2 -> NoteMeaningView(b)
         3 -> Column {
-            NoteExampleView(b.text, b.codes, b.trans, b.audio, b.key)
+            NoteMarked(look, b, 0, b.text) { NoteExampleView(b.text, b.codes, b.trans, b.audio, b.key) }
             if (b.word.isNotEmpty()) Txt(tr("例句，來自「{0}」", b.word), ff(FF.Caption), T.muted,
                 Modifier.padding(start = 18.dp).clickable { openNoteWord(b.key) })
         }
-        else -> NoteLines(b, 19f)
+        5 -> NoteMarked(look, b, 0, b.markText) { NoteTableView(b.rows) }
+        6 -> b.diagram?.let { d -> NoteMarked(look, b, 0, b.markText) { NoteDiagramView(d) } }
+        7 -> NoteMarked(look, b, 0, b.markText) { NoteSampleView(b) }
+        else -> NoteLines(b, 19f, null, look)
     }
 }
 
@@ -369,7 +466,16 @@ private fun NoteMeaningView(b: NoteBlock) {
 @Composable
 private fun NoteExampleView(text: String, codes: String, trans: String, audio: String, key: String) {
     val z = Store.zh; val d = Store.dict
-    if (Store.isZh && z != null) ZhExampleBlock(z, ZhEx(text, trans, codes))
+    // (a sentence the AI wrote, with no reading of its own: read as the note's lines are)
+    if (codes.isEmpty() && audio.isEmpty()) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(T.linkInk.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
+        Column {
+            LyricWords(NoteScript.show(text), 19f, T.linkInk, note = "note:x")
+            if (Prefs.noteReadings.value) lyricReading(text, "note:x")?.let { Text(it, style = lat(13f), color = T.readingInk) }
+            if (trans.isNotEmpty()) Txt(trans, ff(FF.Subheadline), T.muted)
+        }
+    }
+    else if (Store.isZh && z != null) ZhExampleBlock(z, ZhEx(text, trans, codes))
     else if (d != null) ExampleBlock(d, listOf(text, codes, trans, audio), own = key.ifEmpty { null })
     else Txt(text, sz(18f), T.linkInk)
 }
@@ -405,7 +511,13 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
     var askTheme by remember { mutableStateOf(false) }
     var newTheme by remember { mutableStateOf("") }
     fun save(c: Note) { Notes.update(c); tick++ }
-    fun change(f: (MutableList<NoteBlock>) -> Unit) { val c = n.copy(); val bs = c.blocks().toMutableList(); f(bs); c.setBlocks(bs); save(c) }
+    fun change(f: (MutableList<NoteBlock>) -> Unit) {
+        val c = n.copy(); val bs = c.blocks().toMutableList(); f(bs); c.setBlocks(bs)
+        if (c.tree.isNotEmpty() || bs.any { it.kind == 1 && it.key.isNotEmpty() }) c.rebuildTree()
+        save(c)
+    }
+    // 排順序: the pieces picked, in order
+    var order by remember { mutableStateOf<List<String>?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -421,7 +533,27 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
             }
         }
         val bs = n.blocks()
-        bs.forEachIndexed { i, b -> key(b.id) {
+        order?.let { o ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton({ order = null }) { Text(tr("取消")) }
+                Txt(if (o.isEmpty()) tr("先選目的地，再依序選要移動的部分") else if (o.size == 1) tr("選擇要移動的部分") else tr("移動 {0} 個到 1", o.size - 1), ff(FF.Subheadline), T.glyph, Modifier.weight(1f))
+                ProminentButton({ val c = n.copy(); NoteOrder.apply(c, o); save(c); order = null }, enabled = o.size > 1) { Text(tr("搬過去")) }
+            }
+            for (p in NoteOrder.pieces(n)) {
+                val k = o.indexOf(p.id); val kind = bs[p.block].kind
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (k == 0) T.greenInk.copy(alpha = 0.12f) else if (k > 0) T.blueInk.copy(alpha = 0.1f) else T.fn.copy(alpha = 0.4f))
+                    .clickable { order = if (k >= 0) o - p.id else o + p.id }.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(24.dp).background(if (k == 0) T.greenInk else if (k > 0) T.blueInk else T.bg, androidx.compose.foundation.shape.CircleShape).border(1.dp, T.fnEdge, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                        if (k >= 0) Txt("${k + 1}", ff(FF.Caption, FontWeight.Bold), T.bg)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        if (kind != 0 && p.line <= 0) Txt(noteKindName(kind), ff(FF.Caption2, FontWeight.Bold), T.muted)
+                        Txt(p.text.ifEmpty { " " }, sz(if (kind == 1) 18f else 15f, if (kind == 1) FontWeight.SemiBold else FontWeight.Normal), T.glyph, maxLines = 3)
+                    }
+                }
+            }
+        }
+        if (order == null) bs.forEachIndexed { i, b -> key(b.id) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(if (b.kind == 4) T.olive.copy(alpha = 0.35f) else T.fn.copy(alpha = 0.45f)).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -443,6 +575,15 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
                         }
                         if (b.examples().isNotEmpty()) Txt(tr("例句 {0}", b.examples().size.toString()), ff(FF.Caption), T.muted)
                     }
+                    5 -> NoteTableEditor(b.rows) { r -> change { l -> l.firstOrNull { it.id == b.id }?.setRows(r) } }
+                    6 -> { Txt(tr("圖解"), ff(FF.Caption2, FontWeight.Bold), T.muted); b.diagram?.let { NoteDiagramView(it) } }
+                    7 -> {
+                        Txt(tr("例句"), ff(FF.Caption2, FontWeight.Bold), T.muted)
+                        for ((k, hint) in listOf("text" to tr("例句（**重點**）"), "trans" to tr("翻譯"), "word" to tr("說明"))) {
+                            var t by remember(b.id, k) { mutableStateOf(b.o.optString(k)) }
+                            OutlinedTextField(t, { v -> t = v; change { l -> l.firstOrNull { it.id == b.id }?.o?.put(k, v) } }, Modifier.fillMaxWidth(), label = { Text(hint) })
+                        }
+                    }
                     else -> {
                         Txt(b.text, sz(17f), T.linkInk, maxLines = 2)
                         if (b.trans.isNotEmpty()) Txt(b.trans, ff(FF.Caption), T.muted, maxLines = 1)
@@ -452,7 +593,17 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (b.isWriting) {
                         TextButton({ picking = b.id }) { Txt(tr("加意思"), ff(FF.Footnote, FontWeight.SemiBold), T.btnInk) }
-                        TextButton({ change { l -> l[i].o.put("kind", if (b.kind == 1) 0 else 1) } }) { Txt(tr("標題"), ff(FF.Footnote), if (b.kind == 1) T.btnInk else T.muted) }
+                        Box {
+                            var lv by remember { mutableStateOf(false) }
+                            // (標題: a plain one, or a part of the 內容圖, as deep as chosen)
+                            fun head(key: String?, level: Int) { lv = false; change { l -> l[i].o.put("kind", 1).put("key", key ?: "").put("sense", level) } }
+                            TextButton({ lv = true }) { Txt(tr("標題"), ff(FF.Footnote), if (b.kind == 1) T.btnInk else T.muted) }
+                            DropdownMenu(lv, { lv = false }, containerColor = T.fn) {
+                                if (b.kind == 1) DropdownMenuItem({ Txt(tr("一般文字"), ff(FF.Body)) }, { lv = false; change { l -> l[i].o.put("kind", 0).put("key", "").put("sense", 0) } })
+                                DropdownMenuItem({ Txt(tr("一般標題"), ff(FF.Body), if (b.kind == 1 && b.key.isEmpty()) T.greenInk else T.glyph) }, { head(null, 0) })
+                                listOf(tr("第一層"), tr("第二層"), tr("第三層")).forEachIndexed { d, t -> DropdownMenuItem({ Txt(tr("內容圖・") + t, ff(FF.Body), if (b.kind == 1 && b.key.isNotEmpty() && b.sense == d) T.greenInk else T.glyph) }, { head(b.key.ifEmpty { newPartKey() }, d) }) }
+                            }
+                        }
                         TextButton({ change { l -> l[i].o.put("kind", if (b.kind == 4) 0 else 4) } }) { Txt(tr("重點"), ff(FF.Footnote), if (b.kind == 4) T.btnInk else T.muted) }
                         if (Gemini.on) TextButton({
                             busy = b.id; error = null
@@ -476,8 +627,10 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
         error?.let { Txt(it, ff(FF.Footnote), T.unknownInk) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftButton({ change { l -> l.add(NoteBlock.new(0)) } }) { Txt(tr("新的一段"), ff(FF.Body, FontWeight.SemiBold)) }
+            SoftButton({ change { l -> l.add(NoteBlock.new(5).also { it.setRows(List(3) { List(3) { "" } }) }) } }) { Txt(tr("表格"), ff(FF.Body)) }
+            SoftButton({ change { l -> l.add(NoteBlock.new(7)) } }) { Txt(tr("例句"), ff(FF.Body)) }
+            if (bs.size > 1) SoftButton({ order = emptyList() }) { Txt(tr("排順序"), ff(FF.Body)) }
         }
-        Txt(tr("在一段下面按「加意思」，從詞典挑一個意思和例句。"), ff(FF.Footnote), T.muted)
         TextButton(onDelete) { Txt(tr("刪掉這篇筆記"), ff(FF.Body), T.unknownInk) }
         Spacer(Modifier.height(24.dp))
     }
@@ -569,7 +722,6 @@ private fun NoteMeaningPicker(block: NoteBlock?, onClose: () -> Unit, onAdd: (Li
             if (cands.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (t in cands.values.distinct()) NoteChip(t, query == t) { query = t }
             }
-            Txt(tr("點一個意思選它；它下面的例句也可以選。也可以只選例句。"), ff(FF.Caption), T.muted)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (hits.isEmpty() && query.isNotBlank()) item { Txt(tr("詞典裡沒有這個詞。"), ff(FF.Body), T.muted) }
                 for (h in hits) {

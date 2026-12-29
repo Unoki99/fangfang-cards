@@ -65,7 +65,7 @@ object Gemini {
 
     /** one question; the answer is JSON (an object). think: let the model think it through (造句, grammar); fast: a quick
      *  question (Flash-Lite) */
-    suspend fun ask(prompt: String, think: Boolean = false, fast: Boolean = false): JSONObject {
+    suspend fun ask(prompt: String, think: Boolean = false, fast: Boolean = false, files: List<Pair<String, ByteArray>> = emptyList()): JSONObject {
         if (key.isEmpty()) throw Failure(-1, "")
         if (fast && !think && !fastFailed && model != fastModel) {
             try { return post(prompt, fastModel, false) } catch (e: Failure) {
@@ -73,13 +73,13 @@ object Gemini {
                 if (e.code == 400 || e.code == 403 || e.code == 404) fastFailed = true else throw e
             }
         }
-        return patiently(prompt, think)
+        return patiently(prompt, think, files)
     }
 
     /** Google's servers busy (503 "high demand", 500, 502, 504, an overloaded 429), the answer too slow, cut off or
      *  unreadable: asked again a moment later, then of the other model, and in the end with less thinking. A wrong key,
      *  the day's free uses gone: said at once */
-    private suspend fun patiently(prompt: String, think: Boolean): JSONObject {
+    private suspend fun patiently(prompt: String, think: Boolean, files: List<Pair<String, ByteArray>>): JSONObject {
         val other = if (model.startsWith("gemini-3")) "gemini-2.5-flash" else "gemini-3.5-flash"
         val plan = mutableListOf(Triple(model, think, 0L), Triple(model, think, 2000L), Triple(other, think, 3000L))
         if (think) plan.add(Triple(other, false, 1000L))
@@ -88,7 +88,7 @@ object Gemini {
         while (i < plan.size) {
             val (m, t, wait) = plan[i]
             if (wait > 0) kotlinx.coroutines.delay(wait)
-            try { return post(prompt, m, t) } catch (e: Exception) {
+            try { return post(prompt, m, t, files) } catch (e: Exception) {
                 last = e
                 val timeout = e is java.net.SocketTimeoutException
                 if (timeout) {
@@ -108,15 +108,18 @@ object Gemini {
         throw last
     }
 
-    private suspend fun post(prompt: String, m: String, think: Boolean): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun post(prompt: String, m: String, think: Boolean, files: List<Pair<String, ByteArray>> = emptyList()): JSONObject = withContext(Dispatchers.IO) {
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = if (think) 150000 else 45000
         c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", key)
         val config = JSONObject().put("responseMimeType", "application/json").put("thinkingConfig", thinking(think, m))
         // (the newer models don't take a temperature any more)
         if (m == "gemini-2.5-flash" || m == "gemini-3.5-flash") config.put("temperature", 0.2)
-        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", config.put("maxOutputTokens", if (think) 32768 else 8192))
+        // (files: (their kind, what's in them), read along with the question)
+        val asked = JSONArray()
+        for ((mime, d) in files) asked.put(JSONObject().put("inline_data", JSONObject().put("mime_type", mime).put("data", java.util.Base64.getEncoder().encodeToString(d))))
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", asked.put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", config.put("maxOutputTokens", if (files.isNotEmpty()) 65536 else if (think) 32768 else 8192))
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val code = c.responseCode
         if (code != 200) {

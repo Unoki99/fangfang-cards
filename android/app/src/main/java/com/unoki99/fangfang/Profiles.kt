@@ -162,6 +162,7 @@ object Profiles {
         write()
         // 3. everything read again
         com.unoki99.fangfang.ui.Notes.reload()
+        com.unoki99.fangfang.ui.NoteVersions.reload()
         com.unoki99.fangfang.ui.GrammarPoints.reload()
         com.unoki99.fangfang.ui.VideoWords.reload()
         com.unoki99.fangfang.ui.LookupHistory.reload()
