@@ -11,13 +11,9 @@ import Foundation
 // Too small or blurred to be sure: left as it was read, never guessed. (Tried out on words printed in several fonts,
 // blurred, tilted and with noise: type of 42 px and up, 97% of the syllables came out right, and what it misses it leaves unmarked.)
 enum RomanMarks {
-    static func isHan(_ c: Character) -> Bool { c.unicodeScalars.first.map { ConvertEngine.isHan($0.value) } ?? false }
-    /// what a 6 counts, or is part of (6月, 6個…): really a 6
-    static let counted = Set<Character>("月日號年點分秒歲隻人个個本張工冬擺次萬千百十億元箍位名間項種句字頁章節條支台臺粒塊")
-
     private static func isLetter(_ c: Character) -> Bool { c.unicodeScalars.first.map { ConvertEngine.isLatinLetter($0.value) } ?? false }
 
-    /// the romanized words of a line (with their hyphens), and a 6 alone (ê is often read as one)
+    /// the romanized words of a line (with their hyphens)
     static func runs(_ c: [Character]) -> [Range<Int>] {
         var out: [Range<Int>] = []
         var i = 0
@@ -27,10 +23,7 @@ enum RomanMarks {
                 while j < c.count, isLetter(c[j]) || (c[j] == "-" && j + 1 < c.count && (isLetter(c[j + 1]) || c[j + 1] == "-")) { j += 1 }
                 out.append(i..<j)
                 i = j
-            } else {
-                if c[i] == "6", i > 0, i + 1 < c.count, isHan(c[i - 1]), isHan(c[i + 1]) { out.append(i..<(i + 1)) }
-                i += 1
-            }
+            } else { i += 1 }
         }
         return out
     }
@@ -43,17 +36,8 @@ enum RomanMarks {
             let word = String(c[r])
             let bare = plain(word)
             let seen = marks(photo, box, bare)
-            let alone = r.count == 1
-            let betweenHan = r.lowerBound > 0 && r.upperBound < c.count && isHan(c[r.lowerBound - 1]) && isHan(c[r.upperBound])
             var new = word
-            if alone && bare == "6" {
-                // (a mark over it: not a 6)
-                if let k = seen.first(where: { $0.kind == 5 || $0.kind == 7 })?.kind { new = k == 7 ? "ē" : "ê" }
-            } else if alone && bare == "e" && betweenHan {
-                // the 的 of 台語; ē (可以) and é only when the mark is plainly that
-                let mark = seen.first { $0.kind != 0 && $0.kind != 8 }
-                if let mark { new = write("e", [mark.kind]) } else if word == bare { new = "ê" }
-            } else if seen.contains(where: { $0.kind != 0 }) {
+            if seen.contains(where: { $0.kind != 0 }) {
                 let tones = assign(bare, seen)
                 if tones.contains(where: { $0 != nil }) { new = write(bare, tones) }
             }

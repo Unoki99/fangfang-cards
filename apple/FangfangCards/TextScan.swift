@@ -80,13 +80,6 @@ enum TextScan {
         var text = out.joined(separator: "\n")
         var fixes: [Fix] = []
         guard let dict else { return (text, []) }
-        // a 6 between two characters is often ê (not in a date, or counting something): offered
-        let all = Array(text)
-        for i in all.indices where all[i] == "6" && i > 0 && i + 1 < all.count {
-            if RomanMarks.isHan(all[i - 1]), RomanMarks.isHan(all[i + 1]), !RomanMarks.counted.contains(all[i + 1]) {
-                fixes.append(Fix(at: i, read: "6", maybe: "ê", done: false))
-            }
-        }
         // 台語 characters read as others: put right where it makes a (longer) word of the dictionary; offered otherwise
         var chars = Array(text)
         for i in chars.indices {
@@ -182,7 +175,7 @@ enum TextScan {
         guard let jpg = small.jpegData(compressionQuality: 0.85) else { throw Gemini.Failure.empty }
         let prompt = """
         Copy out the text in this photo exactly as printed. It is Taiwanese (台語), written in 漢字, in romanization (台羅 or 白話字), or both mixed.
-        - Keep every tone mark exactly: á à â ā a̍, ê, n̂g, m̄, and also o͘ and ⁿ. A lone e between 漢字 is nearly always ê: look at its mark.
+        - Keep every tone mark exactly: á à â ā a̍, ê, n̂g, m̄, and also o͘ and ⁿ.
         - Keep the characters only Taiwanese uses as printed (𪜶 毋 𤆬 𨑨迌 𠢕 佇 媠 𫝛 𠕇 and others); don't change them, or any word, into the Mandarin ones.
         - Don't correct, translate, explain or leave anything out. A part you can't read: write what you can see, never make it up.
         - A line that only goes on because the page ended there is joined to the next; a new paragraph starts a new line.
