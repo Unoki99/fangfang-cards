@@ -157,13 +157,13 @@ struct UnknownView: View {
     }
 
     private func practiceTiles(pool: [Card], due: [Card]) -> [AnyView] {
-        // 瑞典語: nothing to handwrite; spelling, en or ett, and the forms instead
+        // 瑞典語: nothing to handwrite; spelling, the forms, and en or ett instead (開始練習 is 今天要學的詞's 練習)
         if store.lang == 5 {
             let any = !pool.isEmpty || !due.isEmpty
             return [
-                AnyView(ShineTile(title: tr("開始練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: any) { studying = true }),
                 AnyView(ShineTile(title: tr("拼寫"), icon: "keyboard", ink: T.blueInk, enabled: any) { svMode = .spell }),
                 AnyView(ShineTile(title: tr("變化"), icon: "arrow.triangle.branch", ink: T.oliveInk) { svMode = .forms }),
+                AnyView(ShineTile(title: tr("en 或 ett"), icon: "arrow.left.arrow.right", ink: T.pinkInk, enabled: !pool.isEmpty) { svMode = .gender }),
                 AnyView(ShineTile(title: tr("遊戲"), icon: "gamecontroller.fill", ink: T.purpleInk) { gamesOpen = true }),
             ]
         }
@@ -605,9 +605,10 @@ struct PracticeHelp: View {
         if store.lang == 5 {
             return [
                 ("calendar", trs("今天要學的詞"), trs("App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。")),
-                ("graduationcap.fill", trs("開始練習"), tr("新的詞先認意思、聽發音、看它在句子裡的樣子；答對以後要自己選、自己拼出來。中間會問 en 或 ett 和詞的變化（這些不算在會不會裡）。連續答對 \(goal) 次，詞就會移到「熟悉」。")),
+                ("graduationcap.fill", trs("練習"), tr("新的詞先認意思、聽發音、看它在句子裡的樣子；答對以後要自己選、自己拼出來。中間會問 en 或 ett 和詞的變化（這些不算在會不會裡）。連續答對 \(goal) 次，詞就會移到「熟悉」。")),
                 ("keyboard", trs("拼寫"), trs("聽發音或看意思，把詞打出來。差一個字母可以再試一次。")),
                 ("arrow.triangle.branch", trs("變化"), trs("動詞的現在式、過去式和完成式，名詞的定形和複數，形容詞的 ett 形、複數形和比較級。先選，再自己打。")),
+                ("arrow.left.arrow.right", trs("en 或 ett"), trs("給不熟的名詞選 en 或 ett。")),
                 ("scope", trs("練習範圍"), trs("只練一個等級（或一組）的不熟的詞或字，或收藏的詞；也可以把範圍匯出成 CSV。")),
             ]
         }

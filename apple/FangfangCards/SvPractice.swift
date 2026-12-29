@@ -148,7 +148,7 @@ enum SvKind: Int, Codable {
 
 /// which questions a round has
 enum SvMode: String, Identifiable {
-    case all, spell, forms, build, gap
+    case all, spell, forms, build, gap, gender
     var id: String { rawValue }
 }
 
@@ -217,6 +217,8 @@ struct SvStudyView: View {
     @State private var learned: [String] = []
     @State private var missed: [String] = []
     @State private var retried: Set<String> = []
+    /// en 或 ett: the nouns asked already (the next round takes others, until there are none left)
+    @State private var asked: Set<String> = []
     @State private var resumed = false
     @State private var opened: PracticeWord?
     @FocusState private var focused: Bool
@@ -253,7 +255,7 @@ struct SvStudyView: View {
         guard let d = store.zh, d.isSv, !d.isEn else { queue = []; return }
         let bank = SvBank.of(d)
         var seen = Set<String>()
-        let given = (next ?? words ?? store.studyCards).filter { seen.insert($0.k).inserted }
+        let given = (next ?? words ?? (mode == .gender ? store.practiceCards : store.studyCards)).filter { seen.insert($0.k).inserted }
         // the ones due first, then the ones answered right the fewest times
         let sorted = given.shuffled().sorted { step($0) < step($1) }
         let size = max(1, words != nil && mode == .all ? given.count : sessionSize)
@@ -274,11 +276,19 @@ struct SvStudyView: View {
         } else {
             // one kind only: 不熟's words it can be asked of, then common ones
             var ws: [SvItem] = []
-            for c in sorted {
-                if ws.count >= size { break }
-                if let w = bank.item(key: c.k, sentences: true), fits(w) { ws.append(w) }
+            func take(_ cs: [Card]) {
+                for c in cs {
+                    if ws.count >= size { break }
+                    if let w = bank.item(key: c.k, sentences: true), fits(w) { ws.append(w) }
+                }
             }
-            if words == nil, mode != .spell, ws.count < size {
+            if mode == .gender {
+                // (only the nouns you're learning, however well known: this doesn't count for that)
+                take(given.filter { !asked.contains($0.k) }.shuffled())
+                if ws.isEmpty { asked = []; take(given.shuffled()) }
+                asked.formUnion(ws.map(\.k))
+            } else { take(sorted) }
+            if words == nil, mode != .spell, mode != .gender, ws.count < size {
                 ws += bank.common(size - ws.count, not: Set(ws.map(\.k))) { fits($0) }
             }
             var qs: [SvQuestion] = [], later: [SvQuestion] = []
@@ -294,6 +304,7 @@ struct SvStudyView: View {
                         if let t = make(w, .formTyped, bank, 1, not: q.form) { later.append(t) }
                     }
                 case .build: if let q = make(w, .build, bank, 1) { qs.append(q) }
+                case .gender: if let q = make(w, .gender, bank, 1) { qs.append(q) }
                 default: if let q = make(w, .gap, bank, 1) { qs.append(q) }
                 }
             }
@@ -309,6 +320,7 @@ struct SvStudyView: View {
         switch mode {
         case .forms: return !SvDrill.formAsks(w).isEmpty
         case .build: return SvDrill.pieces(w) != nil
+        case .gender: return SvForms.noun(w) != nil
         case .gap: return w.ex.contains { !$0.z.isEmpty && SvDrill.gap(w, $0.h) != nil } || store.foundSentences(w.k).contains { SvDrill.gap(w, $0) != nil }
         default: return true
         }
@@ -432,7 +444,15 @@ struct SvStudyView: View {
             queue.append(again)
         }
         saveNow(next: true)
+        // (en 或 ett, right: the next one by itself, once it has been said)
+        if mode == .gender && ok {
+            Task {
+                try? await Task.sleep(nanoseconds: 1_300_000_000)
+                if idx < queue.count, queue[idx].id == q.id, result != nil { advance() }
+            }
+        }
     }
+    private func advance() { idx += 1; ready(); saveNow() }
 
     // MARK: the page
 
@@ -448,7 +468,7 @@ struct SvStudyView: View {
                     .frame(maxWidth: 700)
                 }
                 Group {
-                    if queue.isEmpty { Text(tr("沒有不熟的詞可以練習。")).foregroundStyle(T.muted) }
+                    if queue.isEmpty { Text(mode == .gender ? tr("沒有不熟的名詞可以練習。") : tr("沒有不熟的詞可以練習。")).foregroundStyle(T.muted) }
                     else if idx >= queue.count { summary }
                     else { page(queue[idx]) }
                 }
@@ -479,7 +499,7 @@ struct SvStudyView: View {
                     else if q.kind == .build { building(q) }
                     else if q.kind == .gender { genders(q) }
                     else { choices(q) }
-                    if result != nil { feedback(q).id("feedback") }
+                    if result != nil, !(mode == .gender && result == true) { feedback(q).id("feedback") }
                 }
                 .padding()
                 .frame(maxWidth: 640)
@@ -530,7 +550,9 @@ struct SvStudyView: View {
                 if !q.trans.isEmpty { Text(q.trans).ffFont(.subheadline).foregroundStyle(T.muted) }
             case .gender:
                 HStack {
-                    Text("＿＿ " + word(q)).scaledFont(40, weight: .medium).foregroundStyle(T.blueInk).minimumScaleFactor(0.5).lineLimit(1)
+                    (Text(result == nil ? "＿＿" : q.answer).foregroundStyle(result == nil ? T.muted : T.correctInk)
+                        + Text(" " + word(q)).foregroundStyle(T.blueInk))
+                        .scaledFont(40, weight: .medium).minimumScaleFactor(0.5).lineLimit(1)
                     Spacer()
                 }
                 meaningText(q.k, size: .subheadline)
@@ -597,7 +619,18 @@ struct SvStudyView: View {
     }
 
     private func genders(_ q: SvQuestion) -> some View {
-        HStack(spacing: 12) { ForEach(q.options, id: \.self) { o in choice(o, q) } }
+        HStack(spacing: 14) {
+            ForEach(q.options, id: \.self) { o in
+                Button { pick(o, q) } label: { Text(o).scaledFont(30, weight: .bold).frame(maxWidth: .infinity, minHeight: 60) }
+                    .prominentButton(genderTint(o, q))
+                    .allowsHitTesting(result == nil)
+                    .keyboardShortcut(o == "en" ? .leftArrow : .rightArrow, modifiers: [])
+            }
+        }
+    }
+    private func genderTint(_ o: String, _ q: SvQuestion) -> Color {
+        if result == nil { return o == "en" ? T.blueEdge : T.pinkEdge }
+        return o == q.answer ? T.correctEdge : o == chosen ? T.wrongEdge : T.fnEdge
     }
 
     private func typing(_ q: SvQuestion) -> some View {
@@ -692,7 +725,7 @@ struct SvStudyView: View {
                     }
                 }
             }
-            Button { idx += 1; ready(); saveNow() } label: {
+            Button { advance() } label: {
                 Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
             .prominentButton(T.btnEdge)
