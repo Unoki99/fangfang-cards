@@ -7,8 +7,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +60,9 @@ object PracticeNumbers {
             l.getOrElse(0) { 0 } to l.getOrElse(1) { 0 }
         }
     }
+
+    /** how many words were learned today, in the language shown */
+    fun learnedToday(): Int = Store.progress.log[SRS.dayKey(Lang.names[Store.lang], Date())]?.getOrNull(2) ?: 0
 
     /** the days in a row with practice (any language), up to today; today without practice yet doesn't break it */
     fun streak(): Int {
@@ -138,7 +141,7 @@ private fun GlowNumber(value: String, title: String, icon: ImageVector, ink: Col
 
 /** 不熟's first card: today, the days in a row, the last 7 days, where the words are; 要複習 and the whole 練習統計 */
 @Composable
-fun PracticeStatsCard(due: Int, onStats: () -> Unit, onReview: () -> Unit) {
+fun PracticeStatsCard(due: Int, onStats: () -> Unit, onReview: (Boolean) -> Unit) {
     Store.rev
     val c = PracticeNumbers.counts()
     val week = PracticeNumbers.lastDays(7)
@@ -156,10 +159,18 @@ fun PracticeStatsCard(due: Int, onStats: () -> Unit, onReview: () -> Unit) {
         }
         EqualBars(week.map { it.first.toDouble() to it.second.toDouble() }, (0 until 7).map { PracticeNumbers.weekday(it - 6) }, height = 56.dp)
         WordSpread(c)
-        if (due > 0) ProminentButton(onReview, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-            Icon(Icons.Rounded.History, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-            Txt(tr("要複習"), ff(FF.Headline), Color.White); Spacer(Modifier.width(8.dp))
-            Txt("$due", ff(FF.Headline, FontWeight.Bold), Color.White)
+        if (due > 0) Box(Modifier.fillMaxWidth()) {
+            var menu by remember { mutableStateOf(false) }
+            ProminentButton({ menu = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                Icon(Icons.Rounded.History, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                Txt(tr("要複習"), ff(FF.Headline), Color.White); Spacer(Modifier.width(8.dp))
+                Txt("$due", ff(FF.Headline, FontWeight.Bold), Color.White)
+            }
+            DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
+                DropdownMenuItem(text = { Txt(tr("一般練習"), ff(FF.Body)) }, leadingIcon = { Icon(Icons.Rounded.School, null, tint = T.greenInk) }, onClick = { menu = false; onReview(false) })
+                DropdownMenuItem(text = { Txt(if (Store.lang == 5) tr("拼寫") else tr("手寫練習"), ff(FF.Body)) },
+                    leadingIcon = { Icon(if (Store.lang == 5) Icons.Rounded.Keyboard else Icons.Rounded.Gesture, null, tint = T.blueInk) }, onClick = { menu = false; onReview(true) })
+            }
         }
     }
 }

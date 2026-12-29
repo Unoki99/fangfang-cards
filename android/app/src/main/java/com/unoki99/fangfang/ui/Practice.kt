@@ -43,10 +43,17 @@ fun PracticeHost(p: Practice) {
     AppBackground {
         StarBox(stars, Modifier.fillMaxSize().navigationBarsPadding()) {
             when (p) {
-                Practice.STUDY -> StudyScreen(false, stars)
-                Practice.BLANKS -> StudyScreen(true, stars)
-                Practice.WEEK -> StudyScreen(false, stars, words = Store.weekCards)
-                Practice.WEEK_TEST -> StudyScreen(false, stars, words = Store.weekCards, test = true)
+                Practice.STUDY -> PracticeRun(stars)
+                Practice.BLANKS -> PracticeRun(stars, blanksOnly = true)
+                Practice.TODAY -> PracticeRun(stars, remember { Store.todayRound() }, saveAs = "today", more = { Store.todayRound() })
+                Practice.TODAY_WRITE -> PracticeRun(stars, remember { Store.todayRound() }, writeOnly = true, saveAs = "todayWrite", more = { Store.todayRound() })
+                Practice.REVIEW -> PracticeRun(stars, remember { Store.allDueCards }, saveAs = "review")
+                Practice.REVIEW_WRITE -> PracticeRun(stars, remember { Store.allDueCards }, writeOnly = true, saveAs = "reviewWrite")
+                Practice.SV_SPELL -> SvStudyScreen(SvMode.SPELL) { close() }
+                Practice.SV_FORMS -> SvStudyScreen(SvMode.FORMS) { close() }
+                Practice.SV_BUILD -> SvStudyScreen(SvMode.BUILD) { close() }
+                Practice.SV_GENDER -> SvStudyScreen(SvMode.GENDER) { close() }
+                Practice.SV_GENDER_GAME -> SvGenderGame(stars) { close() }
                 Practice.MEMORY -> MemoryScreen(stars)
                 Practice.SCRAMBLE -> ScrambleScreen(false, stars)
                 Practice.READING -> ScrambleScreen(true, stars)
@@ -61,14 +68,20 @@ fun PracticeHost(p: Practice) {
                 Practice.DRAGON -> WordDragonScreen { close() }
                 Practice.CHAR_MEANING -> CharMeaningScreen { close() }
                 Practice.COOP -> CoopScreen { close() }
-                Practice.USAGE -> UsagePracticeScreen(Store.weekCards) { close() }
+                Practice.USAGE -> UsagePracticeScreen(remember { Store.todayRound() }) { close() }
                 Practice.STATS -> ReviewStatsScreen { close() }
-                Practice.WEEK_WRITE -> StudyScreen(false, stars, words = Store.weekCards, writeOnly = true)
                 Practice.WORD_WRITE -> UI.writeCard?.let { WordWriteScreen(it) { UI.writeCard = null; close() } }
                 Practice.HANDWRITING -> HandwritingScreen(only = UI.handwritingOnly) { UI.handwritingOnly = null; handwritingGiven = emptyMap(); close() }
             }
         }
     }
+}
+
+/** every way of practising words opens this: 瑞典語 has its own page */
+@Composable
+private fun PracticeRun(stars: StarField, words: List<Card>? = null, blanksOnly: Boolean = false, writeOnly: Boolean = false, saveAs: String? = null, more: (() -> List<Card>)? = null) {
+    if (Store.lang == 5) SvStudyScreen(if (blanksOnly) SvMode.GAP else if (writeOnly) SvMode.SPELL else SvMode.ALL, words, saveAs, more) { close() }
+    else StudyScreen(blanksOnly, stars, words, writeOnly, saveAs, more)
 }
 
 private fun close() { UI.practice = null; Player.stop() }
@@ -92,9 +105,10 @@ private fun kinds(c: Card): List<QuizKind> = QuizKind.entries.filter {
 private fun make(c: Card, k: QuizKind) = Question(c, k, (Store.distractors(c) + c).shuffled(),
     if (k == QuizKind.FILL_BLANK) Store.blanks(c).randomOrNull() else null)
 
-/** words = only these (本週學習); test = 本週學習's final test: one question per word, nothing asked again, a score at the end */
+/** words = only these (今天要學的詞, 要複習); saveAs: the name a round left half way is kept under; more: the next round's words, when
+ *  this one is done */
 @Composable
-private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>? = null, test: Boolean = false, writeOnly: Boolean = false) {
+private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>? = null, writeOnly: Boolean = false, saveAs: String? = null, more: (() -> List<Card>)? = null) {
     val rom = Prefs.rom.value; val place = Prefs.place.value
     val goal = Prefs.goal.value; val size = Prefs.sessionSize.value
     val queue = remember { mutableStateListOf<Question>() }
@@ -106,16 +120,14 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
     var wrong by remember { mutableIntStateOf(0) }
     val learned = remember { mutableStateListOf<Card>() }
     val retried = remember { HashSet<String>() }
-    /** 寫字題: how many times a word was asked again after 不會寫; the test: the questions asked again (not counted) */
+    /** 寫字題: how many times a word was asked again after 不會寫 */
     val writeTries = remember { HashMap<String, Int>() }
-    val practiceAgain = remember { HashSet<String>() }
     var started by remember { mutableStateOf(false) }
-    val missed = remember { mutableStateListOf<Card>() }
-    val pool0 = remember { words }
+    var pool0 by remember { mutableStateOf(words) }
     var resumed by remember { mutableStateOf(false) }
 
     // a round left half way
-    val saveName = if (test) "test" else if (blanksOnly) "blanks" else if (writeOnly) "write" else if (pool0 != null) "week" else "study"
+    val saveName = saveAs ?: if (blanksOnly) "blanks" else if (writeOnly) "write" else "study"
     val saveScope = if (pool0 != null) -1 else Store.practiceTopic
     /** next: the question on show has been answered (it isn't asked again when the round is picked up) */
     fun saveNow(next: Boolean = false) {
@@ -123,8 +135,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
         if (at >= queue.size) { PracticeSave.clear(saveName, Store.isZh); return }
         PracticeSave.save(saveName, Store.isZh, saveScope, mapOf(
             "qs" to queue.map { q -> mapOf("k" to q.card.k, "kind" to q.kind.ordinal, "opts" to q.options.map { it.k }, "ex" to q.example?.h) },
-            "idx" to at, "right" to right, "wrong" to wrong, "learned" to learned.map { it.k }, "retried" to retried.toList(),
-            "missed" to missed.map { it.k }))
+            "idx" to at, "right" to right, "wrong" to wrong, "learned" to learned.map { it.k }, "retried" to retried.toList()))
     }
     @Suppress("UNCHECKED_CAST")
     fun restore(): Boolean {
@@ -148,7 +159,6 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
         right = PracticeSave.int(s["right"]); wrong = PracticeSave.int(s["wrong"])
         learned.clear(); learned.addAll(PracticeSave.strings(s["learned"]).mapNotNull { Store.cardFor(it) })
         retried.clear(); retried.addAll(PracticeSave.strings(s["retried"]))
-        missed.clear(); missed.addAll(PracticeSave.strings(s["missed"]).mapNotNull { Store.cardFor(it) })
         started = true; resumed = true
         return true
     }
@@ -165,22 +175,13 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
     }
 
     fun start() {
-        missed.clear(); wroteRight = null
+        wroteRight = null
         if (writeOnly) {
             // every word that can be written, once (one wrong is asked again later)
             val ws = (pool0 ?: Store.studyCards).filter { Store.canWrite(it.h) }
             // (single characters only: the most common first)
             queue.clear(); queue.addAll((if (charsOnly(ws)) byFrequency(ws) else ws.shuffled()).map { make(it, QuizKind.WRITE) })
-            idx = 0; chosen = null; right = 0; wrong = 0; learned.clear(); retried.clear(); writeTries.clear(); practiceAgain.clear()
-            started = true
-            saveNow()
-            return
-        }
-        if (test) {
-            // every word of the week once, in a random way
-            queue.clear()
-            queue.addAll((pool0 ?: emptyList()).shuffled().mapNotNull { c -> kinds(c).randomOrNull()?.let { make(c, it) } })
-            idx = 0; chosen = null; right = 0; wrong = 0; learned.clear(); retried.clear(); writeTries.clear(); practiceAgain.clear()
+            idx = 0; chosen = null; right = 0; wrong = 0; learned.clear(); retried.clear(); writeTries.clear();
             started = true
             saveNow()
             return
@@ -207,7 +208,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
         }
         // (characters: in that order, not shuffled)
         queue.clear(); queue.addAll(if (chars) first + second else first.shuffled() + second.shuffled())
-        idx = 0; chosen = null; right = 0; wrong = 0; learned.clear(); retried.clear(); writeTries.clear(); practiceAgain.clear()
+        idx = 0; chosen = null; right = 0; wrong = 0; learned.clear(); retried.clear(); writeTries.clear();
         started = true
         saveNow()
     }
@@ -216,20 +217,8 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
 
     /** again: 不會寫 (the word is written again a little later; a word written wrong isn't asked again) */
     fun record(q: Question, ok: Boolean, again: Boolean = false) {
-        // (the test: a word written again after 不會寫 is only practice, it isn't counted)
-        if (test && practiceAgain.contains(q.id)) { saveNow(true); return }
-        if (ok) right++ else { wrong++; if (test) missed.add(q.card) }
+        if (ok) right++ else wrong++
         if (q.kind != QuizKind.LISTEN) q.card.audio?.let { Player.play(it) }
-        if (test) {
-            Store.answer(q.card, ok, goal)
-            if (!ok && q.kind == QuizKind.WRITE && again) {
-                // 不會寫: written once more right after the next word, to practise it
-                val a = make(q.card, QuizKind.WRITE)
-                practiceAgain.add(a.id)
-                queue.add(minOf(idx + 2, queue.size), a)
-            }
-            saveNow(true); return
-        }
         if (Store.answer(q.card, ok, goal)) {
             learned.add(q.card)
             val rest = queue.subList(idx + 1, queue.size).filter { it.card != q.card }
@@ -260,7 +249,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(if (test) tr("期末測驗") else if (pool0 != null) tr("本週學習") else "", { close() }, close = true, settings = false) {
+        TopBar(if (saveAs == "review" || saveAs == "reviewWrite") tr("要複習") else if (pool0 != null) tr("今天要學的詞") else "", { close() }, close = true, settings = false) {
             if (idx > 0 && idx < queue.size) IconButton(onClick = { start() }) { Icon(Icons.Rounded.Refresh, tr("重新開始"), tint = T.glyph) }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
@@ -272,16 +261,28 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
         Box(Modifier.fillMaxSize()) {
             when {
                 !started -> {}
-                queue.isEmpty() -> Txt(if (blanksOnly) tr("不熟的詞裡沒有可以填空的例句。") else if (writeOnly) tr("這些詞裡沒有可以寫的詞。") else if (pool0 != null) tr("本週還沒有選詞。") else tr("沒有不熟的詞可以練習。"),
+                queue.isEmpty() -> Txt(if (blanksOnly) tr("不熟的詞裡沒有可以填空的例句。") else if (writeOnly) tr("這些詞裡沒有可以寫的詞。") else tr("沒有不熟的詞可以練習。"),
                     ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
-                idx >= queue.size && test -> TestSummary(right, wrong, missed)
-                idx >= queue.size -> Summary(tr("答對 {0} 題，答錯 {1} 題", right, wrong), learned, onAgain = { start() },
-                    againEnabled = if (pool0 == null) Store.studyCards.isNotEmpty() else pool0.isNotEmpty())
+                idx >= queue.size -> Summary(tr("答對 {0} 題，答錯 {1} 題", right, wrong), learned, onAgain = { more?.let { pool0 = it() }; start() },
+                    againEnabled = (if (more != null) more() else pool0 ?: Store.studyCards).isNotEmpty(), nextRound = more != null)
                 else -> {
                     val q = queue[idx]
                     LaunchedEffect(q.id) { if (q.kind == QuizKind.LISTEN) q.card.audio?.let { Player.play(it) } }
-                    Column(Modifier.fillMaxSize().widthIn(max = if (q.kind == QuizKind.WRITE) 1100.dp else 640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Prompt(q, rom, place)
+                    val xs = remember(q.id, chosen != null) { if (chosen != null) practiceExamples(q.card, if (q.kind == QuizKind.FILL_BLANK) q.example else null) else emptyList() }
+                    val next: () -> Unit = { chosen = null; wroteRight = null; idx++ }
+                    // answered: the sentences with the word in place of the choices (none: the choices stay, coloured)
+                    if (chosen != null && q.kind != QuizKind.WRITE && xs.isNotEmpty()) key(q.id) {
+                        Column(Modifier.fillMaxSize().widthIn(max = 640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Column(Modifier.weight(1f, fill = false).dragScrollY(androidx.compose.foundation.rememberScrollState()).padding(4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                AnswerBox(q, chosen == q.card, learned.contains(q.card), rom, place, wrongPick = chosen)
+                                for (s in xs) Panel { PracticeExample(s.first, s.second, own = q.card.k) }
+                            }
+                            NextButton(idx + 1 >= queue.size, next)
+                        }
+                    } else Column(Modifier.fillMaxSize().widthIn(max = if (q.kind == QuizKind.WRITE) 1100.dp else 640.dp).align(Alignment.TopCenter)
+                        .then(if (q.kind == QuizKind.WRITE && chosen == null) Modifier else Modifier.dragScrollY(androidx.compose.foundation.rememberScrollState()))
+                        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (q.kind != QuizKind.WRITE || chosen == null) Prompt(q, rom, place)
                         // (寫字題: no scrolling, the finger writes in the square)
                         if (q.kind == QuizKind.WRITE) key(q.id) {
                             WordWriteArea(q.card.h.codePoints().toArray().map { String(Character.toChars(it)) }, chosen != null,
@@ -289,7 +290,9 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
                         } else Options(q, chosen, rom, place) { pick(it, q) }
                         chosen?.let { c ->
                             val ok = if (q.kind == QuizKind.WRITE) wroteRight == true else c == q.card
-                            Feedback(q, ok, learned.contains(q.card), rom, place, last = idx + 1 >= queue.size) { chosen = null; wroteRight = null; idx++ }
+                            AnswerBox(q, ok, learned.contains(q.card), rom, place)
+                            for (s in xs) Panel { PracticeExample(s.first, s.second, own = q.card.k) }
+                            NextButton(idx + 1 >= queue.size, next)
                         }
                     }
                 }
@@ -340,7 +343,7 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
             QuizKind.FILL_BLANK -> {
                 QLabel(tr("例句填空")); Spacer(Modifier.height(10.dp))
                 q.example?.let { x ->
-                    Txt(x.bh ?: x.h, ff(FF.Title3), T.blueInk)
+                    PracticeBlank(c, x)
                     Store.blankRom(c, x, rom, place)?.let { Txt(it.annotated(), lat(17f), T.readingInk) }
                     if (x.z.isNotEmpty()) Txt(x.z, ff(FF.Subheadline), T.muted)
                     // (a sentence you saved the word from yourself: the video it's from)
@@ -393,10 +396,7 @@ private fun Options(q: Question, chosen: Card?, rom: Int, place: Int, onPick: (C
             for (o in row) {
                 val answered = chosen != null
                 val isRight = o == q.card; val isPicked = chosen == o
-                val fill = if (answered && isRight) T.correctFill else if (answered && isPicked) T.wrongFill else T.key
-                val edge = if (answered && isRight) T.correctEdge else if (answered && isPicked) T.wrongEdge else T.keyEdge
-                Column(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp)).background(fill).border(2.dp, edge, RoundedCornerShape(18.dp))
-                    .clickable(enabled = !answered) { onPick(o) }.padding(14.dp),
+                Column(Modifier.weight(1f).heightIn(min = 64.dp).answerOption(answered, answered && isRight, answered && isPicked && !isRight) { onPick(o) }.padding(14.dp),
                     horizontalAlignment = if (q.kind == QuizKind.WORD_TO_MEANING) Alignment.Start else Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
                     when (q.kind) {
@@ -414,60 +414,45 @@ private fun Options(q: Question, chosen: Card?, rom: Int, place: Int, onPick: (C
     }
 }
 
+/** the question's box once it's answered: green or red, the word, its reading, its sound, what it means
+ *  (wrongPick: the choice picked under it, when that was wrong and the choices are gone) */
 @Composable
-private fun Feedback(q: Question, ok: Boolean, learnedNow: Boolean, rom: Int, place: Int, last: Boolean, onNext: () -> Unit) {
+private fun AnswerBox(q: Question, ok: Boolean, learnedNow: Boolean, rom: Int, place: Int, wrongPick: Card? = null) {
     val c = q.card
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Panel {
-            Txt(if (ok) (if (learnedNow) (Store.reviewDays(c)?.let { tr("答對了！{0} 天後再複習", it) } ?: tr("答對了！學會了")) else tr("答對了！")) else tr("答錯了"), ff(FF.Headline), if (ok) T.correctInk else T.wrongInk)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Txt(c.h, ff(FF.Title, FontWeight.Medium), T.blueInk)
+    val shine = AnswerShine.colour(ok)
+    ShineBox(shine) {
+        Txt(if (ok) (if (learnedNow) (Store.reviewDays(c)?.let { tr("答對了！{0} 天後再複習", it) } ?: tr("答對了！學會了")) else tr("答對了！")) else tr("答錯了"), ff(FF.Headline), shine)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Txt(c.h, sz(if (c.h.length > 8) 28f else 40f, FontWeight.Medium), T.blueInk)
                 Txt(Store.cardRom(c, rom, place).annotated(), lat(20f), T.readingInk)
-                if (TwRom.line) Txt(Store.cardZy(c, place).annotated(), ff(FF.Body), T.purpleInk, Modifier.weight(1f))
-                c.audio?.let { PlayButton(it, 34.dp) }
+                if (TwRom.line) Txt(Store.cardZy(c, place).annotated(), ff(FF.Body), T.purpleInk)
             }
-            // 例句填空: the meaning the sentence is about; otherwise the word's first meaning (英文: the English)
-            val en = Store.englishMeanings(c)
-            val sense = if (q.kind == QuizKind.FILL_BLANK && en == null) q.example?.let { c.meaning(it) } else null
-            val m = Store.practiceMeaning(c)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (sense?.p ?: m.first).takeIf { it.isNotEmpty() }?.let { Chip(it) }
-                Txt(sense?.t ?: en?.take(3)?.joinToString("; ") ?: m.second, ff(FF.Body), T.glyph)
-            }
-            if (q.kind == QuizKind.FILL_BLANK) q.example?.let { x ->
-                Spacer(Modifier.height(4.dp))
-                Txt(Store.exampleHan(c, x, place, T.glyph.argbInt()).annotated(), ff(FF.Body))
-                Txt(Store.exampleRom(c, x, rom, place).annotated(), lat(15f), T.readingInk)
-            }
+            c.audio?.let { PlayButton(it, 40.dp) }
         }
-        ProminentButton(onClick = onNext, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (last) tr("看結果") else tr("下一題"), style = ff(FF.Headline)) }
+        // 例句填空: the meaning the sentence is about; otherwise the word's first meaning (英文: the English)
+        val en = Store.englishMeanings(c)
+        val sense = if (q.kind == QuizKind.FILL_BLANK && en == null) q.example?.let { c.meaning(it) } else null
+        val m = Store.practiceMeaning(c)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (sense?.p ?: m.first).takeIf { it.isNotEmpty() }?.let { Chip(it) }
+            Txt(sense?.t ?: en?.take(3)?.joinToString("; ") ?: m.second, ff(FF.Body), T.glyph)
+        }
+        if (!ok && wrongPick != null && wrongPick != c) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Close, null, tint = shine, modifier = Modifier.size(16.dp))
+            if (q.kind != QuizKind.ROMANIZATION) Txt(wrongPick.h, ff(FF.Body), T.blueInk)
+            Txt(Store.cardRom(wrongPick, rom, place).annotated(), lat(16f), T.readingInk)
+            Txt(Store.practiceMeaning(wrongPick).second, ff(FF.Footnote), T.muted, Modifier.weight(1f), maxLines = 1)
+        }
     }
 }
 
 @Composable
-private fun BoxScope.TestSummary(right: Int, wrong: Int, missed: List<Card>) {
-    val score = right.toDouble() / maxOf(right + wrong, 1)
-    Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).dragScrollY(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Txt(tr("期末測驗"), ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
-        Txt(tr("{0} 分", Math.round(score * 100)), ff(FF.Title, FontWeight.Bold), if (score >= 0.8) T.greenInk else T.rustInk)
-        PotionBar(score, 24.dp, showMarks = false, label = tr("分數"))
-        Txt(tr("答對 {0} 個，答錯 {1} 個", right, wrong), ff(FF.Body), T.muted)
-        if (missed.isNotEmpty()) Panel {
-            Txt(tr("答錯的詞："), ff(FF.Headline), T.wrongInk)
-            for (c in missed) WordRow(c)
-        }
-        if (missed.isNotEmpty()) ProminentButton(onClick = { Store.finishWeek(missed.map { it.k }); close() }, Modifier.fillMaxWidth()) {
-            Text(tr("開始新的一週（答錯的 {0} 個詞留下來）", missed.size))
-        }
-        SoftButton(onClick = { Store.finishWeek(); close() }, Modifier.fillMaxWidth()) { Text(tr("結束這一週（清空本週的詞）")) }
-        SoftButton(onClick = { close() }, Modifier.fillMaxWidth()) { Text(tr("先不要，繼續這一週")) }
-        Txt(tr("詞還是會留在「不熟」或「熟悉」，只是不在本週的清單裡。"), ff(FF.Caption), T.muted)
-    }
-}
+private fun NextButton(last: Boolean, onNext: () -> Unit) =
+    ProminentButton(onClick = onNext, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (last) tr("看結果") else tr("下一題"), style = ff(FF.Headline)) }
 
 @Composable
-private fun BoxScope.Summary(line: String, learned: List<Card>, onAgain: () -> Unit, againEnabled: Boolean = true) {
+private fun BoxScope.Summary(line: String, learned: List<Card>, onAgain: () -> Unit, againEnabled: Boolean = true, nextRound: Boolean = false) {
     Column(Modifier.align(Alignment.Center).widthIn(max = 560.dp).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Txt(tr("練習完了"), ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
@@ -477,7 +462,7 @@ private fun BoxScope.Summary(line: String, learned: List<Card>, onAgain: () -> U
             for (c in learned) WordRow(c)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SoftButton(onClick = onAgain, Modifier.weight(1f), enabled = againEnabled) { Text(tr("再練一次")) }
+            SoftButton(onClick = onAgain, Modifier.weight(1f), enabled = againEnabled) { Text(if (nextRound) tr("下一輪") else tr("再練一次")) }
             ProminentButton(onClick = { close() }, Modifier.weight(1f)) { Text(tr("完成")) }
         }
     }
@@ -603,23 +588,21 @@ private fun ToneScreen(stars: StarField) {
                     }
                     for (o in q.options) {
                         val answered = chosen != null; val isRight = o === q.answer; val isPicked = chosen === o
-                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
-                            .background(if (answered && isRight) T.correctFill else if (answered && isPicked) T.wrongFill else T.key)
-                            .border(2.dp, if (answered && isRight) T.correctEdge else if (answered && isPicked) T.wrongEdge else T.keyEdge, RoundedCornerShape(18.dp))
-                            .clickable(enabled = !answered) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                            .answerOption(answered, answered && isRight, answered && isPicked && !isRight) {
                                 chosen = o
                                 if (o === q.answer) right++ else { wrong++; toneQuestion(q.card, rom)?.let { queue.add(it) } }
                                 saveNow(true)
                             }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Txt(o.rom[rom.coerceIn(0, 2)], lat(28f), T.readingInk, Modifier.weight(1f))
                             if (answered) Txt(if (Store.isYue) tr("第 {0} 聲　{1}", o.tone, YUE_TONE_NAMES[o.tone] ?: "") else if (Store.isZh) (if (o.tone == 0) tr("輕聲") else tr("第 {0} 聲　{1}", o.tone, ZH_TONE_NAMES[o.tone] ?: "")) else "${o.tone}　${TONE_NAMES[o.tone] ?: ""}", ff(FF.Subheadline, FontWeight.Bold),
-                                if (isRight) T.greenInk else if (isPicked) T.rustInk else T.muted)
+                                if (isRight || isPicked) AnswerShine.colour(isRight) else T.muted)
                         }
                     }
                     chosen?.let { ch ->
                         val ok = ch === q.answer; val t = q.answer.tone
-                        Panel {
-                            Txt(if (ok) tr("答對了！") else tr("答錯了"), ff(FF.Headline), if (ok) T.correctInk else T.wrongInk)
+                        ShineBox(AnswerShine.colour(ok)) {
+                            Txt(if (ok) tr("答對了！") else tr("答錯了"), ff(FF.Headline), AnswerShine.colour(ok))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Txt(q.card.h, ff(FF.Title2, FontWeight.Medium), T.blueInk)
                                 Txt(q.answer.rom[rom.coerceIn(0, 2)], lat(22f), T.readingInk)

@@ -643,48 +643,76 @@ object Store {
     /** the words of the language shown */
     fun isShownLanguage(k: String): Boolean = Lang.kind(k) == lang
 
-    // MARK: 本週學習 (this week's words)
+    // MARK: 今天要學的詞 (as on the iPhone / iPad: Store.swift)
 
-    private val weekLang: String get() = listOf("tw", "zh", "yue", "hak", "ja", "sv", "en")[lang.coerceIn(0, 6)]
+    val dailyChoices = listOf(5, 10, 15, 20, 30, 50)
 
-    /** this week's words (in the language shown), in the order they were picked */
-    val weekCards: List<Card> get() {
-        rev
-        return progress.week.filter { it.value > 0 && isShownLanguage(it.key) }.entries.sortedBy { it.value }.mapNotNull { cardFor(it.key) }
-    }
-    fun isInWeek(k: String): Boolean { rev; return (progress.week[k] ?: -1.0) > 0 }
-
-    /** days left of the week (0 = it's time for the test) */
-    val weekDaysLeft: Int get() {
-        rev
-        val t = progress.weekStart[weekLang] ?: return 7
-        if (t <= 0) return 7
+    /** (kept in progress.week, which the backup and the other devices have: key → when it was picked; negative = taken
+     *  out. A word is one of today's when it was picked today) */
+    private fun pickedToday(t: Double): Boolean {
+        if (t <= 0) return false
         val z = java.time.ZoneId.systemDefault()
-        val start = java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(z).toLocalDate()
-        val days = java.time.temporal.ChronoUnit.DAYS.between(start, java.time.LocalDate.now(z)).toInt()
-        return maxOf(0, 7 - days)
+        return java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(z).toLocalDate() == java.time.LocalDate.now(z)
     }
-
-    fun toggleWeek(k: String) = setWeek(listOf(k), !isInWeek(k))
-
-    fun setWeek(keys: List<String>, on: Boolean) {
-        var t = now
-        for (k in keys) { t += 0.001; progress.week[k] = if (on) t else -t }
-        // the first word picked starts the week
-        if (on && (progress.weekStart[weekLang] ?: -1.0) <= 0) progress.weekStart[weekLang] = now
-        val any = progress.week.any { it.value > 0 && isShownLanguage(it.key) }
-        if (!any && (progress.weekStart[weekLang] ?: -1.0) > 0) progress.weekStart[weekLang] = -now
-        changed(); save()
+    /** today's words (in the language shown), in the order they were picked */
+    val todayCards: List<Card> get() {
+        rev
+        return progress.week.filter { pickedToday(it.value) && isShownLanguage(it.key) }.entries.sortedBy { it.value }.mapNotNull { cardFor(it.key) }
     }
-
-    /** the week is over: its words are taken out (`keep` = words that go on to next week, which starts now) */
-    fun finishWeek(keep: List<String> = emptyList()) {
+    /** 練習範圍's words that aren't learned yet, in the order to learn them: picked on a day before and not learned then,
+     *  then those begun (answered right already), then the others, the most common first; last those changed for
+     *  another one today */
+    private fun toLearn(): List<Card> {
+        val list = practiceCards.filter { status(it) != 1 }.map { it to rankOf(it.k) }.sortedBy { it.second }.map { it.first }
+        val steps = List(4) { ArrayList<Card>() }
+        for (c in list) {
+            val w = progress.week[c.k] ?: 0.0
+            steps[if (pickedToday(-w)) 3 else if (w > 0) 0 else if (streak(c) > 0) 1 else 2].add(c)
+        }
+        return steps.flatten()
+    }
+    /** the words of the next round: today's that aren't learned yet, or (不限) the next ones of 練習範圍 */
+    fun todayRound(): List<Card> {
+        val left = if (Prefs.dailyNew.value > 0) todayCards.filter { status(it) != 1 } else toLearn()
+        return left.take(maxOf(1, Prefs.sessionSize.value))
+    }
+    /** today's words, as many as asked for: picked on a new day, or again when 練習範圍 or the number changed. The ones
+     *  learned today count; one that isn't in 練習範圍 any more goes */
+    fun refreshToday() {
+        val n = Prefs.dailyNew.value
+        if (n <= 0 || cards.isEmpty()) return
+        val scope = practiceCards.mapTo(HashSet()) { it.k }
+        if (scope.isEmpty()) return
+        val picks = todayCards
+        val done = picks.count { status(it) == 1 }
+        val keep = picks.filter { status(it) != 1 && it.k in scope }.toMutableList()
+        val drop = picks.filter { status(it) != 1 && it.k !in scope }.map { it.k }.toMutableList()
+        val want = maxOf(0, n - done)
+        // (fewer than before: the ones not begun go, the last picked first)
+        while (keep.size > want) {
+            val i = keep.indexOfLast { streak(it) == 0 }.let { if (it < 0) keep.size - 1 else it }
+            drop.add(keep.removeAt(i).k)
+        }
+        var add: List<String> = emptyList()
+        if (keep.size < want) {
+            val have = picks.mapTo(HashSet()) { it.k }
+            add = toLearn().filter { it.k !in have }.take(want - keep.size).map { it.k }
+        }
+        // (the days before: done with)
+        val new = add.toHashSet()
+        val old = progress.week.filter { it.value > 0 && !pickedToday(it.value) && isShownLanguage(it.key) && it.key !in new }.map { it.key }
+        if (add.isEmpty() && drop.isEmpty() && old.isEmpty()) return
         val t = now
-        for (c in weekCards) if (c.k !in keep) progress.week[c.k] = -t
-        if (keep.isEmpty()) progress.weekStart[weekLang] = -t
-        else { progress.weekStart[weekLang] = t + 0.001; for (k in keep) progress.week[k] = t + 0.002 }
+        for ((i, k) in add.withIndex()) progress.week[k] = t + i * 0.001
+        for (k in drop) progress.week[k] = -t
+        // (yesterday's time: not one of those changed today)
+        for (k in old) progress.week[k] = -maxOf(t - 86_400, (progress.week[k] ?: 0.0) + 0.001)
+        // (a round left half way with other words isn't gone on with)
+        if (add.isNotEmpty() || drop.isNotEmpty()) { com.unoki99.fangfang.ui.PracticeSave.clear("today", isZh); com.unoki99.fangfang.ui.PracticeSave.clear("todayWrite", isZh) }
         changed(); save()
     }
+    /** one of today's words for another */
+    fun swapToday(k: String) { progress.week[k] = -now; refreshToday(); changed(); save() }
 
     // MARK: word lists
 
@@ -1154,10 +1182,25 @@ object Store {
         return done
     }
 
+    /** an answer that says nothing about whether a word is known (en 或 ett, a form of it…): only counted for the day */
+    fun tally(correct: Boolean) {
+        val day = SRS.dayKey(Lang.names[lang], java.util.Date())
+        val l = progress.log[day]?.toMutableList() ?: mutableListOf(0, 0, 0)
+        while (l.size < 3) l.add(0)
+        l[if (correct) 0 else 1] += 1
+        progress.log[day] = l
+        changed(); save()
+    }
+
     /** a word learned in practice whose review time has come */
     fun isDue(k: String, at: Double = now): Boolean {
         val s = progress.srs[k] ?: return false
         return s.size >= 2 && s[1] >= 1 && s[0] <= at
+    }
+    /** 練習中: learned in practice, but its reviews haven't made sure of it yet */
+    fun isLearning(k: String): Boolean {
+        val s = progress.srs[k] ?: return false
+        return progress.status[k] == 1 && s.size >= 2 && s[1] >= 1 && s[1] < SRS.MATURE_DAYS
     }
     /** the days until a word comes back (null: not scheduled) */
     fun reviewDays(c: Card): Int? {
@@ -1165,11 +1208,13 @@ object Store {
         val s = progress.srs[c.k] ?: return null
         return if (s.size >= 2 && s[1] >= 1) s[1].toInt() else null
     }
-    /** the words of the shown language that are due for review now (in 練習範圍) */
-    val dueCards: List<Card> get() {
+    /** the words of the shown language that are due for review now (in 練習範圍; allDueCards: whatever it is) */
+    val dueCards: List<Card> get() = due(true)
+    val allDueCards: List<Card> get() = due(false)
+    private fun due(inScope: Boolean): List<Card> {
         rev
         val t0 = now
-        val t = practiceTopic
+        val t = if (inScope) practiceTopic else -1
         // (kept for a minute: words come due by the hour or day, not by the second)
         if (t0 - dueMadeAt > 60) listCache.keys.removeAll { it.startsWith("d") }
         val key = listKey("d$t")
@@ -1202,6 +1247,8 @@ object Store {
         }
         return null
     }
+    /** one of 今天要學的詞 */
+    fun isInToday(k: String): Boolean { rev; return Prefs.dailyNew.value > 0 && pickedToday(progress.week[k] ?: 0.0) }
     fun isNewWord(k: String): Boolean = (progress.status[k] ?: 0) == 0
     /** the English meanings, whichever language 設定 shows them in (台語: Wiktionary's; 華語, 客語: the dictionary's) */
     fun allEnglish(c: Card): List<String>? {
@@ -1282,7 +1329,7 @@ object Store {
 
     /** 客語: an example sentence in the dictionary's words (as in 轉換), the card's word kept whole and read as the
      *  card reads it */
-    private fun examplePieces(d: ZhDict, card: Card, text: String): List<ZhPiece> {
+    fun examplePieces(d: ZhDict, card: Card, text: String): List<ZhPiece> {
         val syl = card.zs
         if (syl == null || card.h.isEmpty() || !text.contains(card.h)) return d.convertPieces(text)
         val parts = text.split(card.h)
@@ -1295,7 +1342,7 @@ object Store {
         return out
     }
 
-    private fun dictExample(d: Dict, card: Card, x: Example): List<String>? =
+    fun dictExample(d: Dict, card: Card, x: Example): List<String>? =
         d.raw.ex[card.k]?.flatten()?.firstOrNull { it.size > 3 && it[0] == x.h && it[3] == x.n }
 
     fun exampleRom(card: Card, x: Example, rom: Int, place: Int): Styled {
@@ -1555,9 +1602,36 @@ object Store {
 
     // MARK: study helpers
 
+    /** how many syllables a word has (日語: how many kana; 瑞典語 and 英語: not counted, 0) */
+    fun syllables(c: Card): Int = when (Lang.kind(c.k)) {
+        0 -> c.r[0].split('-', ' ').count { it.isNotEmpty() }
+        5, 6 -> 0
+        4 -> (c.zs ?: emptyList()).sumOf { it.length }
+        else -> (c.zs ?: emptyList()).count { it != "-" && it != "_" }
+    }
+    private var lengthPools: Pair<List<Card>?, Map<Int, List<Card>>> = null to emptyMap()
+    /** the most common words of the same length (as many syllables as the word itself: a longer or shorter one gives the
+     *  answer away); hardly any of that length: the nearest lengths too */
+    private fun samePool(c: Card, count: Int): List<Card> {
+        if (lengthPools.first !== cards) {
+            val p = HashMap<Int, ArrayList<Card>>()
+            for (x in cards) { val l = p.getOrPut(syllables(x)) { ArrayList() }; if (l.size < 4000) l.add(x) }
+            lengthPools = cards to p
+        }
+        val p = lengthPools.second
+        val n = syllables(c)
+        val out = ArrayList(p[n] ?: emptyList())
+        var d = 1
+        while (out.size < count * 4 && d < 12) {
+            out += (p[n + d] ?: emptyList()).take(60)
+            if (n - d > 0) out += (p[n - d] ?: emptyList()).take(60)
+            d++
+        }
+        return out
+    }
+
     fun distractors(c: Card, count: Int = 3): List<Card> {
-        var pool = pools[c.syllables] ?: emptyList()
-        if (pool.size < 20) pool = cards.take(4000)
+        val pool = samePool(c, count)
         val out = ArrayList<Card>()
         val usedH = hashSetOf(c.h); val usedM = hashSetOf(c.firstMeaning); val usedR = hashSetOf(c.r[0])
         var tries = 0

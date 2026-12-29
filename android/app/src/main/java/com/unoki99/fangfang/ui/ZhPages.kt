@@ -850,6 +850,7 @@ fun HSKProgressList() {
                 doneNote?.let { Txt(it, ff(FF.Caption), T.greenInk) }
             }
         }
+        item { KnownTotalCard { nav.push(Route.VocabInsight) } }
         // 華語: the word list switched right here too (HSK 3.0 ⇄ TOCFL), not only in 新詞
         if (Store.lang == 1 || Store.isEn) item { Segmented(Lang.listNames.mapIndexed { i, n -> i to n }, Prefs.listNow, { Store.setZhList(it) }) }
         // (認識的漢字: not for 瑞典語 / 英語, which have no 漢字)

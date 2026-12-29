@@ -228,11 +228,8 @@ private fun RowScope.Big(n: String, label: String, c: Color = T.btnInk) {
 private fun WordsTile() {
     val p = Store.progress
     val n = Lang.names.size
-    val known = IntArray(n); val unknown = IntArray(n)
-    for ((k, s) in p.status) {
-        val l = Lang.kind(k).coerceIn(0, n - 1)
-        if (s == 1) known[l]++ else if (s == 2) unknown[l]++
-    }
+    val wc = remember(Store.rev) { WordCounts.of(p.status) }
+    val known = wc.known; val unknown = wc.unknown
     Row { Big("${known.sum()}", tr("熟悉")); Big("${unknown.sum()}", tr("不熟"), T.oliveInk); Big("${p.saved.values.count { it > 0 }}", tr("收藏"), T.blueInk) }
     for (l in 0 until n) if (known[l] + unknown[l] > 0) {
         val t = (known[l] + unknown[l]).toDouble()

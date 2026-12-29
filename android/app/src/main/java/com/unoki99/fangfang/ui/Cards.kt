@@ -547,13 +547,19 @@ fun UnknownTab() {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // how it's going: today, the last 7 days, where the words are; 要複習
-                    PracticeStatsCard(due.size, onStats = { UI.practice = Practice.STATS }, onReview = { UI.practice = Practice.STUDY })
-                    WeekPanel()
+                    PracticeStatsCard(Store.allDueCards.size, onStats = { UI.practice = Practice.STATS }) { hand -> UI.practice = if (hand) Practice.REVIEW_WRITE else Practice.REVIEW }
+                    TodayPanel()
                     class PT(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice, val ink: androidx.compose.ui.graphics.Color)
                     PracticeScopeMenu()
                     // 開始練習 and the handwriting ones here; every game behind one button (遊戲), chosen from a grid with
                     // what each does; 遊戲 and 怎麼練習 across the whole width
-                    val tiles = listOfNotNull(
+                    // 瑞典語: nothing to handwrite; spelling, the forms, and en or ett instead (開始練習 is 今天要學的詞's 練習)
+                    val any = all.isNotEmpty() || due.isNotEmpty()
+                    val tiles = if (Store.lang == 5) listOf(
+                        PT(tr("拼寫"), Icons.Rounded.Keyboard, any, Practice.SV_SPELL, T.blueInk),
+                        PT(tr("變化"), Icons.Rounded.AccountTree, true, Practice.SV_FORMS, T.oliveInk),
+                        PT(tr("en 或 ett"), Icons.Rounded.SwapHoriz, all.isNotEmpty(), Practice.SV_GENDER, T.pinkInk),
+                    ) else listOfNotNull(
                         PT(tr("開始練習"), Icons.Rounded.School, all.isNotEmpty() || due.isNotEmpty(), Practice.STUDY, T.greenInk),
                         // (瑞典語: no characters to write)
                         PT(tr("手寫練習"), Icons.Rounded.Gesture, !Store.isSv, Practice.HANDWRITING, T.blueInk),
@@ -564,7 +570,17 @@ fun UnknownTab() {
                         else if (Store.lang == 0) PT(tr("數字練習"), Icons.Rounded.Pin, Store.dict != null, Practice.NUMBERS, T.pinkInk) else null,
                     )
                     class G(val title: String, val text: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice)
-                    val games = listOfNotNull(
+                    val games = if (Store.lang == 5) listOf(
+                        G("en / ett", tr("落地前選 en 或 ett"), Icons.Rounded.SwapHoriz, true, Practice.SV_GENDER_GAME),
+                        G(tr("拼複合詞"), tr("拼出複合詞"), Icons.Rounded.Extension, true, Practice.SV_BUILD),
+                        G(tr("例句填空"), tr("選出空格的詞"), Icons.Rounded.Rule, true, Practice.BLANKS),
+                        G(tr("排句子"), tr("依意思排列"), Icons.Rounded.ViewModule, all.isNotEmpty(), Practice.SCRAMBLE),
+                        G(tr("翻牌配對"), tr("配對詞與意思"), Icons.Rounded.GridView, all.size > 1, Practice.MEMORY),
+                        G(tr("掉下來的詞"), tr("落地前點對的答案"), Icons.Rounded.SportsEsports, all.size > 3, Practice.FALLING),
+                        G(tr("滑卡練習"), tr("右滑會・左滑不會"), Icons.Rounded.Swipe, any, Practice.SWIPE),
+                        G(tr("詞龍"), tr("用最後一個字母接龍"), Icons.Rounded.Link, true, Practice.DRAGON),
+                        G(tr("一起玩"), tr("多人輪流答題"), Icons.Rounded.Groups, any, Practice.COOP),
+                    ) else listOfNotNull(
                         G(tr("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會，往左是不會。"), Icons.Rounded.Swipe, all.isNotEmpty() || due.isNotEmpty(), Practice.SWIPE),
                         G(tr("例句填空"), tr("看例句，把空著的詞選回去。"), Icons.Rounded.Rule, (all + due).any { Store.blanks(it).isNotEmpty() }, Practice.BLANKS),
                         G(tr("排句子"), tr("例句被打亂了，照意思把詞排回去。"), Icons.Rounded.ViewModule, all.isNotEmpty(), Practice.SCRAMBLE),
@@ -619,12 +635,8 @@ fun UnknownTab() {
                 SwipeRow(start = Pair(tr("熟悉"), T.greenEdge), end = Pair(tr("移回新詞"), T.oliveEdge),
                     onStart = { Store.mark(c, true, false) }, onEnd = { Store.forget(c) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (Store.isInToday(c.k)) Icon(Icons.Rounded.CalendarMonth, tr("今天要學的詞"), tint = T.blueInk, modifier = Modifier.padding(start = 10.dp).size(16.dp))
                         Box(Modifier.weight(1f)) { WordRow(c, Store.streak(c), goal) }
-                        val inWeek = Store.isInWeek(c.k)
-                        IconButton(onClick = { Store.toggleWeek(c.k) }) {
-                            Icon(if (inWeek) Icons.Rounded.CalendarMonth else Icons.Rounded.CalendarToday, if (inWeek) tr("移出本週") else tr("本週學習"),
-                                tint = if (inWeek) T.blueInk else T.fnEdge, modifier = Modifier.size(20.dp))
-                        }
                     }
                 }
                 RowDivider()
@@ -635,37 +647,42 @@ fun UnknownTab() {
 
 // MARK: - 熟悉
 
+/** 熟悉: known words (a list, or reviewed as cards: swiping left sends a word back to 不熟); 練習中: the words learned in
+ *  practice that their reviews haven't made sure of yet; 學習進度 */
 @Composable
 fun KnownTab() {
     Store.rev
-    // (卡片複習 / 列表 / 學習進度 stays when the word list (HSK ⇄ TOCFL) or the theme changes)
-    var mode by rememberKept("known.mode") { 0 }
+    // (the page stays when the word list (HSK ⇄ TOCFL) or the theme changes)
+    var mode by rememberKept("known.tab") { 0 }
+    var sub by rememberKept("known.sub") { 0 }
     var reviewKeys by remember { mutableStateOf<List<String>>(emptyList()) }
     var pos by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
-    fun shuffle() { reviewKeys = Store.knownCards.map { it.k }.shuffled(); pos = 0 }
+    // (熟悉's words: not the ones still 練習中)
+    val known = Store.knownCards.filter { !Store.isLearning(it.k) }
+    fun shuffle() { reviewKeys = known.map { it.k }.shuffled(); pos = 0 }
     LaunchedEffect(Unit) { if (reviewKeys.isEmpty()) shuffle() }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("熟悉"))
-        val modes = if (if (Store.isZh) Store.topics.isNotEmpty() else Store.freqTopics.isNotEmpty()) listOf(0 to tr("卡片複習"), 1 to tr("列表"), 2 to tr("學習進度"))
-            else listOf(0 to tr("卡片複習"), 1 to tr("列表"))
-        Segmented(modes, mode, { mode = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        if (mode == 2) {
-            HSKProgressList()
-        } else if (mode == 0) {
+        val levels = if (Store.isZh) Store.topics.isNotEmpty() else Store.freqTopics.isNotEmpty()
+        Segmented(listOfNotNull(0 to tr("熟悉"), 1 to tr("練習中"), if (levels) 2 to tr("學習進度") else null), mode, { mode = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (mode == 0) Segmented(listOf(0 to tr("列表"), 1 to tr("卡片複習")), sub, { sub = it }, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).padding(horizontal = 16.dp).padding(bottom = 6.dp))
+        if (mode == 2) HSKProgressList()
+        else if (mode == 1) LearningList(query) { query = it }
+        else if (sub == 1) {
             val cards = ArrayList<Card>()
             if (pos < reviewKeys.size) for (k in reviewKeys.subList(pos, reviewKeys.size)) {
                 val c = Store.cardFor(k)
-                if (c != null && Store.status(c) == 1) cards.add(c)
+                if (c != null && Store.status(c) == 1 && !Store.isLearning(k)) cards.add(c)
                 if (cards.size == 4) break
             }
             Column(Modifier.fillMaxSize().widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt(if (Store.knownCount == 0) "" else "${minOf(pos, reviewKeys.size)} / ${reviewKeys.size}", ff(FF.Footnote), T.muted)
+                Txt(if (known.isEmpty()) "" else "${minOf(pos, reviewKeys.size)} / ${reviewKeys.size}", ff(FF.Footnote), T.muted)
                 Spacer(Modifier.height(12.dp))
                 if (cards.isEmpty()) {
                     Spacer(Modifier.weight(1f))
-                    Txt(if (Store.knownCount == 0) tr("在「新詞」往右滑的詞會出現在這裡。") else tr("這一輪複習完了！"), ff(FF.Body), T.muted, modifier = Modifier.fillMaxWidth())
-                    if (Store.knownCount > 0) { Spacer(Modifier.height(12.dp)); ProminentButton(onClick = { shuffle() }) { Text(tr("再複習一輪")) } }
+                    Txt(if (known.isEmpty()) tr("在「新詞」往右滑的詞會出現在這裡。") else tr("這一輪複習完了！"), ff(FF.Body), T.muted)
+                    if (known.isNotEmpty()) { Spacer(Modifier.height(12.dp)); ProminentButton(onClick = { shuffle() }) { Text(tr("再複習一輪")) } }
                     Spacer(Modifier.weight(1f))
                 } else DeckArea(cards, tr("不熟"), tr("記得"), onSwipe = { card, right ->
                     if (!right) Store.mark(card, false, false)
@@ -674,11 +691,11 @@ fun KnownTab() {
                 })
             }
         } else {
-            val list = Store.knownCards.filter { matches(it, query) }
+            val list = known.filter { matches(it, query) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 item {
                     SearchField(query, { query = it }, tr("漢字、羅馬字或意思"))
-                    SectionTitle(tr("熟悉的詞（{0}）", Store.knownCount))
+                    SectionTitle(tr("熟悉的詞（{0}）", known.size))
                 }
                 items(list, key = { "k|" + it.k }) { c ->
                     SwipeRow(start = null, end = Pair(tr("不熟"), T.rustEdge), onEnd = { Store.mark(c, false, false) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
@@ -687,6 +704,32 @@ fun KnownTab() {
                     RowDivider()
                 }
             }
+        }
+    }
+}
+
+/** 練習中: learned in practice, still coming back for reviews; the soonest first */
+@Composable
+private fun LearningList(query: String, onQuery: (String) -> Unit) {
+    val srs = Store.progress.srs
+    val all = Store.knownCards.filter { Store.isLearning(it.k) }.sortedBy { srs[it.k]?.firstOrNull() ?: 0.0 }
+    val now = System.currentTimeMillis() / 1000.0
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+        item {
+            SearchField(query, onQuery, tr("漢字、羅馬字或意思"))
+            SectionTitle(tr("練習中的詞（{0}）", all.size))
+            if (all.isEmpty()) Txt(tr("還沒有複習中的詞"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
+        }
+        items(all.filter { matches(it, query) }, key = { "l|" + it.k }) { c ->
+            SwipeRow(start = null, end = Pair(tr("不熟"), T.rustEdge), onEnd = { Store.mark(c, false, false) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
+                Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { WordRow(c) }
+                    // (when it comes back for a review)
+                    val days = Math.ceil(((srs[c.k]?.firstOrNull() ?: 0.0) - now) / 86_400).toInt()
+                    Txt(if (days <= 0) tr("今天複習") else tr("{0} 天後複習", days), ff(FF.Caption), if (days <= 0) T.rustInk else T.muted)
+                }
+            }
+            RowDivider()
         }
     }
 }

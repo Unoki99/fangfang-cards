@@ -172,7 +172,7 @@ private class SvW(val lead: String, val core: String, val tail: String, val key:
 /** 瑞典語: an example sentence and its English: each word in its morphemes' colours; tap a word to open it (a word
  *  the dictionary doesn't have: worked out) */
 @Composable
-fun SvExampleBlock(z: ZhDict, ex: ZhEx) {
+fun SvExampleBlock(z: ZhDict, ex: ZhEx, onWord: ((String) -> Unit)? = null) {
     val nav = LocalNav.current
     val ck = svColorKey()
     val words = remember(ex, ck) {
@@ -185,8 +185,8 @@ fun SvExampleBlock(z: ZhDict, ex: ZhEx) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ExampleButtons(z, ex)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            TapWords(count = words.size, isTappable = { i -> words[i].key != null || words[i].ms.size > 1 },
-                onTap = { i -> val w = words[i]; if (w.key != null) nav.push(Route.ZhEntry(w.key)) else nav.push(Route.SvWord(w.core)) }) { i, hot ->
+            TapWords(count = words.size, isTappable = { i -> words[i].key != null || (onWord == null && words[i].ms.size > 1) },
+                onTap = { i -> val w = words[i]; if (w.key != null) (if (onWord != null) onWord(w.key) else nav.push(Route.ZhEntry(w.key))) else nav.push(Route.SvWord(w.core)) }) { i, hot ->
                 val w = words[i]
                 val s = remember(w, ck) {
                     styled(w.lead, T.muted.argbInt()) + (if (w.ms.isEmpty()) styled(w.core, T.glyph.argbInt()) else SvColors.styledOf(w.ms, T.glyph.argbInt(), colours)) +

@@ -82,6 +82,7 @@ fun RoutePage(r: Route, onBack: () -> Unit) {
         is Route.ScopeEditor -> { ScopeEditorPage(r.name, onBack); return }
         is Route.FreqBands -> { if (r.zh) ZhGate { FreqBandsPage(true, onBack) } else DictGate { FreqBandsPage(false, onBack) }; return }
         is Route.FreqBand -> { if (r.zh) ZhGate { FreqBandPage(true, r.level, onBack) } else DictGate { FreqBandPage(false, r.level, onBack) }; return }
+        is Route.VocabInsight -> { VocabInsightPage(onBack); return }
         is Route.ZhProgress -> { ZhProgressPage(onBack); return }
         is Route.SenseCopySettings -> { SenseCopySettingsPage(onBack); return }
         is Route.Radicals -> { RadicalPage(r.zh, onBack); return }

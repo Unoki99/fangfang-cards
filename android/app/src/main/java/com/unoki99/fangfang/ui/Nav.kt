@@ -36,6 +36,8 @@ sealed class Route {
     data class ZhEntry(val key: String) : Route()
     data class ZhLevel(val level: Int) : Route()
     object ZhProgress : Route()
+    /** 學習進度 → 全部熟悉的詞: 詞彙分析 */
+    object VocabInsight : Route()
     object SenseCopySettings : Route()
     data class Category(val i: Int) : Route()
     /** 部首查字 (for the 台語 or the 華語 search) */
@@ -77,7 +79,7 @@ sealed class Sheet {
     data class CharWords(val ch: String) : Sheet()
 }
 
-enum class Practice { STUDY, BLANKS, SCRAMBLE, READING, TONES, MEMORY, WEEK, WEEK_TEST, HANDWRITING, STATS, WEEK_WRITE, WORD_WRITE, JA_PARTICLES, FALLING, SWIPE, TONE_GAME, FREE_WRITING, IDIOM_WRITE, NUMBERS, DRAGON, CHAR_MEANING, COOP, USAGE }
+enum class Practice { STUDY, BLANKS, SCRAMBLE, READING, TONES, MEMORY, TODAY, HANDWRITING, STATS, TODAY_WRITE, REVIEW, REVIEW_WRITE, SV_SPELL, SV_FORMS, SV_BUILD, SV_GENDER, SV_GENDER_GAME, WORD_WRITE, JA_PARTICLES, FALLING, SWIPE, TONE_GAME, FREE_WRITING, IDIOM_WRITE, NUMBERS, DRAGON, CHAR_MEANING, COOP, USAGE }
 
 /** the app's screens that open over everything */
 object UI {
