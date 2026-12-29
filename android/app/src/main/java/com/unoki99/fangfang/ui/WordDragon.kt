@@ -175,14 +175,14 @@ fun WordDragonScreen(onClose: () -> Unit) {
         val l = last(w) ?: return
         val r = byFirst[l]?.firstOrNull { norm(it) !in u } ?: anyFirst[l]?.firstOrNull { norm(it) !in u }
         if (r != null) solo.add(r to "app")
-        else opening()?.let { n -> if (norm(n) !in u) { note = tr("詞典裡沒有「{0}」開頭的詞了，換一個詞開始：", l); solo.add(n to "app") } }
+        else opening()?.let { n -> if (norm(n) !in u) { note = tr("沒有「{0}」開頭的詞，換詞繼續：", l); solo.add(n to "app") } }
     }
     fun submit() {
         val w = typed.trim()
         if (w.isEmpty() || !myTurn) return
-        if (need != null && first(w) != need) { said = tr("要用「{0}」開頭。", need); return }
-        if (norm(w) in used) { said = tr("這個詞用過了。"); return }
-        if (!isWord(w)) { said = tr("詞典裡沒有「{0}」。", w); return }
+        if (need != null && first(w) != need) { said = tr("須以「{0}」開頭", need); return }
+        if (norm(w) in used) { said = tr("已使用過"); return }
+        if (!isWord(w)) { said = tr("查無「{0}」", w); return }
         said = null; typed = ""
         if (together) { link.send(DragonMsg("word", link.myName).apply { word = w }); return }
         solo.add(w to link.myName)
@@ -213,7 +213,7 @@ fun WordDragonScreen(onClose: () -> Unit) {
             }
             if (!sv) RomButton()
         }
-        Segmented(listOf(false to tr("一個人"), true to tr("和別人一起")), together, { if (!link.playing) together = it }, Modifier.padding(horizontal = 12.dp))
+        Segmented(listOf(false to tr("一個人"), true to tr("多人遊戲")), together, { if (!link.playing) together = it }, Modifier.padding(horizontal = 12.dp))
         val list = rememberLazyListState()
         LaunchedEffect(words.size) { if (words.isNotEmpty()) list.animateScrollToItem(words.size - 1 + (if (together) 1 else 0)) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,7 +231,7 @@ fun WordDragonScreen(onClose: () -> Unit) {
             note?.let { n -> item { Txt(n, ff(FF.Footnote), T.muted) } }
             if (!together && lost) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Txt(tr("接了 {0} 個詞。", mineCount), ff(FF.Headline), T.glyph)
+                    Txt(tr("共接 {0} 個詞", mineCount), ff(FF.Headline), T.glyph)
                     ProminentButton({ startSolo() }, Modifier.fillMaxWidth()) { Text(tr("再玩一次")) }
                 }
             }
@@ -240,13 +240,13 @@ fun WordDragonScreen(onClose: () -> Unit) {
             said?.let { Txt(it, ff(FF.Footnote), T.rustInk) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (need != null) Txt(need, ff(FF.Title2, FontWeight.Bold), T.btnInk)
-                GameField(typed, { typed = it }, if (sv) tr("打一個瑞典文的詞") else tr("打一個詞"), Modifier.weight(1f)) { submit() }
+                GameField(typed, { typed = it }, if (sv) tr("輸入瑞典文") else tr("打一個詞"), Modifier.weight(1f)) { submit() }
                 ProminentButton({ submit() }, enabled = typed.isNotBlank()) { Text("↑") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (left > 0) Txt(tr("{0} 秒", left), ff(FF.Caption, FontWeight.SemiBold), if (left <= 5) T.rustInk else T.muted)
                 Spacer(Modifier.width(10.dp))
-                Txt(if (together) tr("接了 {0} 個", mineCount) else tr("接了 {0} 個・最多 {1} 個", mineCount, best), ff(FF.Caption), T.muted, Modifier.weight(1f))
+                Txt(if (together) tr("{0} 連", mineCount) else tr("{0} 連・最佳 {1}", mineCount, best), ff(FF.Caption), T.muted, Modifier.weight(1f))
                 TextButton(onClick = { giveUp() }) { Text(tr("認輸"), color = T.rustInk) }
             }
         }
@@ -264,14 +264,14 @@ private fun DragonRoom(link: DragonLink) {
                 if (link.playing && link.current == n) Txt("▶", ff(FF.Caption), T.blueInk)
                 Txt(n + if (n == link.myName) tr("（你）") else "", ff(FF.Subheadline, FontWeight.SemiBold), if (n in link.outs) T.muted else T.glyph)
                 Spacer(Modifier.weight(1f))
-                if (!link.playing) Txt(if (n in link.ready) tr("準備好了") else tr("還沒準備好"), ff(FF.Caption), if (n in link.ready) T.greenInk else T.muted)
+                if (!link.playing) Txt(if (n in link.ready) tr("準備好了") else tr("尚未準備"), ff(FF.Caption), if (n in link.ready) T.greenInk else T.muted)
             }
-            link.winner?.let { w -> Txt(if (w == link.myName) tr("你贏了！") else tr("{0} 贏了！", w), ff(FF.Title3, FontWeight.Bold), T.blueInk) }
+            link.winner?.let { w -> Txt(if (w == link.myName) tr("你贏了！") else tr("{0} 獲勝！", w), ff(FF.Title3, FontWeight.Bold), T.blueInk) }
             if (!link.playing) {
-                Txt(tr("輪流接；時間到或認輸就出局，最後留下來的人贏。每一輪的時間照第一個人（名字排最前面）的設定。"), ff(FF.Caption), T.muted)
+                HelpNote(tr("輪流接；時間到或認輸就出局，最後留下來的人贏。每一輪的時間照第一個人（名字排最前面）的設定。"))
                 val on = link.myName in link.ready
                 ProminentButton({ link.setReady(!on) }, Modifier.fillMaxWidth(), tint = if (on) T.rustEdge else T.btnEdge, enabled = link.players.isNotEmpty()) {
-                    Text(if (on) tr("不要了，先等一下") else tr("準備好了"))
+                    Text(if (on) tr("取消準備") else tr("準備好了"))
                 }
             } else if (!link.myTurn) link.current?.let { Txt(tr("輪到 {0}…", it), ff(FF.Body), T.muted) }
         }

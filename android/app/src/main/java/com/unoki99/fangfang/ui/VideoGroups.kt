@@ -44,7 +44,7 @@ fun VideoGroupsPage(onBack: () -> Unit) {
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (groups.isEmpty()) item {
-                Txt(tr("還沒有影片詞組。在 Safari 查詞的影片字幕裡選的詞，傳到 App 的時候會照影片分組放在這裡。"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
+                Txt(tr("還沒有影片詞組"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
             }
             // (a 範圍: its name, then each of its groups, still apart)
             for (f in Store.groupFolders) {
@@ -65,8 +65,8 @@ fun VideoGroupsPage(onBack: () -> Unit) {
     }
     deleting?.let { g ->
         AlertDialog(onDismissRequest = { deleting = null }, containerColor = T.fn,
-            title = { Txt(tr("刪掉這個影片詞組？"), ff(FF.Headline)) },
-            confirmButton = { TextButton(onClick = { Store.deleteGroup(g); deleting = null }) { Text(tr("刪掉詞組（詞留在不熟）"), color = T.rustInk) } },
+            title = { Txt(tr("刪除此詞組？"), ff(FF.Headline)) },
+            confirmButton = { TextButton(onClick = { Store.deleteGroup(g); deleting = null }) { Text(tr("刪除詞組"), color = T.rustInk) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("取消"), color = T.muted) } })
     }
 }
@@ -89,9 +89,9 @@ private fun ScopeHeader(f: String) {
             DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
                 DropdownMenuItem(text = { Text(tr("練習這個範圍"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.School, null, tint = T.glyph) },
                     onClick = { Store.practiceGroup = "folder:$f"; menu = false; nav.pop() })
-                DropdownMenuItem(text = { Text(tr("編輯（名字、詞組）"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.glyph) },
+                DropdownMenuItem(text = { Text(tr("編輯"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.glyph) },
                     onClick = { menu = false; nav.push(Route.ScopeEditor(f)) })
-                DropdownMenuItem(text = { Text(tr("刪掉範圍（詞組留著）"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
+                DropdownMenuItem(text = { Text(tr("刪除範圍"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
                     onClick = { Store.deleteFolder(f); menu = false })
             }
         }
@@ -129,7 +129,7 @@ private fun GroupCard(g: String, inScope: Boolean, rename: () -> Unit, delete: (
                     }
                     DropdownMenuItem(text = { Text(tr("改名"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.glyph) },
                         onClick = { menu = false; rename() })
-                    DropdownMenuItem(text = { Text(tr("刪掉詞組"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
+                    DropdownMenuItem(text = { Text(tr("刪除詞組"), color = T.rustInk) }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = T.rustInk) },
                         onClick = { menu = false; delete() })
                 }
             }
@@ -169,16 +169,16 @@ fun ScopeEditorPage(editing: String?, onBack: () -> Unit) {
             item {
                 SectionTitle(tr("名字"))
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text(tr("名字（例如劇名）"), color = T.muted) })
+                    placeholder = { Text(tr("名稱"), color = T.muted) })
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { SectionTitle(tr("要放進去的影片詞組")) }
+                    Box(Modifier.weight(1f)) { SectionTitle(tr("影片詞組")) }
                     if (groups.isNotEmpty()) TextButton(onClick = {
                         if (picked.size == groups.size) picked.clear() else { picked.clear(); picked.addAll(groups) }
                     }) { Text(if (picked.size == groups.size) tr("全部不選") else tr("全部選"), color = T.btnInk) }
                 }
-                if (groups.isEmpty()) Txt(tr("還沒有影片詞組。在 Safari 查詞的影片字幕裡選的詞，傳到 App 的時候會照影片分組放在這裡。"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
+                if (groups.isEmpty()) Txt(tr("還沒有影片詞組"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
             }
             items(groups, key = { "s|$it" }) { g ->
                 val on = g in picked
@@ -199,15 +199,15 @@ fun ScopeEditorPage(editing: String?, onBack: () -> Unit) {
                     }
                 }
             }
-            item { Txt(tr("選了 {0} 組。一個詞組可以放在好幾個範圍裡。", picked.size), ff(FF.Footnote), T.muted, Modifier.padding(4.dp)) }
+            item { Txt(tr("已選 {0} 組", picked.size), ff(FF.Footnote), T.muted, Modifier.padding(4.dp)) }
             if (editing != null) item {
-                TextButton(onClick = { deleting = true }) { Text(tr("刪掉「{0}」（詞組留著）", editing), color = T.rustInk) }
+                TextButton(onClick = { deleting = true }) { Text(tr("刪除「{0}」", editing), color = T.rustInk) }
             }
             item { Spacer(Modifier.height(40.dp)) }
         }
     }
     if (deleting && editing != null) AlertDialog(onDismissRequest = { deleting = false }, containerColor = T.fn,
-        title = { Txt(tr("刪掉這個範圍？"), ff(FF.Headline)) },
-        confirmButton = { TextButton(onClick = { Store.deleteFolder(editing); deleting = false; onBack() }) { Text(tr("刪掉範圍（詞組留著）"), color = T.rustInk) } },
+        title = { Txt(tr("刪除此範圍？"), ff(FF.Headline)) },
+        confirmButton = { TextButton(onClick = { Store.deleteFolder(editing); deleting = false; onBack() }) { Text(tr("刪除範圍"), color = T.rustInk) } },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("取消"), color = T.muted) } })
 }

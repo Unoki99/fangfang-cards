@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,14 +41,14 @@ fun PracticeSwipeScreen(onClose: () -> Unit) {
         when {
             !started -> {}
             total == 0 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Txt(tr("練習範圍裡沒有要練習的詞。"), ff(FF.Body), T.muted, Modifier.padding(16.dp))
+                Txt(tr("練習範圍沒有詞"), ff(FF.Body), T.muted, Modifier.padding(16.dp))
             }
             queue.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
                 Icon(Icons.Rounded.Verified, null, tint = T.doneInk, modifier = Modifier.size(54.dp))
-                Txt(tr("這一輪練完了"), ff(FF.Title2, FontWeight.Bold), T.glyph)
+                Txt(tr("練習完成"), ff(FF.Title2, FontWeight.Bold), T.glyph)
                 Txt(tr("會 {0}・不會 {1}", right, wrong), ff(FF.Body), T.muted)
-                if (learned > 0) Txt(tr("{0} 個詞學會了，放到「熟悉」，過幾天會再出來複習。", learned), ff(FF.Subheadline), T.doneInk)
+                if (learned > 0) Txt(tr("學會 {0} 個詞", learned), ff(FF.Subheadline), T.doneInk)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SoftButton(onClick = { build() }, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.Refresh, tr("再來一輪"), ff(FF.Subheadline)) }
                     SoftButton(onClick = onClose, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { Txt(tr("結束"), ff(FF.Subheadline), T.glyph) }
@@ -57,7 +56,7 @@ fun PracticeSwipeScreen(onClose: () -> Unit) {
             }
             else -> Column(Modifier.fillMaxSize().widthIn(max = 560.dp).padding(16.dp).align(Alignment.CenterHorizontally),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt(tr("{0}・還有 {1} 個", Store.practiceName, queue.size), ff(FF.Footnote), T.muted)
+                Txt(tr("{0}・剩 {1} 個", Store.practiceName, queue.size), ff(FF.Footnote), T.muted)
                 Spacer(Modifier.height(12.dp))
                 DeckArea(queue.take(4), leftLabel = tr("不會"), rightLabel = tr("會"), onSwipe = { c, ok ->
                     if (Store.answer(c, ok, goal) && ok) learned++

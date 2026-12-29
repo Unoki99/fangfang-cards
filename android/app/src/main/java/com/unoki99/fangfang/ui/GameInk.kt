@@ -90,7 +90,7 @@ fun GameWriteSquares(squares: SnapshotStateList<SnapshotStateList<InkStroke>>, o
                 key(cur) { WordPad(squares[cur], Modifier.size(minOf(want, mw)), setSide) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftButton({ if (wide) for (s in squares) s.clear() else squares[cur].clear() }, Modifier.weight(1f)) { Text(if (wide && squares.size > 1) tr("全部清掉") else tr("清掉")) }
+                SoftButton({ if (wide) for (s in squares) s.clear() else squares[cur].clear() }, Modifier.weight(1f)) { Text(if (wide && squares.size > 1) tr("全部清除") else tr("清掉")) }
                 SoftButton({ if (squares.size > 1) { squares.removeAt(squares.size - 1); cur = minOf(cur, squares.size - 1) } }, Modifier.weight(1f), enabled = squares.size > 1) { Text(tr("少一格")) }
                 SoftButton({ if (squares.size < 8) { squares.add(mutableStateListOf()); cur = squares.size - 1 } }, Modifier.weight(1f), enabled = squares.size < 8) { Text(tr("加一個格子")) }
             }
@@ -159,23 +159,23 @@ fun RoomBar(link: com.unoki99.fangfang.RoomLink, locked: Boolean) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (link.status != 2) {
-            Txt(tr("用同一個房間代碼和別人連線（透過網路；iPhone、Android、電腦都可以一起玩）。"), ff(FF.Footnote), T.muted)
-            GameField(code, { code = it.uppercase() }, tr("房間代碼，例如 KX7P-2MQA"), style = lat(18f)) { link.open(server, code) }
+            Txt(tr("用房間代碼連線"), ff(FF.Footnote), T.muted)
+            GameField(code, { code = it.uppercase() }, tr("房間代碼"), style = lat(18f)) { link.open(server, code) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SoftButton({ code = com.unoki99.fangfang.RoomCrypto.newCode(); link.open(server, code) }, Modifier.weight(1f)) { Text(tr("開一個新房間")) }
+                SoftButton({ code = com.unoki99.fangfang.RoomCrypto.newCode(); link.open(server, code) }, Modifier.weight(1f)) { Text(tr("建立房間")) }
                 ProminentButton({ link.open(server, code) }, Modifier.weight(1f), enabled = code.isNotBlank() && link.status != 1) {
                     Text(if (link.status == 1) tr("連線中…") else tr("進房間"))
                 }
             }
             link.error?.let { Txt(it, ff(FF.Footnote), T.rustInk) }
-            if (server.isBlank()) Txt(tr("還沒有連線伺服器：設定 → 卡片與練習 → 一起玩 → 連線伺服器（專案的 relay 資料夾說明怎麼免費放一個）。"), ff(FF.Caption), T.muted)
+            if (server.isBlank()) Txt(tr("未設定連線伺服器（設定 → 卡片與練習）"), ff(FF.Caption), T.muted)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Txt(tr("房間"), ff(FF.Caption), T.muted)
                 Txt(link.code, lat(18f), T.glyph, Modifier.weight(1f))
                 if (!locked) TextButton(onClick = { link.close() }) { Text(tr("離開房間"), color = T.rustInk) }
             }
-            Txt(tr("請其他人在「一起玩」輸入同一個代碼。訊息在 App 裡就加密了，伺服器看不懂。"), ff(FF.Caption), T.muted)
+            Txt(tr("請其他人輸入相同代碼"), ff(FF.Caption), T.muted)
         }
     }
 }

@@ -221,7 +221,7 @@ private fun ConvertPane(d: Dict) {
         @Composable fun input() {
             Box(Modifier.fillMaxWidth().surface()) {
                 TextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 220.dp),
-                    placeholder = { Text(tr("輸入或貼上漢字、皓羅、方音、台羅、白話字…"), color = T.muted) },
+                    placeholder = { Text(tr("輸入或貼上台語…"), color = T.muted) },
                     textStyle = TextStyle(fontSize = 18.sp, color = T.glyph),
                     colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = T.greenInk))
@@ -267,19 +267,19 @@ private fun ConvertPane(d: Dict) {
                 val newOnes = keys.filter { Store.cardStatus(it) == 0 }
                 SoftButton(onClick = { Store.addUnknown(keys) }, enabled = newOnes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                     IconLabel(if (newOnes.isEmpty()) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        if (newOnes.isEmpty()) tr("這段的新詞都在卡片裡了") else tr("這段的新詞加到「不熟」（{0}）", newOnes.size), ff(FF.Subheadline))
+                        if (newOnes.isEmpty()) tr("新詞都已加入") else tr("新詞加入不熟（{0}）", newOnes.size), ff(FF.Subheadline))
                 }
                 val all = keys.all { Store.isSaved(it) }
                 SoftButton(onClick = { Store.saveAll(keys) }, enabled = !all, modifier = Modifier.fillMaxWidth()) {
                     IconLabel(if (all) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        if (all) tr("這段的詞都收藏了") else tr("收藏這段所有的詞（{0}）", keys.count { !Store.isSaved(it) }), ff(FF.Subheadline))
+                        if (all) tr("全部已收藏") else tr("全部收藏（{0}）", keys.count { !Store.isSaved(it) }), ff(FF.Subheadline))
                 }
             }
             // 選讀音的時候也選腔口: some say a word another place's way, whatever the place they speak
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.55f)).clickable { Prefs.convAnyPlace.value = !Prefs.convAnyPlace.value }
                 .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Txt(tr("選讀音時也選腔口"), ff(FF.Subheadline), T.glyph)
+                    Txt(tr("選讀音時選腔口"), ff(FF.Subheadline), T.glyph)
                     Txt(tr("選了讀音以後，再選要用哪個地方的講法（不限設定的腔口）。"), ff(FF.Caption), T.muted)
                 }
                 Switch(Prefs.convAnyPlace.value, { Prefs.convAnyPlace.value = it })
@@ -293,7 +293,7 @@ private fun ConvertPane(d: Dict) {
                 input(); if (hasOutput) actions() else help()
             }
             Column(Modifier.weight(1f).fillMaxHeight().dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (hasOutput) panels() else Txt(tr("轉換的結果會出現在這裡。"), ff(FF.Body), T.muted, Modifier.padding(top = 40.dp))
+                if (hasOutput) panels() else Txt(tr("轉換結果"), ff(FF.Body), T.muted, Modifier.padding(top = 40.dp))
             }
         } else Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             input()
@@ -590,7 +590,7 @@ fun ConvWordSheet(d: Dict, index: Int) {
             if (it.opts.size > 1) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Txt(tr("選讀音／漢字"), ff(FF.Caption, FontWeight.Bold), T.muted)
-                    it.likely?.let { p -> Txt(tr("目前的讀音：猜對的機會約 {0}%", Math.round(p * 100)), ff(FF.Caption), if (it.unsure) Color(0xFFFF9F0A) else T.muted) }
+                    it.likely?.let { p -> Txt(tr("目前讀音：約 {0}% 可信", Math.round(p * 100)), ff(FF.Caption), if (it.unsure) Color(0xFFFF9F0A) else T.muted) }
                 }
                 for ((i, o) in it.opts.withIndex()) {
                     val on = i == it.sel
@@ -619,8 +619,8 @@ fun ConvWordSheet(d: Dict, index: Int) {
             if (Prefs.convAnyPlace.value && pk != null && it.current.codes != null && d.raw.places.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Txt(pinText(d, it, pk), ff(FF.Footnote), T.muted)
-                CapsuleButton(tr("選腔口的讀音"), Icons.Rounded.Place, false, T.twFill, T.twEdge, T.twInk) { placePick = true }
-                if (it.pinned != null) TextButton(onClick = { ConvModel.unpin(index) }) { Text(tr("用設定的腔口"), color = T.btnInk) }
+                CapsuleButton(tr("各腔口讀音"), Icons.Rounded.Place, false, T.twFill, T.twEdge, T.twInk) { placePick = true }
+                if (it.pinned != null) TextButton(onClick = { ConvModel.unpin(index) }) { Text(tr("依設定的腔口"), color = T.btnInk) }
             }
             it.current.han?.let { h -> Sayings(d, h, if (it.src == "han") index else -1) }
             val k = d.keyOf(it.current)
@@ -632,11 +632,11 @@ fun ConvWordSheet(d: Dict, index: Int) {
                     Txt(guessColored(e.wordPieces(it.current, 2, rom, place)).annotated(), ff(FF.Body), T.purpleInk)
                 }
                 if (k != null && d.isUser(k)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OwnChip(); Txt(tr("你自己加的詞（不是教育部辭典的內容）。"), ff(FF.Footnote), T.muted)
+                    OwnChip(); Txt(tr("自訂詞"), ff(FF.Footnote), T.muted)
                 } else {
-                    Txt(tr("字典裡沒有這個詞。"), ff(FF.Footnote), T.muted)
+                    Txt(tr("查無此詞"), ff(FF.Footnote), T.muted)
                     val h = it.current.han
-                    if (!h.isNullOrEmpty()) CapsuleButton(tr("加到「自訂」"), Icons.Rounded.AddCircleOutline, true, T.own, T.ownEdge, T.ownInk) { addingOwn = true }
+                    if (!h.isNullOrEmpty()) CapsuleButton(tr("加入自訂"), Icons.Rounded.AddCircleOutline, true, T.own, T.ownEdge, T.ownInk) { addingOwn = true }
                 }
             }
             Spacer(Modifier.height(60.dp))
@@ -688,7 +688,7 @@ private fun Sayings(d: Dict, han: String, swapItem: Int) {
                         for (p in ps) PlaceChip(d.placeNames(listOf(p)))
                     }
                     glossKey(d, k, plain = d.raw.loc?.get(k) != null)?.let { t -> Txt(t, ff(FF.Footnote), T.glyph.copy(alpha = 0.75f), maxLines = 2) }
-                    if (swap) Txt(tr("點一下換成這個講法"), ff(FF.Caption), T.muted)
+                    if (swap) Txt(tr("換成這個講法"), ff(FF.Caption), T.muted)
                 }
                 if (swap) IconButton(onClick = { UI.openWord(k) }) { Icon(Icons.Rounded.ChevronRight, tr("詞典"), tint = T.muted) }
                 }
@@ -794,13 +794,13 @@ fun CopyOptionsSheet(texts: List<String>, names: List<String>, onDone: () -> Uni
             }
             var gap by Prefs.copyGap
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(tr("段跟段中間空一行"), ff(FF.Body), T.glyph, Modifier.weight(1f))
+                Txt(tr("段落間空一行"), ff(FF.Body), T.glyph, Modifier.weight(1f))
                 Switch(gap, { gap = it }, colors = SwitchDefaults.colors(checkedTrackColor = T.btnEdge))
             }
             Txt(tr("這些是 Discord 的格式：文字本身會被包起來，例如 **粗體**、||暗藏||、> 引用。"), ff(FF.Caption), T.muted)
             val out = copyOutput(texts)
             Txt(tr("預覽"), ff(FF.Caption, FontWeight.Bold), T.muted)
-            Txt(if (out.isEmpty()) tr("（沒有選任何一段）") else out, ff(FF.Footnote).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            Txt(if (out.isEmpty()) tr("未選擇段落") else out, ff(FF.Footnote).copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                 if (out.isEmpty()) T.muted else T.glyph, Modifier.fillMaxWidth().surface(RoundedCornerShape(12.dp), width = 1.dp).padding(10.dp))
             ProminentButton(onClick = { copyText(ctx, out); done = true }, enabled = out.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                 IconLabel(if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy, if (done) tr("已複製") else tr("複製"), ff(FF.Headline))

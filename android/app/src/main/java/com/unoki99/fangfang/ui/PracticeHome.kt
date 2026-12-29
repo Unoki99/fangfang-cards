@@ -203,6 +203,6 @@ private fun WordSpread(c: PracticeNumbers.Counts) {
 fun RoundLabelButton(title: String, icon: ImageVector, ink: Color, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         GlassCircle(icon, title, enabled = enabled, size = 44.dp, iconTint = ink, onClick = onClick)
-        Txt(title, ff(FF.Caption2), if (enabled) T.glyph else T.muted, maxLines = 1)
+        Txt(title, ff(FF.Caption2).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), if (enabled) T.glyph else T.muted, maxLines = 2)
     }
 }

@@ -43,7 +43,7 @@ fun SvWordExtras(z: ZhDict, e: ZhEntry) {
         }
         if (ms.size > 1) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt(tr("詞的組成（點一個看它的意思）"), ff(FF.Caption, FontWeight.SemiBold), T.muted)
+            Txt(tr("詞的組成"), ff(FF.Caption, FontWeight.SemiBold), T.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((i, m) in ms.withIndex()) {
                     if (m.kind == SvMorpheme.Kind.SPACE) { Spacer(Modifier.width(14.dp)); continue }
@@ -129,14 +129,14 @@ fun SvPartPage(z: ZhDict, key: String, index: Int, onBack: () -> Unit, form: Str
                         Txt(name, ff(FF.Caption, FontWeight.SemiBold), T.muted, Modifier.width(40.dp))
                         Txt(text, ff(FF.Body), T.glyph, Modifier.weight(1f))
                     }
-                } else Txt(tr("這個部分沒有說明。"), ff(FF.Subheadline), T.muted)
+                } else Txt(tr("沒有說明"), ff(FF.Subheadline), T.muted)
             }
             // other words with this part (not for linking letters and endings: almost every word has them)
             if (m.kind != SvMorpheme.Kind.LINK && m.kind != SvMorpheme.Kind.ENDING) {
                 var ws by remember(m) { mutableStateOf<List<ZhEntry>>(emptyList()) }
                 LaunchedEffect(m) { ws = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { z.svWords(m, e.k) } }
                 if (ws.isNotEmpty()) {
-                    Txt(if (m.kind == SvMorpheme.Kind.ROOT) tr("有這個詞根的詞") else if (m.kind == SvMorpheme.Kind.PREFIX) tr("有這個前綴的詞") else tr("有這個後綴的詞"),
+                    Txt(if (m.kind == SvMorpheme.Kind.ROOT) tr("同詞根的詞") else if (m.kind == SvMorpheme.Kind.PREFIX) tr("同前綴的詞") else tr("同後綴的詞"),
                         ff(FF.Subheadline, FontWeight.SemiBold), T.glyph)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (o in ws) Column(Modifier.clip(RoundedCornerShape(9.dp)).background(T.fn.copy(alpha = 0.8f)).clickable { nav.push(Route.ZhEntry(o.k)) }.hand()
@@ -243,7 +243,7 @@ fun SvEstimateBlock(z: ZhDict, est: SvEstimate) {
                 }
             }
         }
-        Txt(tr("這個詞詞典裡沒有：照詞典裡的詞和構詞規則推算，可能有誤。"), ff(FF.Caption), T.muted)
+        Txt(tr("依構詞規則推算，可能有誤"), ff(FF.Caption), T.muted)
     }
 }
 
@@ -254,7 +254,7 @@ fun SvWordPage(z: ZhDict, word: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(word, onBack, settings = false)
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp)) {
-            if (est != null) SvEstimateBlock(z, est) else Txt(tr("找不到「{0}」。", word), ff(FF.Body), T.muted)
+            if (est != null) SvEstimateBlock(z, est) else Txt(tr("找不到「{0}」", word), ff(FF.Body), T.muted)
         }
     }
 }

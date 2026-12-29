@@ -113,7 +113,7 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
                 }
             }
             item {
-                Segmented(listOf(0 to tr("還不熟悉的"), 1 to tr("沒標"), 2 to tr("不熟"), 3 to tr("熟悉"), 4 to tr("全部")), show, { show = it })
+                Segmented(listOf(0 to tr("未熟悉"), 1 to tr("沒標"), 2 to tr("不熟"), 3 to tr("熟悉"), 4 to tr("全部")), show, { show = it })
             }
             item { Txt(tr("點一個詞：熟悉（再點一下：不熟）。看完了按「沒標的加到不熟」。"), ff(FF.Caption), T.muted) }
             if (shown.isEmpty()) item { Txt(tr("這裡沒有詞。"), ff(FF.Body), T.muted) }
@@ -138,17 +138,17 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
                 }
             }
             if (unmarked > 0) item {
-                SoftButton({ askRest = true }) { Txt(tr("沒標的加到不熟（{0}）", unmarked.toString()), ff(FF.Body, FontWeight.SemiBold), T.unknownInk) }
+                SoftButton({ askRest = true }) { Txt(tr("其餘加入不熟（{0}）", unmarked.toString()), ff(FF.Body, FontWeight.SemiBold), T.unknownInk) }
             }
         }
     }
     if (askRest) AlertDialog(onDismissRequest = { askRest = false },
-        title = { Txt(tr("沒標的 {0} 個詞加到不熟？", unmarked.toString()), ff(FF.Headline)) },
-        confirmButton = { TextButton({ askRest = false; mark(all.map { it[0] }.filter { status(it) == 0 }, 2) }) { Txt(tr("加到不熟"), ff(FF.Body, FontWeight.SemiBold), T.unknownInk) } },
+        title = { Txt(tr("將其餘 {0} 個詞加入不熟？", unmarked.toString()), ff(FF.Headline)) },
+        confirmButton = { TextButton({ askRest = false; mark(all.map { it[0] }.filter { status(it) == 0 }, 2) }) { Txt(tr("加入不熟"), ff(FF.Body, FontWeight.SemiBold), T.unknownInk) } },
         dismissButton = { TextButton({ askRest = false }) { Txt(tr("取消"), ff(FF.Body)) } })
     if (askClear) AlertDialog(onDismissRequest = { askClear = false },
-        title = { Txt(tr("清掉這個影片的詞清單？"), ff(FF.Headline)) },
-        text = { Txt(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"), ff(FF.Body), T.muted) },
+        title = { Txt(tr("清除此影片的詞清單？"), ff(FF.Headline)) },
+        text = { Txt(tr("不影響熟悉與不熟"), ff(FF.Body), T.muted) },
         confirmButton = { TextButton({ askClear = false; VideoWords.clear(id); nav.pop() }) { Txt(tr("清掉"), ff(FF.Body), T.unknownInk) } },
         dismissButton = { TextButton({ askClear = false }) { Txt(tr("取消"), ff(FF.Body)) } })
 }

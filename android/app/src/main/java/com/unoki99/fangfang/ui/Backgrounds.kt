@@ -22,6 +22,7 @@ import kotlin.math.*
 /** every page's background, in the chosen theme (faint, and it never takes a touch) */
 @Composable
 fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    HelpMode.Floor()
     Box(modifier.fillMaxSize().background(T.bg)) {
         when (AppTheme.current) {
             AppTheme.WITCH -> WitchBackground()

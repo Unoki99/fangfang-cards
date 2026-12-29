@@ -89,7 +89,7 @@ fun NewDeckTab() {
                         HorizontalDivider(color = T.fnEdge)
                         Txt(tr("等級"), ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     }
-                    DropdownMenuItem(text = { Text(if (Store.lang == 1) tr("全部（從第一級開始）") else tr("全部（最常用的先）"), color = if (topic == -1) T.greenInk else T.glyph) }, onClick = { topic = -1; menu = false })
+                    DropdownMenuItem(text = { Text(if (Store.lang == 1) tr("全部（依等級）") else tr("全部（依常用度）"), color = if (topic == -1) T.greenInk else T.glyph) }, onClick = { topic = -1; menu = false })
                     for (t in Store.topics) {
                         if (zh && t.id == Store.topics.firstOrNull { it.id > Lang.charTopicBase }?.id) {
                             HorizontalDivider(color = T.fnEdge)
@@ -149,7 +149,7 @@ fun NewDeckTab() {
                     }
                     if (queue.isEmpty()) {
                         Spacer(Modifier.weight(1f))
-                        Txt(if (topic in -105..-101) tr("這一級的詞都看過了！") else if (topic < 0) tr("全部的詞都看過了！") else if (zh) tr("這個等級的詞都看過了！") else tr("這個主題的詞都看過了！"), ff(FF.Title3), T.muted)
+                        Txt(if (topic in -105..-101) tr("此級已看完！") else if (topic < 0) tr("全部看完！") else if (zh) tr("這個等級的詞都看過了！") else tr("此主題已看完！"), ff(FF.Title3), T.muted)
                         Spacer(Modifier.weight(1f))
                     } else Box(Modifier.weight(1f).fillMaxWidth()) {
                         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -360,7 +360,7 @@ fun WordCard(card: Card, isTop: Boolean) {
         val hideReading = Prefs.hideReading.value && !revealed
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 設定 → 卡片先隱藏讀音: tap the card to see it
-            if (hideReading) Txt(tr("點一下看讀音"), ff(FF.Subheadline), T.muted, Modifier.weight(1f))
+            if (hideReading) Txt(tr("顯示讀音"), ff(FF.Subheadline), T.muted, Modifier.weight(1f))
             else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Txt(remember(card.k, tk, dict) { Store.cardRom(card, rom, place).annotated() }, lat(26f), T.readingInk)
                 if (TwRom.line) Txt(remember(card.k, tk, dict) { Store.cardZy(card, place).annotated() }, sz(18f), T.purpleInk)
@@ -377,7 +377,7 @@ fun WordCard(card: Card, isTop: Boolean) {
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(T.fnEdge))
         if (hide && !revealed) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Txt(tr("點一下看意思"), ff(FF.Headline), T.muted) }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Txt(tr("顯示意思"), ff(FF.Headline), T.muted) }
         } else {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // 華語: the 詞類 (from the word lists), and the English meanings if they're the main ones
@@ -479,7 +479,7 @@ private fun CardDetail(card: Card) {
                 Txt(Store.cardRom(card, rom, place).annotated(), lat(24f), T.readingInk)
                 if (TwRom.line) Txt(Store.cardZy(card, place).annotated(), sz(17f), T.purpleInk)
                 for (o in card.o ?: emptyList()) OtherRow(o.l, TwRom.of(o.r, o.z, rom), com.unoki99.fangfang.engine.EngineSettings.hongim(o.z))
-                Txt(when (Store.status(card)) { 1 -> tr("熟悉"); 2 -> tr("不熟（連續答對 {0} 次）", Store.streak(card)); else -> tr("還沒看過") }, ff(FF.Caption), T.muted)
+                Txt(when (Store.status(card)) { 1 -> tr("熟悉"); 2 -> tr("不熟（連續答對 {0} 次）", Store.streak(card)); else -> tr("未看過") }, ff(FF.Caption), T.muted)
             }
             for ((i, d) in card.d.withIndex()) Panel {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumBadge(i + 1); if (d.p.isNotEmpty()) Chip(d.p); Txt(shownDef(card.k, i, d.t), ff(FF.Body), T.glyph) }
@@ -492,7 +492,7 @@ private fun CardDetail(card: Card) {
                     }
                 }
             }
-            if (card.t == "臺華共同") Txt(tr("臺華共同詞：意思跟華語一樣。"), ff(FF.Footnote), T.muted)
+            if (card.t == "臺華共同") Txt(tr("臺華共同詞，意思同華語"), ff(FF.Footnote), T.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProminentButton(onClick = { Store.mark(card, false, false); UI.closeSheet() }, Modifier.weight(1f), T.rustEdge) { IconLabel(Icons.Rounded.Close, tr("不熟")) }
                 ProminentButton(onClick = { Store.mark(card, true, false); UI.closeSheet() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Check, tr("熟悉")) }
@@ -581,15 +581,15 @@ fun UnknownTab() {
                         G(tr("詞龍"), tr("用最後一個字母接龍"), Icons.Rounded.Link, true, Practice.DRAGON),
                         G(tr("一起玩"), tr("多人輪流答題"), Icons.Rounded.Groups, any, Practice.COOP),
                     ) else listOfNotNull(
-                        G(tr("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會，往左是不會。"), Icons.Rounded.Swipe, all.isNotEmpty() || due.isNotEmpty(), Practice.SWIPE),
-                        G(tr("例句填空"), tr("看例句，把空著的詞選回去。"), Icons.Rounded.Rule, (all + due).any { Store.blanks(it).isNotEmpty() }, Practice.BLANKS),
-                        G(tr("排句子"), tr("例句被打亂了，照意思把詞排回去。"), Icons.Rounded.ViewModule, all.isNotEmpty(), Practice.SCRAMBLE),
-                        G(tr("看字排讀音"), tr("只看漢字，把讀音照順序排。"), Icons.Rounded.MenuBook, all.isNotEmpty() && !Store.isSv, Practice.READING),
-                        if (Store.isJa) G(tr("助詞練習"), tr("選句子裡缺的助詞。"), Icons.Rounded.Extension, true, Practice.JA_PARTICLES)
-                        else G(tr("聲調練習"), tr("聽發音，選聲調對的拼法。"), Icons.Rounded.GraphicEq, !Store.isHak && !Store.isSv, Practice.TONES),
-                        if (Store.isJa) null else G(tr("聲調色球"), tr("聽一個詞，照每個字的聲調點顏色球。"), Icons.Rounded.BubbleChart, !Store.isSv, Practice.TONE_GAME),
-                        G(tr("翻牌配對"), tr("一次翻兩張牌，把漢字和它的讀音配起來。"), Icons.Rounded.GridView, all.size > 1, Practice.MEMORY),
-                        G(tr("掉下來的字"), tr("詞從上面掉下來：在它掉到底以前點對的那一個，越來越快。"), Icons.Rounded.SportsEsports, Store.practiceCards.size > 3, Practice.FALLING),
+                        G(tr("滑卡練習"), tr("右滑會・左滑不會"), Icons.Rounded.Swipe, all.isNotEmpty() || due.isNotEmpty(), Practice.SWIPE),
+                        G(tr("例句填空"), tr("選出空格的詞"), Icons.Rounded.Rule, (all + due).any { Store.blanks(it).isNotEmpty() }, Practice.BLANKS),
+                        G(tr("排句子"), tr("依意思排列例句"), Icons.Rounded.ViewModule, all.isNotEmpty(), Practice.SCRAMBLE),
+                        G(tr("看字排讀音"), tr("依漢字排列讀音"), Icons.Rounded.MenuBook, all.isNotEmpty() && !Store.isSv, Practice.READING),
+                        if (Store.isJa) G(tr("助詞練習"), tr("選出缺少的助詞"), Icons.Rounded.Extension, true, Practice.JA_PARTICLES)
+                        else G(tr("聲調練習"), tr("聽音選聲調"), Icons.Rounded.GraphicEq, !Store.isHak && !Store.isSv, Practice.TONES),
+                        if (Store.isJa) null else G(tr("聲調色球"), tr("聽音點聲調球"), Icons.Rounded.BubbleChart, !Store.isSv, Practice.TONE_GAME),
+                        G(tr("翻牌配對"), tr("配對漢字與讀音"), Icons.Rounded.GridView, all.size > 1, Practice.MEMORY),
+                        G(tr("掉下來的字"), tr("落地前點對的答案"), Icons.Rounded.SportsEsports, Store.practiceCards.size > 3, Practice.FALLING),
                         G(tr("詞龍"), if (Store.isSv) tr("接龍：用上一個詞最後一個字母開頭接下去，一直玩到你接不下去；也可以和別人一起玩。") else tr("接龍：用上一個詞最後一個字開頭接下去，一直玩到你接不下去；也可以和別人一起玩。"), Icons.Rounded.Link, true, Practice.DRAGON),
                         G(tr("一起玩"), tr("兩個人以上輪流答題（用房間代碼連線）：輪到你的時候，詞只出現在別人的畫面上，他們給你提示、看你答得對不對。"), Icons.Rounded.Groups, all.isNotEmpty() || due.isNotEmpty(), Practice.COOP),
                     )
@@ -625,12 +625,12 @@ fun UnknownTab() {
                             }
                         })
                     if (help) PracticeHelp(goal) { help = false }
-                    SearchField(query, { query = it }, tr("漢字、羅馬字或意思"), fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    SearchField(query, { query = it }, tr("搜尋"), fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp))
                     SectionTitle(if (Store.practiceName == tr("全部不熟的詞")) tr("不熟的詞（{0}）", Store.unknownCount)
                         else tr("{0}・不熟的詞（{1}／{2}）", Store.practiceName, all.size, Store.unknownCount))
                 }
             }
-            if (list.isEmpty()) item { Txt(if (query.isEmpty()) tr("在「新詞」往左滑的詞會出現在這裡。") else tr("找不到。"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
+            if (list.isEmpty()) item { Txt(if (query.isEmpty()) tr("還沒有不熟的詞") else tr("找不到。"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
             items(list, key = { "u|" + it.k }) { c ->
                 SwipeRow(start = Pair(tr("熟悉"), T.greenEdge), end = Pair(tr("移回新詞"), T.oliveEdge),
                     onStart = { Store.mark(c, true, false) }, onEnd = { Store.forget(c) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
@@ -681,8 +681,8 @@ fun KnownTab() {
                 Spacer(Modifier.height(12.dp))
                 if (cards.isEmpty()) {
                     Spacer(Modifier.weight(1f))
-                    Txt(if (known.isEmpty()) tr("在「新詞」往右滑的詞會出現在這裡。") else tr("這一輪複習完了！"), ff(FF.Body), T.muted)
-                    if (known.isNotEmpty()) { Spacer(Modifier.height(12.dp)); ProminentButton(onClick = { shuffle() }) { Text(tr("再複習一輪")) } }
+                    Txt(if (known.isEmpty()) tr("還沒有熟悉的詞") else tr("複習完成！"), ff(FF.Body), T.muted)
+                    if (known.isNotEmpty()) { Spacer(Modifier.height(12.dp)); ProminentButton(onClick = { shuffle() }) { Text(tr("再複習一次")) } }
                     Spacer(Modifier.weight(1f))
                 } else DeckArea(cards, tr("不熟"), tr("記得"), onSwipe = { card, right ->
                     if (!right) Store.mark(card, false, false)
@@ -694,7 +694,7 @@ fun KnownTab() {
             val list = known.filter { matches(it, query) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 item {
-                    SearchField(query, { query = it }, tr("漢字、羅馬字或意思"))
+                    SearchField(query, { query = it }, tr("搜尋"))
                     SectionTitle(tr("熟悉的詞（{0}）", known.size))
                 }
                 items(list, key = { "k|" + it.k }) { c ->
@@ -716,7 +716,7 @@ private fun LearningList(query: String, onQuery: (String) -> Unit) {
     val now = System.currentTimeMillis() / 1000.0
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SearchField(query, onQuery, tr("漢字、羅馬字或意思"))
+            SearchField(query, onQuery, tr("搜尋"))
             SectionTitle(tr("練習中的詞（{0}）", all.size))
             if (all.isEmpty()) Txt(tr("還沒有複習中的詞"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
         }
@@ -750,19 +750,19 @@ fun PracticeTile(title: String, icon: androidx.compose.ui.graphics.vector.ImageV
 @Composable
 private fun PracticeHelp(goal: Int, close: () -> Unit) {
     val items = buildList {
-        add(tr("本週學習") to tr("從不熟的詞選這個星期要學的（或點詞旁邊的月曆），一週後做期末測驗；答錯的詞可以留到下一週。"))
-        add(tr("開始練習") to tr("各種題目混在一起練。連續答對 {0} 次，詞就會移到「熟悉」；在列表往右滑可以直接移過去。", goal))
-        add(tr("滑卡練習") to tr("像「新詞」一樣滑卡片：往右是會、往左是不會。不會直接放到「熟悉」，而是和其他練習一樣算答對／答錯；連續答對 {0} 次才到「熟悉」，過幾天再出來複習。", goal))
-        add(tr("例句填空") to tr("只做例句填空題。"))
-        add(tr("寫字題") to tr("開始練習和本週學習裡也有寫字題：看意思和讀音，一個字一個字把整個詞寫出來，按「對答案」以後自己說寫對了沒有。可以在「設定 → 卡片與練習」關掉。"))
-        add(tr("排句子") to tr("例句被打亂了，照華語的意思把詞排回去。"))
-        add(tr("看字排讀音") to tr("只看漢字，把讀音照順序排。"))
-        add(tr("聲調練習") to tr("聽發音，選出聲調正確的拼法（先用不熟的詞，再用常用詞）。"))
-        add(tr("翻牌配對") to tr("不熟的詞做成牌，一半是漢字，一半是讀音；一次翻兩張，把漢字和它的讀音配起來。"))
-        add(tr("聲調色球") to tr("聽一個詞，照每個字的聲調點顏色球（顏色是設定裡選的聲調顏色）。每個字都算，全對有連對加分。"))
+        add(tr("今天要學的詞") to tr("App 每天幫你選的詞。"))
+        add(tr("開始練習") to tr("連續答對 {0} 次即學會", goal))
+        add(tr("滑卡練習") to tr("右滑會・左滑不會", goal))
+        add(tr("例句填空") to tr("例句填空"))
+        add(tr("寫字題") to tr("開始練習和今天要學的詞裡也有寫字題：看意思和讀音，一個字一個字把整個詞寫出來，按「對答案」以後自己說寫對了沒有。可以在「設定 → 卡片與練習」關掉。"))
+        add(tr("排句子") to tr("依華語意思排列例句"))
+        add(tr("看字排讀音") to tr("依漢字排列讀音"))
+        add(tr("聲調練習") to tr("聽音選聲調"))
+        add(tr("翻牌配對") to tr("配對漢字與讀音"))
+        add(tr("聲調色球") to tr("聽音點聲調球"))
         add(tr("自由寫字") to tr("打一句話，字會出現在格子裡，可以照著寫；格子的大小用上面的滑桿調。"))
         add(tr("手寫練習") to (if (Store.isZh) tr("選要寫的字（不熟的漢字、HSK／TOCFL 的漢字等級、認識的漢字或自己打的字），") else tr("選要寫的字（不熟的詞的字、熟悉的詞的字或自己打的字），")) + tr("看字、讀音和意思，用手指或觸控筆在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。"))
-        if (Store.lang == 1) add(tr("四字格手寫") to tr("看一個四字格（成語）的意思和讀音，把四個字寫出來，寫完對答案、自己說寫對了沒有。寫錯的在這一輪最後再出現一次，寫錯的可以加到不熟。可以選常見的成語、所有成語，或練習範圍裡四個字的詞。"))
+        if (Store.lang == 1) add(tr("四字格手寫") to tr("看意思寫成語"))
         add(tr("練習範圍") to tr("只練一個等級（或一組）的不熟的詞或字。"))
     }
     AlertDialog(onDismissRequest = close, containerColor = T.bg,

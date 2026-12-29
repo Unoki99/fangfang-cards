@@ -107,7 +107,7 @@ private fun LazyListScope.zhInterleaveRows(z: ZhDict, list: List<Interleave.ZhIt
         Store.rev
         Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
             SwipeRow(
-                start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加到不熟"), T.rustEdge) else null,
+                start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加入不熟"), T.rustEdge) else null,
                 end = Pair(if (Store.isSaved(e.k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
                 onStart = { Store.toggleUnknown(e.k) }, onEnd = { Store.toggleSaved(e.k) },
                 onClick = { nav.push(Route.ZhEntry(e.k)) },
@@ -139,7 +139,7 @@ fun ZhInterleavePage(z: ZhDict, kind: Int, onBack: () -> Unit) {
             val (rare, list) = if (parted) found.partition { z.entries[it.i].h in AbbWords.rare } else Pair(emptyList<Interleave.ZhItem>(), found)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 item { ListCard { InterleaveExplain(kind) } }
-                item { SearchField(query, { query = it }, tr("漢字或其中一個詞"), Modifier.padding(top = 10.dp)) }
+                item { SearchField(query, { query = it }, tr("搜尋漢字或詞"), Modifier.padding(top = 10.dp)) }
                 item { SectionTitle(tr("{0} 個詞", list.size)) }
                 zhInterleaveRows(z, list, nav)
                 if (rare.isNotEmpty()) {
@@ -166,7 +166,7 @@ fun TwInterleavePage(d: Dict, kind: Int, onBack: () -> Unit) {
             val list = l.filter { x -> x.s.kind == kind && (query.isEmpty() || x.k.substringBefore("\t").contains(query) || query in x.s.parts) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 item { ListCard { InterleaveExplain(kind) } }
-                item { SearchField(query, { query = it }, tr("漢字或其中一個詞"), Modifier.padding(top = 10.dp)) }
+                item { SearchField(query, { query = it }, tr("搜尋漢字或詞"), Modifier.padding(top = 10.dp)) }
                 item { SectionTitle(tr("{0} 個詞", list.size)) }
                 items(list.take(1500), key = { "iv|${it.k}" }) { x ->
                     ListCard(Modifier.padding(vertical = 2.dp)) {

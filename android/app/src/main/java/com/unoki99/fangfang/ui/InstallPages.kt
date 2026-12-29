@@ -49,15 +49,15 @@ fun DictDataPage() {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val r = DictInstaller.allRunning
             if (r != null) {
-                Txt(tr("全部安裝：第 {0} / {1} 個", r.first, r.second), ff(FF.Subheadline), T.glyph)
+                Txt(tr("安裝中 {0}／{1}", r.first, r.second), ff(FF.Subheadline), T.glyph)
                 LinearProgressIndicator(progress = { (r.first - 1).toFloat() / maxOf(r.second, 1) }, Modifier.fillMaxWidth(), color = T.btnEdge, trackColor = T.fnEdge)
             } else {
                 ProminentButton(onClick = { DictInstaller.installAll() }, tint = T.btnEdge, modifier = Modifier.fillMaxWidth(),
                     enabled = missing.isNotEmpty() && !DictInstaller.busy) {
-                    Text(if (missing.isEmpty()) tr("全部詞典都安裝好了") else tr("安裝全部詞典（還有 {0} 個）", missing.size))
+                    Text(if (missing.isEmpty()) tr("已全部安裝") else tr("全部安裝（{0}）", missing.size))
                 }
             }
-            Txt(tr("一個接一個下載和整理，全部要幾分鐘。整理的時候讓 App 開著。"), ff(FF.Caption), T.muted)
+            Txt(tr("需要幾分鐘，請保持 App 開啟"), ff(FF.Caption), T.muted)
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -69,16 +69,14 @@ fun DictDataPage() {
             key(p.id, v) { PackRow(p) { confirmRemove = p } }
         }
     }
-    Txt(tr("詞典的授權不允許分享改過的版本，所以 App 下載原本的檔案（先從方方詞卡在 GitHub 上的資料儲存庫 fangfang-data，那裡沒有才從原本發布的地方），在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、熟悉和收藏的詞不會因為移除詞典而不見。"),
-        ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+    HelpNote(tr("詞典的授權不允許分享改過的版本，所以 App 下載原本的檔案（先從方方詞卡在 GitHub 上的資料儲存庫 fangfang-data，那裡沒有才從原本發布的地方），在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、熟悉和收藏的詞不會因為移除詞典而不見。"))
     Spacer(Modifier.height(6.dp))
-    Txt(tr("App 裡面沒有內建任何詞典：第一次選語言的時候會自動下載安裝，之後在這裡安裝其他語言的。維基詞典的資料（粵語的例句和錄音、華語的四川話讀音）檔案太大（2.5 GB），不在手機上整理。"),
-        ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+    HelpNote(tr("App 裡面沒有內建任何詞典：第一次選語言的時候會自動下載安裝，之後在這裡安裝其他語言的。維基詞典的資料（粵語的例句和錄音、華語的四川話讀音）檔案太大（2.5 GB），不在手機上整理。"))
     confirmRemove?.let { p ->
         AlertDialog(onDismissRequest = { confirmRemove = null }, containerColor = T.fn,
             title = { Txt(tr("移除這個詞典？"), ff(FF.Headline)) },
             text = { Txt(tr("之後可以再安裝。不熟、熟悉和收藏的詞會留著。"), ff(FF.Body)) },
-            confirmButton = { TextButton(onClick = { DictInstaller.remove(p); confirmRemove = null }) { Text(tr("移除{0}詞典", tr(p.name)), color = Color(0xFFFF6B6B)) } },
+            confirmButton = { TextButton(onClick = { DictInstaller.remove(p); confirmRemove = null }) { Text(tr("移除", tr(p.name)), color = Color(0xFFFF6B6B)) } },
             dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(tr("取消"), color = T.muted) } })
     }
 }
@@ -94,7 +92,7 @@ private fun PackRow(p: DictPack, remove: () -> Unit) {
                 .padding(horizontal = 8.dp, vertical = 2.dp))
             Spacer(Modifier.width(10.dp))
             val have = DataFiles.isInstalled(main)
-            Txt(if (have) tr("已安裝・{0}", sizeText(p.outputs.sumOf { DataFiles.size(it) })) else if (DataFiles.isBuiltIn(main)) tr("App 內建") else tr("還沒安裝"),
+            Txt(if (have) tr("已安裝・{0}", sizeText(p.outputs.sumOf { DataFiles.size(it) })) else if (DataFiles.isBuiltIn(main)) tr("App 內建") else tr("未安裝"),
                 ff(FF.Footnote), T.muted, Modifier.weight(1f))
             when (st) {
                 is InstallState.Working -> {}
@@ -108,7 +106,7 @@ private fun PackRow(p: DictPack, remove: () -> Unit) {
         }
         Txt(tr(p.from) + "　" + tr(p.download), ff(FF.Caption), T.muted)
         if (st !is InstallState.Working && DictInstaller.isOutdated(p))
-            Txt(tr("這是舊版的資料：按「重新安裝」換成新版（App 打開的時候也會自己更新）。"), ff(FF.Caption), Color(0xFFFF6B6B))
+            Txt(tr("有新版本"), ff(FF.Caption), Color(0xFFFF6B6B))
         when (st) {
             is InstallState.Working -> {
                 LinearProgressIndicator(progress = { st.fraction.toFloat() }, Modifier.fillMaxWidth(), color = edge, trackColor = T.fnEdge)
@@ -124,7 +122,7 @@ private fun sizeText(b: Long): String = if (b >= 1_000_000) "%.1f MB".format(b /
 
 /** a language's dictionary isn't there: install it here (the 台語 pages, or the first start) */
 @Composable
-fun InstallPanel(lang: Int, modifier: Modifier = Modifier, onSkip: (() -> Unit)? = null, skipText: String = tr("先不要，進入 App"),
+fun InstallPanel(lang: Int, modifier: Modifier = Modifier, onSkip: (() -> Unit)? = null, skipText: String = tr("略過"),
                  onBack: (() -> Unit)? = null) {
     val p = DictPack.of(lang) ?: return
     val (_, edge, ink) = langColors(lang)
@@ -139,7 +137,7 @@ fun InstallPanel(lang: Int, modifier: Modifier = Modifier, onSkip: (() -> Unit)?
             is InstallState.Working -> {
                 LinearProgressIndicator(progress = { st.fraction.toFloat() }, Modifier.widthIn(max = 320.dp).fillMaxWidth(), color = edge, trackColor = T.fnEdge)
                 Txt(st.text, ff(FF.Footnote), T.muted)
-                Txt(tr("要網路，大概一兩分鐘。請讓 App 開著。"), ff(FF.Caption), T.muted)
+                Txt(tr("需要網路，約一兩分鐘"), ff(FF.Caption), T.muted)
             }
             is InstallState.Failed -> {
                 Txt(st.message, ff(FF.Footnote), Color(0xFFFF6B6B), Modifier.widthIn(max = 460.dp))
@@ -148,7 +146,7 @@ fun InstallPanel(lang: Int, modifier: Modifier = Modifier, onSkip: (() -> Unit)?
             else -> ProminentButton(onClick = { DictInstaller.install(p) }, tint = edge, modifier = Modifier.widthIn(min = 220.dp)) { Text(tr("下載並安裝")) }
         }
         if (onBack != null || onSkip != null) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            onBack?.let { b -> TextButton(onClick = b) { Text(tr("換一種語言"), color = T.muted) } }
+            onBack?.let { b -> TextButton(onClick = b) { Text(tr("其他語言"), color = T.muted) } }
             onSkip?.let { s -> TextButton(onClick = s) { Text(skipText, color = T.muted) } }
         }
     }
@@ -160,9 +158,9 @@ fun TaigiMissingOverlay() {
     if (!Store.loaded || Store.lang != 0 || !Store.taigiMissing) return
     Box(Modifier.fillMaxSize().background(T.bg.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Txt(tr("還沒有{0}詞典", tr("台語")), ff(FF.Title3, FontWeight.Bold), T.glyph, Modifier.padding(top = 20.dp))
+            Txt(tr("未安裝{0}詞典", tr("台語")), ff(FF.Title3, FontWeight.Bold), T.glyph, Modifier.padding(top = 20.dp))
             InstallPanel(0)
-            Txt(tr("也可以在「設定 → 語言與讀音」換成其他語言。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 24.dp))
+            HelpNote(tr("也可以在「設定 → 語言與讀音」換成其他語言。"))
         }
     }
 }
@@ -194,6 +192,5 @@ fun LockWordSettings() {
             Segmented(listOf("" to tr("跟練習範圍一樣（{0}）", Store.practiceName), "unknown" to tr("全部不熟的詞")), src, { src = it })
         }
     }
-    Txt(tr("離開 App 的時候，通知（也在鎖定畫面）顯示一個不熟的詞和它的讀音，平常是「不熟」的練習範圍裡的詞。拉開看得到意思，可以換下一個詞；點一下就打開那個詞的詞條。回到 App 的時候就收起來。"),
-        ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+    HelpNote(tr("離開 App 的時候，通知（也在鎖定畫面）顯示一個不熟的詞和它的讀音，平常是「不熟」的練習範圍裡的詞。拉開看得到意思，可以換下一個詞；點一下就打開那個詞的詞條。回到 App 的時候就收起來。"))
 }

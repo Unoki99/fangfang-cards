@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,14 +63,14 @@ fun FoundSentences(key: String) {
     if (list.isEmpty()) return
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Txt(tr("你看到、聽到的句子"), ff(FF.Caption, FontWeight.Bold), T.muted)
+        Txt(tr("新增例句"), ff(FF.Caption, FontWeight.Bold), T.muted)
         for (s in list.reversed()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Txt(s, ff(FF.Subheadline), T.glyph)
             val t = Store.foundTranslation(s)
             if (t.isNotEmpty()) Txt(t, ff(FF.Footnote), T.muted)
             Store.foundSource(s)?.let { Txt("— $it", ff(FF.Caption2), T.muted.copy(alpha = 0.8f), maxLines = 2) }
         }
-        Txt(tr("「例句填空」會用這些句子出題。"), ff(FF.Caption2), T.muted)
+        Txt(tr("用於例句填空"), ff(FF.Caption2), T.muted)
     }
 }
 

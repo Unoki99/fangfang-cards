@@ -53,7 +53,7 @@ fun JaWordExtras(z: ZhDict, e: ZhEntry) {
         val cls = remember(e.k) { JaGrammar.classOf(e) }
         if (cls != null) {
             JaConjugationBlock(e, cls.first, cls.second)
-            TileButton(Icons.Rounded.Tune, tr("在實驗室組合這個詞"), Modifier.fillMaxWidth()) { nav.push(Route.JaLab(e.k)) }
+            TileButton(Icons.Rounded.Tune, tr("在實驗室組合"), Modifier.fillMaxWidth()) { nav.push(Route.JaLab(e.k)) }
         }
     }
 }
@@ -195,7 +195,7 @@ fun JaParticlesPage(onBack: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Txt(tr("動詞"), ff(FF.Caption, FontWeight.Bold), T.glyph, Modifier.width(92.dp))
-                        Txt(tr("最後：動詞或形容詞，再加語尾"), ff(FF.Caption), Color(JaColors.suffix))
+                        Txt(tr("動詞或形容詞＋語尾"), ff(FF.Caption), Color(JaColors.suffix))
                     }
                 }
             }
@@ -217,7 +217,7 @@ fun JaParticlesPage(onBack: () -> Unit) {
                     }
                 }
             }
-            Txt(tr("說明和例句是方方詞卡自己寫的。"), ff(FF.Caption2), T.muted)
+            Txt(tr("說明與例句：方方詞卡"), ff(FF.Caption2), T.muted)
             Spacer(Modifier.height(30.dp))
         }
     }
@@ -420,7 +420,7 @@ fun JaLabPage(z: ZhDict, startKey: String?, onBack: () -> Unit) {
         TopBar(tr("實驗室"), onBack)
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // choosing the word
-            SearchField(query, { query = it }, tr("查動詞或形容詞（日語、羅馬字或英文），例如：taberu、書く、eat"))
+            SearchField(query, { query = it }, tr("搜尋動詞或形容詞"))
             if (query.isEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (s in labSamples) {
@@ -433,7 +433,7 @@ fun JaLabPage(z: ZhDict, startKey: String?, onBack: () -> Unit) {
                                 .padding(horizontal = 10.dp, vertical = 5.dp))
                     }
                 }
-            } else if (found.isEmpty()) Txt(tr("沒有找到會變化的詞（動詞、形容詞）。"), ff(FF.Footnote), T.muted)
+            } else if (found.isEmpty()) Txt(tr("沒有符合的動詞或形容詞"), ff(FF.Footnote), T.muted)
             else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (e in found) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f))
                     .clickable { pick(JaLabWord.of(e)); query = "" }) { ZhWordRow(z, e) }
@@ -522,8 +522,7 @@ private fun LabWheels(w: JaLabWord, steps: MutableList<Int>) {
                 }
             }
         }
-        Txt(tr("一個滾輪接一個部分，每一部分一個顏色。最後一個音節會變的話，它跟著下一個部分出現（書 ＋ かな ＋ い）。"),
-            ff(FF.Caption).copy(textAlign = TextAlign.Center), T.muted)
+        HelpNote(tr("一個滾輪接一個部分，每一部分一個顏色。最後一個音節會變的話，它跟著下一個部分出現（書 ＋ かな ＋ い）。"))
     }
 }
 
@@ -548,7 +547,7 @@ private fun LabPane(z: ZhDict, w: JaLabWord, c: JaGrammar.Chain, rom: Int) {
                 Chip(tr("英"), T.fn, T.fnEdge, T.muted)
                 Txt(JaEnglish.compose(en, c.ops), ff(FF.Body, FontWeight.SemiBold), T.glyph)
             }
-            Txt(tr("（英文是依規則組合出來的大意）"), ff(FF.Caption2), T.muted)
+            Txt(tr("英文為依規則組合的大意"), ff(FF.Caption2), T.muted)
         }
         Column(Modifier.jaPanel().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(tr("每一部分"), ff(FF.Caption, FontWeight.Bold), T.muted)
@@ -568,7 +567,7 @@ private fun LabPane(z: ZhDict, w: JaLabWord, c: JaGrammar.Chain, rom: Int) {
             }
         }
         val e = w.key?.let { z.entry(it) }
-        if (e != null) TileButton(Icons.Rounded.MenuBook, tr("在詞典看「{0}」", e.h), Modifier.fillMaxWidth()) { nav.push(Route.ZhEntry(e.k)) }
+        if (e != null) TileButton(Icons.Rounded.MenuBook, tr("查詢「{0}」", e.h), Modifier.fillMaxWidth()) { nav.push(Route.ZhEntry(e.k)) }
     }
 }
 

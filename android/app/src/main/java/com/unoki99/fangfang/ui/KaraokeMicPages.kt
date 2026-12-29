@@ -70,7 +70,7 @@ private fun KaraokeHostPage() {
             item {
                 ListCard {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Txt(tr("讓其他手機、平板、電腦當麥克風"), ff(FF.Body), T.glyph, Modifier.weight(1f))
+                        Txt(tr("接受其他裝置麥克風"), ff(FF.Body), T.glyph, Modifier.weight(1f))
                         Switch(h.on, { if (it) h.start() else h.stop() })
                     }
                     if (h.on) {
@@ -78,7 +78,7 @@ private fun KaraokeHostPage() {
                             RowDivider()
                             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 CircularProgressIndicator(Modifier.size(16.dp), color = T.muted, strokeWidth = 2.dp)
-                                Txt(tr("等麥克風連上…"), ff(FF.Subheadline), T.muted)
+                                Txt(tr("等待麥克風…"), ff(FF.Subheadline), T.muted)
                             }
                         }
                         for ((_, name) in h.mics.entries.sortedBy { it.value }) {
@@ -111,7 +111,7 @@ private fun KaraokeHostPage() {
                 }
             }
             item {
-                SoftButton({ KaraokeUI.micOpen = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.Mic, tr("這台當麥克風"), ff(FF.Subheadline)) }
+                SoftButton({ KaraokeUI.micOpen = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) { IconLabel(Icons.Rounded.Mic, tr("作為麥克風"), ff(FF.Subheadline)) }
             }
         }
     }
@@ -162,7 +162,7 @@ private fun KaraokeMicPage() {
                 Icon(Icons.Rounded.Mic, null, tint = T.muted, modifier = Modifier.size(44.dp).padding(top = 4.dp))
                 if (m.hosts.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.size(16.dp), color = T.muted, strokeWidth = 2.dp)
-                    Txt(tr("找附近的卡拉 OK…"), ff(FF.Subheadline), T.muted)
+                    Txt(tr("搜尋附近的卡拉 OK…"), ff(FF.Subheadline), T.muted)
                 }
                 for (h in m.hosts) {
                     ProminentButton({ want = h; ask.launch("android.permission.RECORD_AUDIO") }, Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
@@ -171,7 +171,7 @@ private fun KaraokeMicPage() {
                     }
                 }
                 if (m.connecting) CircularProgressIndicator(Modifier.size(22.dp), color = T.btnInk, strokeWidth = 2.dp)
-                if (m.noMic) Txt(tr("不能用麥克風：請在系統設定裡讓方方詞卡用麥克風。"), ff(FF.Footnote).copy(textAlign = TextAlign.Center), T.rustInk)
+                if (m.noMic) Txt(tr("請在系統設定中允許使用麥克風"), ff(FF.Footnote).copy(textAlign = TextAlign.Center), T.rustInk)
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -339,7 +339,7 @@ private fun KaraokeLyricsPage(item: KQItem) {
     Column(Modifier.fillMaxSize()) {
         PageTop(tr("歌詞"), { KaraokeUI.lyricsOf = null }) {
             GlassCircle(Icons.Rounded.Search, tr("找歌詞")) { searching = true }
-            GlassCircle(Icons.Rounded.Edit, tr("自己打歌詞")) { typing = true }
+            GlassCircle(Icons.Rounded.Edit, tr("手動輸入歌詞")) { typing = true }
         }
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Txt(item.title, ff(FF.Headline), T.glyph)
@@ -395,7 +395,7 @@ private fun LyricsSearchPage(start: String, onClose: () -> Unit, onPick: (KLyric
 private fun LyricsTypingPage(start: String, onClose: () -> Unit, onDone: (String) -> Unit) {
     var text by remember { mutableStateOf(start) }
     Column(Modifier.fillMaxSize()) {
-        PageTop(tr("自己打歌詞"), onClose) { GlassPill(tr("好"), prominent = true) { text.trim().takeIf { it.isNotEmpty() }?.let(onDone) ?: onClose() } }
+        PageTop(tr("手動輸入歌詞"), onClose) { GlassPill(tr("好"), prominent = true) { text.trim().takeIf { it.isNotEmpty() }?.let(onDone) ?: onClose() } }
         OutlinedTextField(text, { text = it }, Modifier.fillMaxSize().padding(16.dp), textStyle = ff(FF.Body).copy(color = T.glyph))
     }
 }

@@ -297,7 +297,7 @@ fun YtLyricsScreen() {
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
             if (song == null || !live) {
-                Txt(tr("在 YouTube 或 YouTube Music 放一首歌。Firefox 的方方詞卡 查詞要打開「連到方方詞卡（Windows）」。"), ff(FF.Body), T.muted)
+                Txt(tr("在 YouTube 播放歌曲"), ff(FF.Body), T.muted)
             } else {
                 Txt(song.title, ff(FF.Headline), T.glyph, maxLines = 2)
                 if (song.artist.isNotEmpty()) Txt(song.artist, ff(FF.Footnote), T.muted, maxLines = 1)
@@ -330,7 +330,7 @@ fun YtLyricsScreen() {
         }
         if (tools) BallSettings()
         if (tools) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
+            Txt(tr("目前的字"), ff(FF.Subheadline), T.glyph)
             Segmented(listOf(1 to tr("變大"), 2 to tr("亮起來")), Prefs.lyricsWord.value, { Prefs.lyricsWord.value = it }, Modifier.weight(1f))
         }
         // 浮動歌詞: the letters' size and the reading, set here (the window itself has only play / pause and close)
@@ -342,7 +342,7 @@ fun YtLyricsScreen() {
             // (row 0: which lyrics, when there are several; yours marked)
             item {
                 val hs = st.hits
-                if (hs != null && hs.isEmpty() && !st.busy) Txt(tr("找不到這首歌的歌詞。可以在上面自己打歌名再找，或按右上角的筆自己寫。"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
+                if (hs != null && hs.isEmpty() && !st.busy) Txt(tr("找不到歌詞"), ff(FF.Body), T.muted, Modifier.padding(8.dp))
                 if (hs != null && hs.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (h in hs.take(4)) Txt((if (h.own != null) tr("自己的：") else "") + h.track + "・" + h.artist, ff(FF.Caption),
                         if (st.pick === h) T.btnInk else T.muted,
@@ -350,7 +350,7 @@ fun YtLyricsScreen() {
                             .clickable { st.pick = h; st.repeatAt = null; st.offset = 0.0 }.padding(6.dp), maxLines = 2)
                 }
                 if (st.pick != null && st.pick?.lines?.none { it.t != null } == true)
-                    Txt(tr("這份歌詞還沒有時間：按右上角的筆，在「對時間」跟著歌點一下。"), ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
+                    Txt(tr("歌詞尚未對時間"), ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
             }
             itemsIndexed(lines) { i, line ->
                 val on = i == cur
@@ -391,7 +391,7 @@ private fun SongLangRow(key: String?) {
     val tag = SongLangs.get(key)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Txt(tr("歌的語言"), ff(FF.Footnote), T.muted)
+        Txt(tr("歌曲語言"), ff(FF.Footnote), T.muted)
         for ((v, name) in songLangOptions()) {
             val on = tag == v
             Txt(name, ff(FF.Footnote, if (on) FontWeight.SemiBold else null), if (on) T.btnInk else T.glyph,
@@ -422,7 +422,7 @@ private fun FloatSettings() {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.width(18.dp))
-            Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
+            Txt(tr("目前的字"), ff(FF.Subheadline), T.glyph)
             Segmented(listOf(1 to tr("變大"), 2 to tr("亮起來")), Prefs.lyricsFloatWord.value, { Prefs.lyricsFloatWord.value = it }, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().clickable { Prefs.lyricsFloatReadings.value = !Prefs.lyricsFloatReadings.value },
@@ -750,7 +750,7 @@ fun FloatingLyrics(onClose: () -> Unit) {
             Box(Modifier.fillMaxWidth().padding(end = 58.dp).clipToBounds().padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 contentAlignment = Alignment.CenterStart) {
                 when {
-                    !YtLink.live() -> Txt(tr("在 YouTube 放一首歌。"), ff(FF.Body), T.muted)
+                    !YtLink.live() -> Txt(tr("在 YouTube 播放歌曲"), ff(FF.Body), T.muted)
                     lines.isEmpty() -> Txt(if (st.busy) tr("找歌詞⋯") else song?.title ?: "", ff(FF.Body), T.muted, maxLines = 1)
                     else -> AnimatedContent(targetState = cur, label = "lines",
                         transitionSpec = {
@@ -791,7 +791,7 @@ fun FloatingLyrics(onClose: () -> Unit) {
             val tag = SongLangs.get(sk)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt(tr("歌的語言"), ff(FF.Footnote), T.muted, Modifier.align(Alignment.CenterVertically))
+                Txt(tr("歌曲語言"), ff(FF.Footnote), T.muted, Modifier.align(Alignment.CenterVertically))
                 for ((v, name) in songLangOptions()) {
                     val on = tag == v
                     Txt(name, ff(FF.Footnote, if (on) FontWeight.SemiBold else null), if (on) T.btnInk else T.glyph,
@@ -848,9 +848,9 @@ internal fun FloatDict(key: String, zh: Boolean, height: Float = FLOAT_DICT_HEIG
         CompositionLocalProvider(LocalNav provides nav) {
             Column(Modifier.fillMaxSize().dragScrollY(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp)) {
                 val z = LyricDicts.forKey(key) ?: Store.zh; val d = Store.dict
-                if (zh && z != null) { val e = z.entry(key); if (e != null) ZhEntryBody(z, e) else Txt(tr("找不到這個詞。"), ff(FF.Body), T.muted) }
+                if (zh && z != null) { val e = z.entry(key); if (e != null) ZhEntryBody(z, e) else Txt(tr("查無此詞"), ff(FF.Body), T.muted) }
                 else if (!zh && d != null) DictEntryBody(d, key)
-                else Txt(tr("找不到這個詞。"), ff(FF.Body), T.muted)
+                else Txt(tr("查無此詞"), ff(FF.Body), T.muted)
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -913,15 +913,15 @@ private fun YtLyricsEditor() {
     val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val raw = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (_: Exception) { null }
-        if (raw == null) { note = tr("讀不到這個檔案。"); return@rememberLauncherForActivityResult }
+        if (raw == null) { note = tr("無法讀取檔案"); return@rememberLauncherForActivityResult }
         val t = String(raw, Charsets.UTF_8).removePrefix("\uFEFF")
         val timed = Regex("\\[\\d+:\\d").containsMatchIn(t)
         val got = if (timed) LRC.lines(t) else LRC.linesFromText(t, emptyList())
-        if (got.isEmpty()) { note = tr("這個檔案是空的。"); return@rememberLauncherForActivityResult }
+        if (got.isEmpty()) { note = tr("檔案是空的"); return@rememberLauncherForActivityResult }
         lines.clear(); lines.addAll(got)
         text = got.joinToString("\n") { it.text }
         saved = false; page = 0
-        note = if (got.any { it.t != null }) tr("匯入了有時間的歌詞：按「儲存」就好，或到「對時間」再調。") else tr("匯入了：到「對時間」替它對時間，再按「儲存」。")
+        note = if (got.any { it.t != null }) tr("已匯入，請儲存") else tr("已匯入，請對時間")
     }
     fun toTiming() { val l = LRC.linesFromText(text, lines.toList()); lines.clear(); lines.addAll(l); next = lines.indexOfFirst { it.t == null }.let { if (it < 0) 0 else it }; page = 1 }
     fun toText() { text = lines.joinToString("\n") { it.text }; page = 0 }
@@ -1014,7 +1014,7 @@ private fun YtLyricsEditor() {
         syncInBackground { msg ->
             val dir = OwnLyrics.lastDir
             st.savedNote = if (dir != null && Prefs.backupFolder.value.isNotEmpty()) tr("存好了：{0}", java.io.File(dir, OwnLyrics.fileName(OwnLyric(id, s.title, s.artist, null, "", 0))).path)
-                else tr("存好了，在這台電腦的程式裡。要存到備份資料夾：先在設定 → 備份與同步選一個資料夾。") + if (msg.isNotEmpty()) "（$msg）" else ""
+                else tr("已儲存在這台電腦") + if (msg.isNotEmpty()) "（$msg）" else ""
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -1229,9 +1229,9 @@ private fun importLyrics(ctx: android.content.Context, uri: android.net.Uri) {
     val st = YtLyricsState
     val s = YtLink.song ?: return
     val raw = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (_: Exception) { null }
-    if (raw == null) { st.savedNote = tr("讀不到這個檔案。"); return }
+    if (raw == null) { st.savedNote = tr("無法讀取檔案"); return }
     val t = String(raw, Charsets.UTF_8).removePrefix("\uFEFF")
-    if (t.isBlank()) { st.savedNote = tr("這個檔案是空的。"); return }
+    if (t.isBlank()) { st.savedNote = tr("檔案是空的"); return }
     if (!Regex("\\[\\d+:\\d").containsMatchIn(t)) {
         // (no times: 歌詞對時, to time them)
         st.importText = t.trim()
@@ -1242,7 +1242,7 @@ private fun importLyrics(ctx: android.content.Context, uri: android.net.Uri) {
     val lrc = LRC.make(LRC.lines(t), s.title, s.artist, s.d.takeIf { it > 0 })
     OwnLyrics.set(OwnLyric(id, s.title, s.artist, s.d.takeIf { it > 0 }, lrc, System.currentTimeMillis()))
     st.reloadOwn()
-    st.savedNote = tr("匯入了，存成這部影片的歌詞。")
+    st.savedNote = tr("已匯入歌詞")
     syncInBackground { }
 }
 
@@ -1251,7 +1251,7 @@ private fun exportLyrics(ctx: android.content.Context, uri: android.net.Uri) {
     val s = YtLink.song
     val lrc = LRC.make(st.lines, s?.title ?: st.pick?.track ?: "", s?.artist ?: st.pick?.artist ?: "", s?.d?.takeIf { it > 0 })
     val ok = try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(lrc.toByteArray(Charsets.UTF_8)) } != null } catch (_: Exception) { false }
-    st.savedNote = if (ok) tr("匯出了：{0}", uri.path ?: "") else tr("沒辦法存這個檔案。")
+    st.savedNote = if (ok) tr("已匯出：{0}", uri.path ?: "") else tr("無法儲存檔案")
 }
 
 /** YouTube 歌詞 (and 卡拉 OK): the space bar plays or pauses the song (the Windows / Mac program hands the keys here
@@ -1362,7 +1362,7 @@ private fun YtKaraoke() {
         SongLangRow(st.picksKey(song))
         BallSettings()
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Txt(tr("正在唱的字"), ff(FF.Subheadline), T.glyph)
+            Txt(tr("目前的字"), ff(FF.Subheadline), T.glyph)
             Segmented(listOf(0 to tr("不變"), 1 to tr("變大"), 2 to tr("亮起來")), Prefs.karaokeWord.value, { Prefs.karaokeWord.value = it }, Modifier.weight(1f))
         }
         if (showRd) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

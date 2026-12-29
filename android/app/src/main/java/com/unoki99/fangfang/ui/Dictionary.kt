@@ -205,10 +205,10 @@ private fun DictEntry(d: Dict, key: String) {
                     if (zhShort.isNotEmpty()) zhCol(Modifier)
                     if (en.isNotEmpty()) enCol(Modifier)
                 }
-            } else Txt(tr("沒有簡短的解釋。往左滑看各地讀音。"), ff(FF.Footnote), T.muted)
+            } else Txt(tr("尚無簡短解釋"), ff(FF.Footnote), T.muted)
             // (臺華共同詞 in the dictionary: written the same and meaning the same in 華語, a real 台語 word, not one
             // that came over from the 華語 side)
-            if (d.raw.typ[key] == 1) Txt(tr("華語也這樣寫、這個意思（臺華共同詞）"), ff(FF.Caption), T.oliveInk)
+            if (d.raw.typ[key] == 1) Txt(tr("臺華共同詞"), ff(FF.Caption), T.oliveInk)
         }
         // the meanings and their sentences on one page, every 腔口's reading and the map on the other (swipe, or tap
         // the tabs); the two take the same room, so nothing jumps when you switch
@@ -266,7 +266,7 @@ private fun DictEntry(d: Dict, key: String) {
 }
 
 @Composable
-fun GuessNote() = Txt(tr("紅色 = 推測的讀音（辭典沒有寫這個地方怎麼唸這個詞，照規則推出來的）"), ff(FF.Caption2), T.muted)
+fun GuessNote() = Txt(tr("紅色：推測的讀音"), ff(FF.Caption2), T.muted)
 
 @Composable
 fun OtherRow(label: String, rom: String, zy: String) {
@@ -635,7 +635,7 @@ fun PlacesTable(d: Dict, key: String, always: Boolean = false) {
             }
         }
         Txt(if (colours) tr("推測 = 辭典沒有寫這個地方的讀音，是照規則推出來的。顏色是在詞尾以外的字照各地的變調（泉腔：2→5、5→3；漳腔：2→1、5→7；各地：8→4，h 結尾的 8→3）。")
-            else tr("紅色／推測 = 辭典沒有寫這個地方的讀音，是照規則推出來的。"), ff(FF.Caption2), T.muted)
+            else tr("紅色：推測的讀音"), ff(FF.Caption2), T.muted)
     }
 }
 
@@ -731,7 +731,7 @@ fun KeyRow(d: Dict, k: String, englishQuery: String? = null) {
     Store.rev
     Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
         SwipeRow(
-            start = if (Store.cardStatus(k) == 0) Pair(tr("加到不熟"), T.rustEdge) else null,
+            start = if (Store.cardStatus(k) == 0) Pair(tr("加入不熟"), T.rustEdge) else null,
             end = Pair(if (Store.isSaved(k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
             onStart = { Store.toggleUnknown(k) }, onEnd = { Store.toggleSaved(k) },
             onClick = { pick?.invoke(k) ?: nav.push(Route.Entry(k)) },
@@ -753,7 +753,7 @@ fun SentencesPage(d: Dict, title: String, hits: List<SentenceHit>, onBack: () ->
     Column(Modifier.fillMaxSize()) {
         TopBar(title, onBack, settings = false)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Txt(tr("{0} 句，短的在前面", hits.size), ff(FF.Caption), T.muted) }
+            item { Txt(tr("{0} 句", hits.size), ff(FF.Caption), T.muted) }
             items(hits) { h ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f))
                     .clickable { nav.push(Route.Entry(h.entry)) }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -855,9 +855,9 @@ fun CategoryWordsPage(d: Dict, cat: Int, onBack: () -> Unit) {
             item {
                 SoftButton(onClick = { Store.addUnknown(keys) }, enabled = newOnes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                     IconLabel(if (newOnes.isEmpty()) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        if (newOnes.isEmpty()) tr("這個分類的新詞都在卡片裡了") else tr("新詞全部加到「不熟」（{0}）", newOnes.size), ff(FF.Subheadline))
+                        if (newOnes.isEmpty()) tr("新詞都已加入") else tr("新詞加入不熟（{0}）", newOnes.size), ff(FF.Subheadline))
                 }
-                Txt(tr("最常用的在前面。往右滑一個詞加到「不熟」，往左滑收藏。"), ff(FF.Footnote), T.muted, Modifier.padding(4.dp))
+                HelpNote(tr("最常用的在前面。往右滑一個詞加到「不熟」，往左滑收藏。"))
             }
             keyItems(d, tr("{0} 個詞", keys.size), keys)
         }
@@ -912,7 +912,7 @@ private fun ComparePane(d: Dict, slot: com.unoki99.fangfang.Pref<String>, hint: 
             CompositionLocalProvider(LocalCompareOpen provides { k -> Prefs.compareB.value = k }) {
                 Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(horizontal = 16.dp)) { DictEntryBody(d, key); Spacer(Modifier.height(30.dp)) }
             }
-        } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt(tr("查一個詞，選它。"), ff(FF.Body), T.muted) }
+        } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt(tr("請先選一個詞"), ff(FF.Body), T.muted) }
     }
 }
 
@@ -950,7 +950,7 @@ fun <V> Segmented(options: List<Pair<V, String>>, selected: V, onSelect: (V) -> 
             val on = v == selected
             Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (on) T.key else Color.Transparent).clickable { onSelect(v) }
                 .padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
-                Txt(name, ff(FF.Footnote, if (on) FontWeight.Bold else FontWeight.Normal), if (on) T.glyph else T.muted, maxLines = 1)
+                Txt(name, ff(FF.Footnote, if (on) FontWeight.Bold else FontWeight.Normal).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), if (on) T.glyph else T.muted, maxLines = 2)
             }
         }
     }
@@ -971,7 +971,7 @@ private fun LookupPane(d: Dict) {
                 VerticalDivider(color = T.fnEdge)
                 Box(Modifier.weight(0.58f).fillMaxHeight()) {
                     val k = picked
-                    if (k == null) Txt(tr("點左邊的詞，詞條會在這裡打開。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center).padding(24.dp))
+                    if (k == null) Txt(tr("選擇左側的詞"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center).padding(24.dp))
                     else key(k) {
                         Column(Modifier.fillMaxSize().entryKeys(k).dragScrollY(rememberScrollState()).padding(16.dp)) {
                             DictEntryBody(d, k)
@@ -1028,7 +1028,7 @@ private fun LookupList(d: Dict) {
                 }
             } }
         }
-        if (query.isNotEmpty() && r.empty && searched == query) item { Txt(tr("找不到「{0}」。", query), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
+        if (query.isNotEmpty() && r.empty && searched == query) item { Txt(tr("找不到「{0}」", query), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
         if (r.isPattern) {
             keyItems(d, tr("台語詞「{0}」（{1}）", query, if (r.pattern.size == 300) "300+" else r.pattern.size.toString()), r.pattern)
             keyItems(d, tr("華語「{0}」的台語講法", query), r.patternZh)
@@ -1049,7 +1049,7 @@ private fun LookupList(d: Dict) {
         }
         if (r.parts.isNotEmpty()) item {
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt(tr("點一個詞，看那個詞的更多"), ff(FF.Footnote), T.muted, Modifier.padding(start = 4.dp))
+                Txt(tr("相關的詞"), ff(FF.Footnote), T.muted, Modifier.padding(start = 4.dp))
                 WordPickRow(r.parts, picked) { picked = it }
             }
         }
@@ -1095,10 +1095,10 @@ private fun PronunciationPane(d: Dict) {
         keys = withContext(Dispatchers.Default) { Lookup.exact(d, q, Prefs) }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { SearchField(query, { query = it }, tr("台語漢字、羅馬字或方音，例如：做伙、四界、tsiah")) }
+        item { SearchField(query, { query = it }, tr("台語或羅馬字")) }
         if (query.isEmpty()) item {
-            Txt(tr("查一個詞，看它在鹿港、三峽、臺北、宜蘭、臺南、高雄、金門、馬公、新竹、臺中各地的讀音。紅色／推測 = 辭典沒有寫，照規則推出來的。"), ff(FF.Footnote), T.muted)
-        } else if (keys.isEmpty()) item { Txt(tr("找不到「{0}」。", query), ff(FF.Body), T.muted) }
+            HelpNote(tr("查一個詞，看它在鹿港、三峽、臺北、宜蘭、臺南、高雄、金門、馬公、新竹、臺中各地的讀音。紅色／推測 = 辭典沒有寫，照規則推出來的。"))
+        } else if (keys.isEmpty()) item { Txt(tr("找不到「{0}」", query), ff(FF.Body), T.muted) }
         items(keys) { k ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.35f)).clickable { nav.push(Route.Entry(k)) }.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1123,7 +1123,7 @@ private fun CategoryPane(d: Dict) {
     val counts = remember { d.catCounts }
     val shown = names.indices.filter { filter.isEmpty() || names[it].contains(filter) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        item { SearchField(filter, { filter = it }, tr("找分類，例如：食物、稱謂、時間")); SectionTitle(tr("{0} 個分類（教育部辭典）", shown.size)) }
+        item { SearchField(filter, { filter = it }, tr("搜尋分類")); SectionTitle(tr("{0} 個分類（教育部辭典）", shown.size)) }
         items(shown) { i ->
             Row(Modifier.fillMaxWidth().background(T.fn.copy(alpha = 0.7f)).clickable { nav.push(Route.Category(i)) }.padding(14.dp)) {
                 Txt(names[i], ff(FF.Body), T.glyph, Modifier.weight(1f))
@@ -1153,7 +1153,7 @@ private fun SavedPane(d: Dict) {
         if (keys.isEmpty() && senses.isEmpty()) item {
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Txt(tr("還沒有收藏"), ff(FF.Headline), T.glyph)
-                Txt(tr("在「轉換」點一個詞，或在「查詞」打開一個詞，按「收藏」就會存在這裡。意思旁邊的書籤可以只收藏那個意思。"), ff(FF.Footnote), T.muted)
+                HelpNote(tr("在「轉換」點一個詞，或在「查詞」打開一個詞，按「收藏」就會存在這裡。意思旁邊的書籤可以只收藏那個意思。"))
             }
         } else {
             item {
@@ -1168,18 +1168,18 @@ private fun SavedPane(d: Dict) {
                         })
                     }
                 }
-                if (keys.isNotEmpty()) SectionTitle(tr("{0} 個詞（往左滑刪除，往右滑加到「不熟」）", keys.size))
+                if (keys.isNotEmpty()) SectionTitle(tr("{0} 個詞", keys.size))
             }
             items(keys, key = { "s|$it" }) { k ->
                 val st = Store.cardStatus(k)
                 SwipeRow(
-                    start = if (st != null && st != 2) Pair(tr("加到不熟"), T.rustEdge) else null, end = Pair(tr("刪除"), Color(0xFFB3261E)),
+                    start = if (st != null && st != 2) Pair(tr("加入不熟"), T.rustEdge) else null, end = Pair(tr("刪除"), Color(0xFFB3261E)),
                     onStart = { Store.toggleUnknown(k) }, onEnd = { Store.unsave(listOf(k)) },
                     onClick = { nav.push(Route.Entry(k)) },
                 ) { DictRow(d, k) }
                 RowDivider()
             }
-            if (senses.isNotEmpty()) item { SectionTitle(tr("{0} 個意思（往左滑刪除）", senses.size)) }
+            if (senses.isNotEmpty()) item { SectionTitle(tr("{0} 個意思", senses.size)) }
             items(senses, key = { "m|" + it.id }) { s ->
                 val all = d.senses(s.key)
                 if (s.sense < all.size) {
@@ -1220,10 +1220,10 @@ private fun OwnPane(d: Dict) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val bytes = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (_: Exception) { null }
-            if (bytes == null) message = tr("讀不到這個檔案。")
+            if (bytes == null) message = tr("無法讀取檔案")
             else {
                 val rows = CsvText.rows(CsvText.decode(bytes))
-                if (rows.isEmpty()) message = tr("這個檔案是空的。")
+                if (rows.isEmpty()) message = tr("檔案是空的")
                 else { message = null; csv = CsvFile(uri.lastPathSegment?.substringAfterLast('/') ?: "CSV", rows) }
             }
         }
@@ -1247,10 +1247,10 @@ private fun OwnPane(d: Dict) {
     val keys = Store.ownKeys
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.AddCircle, tr("加一個詞"), ff(FF.Headline), T.ownInk) }
+            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.AddCircle, tr("新增詞"), ff(FF.Headline), T.ownInk) }
             Spacer(Modifier.height(8.dp))
             SoftButton(onClick = { pick.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
-                IconLabel(Icons.Rounded.TableChart, tr("從 CSV 檔加入"), ff(FF.Headline), T.ownInk)
+                IconLabel(Icons.Rounded.TableChart, tr("匯入 CSV"), ff(FF.Headline), T.ownInk)
             }
             if (keys.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -1259,7 +1259,7 @@ private fun OwnPane(d: Dict) {
                         IconLabel(Icons.Rounded.IosShare, tr("匯出 CSV"), ff(FF.Headline), T.ownInk)
                     }
                     DropdownMenu(exportMenu, { exportMenu = false }, containerColor = T.fn) {
-                        Text(tr("讀音用哪一種寫法？"), color = T.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        Text(tr("選擇拼寫"), color = T.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                         listOf("皓羅", "台羅", "白話字", "方音").forEachIndexed { sys, name ->
                             DropdownMenuItem(text = { Text(tr(name), color = T.glyph) }, onClick = {
                                 exportMenu = false; pending = ownCsv(sys); saveCsv.launch("方方-自訂詞-$name.csv")
@@ -1269,7 +1269,7 @@ private fun OwnPane(d: Dict) {
                 }
             }
             message?.let { Txt(it, ff(FF.Footnote), T.muted, Modifier.padding(6.dp)) }
-            Txt(tr("自己加的詞不是教育部辭典的內容，在「轉換」和「詞典」都會用紫色和「自訂」標示。CSV 檔：一行一個詞，漢字和讀音一定要有，意思和例句可以有；加入之前可以選哪一欄是什麼。匯出的時候可以選讀音用哪一種寫法。"), ff(FF.Footnote), T.muted, Modifier.padding(6.dp))
+            HelpNote(tr("自己加的詞不是教育部辭典的內容，在「轉換」和「詞典」都會用紫色和「自訂」標示。CSV 檔：一行一個詞，漢字和讀音一定要有，意思和例句可以有；加入之前可以選哪一欄是什麼。匯出的時候可以選讀音用哪一種寫法。"))
             if (keys.isNotEmpty()) SectionTitle(tr("{0} 個詞（往左滑刪除）", keys.size))
         }
         items(keys, key = { "o|$it" }) { k ->
@@ -1287,7 +1287,7 @@ private fun OwnPane(d: Dict) {
         }
     }
     if (adding) AddOwnWordDialog(d) { adding = false }
-    csv?.let { f -> CsvImportDialog(d, f) { n -> csv = null; if (n != null) message = tr("加入了 {0} 個詞。", n) } }
+    csv?.let { f -> CsvImportDialog(d, f) { n -> csv = null; if (n != null) message = tr("已加入 {0} 個詞", n) } }
 }
 
 /** add a word: 漢字 and its reading (typed in 皓羅, 台羅, 白話字 or 方音) */
@@ -1308,7 +1308,7 @@ fun AddOwnWordDialog(d: Dict, han0: String = "", codes0: List<String> = emptyLis
     val check: Pair<List<String>?, String> = ownWordCheck(d, engine, han, reading, system)
     AlertDialog(
         onDismissRequest = onDone, containerColor = T.fn,
-        title = { Txt(tr("加一個詞"), ff(FF.Headline)) },
+        title = { Txt(tr("新增詞"), ff(FF.Headline)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(han, { han = it }, Modifier.focusRequester(fHan), label = { Text(tr("漢字")) }, placeholder = { Text(tr("例：揣頭路")) }, singleLine = true,
@@ -1320,8 +1320,8 @@ fun AddOwnWordDialog(d: Dict, han0: String = "", codes0: List<String> = emptyLis
                 })
                 OutlinedTextField(reading, { reading = it }, Modifier.focusRequester(fReading), label = { Text(tr("讀音")) }, placeholder = { Text(d.hanMap["揣頭路"]?.firstOrNull()?.let { tr("例：") + d.codes(it, system, -1) } ?: "") }, singleLine = true,
                     textStyle = lat(17f).copy(color = T.glyph), trailingIcon = { ClearIcon(reading, { reading = it }, fReading) })
-                OutlinedTextField(meaning, { meaning = it }, label = { Text(tr("意思（可以不寫）")) })
-                OutlinedTextField(example, { example = it }, label = { Text(tr("例句（可以不寫）")) })
+                OutlinedTextField(meaning, { meaning = it }, label = { Text(tr("意思（選填）")) })
+                OutlinedTextField(example, { example = it }, label = { Text(tr("例句（選填）")) })
                 val codes = check.first
                 if (codes != null) {
                     val cs = codes.joinToString(" ")

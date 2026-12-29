@@ -285,7 +285,7 @@ fun TwPlacesAndMap(d: Dict, key: String) {
             TaiwanMap(d, key, height = 280.dp)
         }
     }
-    Txt(tr("地圖上的點是辭典記錄各地讀音的地方，不是腔口的界線。"), ff(FF.Caption2), T.muted)
+    HelpNote(tr("地圖上的點是辭典記錄各地讀音的地方，不是腔口的界線。"))
     // (where each worked-out reading comes from, so you can judge it yourself: right under the map)
     Spacer(Modifier.height(10.dp))
     PlaceSources(d, key)
@@ -313,8 +313,7 @@ fun PlaceSources(d: Dict, key: String) {
     var shown by remember(key) { mutableStateOf<Pair<Int, Int>?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Txt(tr("讀音推測來源"), ff(FF.Headline), T.glyph)
-        Txt(tr("只列出辭典沒有記錄、照規則推測的讀音（「推測」）或照那個字自己的讀音（「照字」）。數字是辭典裡有幾個詞，這個字在那個地方也這樣講；點數字看那些詞。"),
-            ff(FF.Caption), T.muted)
+        HelpNote(tr("只列出辭典沒有記錄、照規則推測的讀音（「推測」）或照那個字自己的讀音（「照字」）。數字是辭典裡有幾個詞，這個字在那個地方也這樣講；點數字看那些詞。"))
         for ((idx, j) in shownSyl.withIndex()) {
             val ch = if (han.size == n) han[j] else null
             // (a line between the characters, in the theme's own edge colour)
@@ -398,7 +397,7 @@ private fun SourcesWords(d: Dict, ch: String, p: Int, code: String, rom: Int) {
             }
             HorizontalDivider(color = T.fnEdge)
         }
-        if (ws.size > 200) Txt(tr("（只列最常用的 200 個）"), ff(FF.Caption), T.muted, Modifier.padding(top = 4.dp))
+        if (ws.size > 200) Txt(tr("前 200 個"), ff(FF.Caption), T.muted, Modifier.padding(top = 4.dp))
     }
 }
 

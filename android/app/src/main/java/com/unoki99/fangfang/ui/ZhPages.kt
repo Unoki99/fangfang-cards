@@ -100,7 +100,7 @@ private fun ZhLookupPane(z: ZhDict) {
                 VerticalDivider(color = T.fnEdge)
                 Box(Modifier.weight(0.58f).fillMaxHeight()) {
                     val e = picked?.let { z.entry(it) }
-                    if (e == null) Txt(tr("點左邊的詞，詞條會在這裡打開。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center).padding(24.dp))
+                    if (e == null) Txt(tr("選擇左側的詞"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center).padding(24.dp))
                     else key(e.k) {
                         Column(Modifier.fillMaxSize().entryKeys(e.k).dragScrollY(rememberScrollState()).padding(16.dp)) {
                             ZhEntryBody(z, e)
@@ -142,7 +142,7 @@ private fun ZhLookupList(z: ZhDict) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             val nav = LocalNav.current
-            SearchField(query, { query = it }, if (z.isEn) tr("英文、中文或瑞典文，例如：run、ran、跑步、springa") else if (z.isSv) tr("瑞典文、英文或中文，例如：läsa、bilarna、read、汽車") else if (z.isJa) tr("漢字、假名、羅馬字或英文，例如：食べる、たべる、taberu、eat、食べなかった") else if (z.isHak) tr("漢字、客語拼音、華語意思、英文或聲調，例如：食飯、*仔、siid fan、吃飯、eat、8-3") else if (z.isYue) tr("漢字、粵拼、英文或聲調，例如：食飯、唔*、sikfaan、sik6 faan6、eat、6-6") else tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、eat、1-4"), whenEmpty = { HistoryClock(z.lang) })
+            SearchField(query, { query = it }, if (z.isEn) tr("英文、中文或瑞典文") else if (z.isSv) tr("瑞典文、英文或中文") else if (z.isJa) tr("日語、羅馬字或英文") else if (z.isHak) tr("客語、華語、英文或聲調") else if (z.isYue) tr("粵語、粵拼、英文或聲調") else tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、eat、1-4"), whenEmpty = { HistoryClock(z.lang) })
             Spacer(Modifier.height(8.dp))
             // 日語: 助詞 and 實驗室 (no 部首查字: the radicals are the 華語 data's)
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own, 依常用度列出
@@ -166,7 +166,7 @@ private fun ZhLookupList(z: ZhDict) {
         }
         if (query.isEmpty()) {
         } else if (f.empty && searched == query) {
-            item { Txt(tr("找不到「{0}」。", query), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
+            item { Txt(tr("找不到「{0}」", query), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
         }
         // 瑞典語: a word the dictionary doesn't have, worked out; words found through a 華語 word's English
         f.svEst?.let { est -> if (est.parts.size > 1 || est.steps.isNotEmpty()) item { Box(Modifier.padding(8.dp)) { SvEstimateBlock(z, est) } } }
@@ -249,7 +249,7 @@ private fun ZhOverview(z: ZhDict, e: ZhEntry, shown: List<ShownSense>) {
     LaunchedEffect(e.k, zhShort.size, ens.size, svs.size, Store.zh) {
         links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { MeaningLinks.of(z, e, zhShort, lines.map { it.first }, ens, svs) }
     }
-    MeaningsOverview(zhShort, if (z.isSv) (if (e.svZhGuessed) tr("中（由英文推測）") else tr("中")) else if (z.isHak) tr("客") else tr("華"),
+    MeaningsOverview(zhShort, if (z.isSv) (if (e.svZhGuessed) tr("中（推測）") else tr("中")) else if (z.isHak) tr("客") else tr("華"),
         ens, sv = svs, links = links, zhPos = lines.map { it.first },
         more = if (z.isSv && !z.isEn && Prefs.svMeanings.value != 2) e.svZhMore else emptyList(),
         me = e.h, find = if (z.isSv) null else ({ z.seeKey(it) }), open = { nav.push(Route.ZhEntry(it)) })
@@ -264,7 +264,7 @@ fun ZhListRow(z: ZhDict, i: Int, english: Boolean = false, query: String? = null
     Store.rev
     Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
         SwipeRow(
-            start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加到不熟"), T.rustEdge) else null,
+            start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加入不熟"), T.rustEdge) else null,
             end = Pair(if (Store.isSaved(e.k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
             onStart = { Store.toggleUnknown(e.k) }, onEnd = { Store.toggleSaved(e.k) },
             onClick = { pick?.invoke(e.k) ?: nav.push(Route.ZhEntry(e.k)) },
@@ -339,13 +339,13 @@ private fun sichuanColours(kind: Int): Triple<Color, Color, Color> = when (kind)
 fun SichuanChip(kind: Int, small: Boolean = false) {
     val c = sichuanColours(kind)
     val k = kind.coerceIn(0, 2)
-    Chip(if (small) listOf(tr("普通話"), tr("推算"), tr("預測"))[k] else listOf(tr("標準讀音（普通話）"), tr("推算的四川話讀音"), tr("預測的四川話讀音"))[k],
+    Chip(if (small) listOf(tr("普通話"), tr("推算"), tr("預測"))[k] else listOf(tr("普通話"), tr("四川話（推算）"), tr("四川話（預測）"))[k],
         c.first, c.second, c.third)
 }
 @Composable
 fun SichuanNote(kind: Int) {
     val c = sichuanColours(kind)
-    Txt(listOf(tr("這個詞沒有四川話的讀音資料，這裡是標準讀音（普通話）。"),
+    Txt(listOf(tr("無四川話讀音，顯示普通話"),
         tr("四川話讀音是推算的：照每個字在其他詞裡的四川話讀音拼起來，可能不對。"),
         tr("四川話讀音是預測的：有的字沒有任何四川話讀音的資料，照普通話和四川話一般的語音對應（聲母、韻母、聲調，入聲字照粵語判斷）推出來的，常常會錯。"))[kind.coerceIn(0, 2)],
         ff(FF.Footnote), c.third,
@@ -361,7 +361,7 @@ fun ZhEntryPage(z: ZhDict, key: String, onBack: () -> Unit) {
         TopBar(z.entry(key)?.h ?: "", onBack, settings = false)
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp)) {
             val e = z.entry(key)
-            if (e != null) ZhEntryBody(z, e) else Txt(tr("找不到這個詞。"), ff(FF.Body), T.muted)
+            if (e != null) ZhEntryBody(z, e) else Txt(tr("查無此詞"), ff(FF.Body), T.muted)
             Spacer(Modifier.height(40.dp))
         }
     }
@@ -378,7 +378,7 @@ fun ZhEntrySheetRoot(z: ZhDict, key: String) {
         }
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(horizontal = 16.dp)) {
             val e = z.entry(key)
-            if (e != null) ZhEntryBody(z, e) else Txt(tr("找不到這個詞。"), ff(FF.Body), T.muted)
+            if (e != null) ZhEntryBody(z, e) else Txt(tr("查無此詞"), ff(FF.Body), T.muted)
             Spacer(Modifier.height(60.dp))
         }
     }
@@ -422,7 +422,7 @@ private fun zhSourceNote(z: ZhDict, e: ZhEntry): String =
     else if (z.isJa) tr("活用表依規則產生。")
     else if (z.isHak) tr("英文是華語寫法相同的詞的。注音依拼音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。")
     else if (z.isYue) tr("讀音：rime-cantonese（CC BY）、開放粵語字典（CC BY）。耶魯拼音依粵拼照規則轉寫；例句的讀音依維基詞典。")
-    else tr("拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + (if (e.pos.isNotEmpty()) tr("有些解釋的詞類是推測的。") else "")
+    else tr("拼音依注音照規則轉寫；例句的讀音依詞典的詞推算，可能有誤。") + (if (e.pos.isNotEmpty()) tr("部分詞類為推測") else "")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -613,12 +613,12 @@ private fun ZhSavedPane(z: ZhDict) {
     val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> writeTo(ctx, uri, pending) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         if (keys.isEmpty() && senses.isEmpty()) item {
-            Txt(tr("在詞典裡按「收藏」或意思旁邊的書籤，詞和意思會出現在這裡。"), ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
+            Txt(tr("還沒有收藏"), ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
         } else item {
             SoftButton(onClick = { pending = Store.zhSavedCSV(z); saveCsv.launch("方方-華語收藏.csv") }) {
                 IconLabel(Icons.Rounded.IosShare, tr("匯出 CSV"), ff(FF.Subheadline), T.oliveInk)
             }
-            Txt(tr("詞、拼音（聲調用數字，音節中間空一格）、意思（有英文的話用英文）、例句（例句中間空一行）。"), ff(FF.Caption), T.muted, Modifier.padding(6.dp))
+            HelpNote(tr("詞、拼音（聲調用數字，音節中間空一格）、意思（有英文的話用英文）、例句（例句中間空一行）。"))
         }
         if (keys.isNotEmpty()) item { SectionTitle(tr("{0} 個詞（往左滑刪除）", keys.size)) }
         items(keys, key = { "zs|$it" }) { k ->
@@ -630,7 +630,7 @@ private fun ZhSavedPane(z: ZhDict) {
                 RowDivider()
             }
         }
-        if (senses.isNotEmpty()) item { SectionTitle(tr("{0} 個意思（往左滑刪除）", senses.size)) }
+        if (senses.isNotEmpty()) item { SectionTitle(tr("{0} 個意思", senses.size)) }
         items(senses, key = { "zm|" + it.id }) { s ->
             val e = z.entry(s.key)
             if (e != null && s.sense < e.senses.size) {
@@ -694,7 +694,7 @@ fun ZhConvertPane(z: ZhDict) {
     Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.fillMaxWidth().surface()) {
             TextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 220.dp),
-                placeholder = { Text(tr("輸入或貼上華語（正體或簡體都可以）…"), color = T.muted) },
+                placeholder = { Text(tr("輸入或貼上華語…"), color = T.muted) },
                 textStyle = TextStyle(fontSize = 18.sp, color = T.glyph),
                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = T.greenInk))
@@ -740,7 +740,7 @@ fun ZhConvertPane(z: ZhDict) {
                 }
                 SoftButton(onClick = { focus.clearFocus(); copySheet = true }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Tune, tr("選擇複製…"), ff(FF.Subheadline)) }
             }
-            Txt(tr("讀音照詞典裡最常見的唸法，一字多音的地方可能會錯。上面可以切換臺灣／大陸讀音。"), ff(FF.Caption), T.muted)
+            HelpNote(tr("讀音照詞典裡最常見的唸法，一字多音的地方可能會錯。上面可以切換臺灣／大陸讀音。"))
         }
         Spacer(Modifier.height(40.dp))
     }
@@ -849,24 +849,24 @@ fun HSKProgressList() {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(if (!picking) "" else if (picked.isEmpty()) tr("點要標成熟悉的等級") else tr("選了 {0} 個等級（{1} 個詞）", picked.size, toMark.size),
+                    Txt(if (!picking) "" else if (picked.isEmpty()) tr("選擇等級") else tr("已選 {0} 級（{1} 詞）", picked.size, toMark.size),
                         ff(FF.Subheadline), T.glyph, Modifier.weight(1f))
                     SoftButton({ picking = !picking; picked.clear(); confirming = false; doneNote = null }) { Text(if (picking) tr("取消") else tr("選擇")) }
                 }
                 if (picking) {
                     if (confirming) {
-                        Txt(tr("把 {0} 個詞標成「熟悉」？（不熟的也會標成熟悉）", toMark.size), ff(FF.Subheadline), T.glyph)
+                        Txt(tr("將 {0} 個詞標為熟悉？", toMark.size), ff(FF.Subheadline), T.glyph)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SoftButton({ confirming = false }) { Text(tr("取消")) }
                             ProminentButton({
                                 val n = toMark.size
                                 Store.markAll(toMark, true)
-                                doneNote = tr("標好了：{0} 個詞。", n)
+                                doneNote = tr("已標記 {0} 個詞", n)
                                 picking = false; picked.clear(); confirming = false
-                            }, tint = T.greenEdge) { Text(tr("標成熟悉")) }
+                            }, tint = T.greenEdge) { Text(tr("標為熟悉")) }
                         }
                     } else ProminentButton({ confirming = true }, Modifier.fillMaxWidth().heightIn(min = 36.dp), tint = T.greenEdge, enabled = toMark.isNotEmpty()) {
-                        Text(if (picked.isEmpty()) tr("選幾個等級") else tr("把選的 {0} 個等級標成熟悉（{1} 個詞）", picked.size, toMark.size))
+                        Text(if (picked.isEmpty()) tr("選擇等級") else tr("標為熟悉（{0} 級・{1} 詞）", picked.size, toMark.size))
                     }
                 }
                 doneNote?.let { Txt(it, ff(FF.Caption), T.greenInk) }
@@ -902,14 +902,12 @@ fun HSKProgressList() {
                     Txt(tr("不熟 {0}", pct(u)), ff(FF.Subheadline, FontWeight.SemiBold), levelColor(t.id).copy(alpha = 0.6f))
                 }
                 SplitPotionBar(k, u, levelColor(t.id), label = t.name)
-                Txt(tr("熟悉 {0}　不熟 {1}　還沒看 {2}", p.known, p.unknown, p.total - p.known - p.unknown), ff(FF.Caption), T.muted)
+                Txt(tr("熟悉 {0}　不熟 {1}　未看 {2}", p.known, p.unknown, p.total - p.known - p.unknown), ff(FF.Caption), T.muted)
             }
         }
         item {
-            if (zh) Txt(tr("每個等級一個顏色：從左邊來的濃色 = 熟悉（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成熟悉；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的選單選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：{0}。", if (Prefs.listNow == 1) "TOCFL 華語八千詞（2023）" else "HSK 3.0（2021）"),
-                ff(FF.Caption), T.muted)
-            else Txt(tr("台語的詞照常用的程度分組，每組 {0} 個：最常用的在「常用詞 1–{1}」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成熟悉。", Lang.freqSize, Lang.freqSize),
-                ff(FF.Caption), T.muted)
+            if (zh) HelpNote(tr("每個等級一個顏色：從左邊來的濃色 = 熟悉（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成熟悉；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的選單選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：{0}。", if (Prefs.listNow == 1) "TOCFL 華語八千詞（2023）" else "HSK 3.0（2021）"))
+            else HelpNote(tr("台語的詞照常用的程度分組，每組 {0} 個：最常用的在「常用詞 1–{1}」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成熟悉。", Lang.freqSize, Lang.freqSize))
         }
     }
 }
@@ -966,9 +964,9 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.Checklist, tr("整個等級"), tint = T.glyph) }
                 DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
-                    DropdownMenuItem(text = { Text(tr("全部標成熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk) },
+                    DropdownMenuItem(text = { Text(tr("全部標為熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk) },
                         onClick = { confirm = 1; menu = false })
-                    DropdownMenuItem(text = { Text(tr("沒看過的標成熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, null, tint = T.greenInk) },
+                    DropdownMenuItem(text = { Text(tr("未看的標為熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, null, tint = T.greenInk) },
                         onClick = { confirm = 2; menu = false })
                     DropdownMenuItem(text = { Text(tr("全部移回新詞"), color = T.rustInk) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = T.rustInk) },
                         onClick = { confirm = 3; menu = false })
@@ -981,7 +979,7 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
                 SplitPotionBar(if (p.total > 0) p.known.toDouble() / p.total else 0.0, if (p.total > 0) p.unknown.toDouble() / p.total else 0.0,
                     levelColor(level), label = name)
                 Segmented(listOf(0 to tr("全部"), 1 to tr("沒看過"), 2 to tr("熟悉"), 3 to tr("不熟")), filter, { filter = it }, Modifier.padding(vertical = 6.dp))
-                SectionTitle(tr("{0} 個詞（往右滑 = 熟悉，往左滑 = 不熟）", shown.size))
+                SectionTitle(tr("{0} 個詞", shown.size))
             }
             // (a level of characters: the characters as a grid, like 認識的漢字; hold one to make it 熟悉 / 不熟)
             if ((level > Lang.charTopicBase && level < Lang.freqWordBase) || level >= Lang.freqCharBase) item { CharLevelGrid(shown) }
@@ -1004,7 +1002,7 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
     }
     confirm?.let { cf ->
         AlertDialog(onDismissRequest = { confirm = null }, containerColor = T.fn,
-            title = { Txt(when (cf) { 1 -> tr("把 {0} 的詞全部標成熟悉？", name); 2 -> tr("把 {0} 還沒看過的詞標成熟悉？", name); else -> tr("把 {0} 的詞全部移回新詞？（熟悉和不熟的都會）", name) }, ff(FF.Headline)) },
+            title = { Txt(when (cf) { 1 -> tr("將 {0} 全部標為熟悉？", name); 2 -> tr("將 {0} 未看的詞標為熟悉？", name); else -> tr("將 {0} 全部移回新詞？", name) }, ff(FF.Headline)) },
             confirmButton = {
                 TextButton(onClick = {
                     when (cf) {
@@ -1013,7 +1011,7 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
                         else -> Store.markAll(all, false)
                     }
                     confirm = null
-                }) { Text(if (cf == 3) tr("移回新詞") else tr("標成熟悉"), color = if (cf == 3) T.rustInk else T.greenInk) }
+                }) { Text(if (cf == 3) tr("移回新詞") else tr("標為熟悉"), color = if (cf == 3) T.rustInk else T.greenInk) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("取消"), color = T.muted) } })
     }

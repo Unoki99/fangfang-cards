@@ -63,7 +63,7 @@ object Backup {
         if (!Store.loaded) return ""
         // (asked from the window: done in the background, its answer shown at the bottom of the window when it's done)
         if (javax.swing.SwingUtilities.isEventDispatchThread()) {
-            if (Prefs.backupFolder.value.isEmpty()) return "還沒選擇備份資料夾。"
+            if (Prefs.backupFolder.value.isEmpty()) return "尚未選擇備份資料夾"
             if (!busy) {
                 busy = true
                 worker.execute {
@@ -78,8 +78,8 @@ object Backup {
 
     private fun syncHere(): String {
         if (!Store.loaded) return ""
-        if (Prefs.backupFolder.value.isEmpty()) return "還沒選擇備份資料夾。"
-        val dir = folder() ?: return "沒辦法使用這個資料夾。"
+        if (Prefs.backupFolder.value.isEmpty()) return "尚未選擇備份資料夾"
+        val dir = folder() ?: return "無法使用這個資料夾"
         if (within(10) { dir.isDirectory } != true) return "找不到資料夾「${dir.path}」，或它沒有回應。請重新選擇資料夾。"
         var changed = 0
         try {

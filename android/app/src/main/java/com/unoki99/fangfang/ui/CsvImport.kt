@@ -71,31 +71,31 @@ fun ownWordCheck(d: Dict, engine: ConvertEngine, hanIn: String, reading: String,
     val h = hanIn.trim()
     val chars = h.cps()
     if (h.isEmpty()) return Pair(null, tr("先寫漢字。"))
-    if (chars.any { !ConvertEngine.isHan(it.firstCp()) }) return Pair(null, tr("漢字欄只能寫漢字。"))
+    if (chars.any { !ConvertEngine.isHan(it.firstCp()) }) return Pair(null, tr("漢字欄只能有漢字"))
     if (reading.trim().isEmpty()) return Pair(null, tr("再寫讀音。"))
     val codes = ArrayList<String>()
     if (system >= 0) {
         engine.latinMode = listOf(LatinMode.LAT, LatinMode.TL, LatinMode.POJ, LatinMode.AUTO)[minOf(system, 3)]
         engine.onlyMode = system < 3
         val cps = reading.codePoints().toArray()
-        if (cps.any { if (system == 3) ConvertEngine.isLatinLetter(it) else it in 0x3100..0x31BF }) return Pair(null, tr("看不懂這個讀音。"))
+        if (cps.any { if (system == 3) ConvertEngine.isLatinLetter(it) else it in 0x3100..0x31BF }) return Pair(null, tr("讀音格式不符"))
     }
     for (it in engine.convert(reading).items) {
         if (it.space || it.newline) continue
         val raw = it.raw
         if (raw != null) {
             if (raw.trim(' ', '-', '‑', '–').isEmpty()) continue
-            return Pair(null, tr("看不懂「{0}」這個讀音。", raw))
+            return Pair(null, tr("讀音格式不符：「{0}」", raw))
         }
-        val c = it.current.codes ?: return Pair(null, tr("看不懂這個讀音。"))
+        val c = it.current.codes ?: return Pair(null, tr("讀音格式不符"))
         codes.addAll(c)
     }
     val key = h + "\t" + codes.joinToString(" ")
     return when {
-        codes.isEmpty() -> Pair(null, tr("看不懂這個讀音。"))
-        codes.size != chars.size -> Pair(null, tr("讀音有 {0} 個音節，漢字有 {1} 個字，要一樣多。", codes.size, chars.size))
-        d.baseKeys.contains(key) || d.altParent[key] != null -> Pair(null, tr("辭典裡已經有這個詞了。"))
-        Store.isOwn(key) -> Pair(null, tr("這個詞已經在「自訂」裡了。"))
+        codes.isEmpty() -> Pair(null, tr("讀音格式不符"))
+        codes.size != chars.size -> Pair(null, tr("音節（{0}）與字數（{1}）不符", codes.size, chars.size))
+        d.baseKeys.contains(key) || d.altParent[key] != null -> Pair(null, tr("詞典已有此詞"))
+        Store.isOwn(key) -> Pair(null, tr("自訂詞已有此詞"))
         else -> Pair(codes, "")
     }
 }
@@ -155,7 +155,7 @@ fun CsvImportDialog(d: Dict, file: CsvFile, onDone: (Int?) -> Unit) {
             val (codes, problem) = ownWordCheck(d, engine, han, reading)
             if (codes == null) { out.add(CsvRow(i + off, han, null, problem, "", "", false)); continue }
             val key = han.trim() + "\t" + codes.joinToString(" ")
-            if (!seen.add(key)) { out.add(CsvRow(i + off, han, null, tr("檔案裡已經有這個詞了。"), "", "", false)); continue }
+            if (!seen.add(key)) { out.add(CsvRow(i + off, han, null, tr("檔案中重複"), "", "", false)); continue }
             out.add(CsvRow(i + off, han.trim(), codes, "", at(colMeaning), at(colExample), system >= 0 && !looksLike(d, reading, codes, system)))
         }
         out
@@ -173,7 +173,7 @@ fun CsvImportDialog(d: Dict, file: CsvFile, onDone: (Int?) -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { onDone(null) }) { Text(tr("取消"), color = T.muted) }
-                    Txt(tr("從 CSV 檔加入"), ff(FF.Headline), T.glyph, Modifier.weight(1f))
+                    Txt(tr("匯入 CSV"), ff(FF.Headline), T.glyph, Modifier.weight(1f))
                     TextButton(onClick = {
                         Store.addOwn(good.map { Triple(it.han + "\t" + it.codes!!.joinToString(" "), it.meaning, it.example) })
                         onDone(good.size)
@@ -186,17 +186,16 @@ fun CsvImportDialog(d: Dict, file: CsvFile, onDone: (Int?) -> Unit) {
                             Txt(tr("第一行是標題"), ff(FF.Body), T.glyph, Modifier.weight(1f))
                             Switch(header, { header = it })
                         }
-                        SectionTitle(tr("哪一欄是什麼"))
+                        SectionTitle(tr("欄位對應"))
                         Chooser(tr("漢字"), colName(colHan), (0 until columns).map { it to colName(it) }) { colHan = it }
                         Chooser(tr("讀音"), colName(colReading), (0 until columns).map { it to colName(it) }) { colReading = it }
-                        val systems = listOf(-1 to tr("自動（每個讀音照它的寫法讀）"), 0 to tr("皓羅"), 1 to tr("台羅"), 2 to tr("白話字"), 3 to tr("方音"))
+                        val systems = listOf(-1 to tr("自動"), 0 to tr("皓羅"), 1 to tr("台羅"), 2 to tr("白話字"), 3 to tr("方音"))
                         Chooser(tr("讀音的寫法"), systems.first { it.first == system }.second, systems) { system = it }
                         Chooser(tr("意思"), colName(colMeaning), listOf(-1 to tr("沒有")) + (0 until columns).map { it to colName(it) }) { colMeaning = it }
                         Chooser(tr("例句"), colName(colExample), listOf(-1 to tr("沒有")) + (0 until columns).map { it to colName(it) }) { colExample = it }
-                        Txt(tr("漢字和讀音一定要有；意思和例句可以沒有。讀音用皓羅、台羅、白話字或方音都可以，聲調寫符號或數字都可以。選了寫法的話，不像那種寫法的讀音會標出來，請看一下對不對。"),
-                            ff(FF.Caption), T.muted, Modifier.padding(vertical = 4.dp))
+                        HelpNote(tr("漢字和讀音一定要有；意思和例句可以沒有。讀音用皓羅、台羅、白話字或方音都可以，聲調寫符號或數字都可以。選了寫法的話，不像那種寫法的讀音會標出來，請看一下對不對。"))
                         SectionTitle(tr("結果"))
-                        Txt(tr("可以加入 {0} 個詞", good.size) + (if (results.size > good.size) tr("；{0} 行沒辦法加入", results.size - good.size) else ""), ff(FF.Headline), T.glyph)
+                        Txt(tr("可加入 {0} 個詞", good.size) + (if (results.size > good.size) tr("；{0} 行無法加入", results.size - good.size) else ""), ff(FF.Headline), T.glyph)
                     }
                     items(results.take(60), key = { it.line }) { r ->
                         val codes = r.codes
@@ -210,11 +209,11 @@ fun CsvImportDialog(d: Dict, file: CsvFile, onDone: (Int?) -> Unit) {
                                 }
                                 if (r.meaning.isNotEmpty()) Txt(r.meaning, ff(FF.Footnote), T.glyph.copy(alpha = 0.8f), maxLines = 2)
                                 if (r.example.isNotEmpty()) Txt(tr("例：") + r.example, ff(FF.Footnote), T.muted, maxLines = 2)
-                                if (r.unlike) Txt(tr("第 {0} 行：讀音不像選的寫法，請看一下對不對。", r.line), ff(FF.Caption), T.rustInk)
+                                if (r.unlike) Txt(tr("第 {0} 行：請檢查讀音", r.line), ff(FF.Caption), T.rustInk)
                             }
                         } else Txt(tr("第 {0} 行", r.line) + (if (r.han.isEmpty()) "" else "「${r.han}」") + "：" + r.problem, ff(FF.Footnote), T.rustInk)
                     }
-                    if (results.size > 60) item { Txt(tr("（只列出前 60 行）"), ff(FF.Footnote), T.muted) }
+                    if (results.size > 60) item { Txt(tr("前 60 行"), ff(FF.Footnote), T.muted) }
                 }
             }
         }

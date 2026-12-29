@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderColors
@@ -232,7 +231,7 @@ fun ShineTile(title: String, icon: ImageVector, ink: Color, modifier: Modifier =
             .border(1.dp, c.copy(alpha = 0.45f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = c, modifier = Modifier.size(22.dp))
         }
-        Txt(title, ff(FF.Subheadline, FontWeight.SemiBold), if (enabled) T.glyph else T.muted, maxLines = 1)
+        Txt(title, ff(FF.Subheadline, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), if (enabled) T.glyph else T.muted, maxLines = 2)
         if (sub != null) Txt(sub, ff(FF.Caption), T.muted, maxLines = 1)
     }
 }

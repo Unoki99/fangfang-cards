@@ -137,7 +137,7 @@ fun MemoryScreen(stars: StarField) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
         Box(Modifier.fillMaxSize()) {
             when {
-                tiles.isEmpty() -> Txt(tr("「不熟」裡至少要有兩個詞才能玩。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
+                tiles.isEmpty() -> Txt(tr("至少需要兩個不熟的詞"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
                 done -> Column(Modifier.align(Alignment.Center).widthIn(max = 520.dp).dragScrollY(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = T.greenInk, modifier = Modifier.size(44.dp))

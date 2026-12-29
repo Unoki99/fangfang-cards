@@ -357,7 +357,7 @@ fun ToneMenu() {
             }
             if (system != 0) {
                 HorizontalDivider(color = T.fnEdge)
-                DropdownMenuItem(text = { Text(tr("聲調符號照變調寫"), color = T.glyph) },
+                DropdownMenuItem(text = { Text(tr("調號標變調"), color = T.glyph) },
                     leadingIcon = { Checkbox(marks, null) }, onClick = { marks = !marks })
                 DropdownMenuItem(text = { Text(tr("聲調光暈"), color = T.glyph) },
                     leadingIcon = { Checkbox(glow, null) }, onClick = { glow = !glow })

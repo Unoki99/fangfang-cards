@@ -447,7 +447,7 @@ fun NoteImportSheet(theme0: String, onClose: () -> Unit, onMade: (String) -> Uni
         if (uri != null) try {
             val d = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (d != null) files.add(java.net.URLDecoder.decode(uri.toString(), "UTF-8").substringAfterLast('/').substringAfterLast(':').ifEmpty { tr("檔案") } to d)
-        } catch (_: Exception) { error = tr("讀不到這個檔案。") }
+        } catch (_: Exception) { error = tr("無法讀取檔案") }
     }
     NoteSheet(tr("從檔案製作筆記"), onClose, actions = {
         ProminentButton({

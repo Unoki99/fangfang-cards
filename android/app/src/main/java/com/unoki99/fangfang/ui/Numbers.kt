@@ -213,7 +213,7 @@ private fun MathGame(level: Int, rom: Int) {
             Txt(TwSpell.spell(TwNumbers.say(b), rom), lat(24f), T.readingInk)
             Txt("＝ ?", ff(FF.Title2, FontWeight.Bold), T.glyph)
         }
-        GameField(typed, { typed = it }, tr("用拼音寫答案（聲調符號可有可無）"), enabled = result == null, style = lat(20f), focus = focus) { check() }
+        GameField(typed, { typed = it }, tr("輸入拼音"), enabled = result == null, style = lat(20f), focus = focus) { check() }
         val r = result
         if (r != null) {
             Txt(if (r) tr("答對了！") else tr("不對。"), ff(FF.Headline), if (r) T.blueInk else T.rustInk)
@@ -223,7 +223,7 @@ private fun MathGame(level: Int, rom: Int) {
         } else {
             ProminentButton({ check() }, Modifier.fillMaxWidth().heightIn(min = 46.dp), enabled = typed.isNotBlank()) { Text(tr("確認答案"), style = ff(FF.Headline)) }
         }
-        Txt(tr("算數：加 ka、減 kiám、乘 sîng、除 tû。答案用上面選的拼音打，可以不打聲調、不分開音節。"), ff(FF.Caption), T.muted)
+        HelpNote(tr("算數：加 ka、減 kiám、乘 sîng、除 tû。答案用上面選的拼音打，可以不打聲調、不分開音節。"))
     }
 }
 
@@ -281,7 +281,7 @@ private fun BaiBunGame(rom: Int) {
         if (qq != null) {
             Txt(qq.prompt, ff(FF.Title2, FontWeight.SemiBold), T.glyph,
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.7f)).padding(14.dp))
-            Txt(tr("這裡要怎麼講？"), ff(FF.Subheadline), T.muted)
+            Txt(tr("選擇讀法"), ff(FF.Subheadline), T.muted)
             for ((i, c) in choices.withIndex()) {
                 val p = picked
                 val isRight = c == qq.right
@@ -298,6 +298,6 @@ private fun BaiBunGame(rom: Int) {
                 ProminentButton({ next() }, Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(tr("下一題"), style = ff(FF.Headline)) }
             }
         }
-        Txt(tr("白：算數、數量；一、二在量詞和百、千、萬前面講「一 tsi̍t」「兩 nn̄g」（十以上還是講二）。文：電話號碼、年紀、固定的講法（四季）。"), ff(FF.Caption), T.muted)
+        HelpNote(tr("白：算數、數量；一、二在量詞和百、千、萬前面講「一 tsi̍t」「兩 nn̄g」（十以上還是講二）。文：電話號碼、年紀、固定的講法（四季）。"))
     }
 }

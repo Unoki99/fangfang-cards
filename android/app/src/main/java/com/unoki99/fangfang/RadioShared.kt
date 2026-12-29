@@ -175,9 +175,9 @@ object RadioFormat {
         MP3 -> "MP3"
         AAC -> "AAC"
         AACP -> "AAC+（HE-AAC）"
-        HLS -> tr("HLS（一段一段送的串流）")
+        HLS -> tr("HLS 串流")
         OTHER -> tr("其他格式（Ogg、Opus、FLAC）")
-        else -> tr("格式還不知道（播一次就知道）")
+        else -> tr("格式未知")
     }
 }
 

@@ -15,9 +15,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
-import androidx.compose.material3.Text
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +41,7 @@ fun ReviewBar(due: Int, onStats: () -> Unit) {
         if (due > 0) {
             Txt(tr("要複習的詞"), ff(FF.Subheadline), T.glyph)
             Txt("$due", ff(FF.Subheadline, FontWeight.Bold), T.btnInk)
-        } else Txt(tr("現在沒有要複習的詞"), ff(FF.Subheadline), T.muted)
+        } else Txt(tr("沒有待複習的詞"), ff(FF.Subheadline), T.muted)
         Spacer(Modifier.weight(1f))
         Icon(Icons.Rounded.BarChart, null, tint = T.btnInk, modifier = Modifier.size(20.dp))
         Txt(tr("統計"), ff(FF.Subheadline), T.glyph)
@@ -106,8 +104,7 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
                     }
                 }
             }
-            Txt(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。滑過去的熟悉：在「新詞」往右滑的詞，不會回來複習。"),
-                ff(FF.Caption), T.muted)
+            HelpNote(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。滑過去的熟悉：在「新詞」往右滑的詞，不會回來複習。"))
 
             StatSection(tr("今天")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -116,10 +113,10 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
                     Stat(tr("學會"), today.third, T.btnInk)
                 }
             }
-            StatSection(tr("接下來 7 天要複習的詞")) {
+            StatSection(tr("未來 7 天複習")) {
                 Bars(next.map { it.toDouble() to 0.0 }, (0 until 7).map { if (it == 0) tr("今天") else dayLabel(it) }, true)
             }
-            StatSection(tr("最近 30 天的答題")) {
+            StatSection(tr("近 30 天答題")) {
                 Bars(last.map { it.first.toDouble() to it.second.toDouble() }, (0 until 30).map { if (it % 7 == 2) dayLabel(it - 29) else "" }, false)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Legend(T.greenInk, tr("答對")); Legend(T.rustInk, tr("答錯"))
@@ -127,8 +124,7 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
                     if (total > 0) Txt(tr("答對率 {0}%", Math.round(right * 100.0 / total).toInt()), ff(FF.Subheadline, FontWeight.Bold), T.glyph)
                 }
             }
-            Txt(tr("複習的間隔照 SM-2 的方法：學會以後 1 天、3 天，再來每次大約 2.5 倍；答錯就回到「不熟」重新學，以後的間隔也短一點。Algorithm SM-2, (C) Copyright SuperMemo World, 1991."),
-                ff(FF.Caption2), T.muted)
+            HelpNote(tr("複習的間隔照 SM-2 的方法：學會以後 1 天、3 天，再來每次大約 2.5 倍；答錯就回到「不熟」重新學，以後的間隔也短一點。Algorithm SM-2, (C) Copyright SuperMemo World, 1991."))
             Spacer(Modifier.height(30.dp))
         }
     }
@@ -190,10 +186,10 @@ fun ProfileScreen(onClose: () -> Unit) {
                 val cols = maxOf(1, minOf(3, (maxWidth.value / 340f).toInt()))
                 val tiles = buildList<Pair<String, @Composable () -> Unit>> {
                     // (studying first, then the videos, the levels last)
-                    add(tr("最近 30 天的練習") to { PracticeTile() })
+                    add(tr("近 30 天練習") to { PracticeTile() })
                     add(tr("複習") to { ReviewTile() })
                     add(tr("認識的詞") to { WordsTile() })
-                    add(tr("影片懂多少") to { VideoTile() })
+                    add(tr("影片理解度") to { VideoTile() })
                     add(tr("聽的時間") to { ListenTile() })
                     if (Store.isZh || Store.freqTopics.isNotEmpty()) add(levelTitle() to { LevelTile() })
                 }
@@ -248,7 +244,7 @@ private fun WordsTile() {
 }
 
 private fun levelTitle(): String =
-    if (Store.lang == 1 || Store.isEn) tr("{0} 等級", Lang.listNames[Prefs.listNow.coerceIn(0, Lang.listNames.size - 1)]) else if (Store.isZh) tr("常用詞") else tr("常用詞和常用字")
+    if (Store.lang == 1 || Store.isEn) tr("{0} 等級", Lang.listNames[Prefs.listNow.coerceIn(0, Lang.listNames.size - 1)]) else if (Store.isZh) tr("常用詞") else tr("常用字詞")
 
 /** HSK / TOCFL (華語) or 常用詞 (台語): each level, and the level you're at */
 @Composable
@@ -298,22 +294,22 @@ private fun LevelTile() {
     if (picking) {
         if (confirming) {
             // (asked here, on the page: the words of the levels picked, how many)
-            Txt(tr("把 {0} 個詞標成「熟悉」？（不熟的也會標成熟悉）", toMark.size), ff(FF.Subheadline), T.glyph)
+            Txt(tr("將 {0} 個詞標為熟悉？", toMark.size), ff(FF.Subheadline), T.glyph)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton({ confirming = false }) { Text(tr("取消")) }
                 ProminentButton({
                     val n = toMark.size
                     Store.markAll(toMark, true)
-                    doneNote = tr("標好了：{0} 個詞。", n)
+                    doneNote = tr("已標記 {0} 個詞", n)
                     picking = false; picked.clear(); confirming = false
-                }, tint = T.greenEdge) { Text(tr("標成熟悉")) }
+                }, tint = T.greenEdge) { Text(tr("標為熟悉")) }
             }
         } else ProminentButton({ confirming = true }, Modifier.fillMaxWidth().heightIn(min = 36.dp), tint = T.greenEdge, enabled = toMark.isNotEmpty()) {
-            Text(if (picked.isEmpty()) tr("選幾個等級") else tr("把選的 {0} 個等級標成熟悉（{1} 個詞）", picked.size, toMark.size))
+            Text(if (picked.isEmpty()) tr("選擇等級") else tr("標為熟悉（{0} 級・{1} 詞）", picked.size, toMark.size))
         }
     }
     doneNote?.let { Txt(it, ff(FF.Caption), T.greenInk) }
-    Txt(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成熟悉。"), ff(FF.Caption2), T.muted)
+    HelpNote(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成熟悉。"))
 }
 
 /** the last 30 days, oldest first */
@@ -340,7 +336,7 @@ private fun PracticeTile() {
         Big("$streak", tr("連續天數"), T.pinkInk)
     }
     DayBars(per.map { it.first.toDouble() to it.second.toDouble() }, T.btnEdge, T.muted.copy(alpha = 0.5f))
-    Txt(tr("綠：答對　灰：答錯（每一天一條，最右邊是今天）"), ff(FF.Caption2), T.muted)
+    Txt(tr("綠：答對　灰：答錯"), ff(FF.Caption2), T.muted)
 }
 
 /** listening: the radio and videos (with the add-on's subtitle panel) */
@@ -352,7 +348,7 @@ private fun ListenTile() {
     val all = p.listen.values.sumOf { it.sum() }
     Row { Big("${Math.round(radio)}", tr("分鐘電台")); Big("${Math.round(video)}", tr("分鐘影片"), T.blueInk); Big("${Math.round(all / 60)}", tr("小時（全部）"), T.oliveInk) }
     DayBars(per.map { it.getOrElse(0) { 0.0 } to it.getOrElse(1) { 0.0 } }, T.btnEdge, T.blueEdge)
-    Txt(tr("綠：電台　藍：影片（最近 30 天）"), ff(FF.Caption2), T.muted)
+    Txt(tr("綠：電台　藍：影片"), ff(FF.Caption2), T.muted)
 }
 
 /** one bar a day: the first value at the bottom, the second on top of it */
@@ -385,7 +381,7 @@ private fun VideoTile() {
         // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
         V(id, Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
     }.filter { it.pct != null || it.n > 0 }.sortedBy { it.date }
-    if (rows.isEmpty()) { Txt(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」，就會有每個影片你懂多少。"), ff(FF.Footnote), T.muted); return }
+    if (rows.isEmpty()) { Txt(tr("尚無影片"), ff(FF.Footnote), T.muted); return }
     // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
     VideoBars(rows.takeLast(40).map { r -> Triple(r.pct ?: (r.k.toDouble() / maxOf(1, r.n)), r.pct == null, r.name) })
     val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
@@ -398,18 +394,18 @@ private fun VideoTile() {
         Txt(r.pct?.let { tr("懂") + " ${Math.round(it * 100)}%" } ?: "—", ff(FF.Caption, FontWeight.SemiBold), T.glyph)
         Txt(fmt.format(Date((r.date * 1000).toLong())), ff(FF.Caption2), T.muted)
     }
-    Txt(tr("每一條是一個影片（從左到右，舊到新）：懂 = 看的時候字幕裡的詞你認識多少；選的詞 = 你從那裡選的詞，現在認識幾個。"), ff(FF.Caption2), T.muted)
+    HelpNote(tr("每一條是一個影片（從左到右，舊到新）：懂 = 看的時候字幕裡的詞你認識多少；選的詞 = 你從那裡選的詞，現在認識幾個。"))
     // (the videos' word lists: kept apart from your progress; cleared, the words stay as they are)
     val total = VideoWords.total
     if (total > 0) {
         var ask by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(tr("影片的詞清單：{0} 個詞", total.toString()), ff(FF.Caption), T.muted, Modifier.weight(1f))
+            Txt(tr("影片詞清單：{0} 個詞", total.toString()), ff(FF.Caption), T.muted, Modifier.weight(1f))
             TextButton({ ask = true }) { Txt(tr("清掉"), ff(FF.Caption), T.unknownInk) }
         }
         if (ask) AlertDialog(onDismissRequest = { ask = false },
-            title = { Txt(tr("清掉所有影片的詞清單？"), ff(FF.Headline)) },
-            text = { Txt(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"), ff(FF.Body), T.muted) },
+            title = { Txt(tr("清除所有影片詞清單？"), ff(FF.Headline)) },
+            text = { Txt(tr("不影響熟悉與不熟"), ff(FF.Body), T.muted) },
             confirmButton = { TextButton({ ask = false; VideoWords.clearAll() }) { Txt(tr("清掉"), ff(FF.Body), T.unknownInk) } },
             dismissButton = { TextButton({ ask = false }) { Txt(tr("取消"), ff(FF.Body)) } })
     }
@@ -422,7 +418,7 @@ private fun ReviewTile() {
     val now = System.currentTimeMillis() / 1000.0
     val srs = p.srs.filter { it.value.size >= 2 && it.value[1] >= 1 }
     Row {
-        Big("${srs.size}", tr("在複習裡"))
+        Big("${srs.size}", tr("複習中"))
         Big("${srs.count { it.value[1] >= SRS.MATURE_DAYS }}", tr("記熟了"), T.oliveInk)
         Big("${srs.count { it.value[0] <= now && p.status[it.key] == 1 }}", tr("要複習"), T.pinkInk)
     }

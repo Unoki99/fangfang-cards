@@ -116,7 +116,7 @@ fun ToneGameScreen(stars: StarField, onClose: () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             when {
                 !started -> {}
-                queue.isEmpty() -> Txt(tr("找不到可以聽的詞。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center).padding(16.dp))
+                queue.isEmpty() -> Txt(tr("尚無可練習的詞"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center).padding(16.dp))
                 idx >= queue.size -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Txt(tr("{0} 分", score), sz(44f, FontWeight.Bold), T.greenInk)
@@ -135,7 +135,7 @@ fun ToneGameScreen(stars: StarField, onClose: () -> Unit) {
                         }
                         Panel {
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Txt(if (done) tr("答案") else tr("聽聽看，每個字是第幾聲？"), ff(FF.Subheadline, FontWeight.Bold), T.oliveInk)
+                                Txt(if (done) tr("答案") else tr("選出每個字的聲調"), ff(FF.Subheadline, FontWeight.Bold), T.oliveInk)
                                 PlayButton(q.audio, 72.dp)
                                 // one ball per syllable: empty until picked
                                 Row(Modifier.onGloballyPositioned { ballsAt = it.boundsInWindow().center }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

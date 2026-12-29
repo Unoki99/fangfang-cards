@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.unoki99.fangfang.ui.Text
+import com.unoki99.fangfang.ui.Icon
 import com.unoki99.fangfang.ui.*
 // (the app's own switch, like the iPhone's, not Material's)
 import com.unoki99.fangfang.ui.Switch
@@ -55,7 +57,7 @@ fun App() {
                 CompositionLocalProvider(LocalRippleConfiguration provides null, androidx.compose.foundation.LocalIndication provides PressDim) {
                     ProvideTextStyle(TextStyle(fontFamily = AppTheme.of(theme).fontFamily, color = T.glyph)) {
                         // (the loading screen over it while it opens: Launch.kt)
-                        LaunchCover { Root() }
+                        LaunchCover { HelpHost { Root() } }
                     }
                 }
             }
@@ -87,7 +89,7 @@ private fun Root() {
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(progress = { Store.loadProgress }, modifier = Modifier.width(220.dp), color = T.greenInk, trackColor = T.fn)
                     Spacer(Modifier.height(8.dp))
-                    Txt(tr("{0}%　第一次打開比較久，在模擬器上可能要一分鐘。", Math.round(Store.loadProgress * 100)), ff(FF.Footnote), T.muted)
+                    Txt(tr("{0}%", Math.round(Store.loadProgress * 100)), ff(FF.Footnote), T.muted)
                 }
             }
         } else {
@@ -208,15 +210,15 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                     .border(1.5.dp, T.fnEdge, RoundedCornerShape(22.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (step) {
                         0 -> {
-                            SetupHeading(tr("App 的語言"), tr("按鈕、選單和說明的語言。"))
+                            SetupHeading(tr("介面語言"), tr("按鈕與選單"))
                             Segmented(listOf(0 to "中文", 1 to "English"), Prefs.uiLanguage.value, { Prefs.uiLanguage.value = it; meaningsEnglish(it == 1) })
-                            SetupHeading(tr("字形"), tr("華語、粵語和日語的漢字用正體字還是簡體字（台語和客語的詞典是正體字）。"))
+                            SetupHeading(tr("字形"), tr("華語、粵語、日語的漢字"))
                             Segmented(listOf(false to tr("正體字"), true to tr("簡體字")), Prefs.simplified.value, { Prefs.simplified.value = it; Store.simplifiedChanged() })
                         }
                         1 -> {
-                            SetupHeading(tr("解釋先用哪一種語言？"), tr("卡片和列表上先顯示的解釋（粵語的解釋是英文）。點進一個詞兩種都看得到。"))
+                            SetupHeading(tr("解釋語言"), tr("優先顯示的解釋"))
                             Segmented(listOf(false to tr("華語"), true to tr("英文")), Prefs.zhEnglish.value, { meaningsEnglish(it) })
-                            SetupHeading(tr("每個語言用哪一種拼寫？"), tr("台語選「方音」的話只顯示方音；其他的下面會再加一行方音。"))
+                            SetupHeading(tr("拼寫"), tr("各語言的標音方式"))
                             Spelling(0, Prefs.rom, listOf("皓羅", "台羅", "白話字", "方音"))
                             Spelling(1, Prefs.mandRom, listOf("拼音", "注音"))
                             Spelling(2, Prefs.yueRom, listOf("粵拼", "耶魯"))
@@ -226,7 +228,7 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                             Spelling(6, Prefs.enRom, listOf("英式＋美式", "美式", "英式", "不顯示"))
                         }
                         2 -> {
-                            SetupHeading(tr("每個語言照哪裡的讀音？"), tr("台語的「通行」是教育部辭典的讀音；選一個地方的話，詞典有記錄的地方讀音會換成那裡的。"))
+                            SetupHeading(tr("讀音地區"), tr("「通行」為教育部辭典讀音"))
                             val place = Prefs.place.value
                             SetupMenu(0, if (place in PLACE_NAMES.indices) tr(PLACE_NAMES[place]) else tr("通行"), listOf(-1 to tr("通行")) + PLACE_NAMES.mapIndexed { i, p -> i to tr(p) }) { Prefs.place.value = it }
                             Spelling(1, Prefs.zhPlace, listOf("臺灣", "大陸"))
@@ -234,13 +236,13 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                                 com.unoki99.fangfang.engine.Lang.hakAccents.mapIndexed { i, p -> i to tr(p) }) { Prefs.hakAccent.value = it }
                         }
                         else -> {
-                            SetupHeading(tr("聲調顏色"), tr("每個字照聲調上顏色。七聲、五聲只差在台語：五聲把台語的聲調合成五種顏色；其他語言打開就是照自己的聲調。"))
+                            SetupHeading(tr("聲調顏色"), tr("依聲調上色"))
                             Segmented(listOf(0 to tr("關"), 7 to tr("七聲"), 5 to tr("五聲")), Prefs.toneSys.value, { Prefs.toneSys.value = it })
-                            SetupHeading(tr("方音（台語的注音）"))
-                            SetupSwitch(tr("方音標第一聲（ˉ）"), Prefs.hongimTone1)
-                            SetupSwitch(tr("第一聲的地方空一格"), Prefs.hongimTone1Space, enabled = !Prefs.hongimTone1.value)
-                            SetupSwitch(tr("方音每個音節中間空一格"), Prefs.hongimSpaceAll)
-                            SetupSwitch(tr("方音輕聲保留原本的調號"), Prefs.hongimLightKeep)
+                            SetupHeading(tr("方音"))
+                            SetupSwitch(tr("標示第一聲（ˉ）"), Prefs.hongimTone1)
+                            SetupSwitch(tr("第一聲留空格"), Prefs.hongimTone1Space, enabled = !Prefs.hongimTone1.value)
+                            SetupSwitch(tr("音節間空一格"), Prefs.hongimSpaceAll)
+                            SetupSwitch(tr("輕聲保留調號"), Prefs.hongimLightKeep)
                             // (what it looks like: 食飯, 一寡; read again whenever one of them changes)
                             Prefs.hongimTone1.value; Prefs.hongimTone1Space.value; Prefs.hongimSpaceAll.value; Prefs.hongimLightKeep.value
                             val e = com.unoki99.fangfang.engine.EngineSettings
@@ -250,7 +252,7 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                     }
                 }
                 ProminentButton(onClick = { step += 1 }, modifier = Modifier.widthIn(min = 240.dp)) { Text(tr("下一步")) }
-                Txt(tr("這些之後都可以在「設定」改。"), ff(FF.Caption), T.muted)
+                Txt(tr("之後可在設定更改"), ff(FF.Caption), T.muted)
             }
         } else {
             Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(24.dp),
@@ -260,7 +262,7 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Txt(tr("方方詞卡"), ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
-                    Txt(tr("你想先學哪一種？"), ff(FF.Title3), T.muted)
+                    Txt(tr("選擇學習語言"), ff(FF.Title3), T.muted)
                 }
                 Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     for (n in 0..4) {
@@ -284,7 +286,7 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                         }
                     }
                 }
-                Txt(tr("選了以後會下載那個語言的詞典，在這台裝置上整理好（App 裡面沒有內建詞典）。之後可以在「設定 → 語言與讀音」換，其他語言的詞典在「設定 → 詞典資料」安裝。"),
+                Txt(tr("將下載該語言的詞典"),
                     ff(FF.Footnote), T.muted, Modifier.widthIn(max = 520.dp))
             }
         }

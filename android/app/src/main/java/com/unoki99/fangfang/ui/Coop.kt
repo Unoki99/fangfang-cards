@@ -304,7 +304,7 @@ fun CoopScreen(onClose: () -> Unit) {
                     if (!link.playing || link.over) {
                         val r = link.ready[n]
                         if (r != null) Txt(tr("準備好了") + "・" + modeName(r.first) + "・" + tr("{0} 題", r.second), ff(FF.Caption), T.greenInk)
-                        else Txt(tr("還沒準備好"), ff(FF.Caption), T.muted)
+                        else Txt(tr("尚未準備"), ff(FF.Caption), T.muted)
                     }
                     if (link.playing) Txt("${link.scores[n] ?: 0}", ff(FF.Title3, FontWeight.Bold), T.blueInk)
                 }
@@ -314,42 +314,41 @@ fun CoopScreen(onClose: () -> Unit) {
                 if (link.over) {
                     val best = link.scores.values.maxOrNull() ?: 0
                     val winners = link.order.filter { (link.scores[it] ?: 0) == best }
-                    Txt(if (winners.size == 1) tr("{0} 贏了！", winners[0]) else tr("平手！"), ff(FF.Title2, FontWeight.Bold), T.blueInk)
+                    Txt(if (winners.size == 1) tr("{0} 獲勝！", winners[0]) else tr("平手！"), ff(FF.Title2, FontWeight.Bold), T.blueInk)
                 }
                 if (!link.playing || link.over) {
                     // the lobby: my way of answering, how many words, 準備好了
                     Txt(tr("你的名字"), ff(FF.Subheadline, FontWeight.SemiBold), T.muted)
                     GameField(Prefs.coopName.value, { Prefs.coopName.value = it }, tr("名字"), enabled = !iAmReady && link.players.isEmpty())
                     Txt(tr("（改名字要重新進房間才會用上）"), ff(FF.Caption2), T.muted)
-                    Txt(tr("你怎麼答"), ff(FF.Subheadline, FontWeight.SemiBold), T.muted)
+                    Txt(tr("作答方式"), ff(FF.Subheadline, FontWeight.SemiBold), T.muted)
                     Segmented(modeChoices.map { it to modeName(it) }, mode, { if (!iAmReady) mode = it })
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Txt(tr("你答 {0} 題", rounds), ff(FF.Body), T.glyph, Modifier.weight(1f))
+                        Txt(tr("每人 {0} 題", rounds), ff(FF.Body), T.glyph, Modifier.weight(1f))
                         SoftButton({ if (!iAmReady && rounds > 1) rounds-- }) { Text("−") }
                         Spacer(Modifier.width(8.dp))
                         SoftButton({ if (!iAmReady && rounds < 20) rounds++ }) { Text("+") }
                     }
-                    Txt(tr("輪流答題，每個人用自己選的方式答。輪到你的時候，詞只會出現在別人的畫面上：他們一次給你一個提示（先是讀音，要的話再給意思、部首），你在自己的畫面上答，按「完成」，他們再按對或錯。每個人的詞都從自己的練習範圍（{0}）出，用自己的語言。答對 10 分，每多要一個提示少 3 分。", Store.practiceName),
-                        ff(FF.Footnote), T.muted)
+                    HelpNote(tr("輪流答題，每個人用自己選的方式答。輪到你的時候，詞只會出現在別人的畫面上：他們一次給你一個提示（先是讀音，要的話再給意思、部首），你在自己的畫面上答，按「完成」，他們再按對或錯。每個人的詞都從自己的練習範圍（{0}）出，用自己的語言。答對 10 分，每多要一個提示少 3 分。", Store.practiceName))
                     ProminentButton({ link.setReady(!iAmReady, mode, rounds) }, Modifier.fillMaxWidth().heightIn(min = 44.dp),
                         tint = if (iAmReady) T.rustEdge else T.btnEdge, enabled = link.players.isNotEmpty()) {
-                        Text(if (iAmReady) tr("不要了，先等一下") else tr("準備好了"), style = ff(FF.Headline))
+                        Text(if (iAmReady) tr("取消準備") else tr("準備好了"), style = ff(FF.Headline))
                     }
                 } else if (link.myTurn) {
                     // my turn: the clues are on the others' screens; I answer here
                     Txt(tr("輪到你了"), ff(FF.Title3, FontWeight.Bold), T.blueInk)
                     val c = mineCard
                     if (c == null) {
-                        Txt(tr("你的練習範圍沒有詞可以問了。"), ff(FF.Body), T.muted)
+                        Txt(tr("練習範圍沒有可用的詞"), ff(FF.Body), T.muted)
                         SoftButton({
                             link.send(CoopMsg("question", link.myName).apply { word = "—"; clues = listOf("—") })
                             link.send(CoopMsg("submit", link.myName).apply { text = "—" })
                             link.send(CoopMsg("judge", link.myName))
                         }) { Text(tr("跳過")) }
                     } else if (sent) {
-                        Txt(tr("等對方看你的答案…"), ff(FF.Body), T.muted)
+                        Txt(tr("等待對方判定…"), ff(FF.Body), T.muted)
                     } else {
-                        Txt(tr("請對方唸提示給你聽（第 {0} 個提示）。", hints), ff(FF.Footnote), T.muted)
+                        Txt(tr("提示 {0}：請對方唸給你聽", hints), ff(FF.Footnote), T.muted)
                         when (myMode) {
                             0 -> GameWriteSquares(squares) { side = it }
                             1 -> for (row in options.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -360,12 +359,12 @@ fun CoopScreen(onClose: () -> Unit) {
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
-                            else -> GameField(typed, { typed = it }, if (Store.isSv) tr("打這個詞") else tr("打這個詞的字"))
+                            else -> GameField(typed, { typed = it }, if (Store.isSv) tr("輸入這個詞") else tr("輸入漢字"))
                         }
                         val can = when (myMode) { 0 -> squares.any { it.isNotEmpty() }; 1 -> picked != null; else -> typed.isNotBlank() }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { hints++; link.send(CoopMsg("hint", link.myName).apply { this.hints = hints }) },
-                                enabled = hints < (link.question?.clues?.size ?: 1)) { Text(tr("再給一個提示"), color = T.btnInk) }
+                                enabled = hints < (link.question?.clues?.size ?: 1)) { Text(tr("下一個提示"), color = T.btnInk) }
                             Spacer(Modifier.weight(1f))
                             ProminentButton({
                                 val m = CoopMsg("submit", link.myName)
@@ -384,14 +383,14 @@ fun CoopScreen(onClose: () -> Unit) {
                     val q = link.question
                     if (q == null) Txt(tr("等 {0} 的題目…", link.answerer ?: ""), ff(FF.Body), T.muted)
                     else {
-                        Txt(tr("輪到 {0}：唸提示給他聽", q.from), ff(FF.Title3, FontWeight.Bold), T.blueInk)
+                        Txt(tr("輪到 {0}：請唸提示", q.from), ff(FF.Title3, FontWeight.Bold), T.blueInk)
                         for (i in 0 until minOf(q.shown, q.clues.size)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Txt("${i + 1}", ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.width(18.dp))
                             Txt(clueText(q, i), ff(FF.Title3), T.glyph)
                         }
-                        if (q.shown < q.clues.size) Txt(tr("（還有 {0} 個提示，他要的時候才會出現）", q.clues.size - q.shown), ff(FF.Caption), T.muted)
+                        if (q.shown < q.clues.size) Txt(tr("剩 {0} 個提示", q.clues.size - q.shown), ff(FF.Caption), T.muted)
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn).padding(10.dp)) {
-                            Txt(tr("答案（不要給 {0} 看）", q.from), ff(FF.Caption), T.muted)
+                            Txt(tr("答案（別讓 {0} 看到）", q.from), ff(FF.Caption), T.muted)
                             Txt(q.word, ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
                             if (q.reading.isNotEmpty()) Txt(q.reading, lat(18f), T.readingInk)
                         }

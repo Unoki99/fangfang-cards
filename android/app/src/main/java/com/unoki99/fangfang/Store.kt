@@ -317,8 +317,8 @@ object Store {
                 zhJob = null
                 // (said only when it's still the one wanted; another one chosen meanwhile is read next)
                 if (latestWanted == want) {
-                    zhError = if (e is java.io.FileNotFoundException) tr("還沒有{0}詞典：到「設定 → 詞典資料」安裝。", tr(Lang.names[want]))
-                        else if (e is BrokenDictionary) tr("{0}詞典的檔案壞了：到「設定 → 詞典資料」重新安裝。", tr(Lang.names[want]))
+                    zhError = if (e is java.io.FileNotFoundException) tr("未安裝{0}詞典（設定 → 詞典資料）", tr(Lang.names[want]))
+                        else if (e is BrokenDictionary) tr("{0}詞典已損壞，請到「設定 → 詞典資料」重新安裝", tr(Lang.names[want]))
                         else "${Lang.names[want]}詞典讀取失敗：${e.javaClass.simpleName} ${e.message ?: ""}"
                     // (shown with an empty deck while it was being read: back to 台語)
                     if (placeholder) { placeholder = false; if (otherKind == 0) swapDecks(); shown(0) }
@@ -1769,7 +1769,7 @@ object Store {
         report(0.02f)
         val obj = withContext(Dispatchers.Default) {
             try { JReader(text).any() as? Map<String, Any?> } catch (_: Exception) { null }
-        } ?: return "讀不到這個檔案。"
+        } ?: return "無法讀取檔案"
         report(0.12f)
         if (obj["app"] != "fangfang-cards") return importBackup(text)
         val total = (obj["status"] as? Map<*, *>)?.size ?: 0
@@ -1826,7 +1826,7 @@ object Store {
 
     @Suppress("UNCHECKED_CAST")
     fun importBackup(text: String): String {
-        val obj = try { JReader(text).any() as? Map<String, Any?> } catch (_: Exception) { null } ?: return "讀不到這個檔案。"
+        val obj = try { JReader(text).any() as? Map<String, Any?> } catch (_: Exception) { null } ?: return "無法讀取檔案"
         val app = obj["app"] as? String
         if (app == "fangfang-cards") {
             val n = mergeProgress(obj)
@@ -1844,7 +1844,7 @@ object Store {
             changed(); save()
             return "已把方方收藏的 $m 個詞加到「收藏」。"
         }
-        return "這不是方方的備份檔。"
+        return "不是有效的備份檔"
     }
 }
 

@@ -383,7 +383,7 @@ object GrammarAI {
         val out = LinkedHashMap<String, String>()
         for (id in ids) { val t = j.optString(id).trim(); if (t.isNotEmpty()) out[id] = t }
         if (out.isEmpty()) j.optString("text").takeIf { it.isNotBlank() }?.let { out.putAll(GrammarRubric.split(it)) }
-        if (out.isEmpty()) throw Exception(tr("Gemini 的回答讀不懂。"))
+        if (out.isEmpty()) throw Exception(tr("回應格式有誤"))
         return out
     }
 
@@ -490,7 +490,7 @@ fun GrammarPointsPage(onBack: () -> Unit) {
 fun GrammarPointPage(id: String, onBack: () -> Unit) {
     GrammarPoints.version
     val p = GrammarPoints.point(id)
-    if (p == null) { Column { TopBar(tr("語法點"), onBack = onBack); Txt(tr("這個語法點已經刪掉了。"), ff(FF.Body), T.muted, Modifier.padding(16.dp)) }; return }
+    if (p == null) { Column { TopBar(tr("語法點"), onBack = onBack); Txt(tr("此語法點已刪除"), ff(FF.Body), T.muted, Modifier.padding(16.dp)) }; return }
     var editing by remember { mutableStateOf(p.aiSections().isEmpty() && p.own("summary").isEmpty() && p.good.isEmpty()) }
     Column(Modifier.fillMaxSize()) {
         TopBar(p.title, onBack = onBack) {
@@ -643,9 +643,9 @@ private fun GrammarEditor(p0: GrammarPoint) {
                 }
             }, enabled = busy == null) {
                 if (busy == "explain") CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = T.btnInk)
-                Txt(if (ai.isEmpty()) tr("請 AI 說明") else tr("請 AI 重寫說明"), ff(FF.Body, FontWeight.SemiBold))
+                Txt(if (ai.isEmpty()) tr("請 AI 說明") else tr("重新產生"), ff(FF.Body, FontWeight.SemiBold))
             }
-        } else Txt(tr("在設定裡打開 Gemini，AI 就能說明語法點。"), ff(FF.Footnote), T.muted)
+        } else Txt(tr("請先開啟 AI 功能（設定 → 詞典）"), ff(FF.Footnote), T.muted)
         error?.let { Txt(it, ff(FF.Footnote), T.unknownInk) }
 
         // sentences: the ones kept, and the dictionary's to pick from
@@ -663,7 +663,7 @@ private fun GrammarEditor(p0: GrammarPoint) {
         }
         cands?.let { cs ->
             val left = cs.filter { c -> p.examples().none { it.text == c.text } && c.text !in p.rejected() }
-            if (left.isEmpty()) Txt(tr("詞典裡沒有別的句子有這個語法點。"), ff(FF.Footnote), T.muted)
+            if (left.isEmpty()) Txt(tr("詞典中沒有其他例句"), ff(FF.Footnote), T.muted)
             for (c in left.take(30)) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.45f)).padding(10.dp)) {
                     Text(grammarMarked(c.text, p.pattern, T.linkInk), style = sz(17f))
@@ -781,10 +781,10 @@ fun GrammarPane() {
                 if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = T.btnInk)
                 Txt(if (busy) tr("檢查中…") else tr("檢查"), ff(FF.Body, FontWeight.SemiBold))
             }
-        } else Txt(tr("在設定裡打開 Gemini，AI 就能檢查你寫的句子。"), ff(FF.Footnote), T.muted)
+        } else Txt(tr("請先開啟 AI 功能（設定 → 詞典）"), ff(FF.Footnote), T.muted)
         error?.let { Txt(it, ff(FF.Footnote), T.unknownInk) }
         result?.let { r ->
-            if (r.good && r.issues.isEmpty()) Txt(tr("沒有錯，寫得很自然。"), ff(FF.Body, FontWeight.SemiBold), T.greenInk)
+            if (r.good && r.issues.isEmpty()) Txt(tr("沒有錯誤"), ff(FF.Body, FontWeight.SemiBold), T.greenInk)
             else {
                 // your text with each mistake crossed out and the right wording after it (grammar: red then green;
                 // a word that doesn't suit: pink then blue)

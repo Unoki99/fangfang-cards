@@ -139,15 +139,15 @@ fun RadioScreen() {
             dismissButton = { TextButton(onClick = { adding = false }) { Text(tr("取消"), color = T.muted) } })
     }
     if (metaOpen) AlertDialog(onDismissRequest = { metaOpen = false }, containerColor = T.fn,
-        title = { Txt(tr("電台送來的資料"), ff(FF.Headline)) },
+        title = { Txt(tr("電台資訊"), ff(FF.Headline)) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).dragScrollY(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (RadioExtras.metaLog.isEmpty()) Txt(tr("這個電台到現在什麼都沒送：它沒有說在放什麼歌。"), ff(FF.Body), T.muted)
+                if (RadioExtras.metaLog.isEmpty()) Txt(tr("此電台沒有提供歌曲資訊"), ff(FF.Body), T.muted)
                 for ((t, line) in RadioExtras.metaLog) Column {
                     Txt(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(t)), lat(12f), T.muted)
                     androidx.compose.foundation.text.selection.SelectionContainer { Txt(line, ff(FF.Body), T.glyph) }
                 }
-                Txt(tr("電台和聲音一起送來的文字（例如歌名和歌手）。有些電台只在自己的網站上寫在放什麼歌，聲音裡什麼都沒有。"), ff(FF.Footnote), T.muted)
+                HelpNote(tr("電台和聲音一起送來的文字（例如歌名和歌手）。有些電台只在自己的網站上寫在放什麼歌，聲音裡什麼都沒有。"))
             }
         },
         confirmButton = { TextButton(onClick = { metaOpen = false }) { Text(tr("好"), color = T.btnInk) } })
@@ -176,10 +176,10 @@ private fun NowPlayingPanel(onMeta: () -> Unit) {
             val cur = SongList.current()
             val saved = cur != null && SongList.has(cur.first, cur.second)
             IconButton(onClick = { SongList.toggle() }, enabled = cur != null) {
-                Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (saved) tr("從我的歌拿掉") else tr("存到我的歌"),
+                Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (saved) tr("從我的歌移除") else tr("加入我的歌"),
                     tint = if (saved) T.btnInk else if (cur != null) T.glyph else T.muted)
             }
-            IconButton(onClick = onMeta) { Icon(Icons.Rounded.Info, tr("電台送來的資料"), tint = T.muted) }
+            IconButton(onClick = onMeta) { Icon(Icons.Rounded.Info, tr("電台資訊"), tint = T.muted) }
         }
         // 音量: the radio's own, on top of the device's
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,7 +234,7 @@ private fun RadioSearch(lang: Int, onDone: () -> Unit) {
             TextButton(onClick = onDone) { Text(tr("完成"), color = T.btnInk) }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp), color = T.btnEdge, trackColor = T.fnEdge)
-        if (failed) Txt(tr("連不上 Radio Browser，等一下再試。"), ff(FF.Footnote), T.rustInk, Modifier.padding(8.dp))
+        if (failed) Txt(tr("無法連線 Radio Browser，請稍後再試"), ff(FF.Footnote), T.rustInk, Modifier.padding(8.dp))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results ?: emptyList(), key = { it.uuid }) { r ->
                 val have = Radio.has(r)
@@ -306,7 +306,7 @@ private fun LyricsScreen() {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(12.dp), color = T.btnEdge, trackColor = T.fnEdge)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val hs = hits
-            if (hs != null && hs.isEmpty() && !busy) item { Txt(tr("找不到這首歌的歌詞。可以自己打歌名再找。"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
+            if (hs != null && hs.isEmpty() && !busy) item { Txt(tr("找不到歌詞"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
             if (hs != null && hs.size > 1) item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (h in hs.take(4)) Txt(h.track + "・" + h.artist, ff(FF.Caption), if (pick?.id == h.id) T.btnInk else T.muted,
@@ -395,7 +395,7 @@ private fun AlarmPanel() {
                     }
                 }
             }
-            Txt(tr("每天 {0} 電台自己開始播（程式要開著）。", RadioExtras.alarmText()), ff(FF.Footnote), T.muted)
+            Txt(tr("每天 {0} 播放", RadioExtras.alarmText()), ff(FF.Footnote), T.muted)
         }
     }
 }
@@ -411,7 +411,7 @@ private fun SavedSongsScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("我的歌"), onClose, settings = false)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (songs.isEmpty()) item { Txt(tr("還沒有存歌。聽電台的時候按書籤，歌名和歌手就會存在這裡。"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
+            if (songs.isEmpty()) item { Txt(tr("還沒有收藏的歌"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
             items(songs, key = { it.id }) { s ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f)).clickable { menu = s.id }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

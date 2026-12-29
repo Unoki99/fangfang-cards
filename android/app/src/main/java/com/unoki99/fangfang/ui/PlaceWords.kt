@@ -109,12 +109,12 @@ fun PlaceWordsPage(d: Dict, place: Int, onBack: () -> Unit) {
         TopBar(PlaceWords.title(d, place), onBack, settings = false)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
             item {
-                SearchField(query, { query = it }, tr("台語漢字或拼音（這裡的或一般的講法）或華語"))
+                SearchField(query, { query = it }, tr("台語或華語"))
                 Txt(tr("教育部辭典的「詞彙比較」（各地講法）裡，只記在這個地方，或這裡和另外一個地方的詞。只比較這 10 個地方，而且只有調查過的意思。"),
                     ff(FF.Footnote), T.muted, Modifier.padding(8.dp))
             }
             if (only.isNotEmpty()) {
-                item { SectionTitle(tr("只有{0}（{1}）", name, only.size)) }
+                item { SectionTitle(tr("僅{0}（{1}）", name, only.size)) }
                 items(only, key = { "o|" + it.han }) { w -> Box(Modifier.clip(RoundedCornerShape(10.dp)).background(T.fn.copy(alpha = 0.7f)).padding(vertical = 1.dp)) { PwRow(w) }; Spacer(Modifier.height(4.dp)) }
             }
             if (shared.isNotEmpty()) {

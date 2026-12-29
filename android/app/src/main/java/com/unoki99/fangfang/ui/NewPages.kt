@@ -198,7 +198,7 @@ fun RadicalPage(zhSearch: Boolean, onBack: () -> Unit) {
             if (r != null) RadicalChars(r, ::has, ::pick)
             else LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                item(span = { GridItemSpan(maxLineSpan) }) { Txt(tr("點一個部首，再點你要的字。字會放進搜尋框。"), ff(FF.Footnote), T.muted) }
+                item(span = { GridItemSpan(maxLineSpan) }) { Txt(tr("選擇部首"), ff(FF.Footnote), T.muted) }
                 radicalItems(z.radicals, emptyList(), null) { radical = it }
             }
         }
@@ -232,7 +232,7 @@ private fun RadicalChars(r: ZhRadical, has: (String) -> Boolean, onPick: (String
     val groups = remember(r) { r.chars.filter { has(it.first) }.groupBy { it.second }.toSortedMap() }
     LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Txt(tr("這個詞典沒有這個部首的字。"), ff(FF.Footnote), T.muted) }
+        if (groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Txt(tr("沒有此部首的字"), ff(FF.Footnote), T.muted) }
         for ((n, cs) in groups) {
             item(span = { GridItemSpan(maxLineSpan) }) { Txt(if (n == 0) tr("部首本身") else tr("再 {0} 畫", n), ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.padding(top = 8.dp)) }
             items(cs, key = { "c|" + it.first }) { c -> CharButton(c.first) { onPick(c.first) } }
@@ -279,13 +279,13 @@ private fun RadicalCombine(z: ZhDict, picked: MutableList<String>, has: (String)
         Column(m.background(T.fn.copy(alpha = 0.25f))) {
             Row(Modifier.fillMaxWidth().background(T.fn.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (picked.isEmpty()) Txt(tr("還沒選部首"), ff(FF.Subheadline), T.muted)
+                if (picked.isEmpty()) Txt(tr("未選擇部首"), ff(FF.Subheadline), T.muted)
                 Row(Modifier.weight(1f).dragScrollX(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((i, r) in picked.withIndex()) Row(Modifier.clip(CircleShape).background(Rainbow.fill(i)).border(2.dp, Rainbow.edge(i), CircleShape)
                         .clickable { picked.remove(r) }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Txt(r, ff(FF.Headline), Rainbow.ink(i))
-                        Icon(Icons.Rounded.Close, tr("拿掉 {0}", r), tint = Rainbow.ink(i), modifier = Modifier.size(12.dp))
+                        Icon(Icons.Rounded.Close, tr("移除 {0}", r), tint = Rainbow.ink(i), modifier = Modifier.size(12.dp))
                     }
                 }
                 if (picked.isNotEmpty()) Txt(tr("{0} 個字", found.size), ff(FF.Footnote), T.muted)
@@ -293,7 +293,7 @@ private fun RadicalCombine(z: ZhDict, picked: MutableList<String>, has: (String)
             Box(Modifier.fillMaxWidth().height(1.dp).background(T.fnEdge))
             if (picked.isEmpty()) Txt(tr("點好幾個部首（例如 氵 和 毋），這裡會出現裡面都有這些部首的字。偏旁也算：氵 = 水、亻 = 人、扌 = 手、艹 = 艸、⻌ = 辵、阝 = 阜／邑…不可能再組合的部首會變淡。"),
                 ff(FF.Footnote), T.muted, Modifier.padding(14.dp))
-            else if (found.isEmpty()) Txt(tr("沒有字同時有這些部首。"), ff(FF.Footnote), T.muted, Modifier.padding(14.dp))
+            else if (found.isEmpty()) Txt(tr("沒有符合的字"), ff(FF.Footnote), T.muted, Modifier.padding(14.dp))
             else {
                 val shown = found.take(300)
                 val groups = shown.groupBy { z.strokesOf[it] ?: 0 }.toSortedMap()
@@ -343,7 +343,7 @@ fun JapanesePage(d: Dict, onBack: () -> Unit) {
                 Store.rev
                 Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
                     SwipeRow(
-                        start = if (Store.cardStatus(k) == 0) Pair(tr("加到不熟"), T.rustEdge) else null,
+                        start = if (Store.cardStatus(k) == 0) Pair(tr("加入不熟"), T.rustEdge) else null,
                         end = Pair(if (Store.isSaved(k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
                         onStart = { Store.toggleUnknown(k) }, onEnd = { Store.toggleSaved(k) },
                         onClick = { nav.push(Route.Entry(k)) },
@@ -404,7 +404,7 @@ private fun ZhComparePane(z: ZhDict, slot: com.unoki99.fangfang.Pref<String>, hi
             }
         } else if (e != null) {
             Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(horizontal = 16.dp)) { ZhEntryBody(z, e); Spacer(Modifier.height(30.dp)) }
-        } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt(tr("查一個詞，選它。"), ff(FF.Body), T.muted) }
+        } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt(tr("請先選一個詞"), ff(FF.Body), T.muted) }
     }
 }
 
@@ -460,7 +460,7 @@ fun ZhWordClassPage(z: ZhDict, cls: String, onBack: () -> Unit) {
                 Store.rev
                 Box(Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 1.dp)) {
                     SwipeRow(
-                        start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加到不熟"), T.rustEdge) else null,
+                        start = if (Store.cardStatus(e.k) != 1) Pair(if (Store.cardStatus(e.k) == 2) tr("移回新詞") else tr("加入不熟"), T.rustEdge) else null,
                         end = Pair(if (Store.isSaved(e.k)) tr("取消收藏") else tr("收藏"), T.oliveEdge),
                         onStart = { Store.toggleUnknown(e.k) }, onEnd = { Store.toggleSaved(e.k) },
                         onClick = { nav.push(Route.ZhEntry(e.k)) },
@@ -524,8 +524,8 @@ fun ZhCharListPage(onBack: () -> Unit) {
                     SplitPotionBar(if (total > 0) sets.known.size.toDouble() / total else 0.0, if (total > 0) sets.unknown.size.toDouble() / total else 0.0,
                         null, label = tr("認識的漢字"))
                     Segmented(listOf(0 to tr("全部 {0}", total), 1 to tr("熟悉 {0}", sets.known.size), 2 to tr("不熟 {0}", sets.unknown.size), 3 to tr("沒看過")), filter, { filter = it })
-                    SearchField(query, { query = it }, tr("找字，例如：愛"), fontSize = 18.sp)
-                    if (query.isNotEmpty() && shown.isEmpty()) Txt(tr("這裡沒有「{0}」。", query), ff(FF.Footnote), T.muted)
+                    SearchField(query, { query = it }, tr("搜尋漢字"), fontSize = 18.sp)
+                    if (query.isNotEmpty() && shown.isEmpty()) Txt(tr("沒有「{0}」", query), ff(FF.Footnote), T.muted)
                 }
             }
             items(shown, key = { "ch|$it" }) { ch ->
@@ -612,7 +612,7 @@ fun PracticeScopeMenu() {
                                 onClick = { Store.practiceGroup = g; open = false; folder = null })
                         }
                         HorizontalDivider(color = T.fnEdge)
-                        DropdownMenuItem(text = { Text(tr("看全部影片詞組"), color = T.btnInk) },
+                        DropdownMenuItem(text = { Text(tr("所有影片詞組"), color = T.btnInk) },
                             leadingIcon = { Icon(Icons.Rounded.ViewList, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
                             onClick = { open = false; folder = null; nav.push(Route.VideoGroups) })
                     }
@@ -656,7 +656,7 @@ fun PracticeScopeMenu() {
                 // 匯出這個範圍（CSV）
                 if (Store.practiceCards.isNotEmpty()) {
                     HorizontalDivider(color = T.fnEdge)
-                    DropdownMenuItem(text = { Text(tr("匯出這個範圍（CSV）"), color = T.btnInk) },
+                    DropdownMenuItem(text = { Text(tr("匯出 CSV"), color = T.btnInk) },
                         leadingIcon = { Icon(Icons.Rounded.IosShare, null, tint = T.btnInk, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             open = false

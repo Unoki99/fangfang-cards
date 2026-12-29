@@ -117,8 +117,8 @@ host.readLines = function (p, fn) {
     @SuppressLint("SetJavaScriptEnabled")
     suspend fun run(script: String, function: String, args: JSONObject, progress: (Double, String) -> Unit) {
         val code = withContext(Dispatchers.IO) {
-            val common = asset("install/common.js") ?: throw DictInstaller.InstallException(tr("整理資料的時候出錯：{0}", "common.js"))
-            val mine = asset("install/$script.js") ?: throw DictInstaller.InstallException(tr("整理資料的時候出錯：{0}", "$script.js"))
+            val common = asset("install/common.js") ?: throw DictInstaller.InstallException(tr("處理資料時發生錯誤：{0}", "common.js"))
+            val mine = asset("install/$script.js") ?: throw DictInstaller.InstallException(tr("處理資料時發生錯誤：{0}", "$script.js"))
             PRELUDE + "\n" + common + "\n" + mine + "\n" +
                 "(function () { try { var r = $function(${args}); return \"OK\"; } catch (e) { return \"ERR:\" + (e && e.message ? e.message : String(e)); } })();"
         }
@@ -135,7 +135,7 @@ host.readLines = function (p, fn) {
                     if (finished) return
                     finished = true
                     Handler(Looper.getMainLooper()).post { try { wv.destroy() } catch (_: Exception) {} }
-                    if (err == null) cont.resume(Unit) else cont.resumeWithException(DictInstaller.InstallException(tr("整理資料的時候出錯：{0}", err)))
+                    if (err == null) cont.resume(Unit) else cont.resumeWithException(DictInstaller.InstallException(tr("處理資料時發生錯誤：{0}", err)))
                 }
                 wv.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

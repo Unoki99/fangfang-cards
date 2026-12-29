@@ -173,12 +173,12 @@ object Gemini {
     }
 
     fun message(e: Throwable): String = when {
-        e is Failure && e.code == -1 -> tr("還沒有 Gemini 的 API 金鑰：設定 → 詞典 → Gemini。")
-        e is Failure && (e.code == 400 || e.code == 401 || e.code == 403) -> tr("Gemini 不接受這個 API 金鑰（{0}）。", e.code) + if (e.msg.isEmpty()) "" else "\n" + e.msg
-        e is Failure && e.code == 429 -> tr("Gemini 現在太忙，或是今天用完了免費的次數（429）。")
-        e is Failure && e.code > 0 -> tr("Gemini 沒有回答（{0}）。", e.code) + if (e.msg.isEmpty()) "" else "\n" + e.msg
-        e is Failure -> tr("Gemini 的回答讀不懂。")
-        else -> tr("連不到 Gemini：") + (e.message ?: "")
+        e is Failure && e.code == -1 -> tr("未設定 API 金鑰（設定 → 詞典 → Gemini）")
+        e is Failure && (e.code == 400 || e.code == 401 || e.code == 403) -> tr("API 金鑰無效（{0}）", e.code) + if (e.msg.isEmpty()) "" else "\n" + e.msg
+        e is Failure && e.code == 429 -> tr("Gemini 忙碌或免費額度已用完（429）")
+        e is Failure && e.code > 0 -> tr("Gemini 沒有回應（{0}）", e.code) + if (e.msg.isEmpty()) "" else "\n" + e.msg
+        e is Failure -> tr("回應格式有誤")
+        else -> tr("無法連線 Gemini：") + (e.message ?: "")
     }
 
     private fun script() = if (Simp.on) "Simplified" else "Traditional"
@@ -394,10 +394,9 @@ fun GeminiSettings() {
                 result = try { val s = Gemini.suggest("chifan", 1); tr("可以用了。（chifan → {0}）", s.words.take(3).joinToString("、")) } catch (e: Throwable) { Gemini.message(e) }
                 testing = false
             }
-        }, Modifier.fillMaxWidth(), enabled = !testing && Prefs.geminiKey.value.isNotBlank()) { Text(if (testing) tr("試試看中…") else tr("試試看")) }
+        }, Modifier.fillMaxWidth(), enabled = !testing && Prefs.geminiKey.value.isNotBlank()) { Text(if (testing) tr("測試中…") else tr("試試看")) }
         result?.let { Txt(it, ff(FF.Footnote), T.muted) }
-        Txt(tr("用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；本週學習多一個「造句」練習，Gemini 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了把例句翻成你選的語言。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。"),
-            ff(FF.Caption), T.muted)
+        HelpNote(tr("用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；今天要學的詞多一個「造句」練習，Gemini 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了把例句翻成你選的語言。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。"))
     }
 }
 
@@ -432,7 +431,7 @@ fun <K> GeminiSuggestions(query: String, lang: Int, search: (String) -> Unit, ad
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { failed = Gemini.message(e) }
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.6f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Txt(tr("Gemini 猜你要找的詞"), ff(FF.Caption, FontWeight.Bold), T.muted)
+        Txt(tr("Gemini 建議"), ff(FF.Caption, FontWeight.Bold), T.muted)
         val g = got
         val f = failed
         if (f != null) Txt(f, ff(FF.Footnote), T.rustInk)
@@ -459,7 +458,7 @@ fun <K> GeminiSuggestions(query: String, lang: Int, search: (String) -> Unit, ad
                     Txt("⌕", ff(FF.Title3), T.btnInk)
                 }
             }
-            if (g.words.isEmpty()) Txt(tr("Gemini 也不知道。"), ff(FF.Footnote), T.muted)
+            if (g.words.isEmpty()) Txt(tr("Gemini 沒有結果"), ff(FF.Footnote), T.muted)
             val t = g.term
             if (t != null && addTerm != null) TextButton(onClick = { addTerm(t) }) { Text(tr("把「{0}」加到自訂（{1}）", t.h, t.pinyin), color = T.ownInk) }
         }
@@ -486,9 +485,9 @@ fun UsagePracticeScreen(words: List<Card>, onClose: () -> Unit) {
             TextButton(onClick = { i++; sentence = ""; result = null; failed = null }, enabled = words.size > 1) { Text(tr("換一個詞"), color = T.btnInk) }
         }
         Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 680.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (!Gemini.on) Txt(tr("這個練習要用 Gemini：在 設定 → 詞典 → Gemini 打開，填你自己的 API 金鑰。"), ff(FF.Body), T.muted)
+            if (!Gemini.on) Txt(tr("需要 Gemini 金鑰（設定 → 詞典）"), ff(FF.Body), T.muted)
             if (c != null) {
-                Txt(tr("用這個詞造一個句子（{0}／{1}）", i % words.size + 1, words.size), ff(FF.Caption), T.muted)
+                Txt(tr("造句（{0}／{1}）", i % words.size + 1, words.size), ff(FF.Caption), T.muted)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.7f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Txt(c.h, ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
                     Txt(Store.cardRom(c, rom, place).plain(), lat(18f), T.readingInk)
@@ -502,13 +501,13 @@ fun UsagePracticeScreen(words: List<Card>, onClose: () -> Unit) {
                         try { result = Gemini.correct(c.h, reading, meaning, s, Lang.kind(c.k)) } catch (e: Throwable) { failed = Gemini.message(e) }
                         asking = false
                     }
-                }, Modifier.fillMaxWidth(), enabled = !asking && sentence.isNotBlank() && Gemini.on) { Text(if (asking) tr("Gemini 改句子中…") else tr("請 Gemini 改")) }
+                }, Modifier.fillMaxWidth(), enabled = !asking && sentence.isNotBlank() && Gemini.on) { Text(if (asking) tr("批改中…") else tr("批改")) }
                 failed?.let { Txt(it, ff(FF.Footnote), T.rustInk) }
                 result?.let { r ->
-                    Txt(if (r.good) tr("用對了") else tr("用法要改"), ff(FF.Headline), if (r.good) T.greenInk else T.rustInk)
+                    Txt(if (r.good) tr("用對了") else tr("用法需修正"), ff(FF.Headline), if (r.good) T.greenInk else T.rustInk)
                     Txt(tr("這個詞的用法"), ff(FF.Caption, FontWeight.Bold), T.muted)
                     Txt(r.usage, ff(FF.Body), T.glyph)
-                    Txt(tr("整句改好"), ff(FF.Caption, FontWeight.Bold), T.muted)
+                    Txt(tr("修正後"), ff(FF.Caption, FontWeight.Bold), T.muted)
                     Txt(r.corrected, ff(FF.Title3), T.glyph)
                     SoftButton({ i++; sentence = ""; result = null; failed = null }, Modifier.fillMaxWidth()) { Text(tr("下一個詞")) }
                 }

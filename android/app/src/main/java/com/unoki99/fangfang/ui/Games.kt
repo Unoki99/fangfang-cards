@@ -144,15 +144,15 @@ fun FallingGameScreen(onClose: () -> Unit) {
         if (m == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
-                Txt(tr("字從上面掉下來，在它掉到底以前點對的那一個。越玩越快。"), ff(FF.Subheadline).copy(textAlign = TextAlign.Center), T.muted)
+                Txt(tr("落地前點對的答案"), ff(FF.Subheadline).copy(textAlign = TextAlign.Center), T.muted)
                 for (k in 0..1) ProminentButton(onClick = { game.start(cards.shuffled()); mode = k }, Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 70.dp),
                     enabled = cards.size >= 4) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (k == 0) tr("看讀音找字") else tr("看字找讀音"), style = ff(FF.Title3, FontWeight.Bold))
-                        Text(if (k == 0) tr("下面是讀音，點掉下來的字") else tr("下面是字，點掉下來的讀音"), style = ff(FF.Caption))
+                        Text(if (k == 0) tr("點掉落的字") else tr("點掉落的讀音"), style = ff(FF.Caption))
                     }
                 }
-                if (cards.size < 4) Txt(tr("先在「新詞」往左滑幾個詞（不熟），才有字可以玩。"), ff(FF.Footnote), T.muted)
+                if (cards.size < 4) Txt(tr("還沒有不熟的詞"), ff(FF.Footnote), T.muted)
                 if (best > 0) Txt(tr("最高分：{0}", best), ff(FF.Footnote), T.muted)
             }
             return@Column
@@ -211,9 +211,9 @@ fun FallingGameScreen(onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Txt(tr("遊戲結束"), ff(FF.Title, FontWeight.Bold), T.glyph)
                 Txt(tr("分數 {0}", game.score), ff(FF.Title2), T.btnInk)
-                if (game.score >= best && game.score > 0) Txt(tr("新的最高分！"), ff(FF.Body), T.oliveInk)
+                if (game.score >= best && game.score > 0) Txt(tr("新紀錄！"), ff(FF.Body), T.oliveInk)
                 ProminentButton(onClick = { game.start(cards.shuffled()) }, Modifier.widthIn(min = 180.dp)) { Text(tr("再玩一次")) }
-                TextButton(onClick = { mode = null }) { Text(tr("換一種玩法"), color = T.muted) }
+                TextButton(onClick = { mode = null }) { Text(tr("其他玩法"), color = T.muted) }
             }
         }
     }

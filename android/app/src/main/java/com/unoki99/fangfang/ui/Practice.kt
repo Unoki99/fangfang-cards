@@ -261,9 +261,9 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
         Box(Modifier.fillMaxSize()) {
             when {
                 !started -> {}
-                queue.isEmpty() -> Txt(if (blanksOnly) tr("不熟的詞裡沒有可以填空的例句。") else if (writeOnly) tr("這些詞裡沒有可以寫的詞。") else tr("沒有不熟的詞可以練習。"),
+                queue.isEmpty() -> Txt(if (blanksOnly) tr("沒有可填空的例句") else if (writeOnly) tr("沒有可書寫的詞") else tr("沒有不熟的詞"),
                     ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
-                idx >= queue.size -> Summary(tr("答對 {0} 題，答錯 {1} 題", right, wrong), learned, onAgain = { more?.let { pool0 = it() }; start() },
+                idx >= queue.size -> Summary(tr("答對 {0}・答錯 {1}", right, wrong), learned, onAgain = { more?.let { pool0 = it() }; start() },
                     againEnabled = (if (more != null) more() else pool0 ?: Store.studyCards).isNotEmpty(), nextRound = more != null)
                 else -> {
                     val q = queue[idx]
@@ -325,11 +325,11 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
     Panel {
         when (q.kind) {
             QuizKind.MEANING_TO_WORD -> {
-                QLabel(if (Store.isZh) tr("這個意思是哪個詞？") else tr("這個意思的台語是？")); Spacer(Modifier.height(10.dp))
+                QLabel(if (Store.isZh) tr("選出對應的詞") else tr("選出台語")); Spacer(Modifier.height(10.dp))
                 MeaningLine(c)
             }
             QuizKind.WORD_TO_MEANING -> {
-                QLabel(tr("這個詞是什麼意思？"))
+                QLabel(tr("選出意思"))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Txt(c.h, sz(52f, FontWeight.Medium), T.blueInk, Modifier.weight(1f))
                     c.audio?.let { PlayButton(it, 44.dp) }
@@ -337,7 +337,7 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
                 Txt(Store.cardRom(c, rom, place).annotated(), lat(24f), T.readingInk)
             }
             QuizKind.LISTEN -> {
-                QLabel(tr("聽發音，選出正確的詞"))
+                QLabel(tr("聽音選詞"))
                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { c.audio?.let { PlayButton(it, 84.dp) } }
             }
             QuizKind.FILL_BLANK -> {
@@ -348,15 +348,15 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
                     if (x.z.isNotEmpty()) Txt(x.z, ff(FF.Subheadline), T.muted)
                     // (a sentence you saved the word from yourself: the video it's from)
                     val src = Store.foundSource(x.h)
-                    if (src != null) Txt(tr("你看到、聽到的句子") + "・" + src, ff(FF.Caption), T.oliveInk, maxLines = 2)
-                    else if (x.h in Store.foundSentences(c.k)) Txt(tr("你看到、聽到的句子"), ff(FF.Caption), T.oliveInk)
+                    if (src != null) Txt(tr("新增例句") + "・" + src, ff(FF.Caption), T.oliveInk, maxLines = 2)
+                    else if (x.h in Store.foundSentences(c.k)) Txt(tr("新增例句"), ff(FF.Caption), T.oliveInk)
                     if (x.n.isNotEmpty()) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlayButton(Audio.examplePath(x.n), 28.dp); Txt(tr("聽例句（提示）"), ff(FF.Caption), T.muted)
+                        PlayButton(Audio.examplePath(x.n), 28.dp); Txt(tr("例句提示"), ff(FF.Caption), T.muted)
                     }
                 }
             }
             QuizKind.ROMANIZATION -> {
-                QLabel(tr("這個詞怎麼唸？"))
+                QLabel(tr("選出讀音"))
                 Txt(c.h, sz(60f, FontWeight.Medium), T.blueInk)
                 Txt(Store.practiceMeaning(c).second, ff(FF.Footnote), T.muted, maxLines = 2)
             }
@@ -421,7 +421,7 @@ private fun AnswerBox(q: Question, ok: Boolean, learnedNow: Boolean, rom: Int, p
     val c = q.card
     val shine = AnswerShine.colour(ok)
     ShineBox(shine) {
-        Txt(if (ok) (if (learnedNow) (Store.reviewDays(c)?.let { tr("答對了！{0} 天後再複習", it) } ?: tr("答對了！學會了")) else tr("答對了！")) else tr("答錯了"), ff(FF.Headline), shine)
+        Txt(if (ok) (if (learnedNow) (Store.reviewDays(c)?.let { tr("正確！{0} 天後複習", it) } ?: tr("正確！已學會")) else tr("答對了！")) else tr("答錯了"), ff(FF.Headline), shine)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Txt(c.h, sz(if (c.h.length > 8) 28f else 40f, FontWeight.Medium), T.blueInk)
@@ -455,10 +455,10 @@ private fun NextButton(last: Boolean, onNext: () -> Unit) =
 private fun BoxScope.Summary(line: String, learned: List<Card>, onAgain: () -> Unit, againEnabled: Boolean = true, nextRound: Boolean = false) {
     Column(Modifier.align(Alignment.Center).widthIn(max = 560.dp).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Txt(tr("練習完了"), ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
+        Txt(tr("練習完成"), ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
         Txt(line, ff(FF.Body), T.muted)
         if (learned.isNotEmpty()) Panel {
-            Txt(tr("學會了，移到「熟悉」："), ff(FF.Headline), T.doneInk)
+            Txt(tr("已學會："), ff(FF.Headline), T.doneInk)
             for (c in learned) WordRow(c)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -571,20 +571,20 @@ private fun ToneScreen(stars: StarField) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
         Box(Modifier.fillMaxSize()) {
             if (queue.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.Center), color = T.greenInk)
-            else if (idx >= queue.size) Summary(tr("答對 {0} 題，答錯 {1} 題", right, wrong), emptyList(), onAgain = { start() })
+            else if (idx >= queue.size) Summary(tr("答對 {0}・答錯 {1}", right, wrong), emptyList(), onAgain = { start() })
             else {
                 val q = queue[idx]
                 LaunchedEffect(q.id) { q.card.audio?.let { Player.play(it) } }
                 Column(Modifier.fillMaxSize().widthIn(max = 640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row { Txt("${idx + 1} / ${queue.size}", ff(FF.Footnote), T.muted, Modifier.weight(1f)); Txt(tr("答對 {0}", right), ff(FF.Footnote), T.greenInk) }
                     Panel {
-                        QLabel(tr("聽發音，選出正確的拼法"))
+                        QLabel(tr("聽音選拼法"))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Txt(q.card.h, sz(56f, FontWeight.Medium), T.blueInk, Modifier.weight(1f), maxLines = 1)
                             q.card.audio?.let { PlayButton(it, 60.dp) }
                         }
                         if (if (q.card.isZh) (q.card.zs?.size ?: 1) > 1 else q.card.syllables > 1)
-                            Txt(if (q.card.isZh) tr("只有最後一個字的聲調不一樣") else tr("只有最後一個字的聲調不一樣（前面的字唸起來會變調）"), ff(FF.Caption), T.muted)
+                            Txt(if (q.card.isZh) tr("僅末字聲調不同") else tr("僅末字聲調不同"), ff(FF.Caption), T.muted)
                     }
                     for (o in q.options) {
                         val answered = chosen != null; val isRight = o === q.answer; val isPicked = chosen === o
@@ -789,10 +789,10 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
         Box(Modifier.fillMaxSize()) {
             if (ps == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = T.greenInk)
-            else if (ps.isEmpty()) Txt(tr("不熟的詞裡沒有可以排的例句。"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
+            else if (ps.isEmpty()) Txt(tr("沒有可排列的例句"), ff(FF.Body), T.muted, Modifier.align(Alignment.Center))
             else if (idx >= ps.size) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = Color(ToneColors.yellow), modifier = Modifier.size(44.dp))
-                Txt(tr("排好了 {0}／{1} 句", solved, ps.size), ff(FF.Title2, FontWeight.Bold), T.glyph)
+                Txt(tr("完成 {0}／{1} 句", solved, ps.size), ff(FF.Title2, FontWeight.Bold), T.glyph)
                 ProminentButton(onClick = { puzzles = null; build() }, Modifier.widthIn(min = 220.dp)) { IconLabel(Icons.Rounded.Refresh, tr("再來一輪")) }
                 TextButton(onClick = { close() }) { Text(tr("結束"), color = T.muted) }
             } else {
@@ -831,9 +831,9 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
                         PlayButton(Audio.examplePath(p.example.n), 34.dp)
                         Txt(p.example.z, ff(FF.Title3), T.glyph, Modifier.weight(1f))
                     }
-                    PotionBar(closeness, 22.dp, showMarks = false, label = tr("排得多接近"), palette = PotionPalette.BLUE)
+                    PotionBar(closeness, 22.dp, showMarks = false, label = tr("接近程度"), palette = PotionPalette.BLUE)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Txt(if (done) (if (revealed) tr("答案（點詞看意思）") else tr("排對了！點詞看意思")) else if (reading) tr("照上面的字，把讀音照順序排") else tr("點下面的詞，照順序排"),
+                        Txt(if (done) (if (revealed) tr("答案") else tr("正確！")) else if (reading) tr("依序排列讀音") else tr("依序點選"),
                             ff(FF.Caption, FontWeight.Bold), if (done) T.greenInk else T.muted)
                         Flow(Modifier.fillMaxWidth().heightIn(min = 70.dp).clip(RoundedCornerShape(18.dp)).background(T.fn.copy(alpha = 0.6f))
                             .border(2.dp, if (done) T.greenEdge else T.fnEdge, RoundedCornerShape(18.dp)).padding(12.dp).animateContentSize(),
@@ -849,7 +849,7 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
                     if (pool.isNotEmpty()) Flow(Modifier.fillMaxWidth().animateContentSize(), spacing = 8.dp, lineSpacing = 10.dp) {
                         for (t in pool.toList()) key(t.id) { TileView(t, reading, wrong = false, right = false) { put(t) } }
                     }
-                    if (pool.isEmpty() && !done) Txt(tr("紅框的詞位置不對，點一下拿回來再排。"), ff(FF.Footnote), T.rustInk)
+                    if (pool.isEmpty() && !done) Txt(tr("紅框：位置錯誤"), ff(FF.Footnote), T.rustInk)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (!done) {
                             SoftButton(onClick = { val all = (pool + placed).shuffled(); pool.clear(); pool.addAll(all); placed.clear() }, Modifier.weight(1f), enabled = placed.isNotEmpty()) {

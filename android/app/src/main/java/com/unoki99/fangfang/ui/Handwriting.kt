@@ -88,12 +88,12 @@ object PracticeSave {
     fun int(v: Any?): Int = (v as? Number)?.toInt() ?: 0
 }
 
-/** "接著上次的練習" for a moment at the top, after a practice has been picked up again */
+/** "繼續上次練習" for a moment at the top, after a practice has been picked up again */
 @Composable
 fun ResumedNote(shown: Boolean, onGone: () -> Unit) {
     if (!shown) return
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(2500); onGone() }
-    Txt(tr("接著上次的練習"), ff(FF.Footnote, FontWeight.SemiBold), T.btnInk,
+    Txt(tr("繼續上次練習"), ff(FF.Footnote, FontWeight.SemiBold), T.btnInk,
         Modifier.clip(RoundedCornerShape(50)).background(T.btn).border(1.5.dp, T.btnEdge, RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 5.dp))
 }
@@ -267,13 +267,13 @@ private fun HandwritingSetup(start: (List<String>) -> Unit) {
         // 台語: the characters of your 不熟 / 熟悉 words
         val tw = twCharSets()
         listOf(Source("unknown", tr("不熟的詞的字"), tw.first), Source("known", tr("熟悉的詞的字"), tw.second),
-            Source("own", tr("自己選的字"), own.cps().filter { Zhuyin.isHan(it.firstCp()) }.distinct()))
+            Source("own", tr("自選漢字"), own.cps().filter { Zhuyin.isHan(it.firstCp()) }.distinct()))
     } else buildList {
         val sets = Store.zhCharSets()
         add(Source("unknown", tr("不熟的漢字"), sets.all.filter { sets.unknown.contains(it) }))
         for (t in Store.topics) if (t.id > Lang.charTopicBase) add(Source("level${t.id}", t.name, Store.levelCards(t.id).mapNotNull { Lang.charOf(it.k) }))
         add(Source("known", tr("認識的漢字"), sets.all.filter { sets.known.contains(it) }))
-        add(Source("own", tr("自己選的字"), own.cps().filter { Zhuyin.isHan(it.firstCp()) }.distinct()))
+        add(Source("own", tr("自選漢字"), own.cps().filter { Zhuyin.isHan(it.firstCp()) }.distinct()))
     }
     val src = sources.firstOrNull { it.id == listID } ?: sources[0]
     val picked = src.chars.filter { it !in off }
@@ -302,10 +302,10 @@ private fun HandwritingSetup(start: (List<String>) -> Unit) {
                             onClick = { listID = s.id; off.clear(); menu = false })
                     }
                 }
-                if (src.id == "own") SearchField(own, { own = it }, tr("打你要寫的字，例如：龍鳳書寫"))
-                if (src.chars.isEmpty()) Txt(if (src.id == "unknown") tr("還沒有不熟的漢字。") else if (src.id == "own") tr("在上面打字。") else tr("這裡沒有字。"), ff(FF.Footnote), T.muted)
+                if (src.id == "own") SearchField(own, { own = it }, tr("輸入要寫的字"))
+                if (src.chars.isEmpty()) Txt(if (src.id == "unknown") tr("沒有不熟的漢字") else if (src.id == "own") tr("請輸入文字") else tr("沒有漢字"), ff(FF.Footnote), T.muted)
                 else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(tr("點字可以不選它。選了 {0}／{1} 個", picked.size, src.chars.size), ff(FF.Footnote), T.muted, Modifier.weight(1f))
+                    Txt(tr("已選 {0}／{1}", picked.size, src.chars.size), ff(FF.Footnote), T.muted, Modifier.weight(1f))
                     TextButton(onClick = { off.clear() }) { Text(tr("全選"), color = T.btnInk) }
                     TextButton(onClick = { off.clear(); off.addAll(src.chars) }) { Text(tr("全不選"), color = T.btnInk) }
                 }
@@ -596,14 +596,14 @@ private fun CharWordsList(ch: String, modifier: Modifier) {
             if (l == null) item(key = "wait") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = T.greenInk) }
             } else {
-                item(key = "title") { SectionTitle(if (l.isEmpty()) tr("沒有找到有這個字的詞") else tr("有「{0}」的詞（{1}）", ch, l.size)) }
+                item(key = "title") { SectionTitle(if (l.isEmpty()) tr("沒有相關的詞") else tr("有「{0}」的詞（{1}）", ch, l.size)) }
                 itemsIndexed(l, key = { _, i -> "w|$i" }) { n, i ->
                     val e = z.entries[i]
                     rowBox(n, l.size, { UI.open(Sheet.ZhWord(e.k)) }) { ZhWordRow(z, e, meanings = 2) }
                 }
             }
         } else {
-            item(key = "title") { SectionTitle(if (cardWords.isEmpty()) tr("沒有找到有這個字的詞") else tr("有「{0}」的詞（{1}）", ch, cardWords.size)) }
+            item(key = "title") { SectionTitle(if (cardWords.isEmpty()) tr("沒有相關的詞") else tr("有「{0}」的詞（{1}）", ch, cardWords.size)) }
             itemsIndexed(cardWords, key = { _, c -> "c|${c.k}" }) { n, c ->
                 rowBox(n, cardWords.size, { UI.open(Sheet.CardSheet(c)) }) { CharWordCardRow(c) }
             }
@@ -657,7 +657,7 @@ fun PenControls() {
     val dl = Prefs.handDelay.value
     Row(verticalAlignment = Alignment.CenterVertically) {
         Txt(tr("筆跡延遲"), ff(FF.Body), T.glyph, Modifier.weight(1f))
-        Txt(if (dl < 0.025f) tr("馬上出現") else String.format(tr("%.1f 秒"), dl), ff(FF.Body), T.muted)
+        Txt(if (dl < 0.025f) tr("立即顯示") else String.format(tr("%.1f 秒"), dl), ff(FF.Body), T.muted)
     }
     Slider(dl, { Prefs.handDelay.value = Math.round(it * 20) / 20f }, valueRange = 0f..1.5f,
         colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
@@ -721,7 +721,7 @@ private fun KnowCharButton(c: Card) {
         }
         Box(Modifier.size(40.dp).clip(CircleShape).background(if (known) yellow else T.fn)
             .border(1.5.dp, if (known) yellow.copy(alpha = 0.6f) else T.fnEdge, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, if (known) tr("我會了（再點一下：不熟）") else tr("我會這個字"), tint = if (known) Color(0xFF3A2A00) else T.muted,
+            Icon(Icons.Rounded.Check, if (known) tr("標為熟悉") else tr("標為熟悉"), tint = if (known) Color(0xFF3A2A00) else T.muted,
                 modifier = Modifier.size(20.dp))
         }
     }
@@ -772,7 +772,7 @@ fun InkColorControls() {
             }
         }
     }
-    Txt(tr("中間那一排是原本的顏色，往上越淺，往下越深。"), ff(FF.Caption), T.muted, Modifier.padding(top = 8.dp))
+    HelpNote(tr("中間那一排是原本的顏色，往上越淺，往下越深。"))
 }
 
 /** 手寫練習 from a 台語 side card: the character's word, read as in the big card's word */
@@ -960,7 +960,7 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
             sizeSlider()
             Row(Modifier.widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton(onClick = { drawings.forEach { it.clear() } }, Modifier.weight(1f)) {
-                    IconLabel(Icons.Rounded.Clear, if (n > 1) tr("全部清掉") else tr("清掉"), ff(FF.Subheadline))
+                    IconLabel(Icons.Rounded.Clear, if (n > 1) tr("全部清除") else tr("清掉"), ff(FF.Subheadline))
                 }
                 if (!show && dontKnow != null) dontKnowButton(dontKnow)
                 if (!show) ProminentButton(onClick = { checked = true }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Check, tr("確認答案"), ff(FF.Subheadline)) }
@@ -984,7 +984,7 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
         }
         if (show) {
             // (the squares stay: write the character a few more times, over the faint one, before going on)
-            Txt(tr("淡淡的字是正確的寫法，和你寫的比一比；也可以在格子裡照著多寫幾次。"), ff(FF.Footnote), T.muted)
+            Txt(tr("對照淡字的寫法"), ff(FF.Footnote), T.muted)
             Row(Modifier.widthIn(max = if (wide) 560.dp else 2000.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton(onClick = { grade(false) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
                     if (practiceOnly) IconLabel(Icons.Rounded.Refresh, tr("再寫一次"), ff(FF.Subheadline)) else IconLabel(Icons.Rounded.Close, tr("寫錯了"), ff(FF.Subheadline))
@@ -1073,7 +1073,7 @@ fun FreeWritingScreen(onClose: () -> Unit) {
             Txt("${cell.toInt()}", ff(FF.Footnote), T.muted)
         }
         OutlinedTextField(text, { text = it; page = 0 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            placeholder = { Text(tr("打一句話，字會出現在格子裡（可以照著寫）"), color = T.muted) }, singleLine = true,
+            placeholder = { Text(tr("輸入要描的句子"), color = T.muted) }, singleLine = true,
             trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Rounded.Close, null, tint = T.muted) } })
         Spacer(Modifier.height(10.dp))
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 28.dp).noStarBursts()) {
@@ -1192,12 +1192,12 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (q == null) {
                 // ── choosing ──
-                Txt(tr("看意思（和讀音）寫出整個四字格，一個字一個字寫，寫完對答案。寫錯的會在這一輪最後再出現一次。"), ff(FF.Subheadline), T.muted)
+                HelpNote(tr("看意思（和讀音）寫出整個四字格，一個字一個字寫，寫完對答案。寫錯的會在這一輪最後再出現一次。"))
                 Txt(tr("要寫的四字格"), ff(FF.Headline), T.glyph)
                 // (the 不熟 page's chosen words: an 影片詞組 of words marked in a show's subtitles, say)
                 Segmented(listOf("mine" to tr("不熟：{0}（{1}）", Store.practiceName, mine.size), "common" to tr("常見的成語（{0}）", common.size), "all" to tr("所有成語（{0}）", all.size)),
                     source, { source = it })
-                Txt(tr("一輪幾個"), ff(FF.Headline), T.glyph)
+                Txt(tr("每輪數量"), ff(FF.Headline), T.glyph)
                 Segmented(listOf(5, 10, 20, 30).map { it to "$it" }, count, { count = it })
                 Row(Modifier.fillMaxWidth().clickable { showReading = !showReading }, verticalAlignment = Alignment.CenterVertically) {
                     Txt(tr("顯示讀音"), ff(FF.Body), modifier = Modifier.weight(1f))
@@ -1206,7 +1206,7 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                 ProminentButton({ start() }, Modifier.fillMaxWidth().heightIn(min = 44.dp), enabled = poolSize > 0) {
                     IconLabel(Icons.Rounded.Draw, tr("開始寫"), ff(FF.Headline), Color.White)
                 }
-                if (poolSize == 0) Txt(if (source == "mine") tr("「{0}」裡還沒有四個字的詞（在「不熟」頁換範圍）。", Store.practiceName) else tr("華語詞典還沒有安裝，或沒有成語。"), ff(FF.Footnote), T.muted)
+                if (poolSize == 0) Txt(if (source == "mine") tr("「{0}」沒有四字詞", Store.practiceName) else tr("未安裝華語詞典或沒有成語"), ff(FF.Footnote), T.muted)
             } else if (idx < q.size) {
                 // ── writing one ──
                 val c = q[idx]
@@ -1249,7 +1249,7 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                 if (answered) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val st = Store.cardStatus(c.k)
                     if (!wasRight && (st == null || st == 0)) SoftButton({ Store.addUnknown(listOf(c.k)) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                        IconLabel(Icons.Rounded.StarBorder, tr("加到不熟"), ff(FF.Headline), T.glyph)
+                        IconLabel(Icons.Rounded.StarBorder, tr("加入不熟"), ff(FF.Headline), T.glyph)
                     }
                     ProminentButton({ answered = false; idx++ }, Modifier.weight(1f).heightIn(min = 44.dp)) {
                         IconLabel(Icons.Rounded.ChevronRight, tr("下一個"), ff(FF.Headline), Color.White)
@@ -1260,13 +1260,13 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
                 Txt(tr("寫完了"), ff(FF.Title, FontWeight.Bold), T.glyph)
                 Txt(tr("寫對 {0}／{1}", right, q.size), ff(FF.Title3), T.greenInk)
                 if (missed.isNotEmpty()) Panel {
-                    Txt(tr("寫錯或不會寫的"), ff(FF.Headline), T.glyph)
+                    Txt(tr("寫錯的字"), ff(FF.Headline), T.glyph)
                     for (c in missed) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(c.h, style = sz(26f, FontWeight.Medium).copy(fontFamily = Kai.family), color = T.blueInk)
                         Txt(Store.cardRom(c, rom, place).annotated(), lat(15f), T.readingInk)
                     }
                     SoftButton({ Store.addUnknown(missed.map { it.k }); added = true }, Modifier.fillMaxWidth().heightIn(min = 44.dp), enabled = !added) {
-                        IconLabel(if (added) Icons.Rounded.Check else Icons.Rounded.StarBorder, if (added) tr("加好了") else tr("全部加到不熟"), ff(FF.Headline), T.glyph)
+                        IconLabel(if (added) Icons.Rounded.Check else Icons.Rounded.StarBorder, if (added) tr("加好了") else tr("全部加入不熟"), ff(FF.Headline), T.glyph)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

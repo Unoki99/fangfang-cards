@@ -53,8 +53,8 @@ object Backup {
     fun syncNow(): String {
         if (!Store.loaded) return ""
         val u = Prefs.backupFolder.value
-        if (u.isEmpty()) return "還沒選擇備份資料夾。"
-        val folder = DocumentFile.fromTreeUri(Store.app, Uri.parse(u)) ?: return "沒辦法使用這個資料夾。"
+        if (u.isEmpty()) return "尚未選擇備份資料夾"
+        val folder = DocumentFile.fromTreeUri(Store.app, Uri.parse(u)) ?: return "無法使用這個資料夾"
         var changed = 0
         try {
             if (Prefs.syncDevices.value) {

@@ -223,7 +223,7 @@ fun NotesPane() {
                     Txt(t ?: if (themes.isEmpty()) "" else tr("沒有主題"), ff(FF.Caption, FontWeight.Bold), T.muted, Modifier.weight(1f))
                     if (t != null) {
                         TextButton({ renameText = t; renaming = t }) { Txt(tr("改名"), ff(FF.Caption), T.muted) }
-                        TextButton({ Notes.renameTheme(t, "", lang); if (theme == t) theme = null }) { Txt(tr("拆開主題（筆記留著）"), ff(FF.Caption), T.muted) }
+                        TextButton({ Notes.renameTheme(t, "", lang); if (theme == t) theme = null }) { Txt(tr("解散主題"), ff(FF.Caption), T.muted) }
                     }
                 }
             }
@@ -277,7 +277,7 @@ internal fun NoteChip(t: String, on: Boolean, onTap: () -> Unit) {
 fun NotePage(id: String, onBack: () -> Unit) {
     Notes.version
     val n = Notes.note(id)
-    if (n == null) { Column { TopBar(tr("筆記"), onBack = onBack); Txt(tr("這篇筆記已經刪掉了。"), ff(FF.Body), T.muted, Modifier.padding(16.dp)) }; return }
+    if (n == null) { Column { TopBar(tr("筆記"), onBack = onBack); Txt(tr("此筆記已刪除"), ff(FF.Body), T.muted, Modifier.padding(16.dp)) }; return }
     var editing by remember(id) { mutableStateOf(n.blocks().none { !(it.isWriting && it.text.isEmpty()) }) }
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -523,7 +523,7 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var title by remember(n0.id) { mutableStateOf(n.title) }
         OutlinedTextField(title, { title = it; if (it.isNotBlank()) { val c = n.copy(); c.o.put("title", it); save(c) } }, Modifier.fillMaxWidth(),
-            singleLine = true, label = { Txt(tr("標題（一定要有）"), ff(FF.Caption), T.muted) }, textStyle = sz(24f, FontWeight.SemiBold))
+            singleLine = true, label = { Txt(tr("標題（必填）"), ff(FF.Caption), T.muted) }, textStyle = sz(24f, FontWeight.SemiBold))
         Box {
             TextButton({ themeOpen = true }) { Txt(if (n.theme.isEmpty()) tr("主題：沒有") else tr("主題：") + n.theme, ff(FF.Subheadline), T.muted) }
             DropdownMenu(themeOpen, { themeOpen = false }) {
@@ -565,7 +565,7 @@ private fun NoteEditor(n0: Note, onDelete: () -> Unit) {
                         OutlinedTextField(t, { v -> t = v; change { l -> l.indexOfFirst { it.id == b.id }.takeIf { it >= 0 }?.let { j -> l[j].o.put("text", v) } } },
                             Modifier.fillMaxWidth(), textStyle = sz(if (b.kind == 1) 22f else 18f, if (b.kind == 1) FontWeight.SemiBold else FontWeight.Normal).copy(color = T.glyph),
                             visualTransformation = ink,
-                            placeholder = { Txt(if (b.kind == 1) tr("小標題") else tr("寫點什麼…"), ff(FF.Body), T.muted) })
+                            placeholder = { Txt(if (b.kind == 1) tr("小標題") else tr("輸入內容…"), ff(FF.Body), T.muted) })
                         if (b.trans.isNotEmpty()) Txt(b.trans, ff(FF.Subheadline), T.muted)
                     }
                     2 -> {
@@ -723,7 +723,7 @@ private fun NoteMeaningPicker(block: NoteBlock?, onClose: () -> Unit, onAdd: (Li
                 for (t in cands.values.distinct()) NoteChip(t, query == t) { query = t }
             }
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (hits.isEmpty() && query.isNotBlank()) item { Txt(tr("詞典裡沒有這個詞。"), ff(FF.Body), T.muted) }
+                if (hits.isEmpty() && query.isNotBlank()) item { Txt(tr("查無此詞"), ff(FF.Body), T.muted) }
                 for (h in hits) {
                     item(key = "w" + h.key) { Txt(h.word, sz(22f, FontWeight.SemiBold), T.glyph, Modifier.padding(top = 8.dp)) }
                     items(h.senses, key = { h.key + "|" + it.n }) { s ->

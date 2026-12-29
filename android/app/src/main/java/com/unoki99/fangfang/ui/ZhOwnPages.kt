@@ -46,7 +46,7 @@ fun ZhOwnPane(z: ZhDict) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.AddCircle, tr("加一個詞"), ff(FF.Headline), T.ownInk) }
+            SoftButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.AddCircle, tr("新增詞"), ff(FF.Headline), T.ownInk) }
             if (keys.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 SoftButton(onClick = {
@@ -55,7 +55,7 @@ fun ZhOwnPane(z: ZhDict) {
                 }, modifier = Modifier.fillMaxWidth()) { IconLabel(Icons.Rounded.IosShare, tr("匯出 CSV"), ff(FF.Headline), T.ownInk) }
             }
             message?.let { Txt(it, ff(FF.Footnote), T.muted, Modifier.padding(6.dp)) }
-            Txt(tr("自己加的詞不是詞典的內容，用紫色和「自訂」標示。查詞找得到，也可以加到「不熟」練習。"), ff(FF.Footnote), T.muted, Modifier.padding(6.dp))
+            HelpNote(tr("自己加的詞不是詞典的內容，用紫色和「自訂」標示。查詞找得到，也可以加到「不熟」練習。"))
             if (keys.isNotEmpty()) SectionTitle(tr("{0} 個詞（往左滑刪除）", keys.size))
         }
         items(keys, key = { "zo|$it" }) { k ->
@@ -93,9 +93,9 @@ fun AddZhOwnDialog(z: ZhDict, word0: String = "", reading0: String = "", meaning
     val hint = when (lang) {
         2 -> tr("粵拼，要有聲調數字：sik6 faan6")
         3 -> tr("客語拼音，要有聲調類別的數字：siid8 fan3")
-        4 -> tr("かな（可以不填，詞是かな的話）")
+        4 -> tr("かな（選填）")
         5 -> ""
-        6 -> tr("IPA 讀音（可以不填）")
+        6 -> tr("IPA（選填）")
         else -> tr("拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改")
     }
     val parsed = remember(word, reading) {
@@ -103,7 +103,7 @@ fun AddZhOwnDialog(z: ZhDict, word0: String = "", reading0: String = "", meaning
         if (w.isEmpty() || (lang < 4 && reading.isBlank())) null else ZhOwnWords.syllables(reading, w, lang, z)
     }
     AlertDialog(onDismissRequest = onDone, containerColor = T.bg,
-        title = { Txt(tr("加一個詞"), ff(FF.Headline, FontWeight.SemiBold), T.glyph) },
+        title = { Txt(tr("新增詞"), ff(FF.Headline, FontWeight.SemiBold), T.glyph) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GameField(word, { word = it }, if (lang == 6) tr("例：doomscroll") else if (lang == 5) tr("例：fika") else tr("例：吃飯"))
@@ -111,8 +111,8 @@ fun AddZhOwnDialog(z: ZhDict, word0: String = "", reading0: String = "", meaning
                     GameField(reading, { reading = it }, hint, style = lat(17f))
                     parsed?.let { Txt(z.reading(it, Prefs.zhRom.value).annotated(), lat(16f), T.readingInk) }
                 }
-                GameField(meaning, { meaning = it }, tr("意思（可以不填）"))
-                GameField(example, { example = it }, tr("例句（可以不填）"))
+                GameField(meaning, { meaning = it }, tr("意思（選填）"))
+                GameField(example, { example = it }, tr("例句（選填）"))
                 problem?.let { Txt(it, ff(FF.Footnote), T.rustInk) }
             }
         },
@@ -120,9 +120,9 @@ fun AddZhOwnDialog(z: ZhDict, word0: String = "", reading0: String = "", meaning
             TextButton(onClick = {
                 val w = word.trim()
                 val tw = parsed
-                if (tw == null) { problem = tr("讀不懂這個讀音：") + hint; return@TextButton }
+                if (tw == null) { problem = tr("讀音格式不符：") + hint; return@TextButton }
                 val key = ZhOwnWords.key(lang, w, tw)
-                if (Store.isOwn(key)) { problem = tr("這個詞已經在「自訂」裡了。"); return@TextButton }
+                if (Store.isOwn(key)) { problem = tr("自訂詞已有此詞"); return@TextButton }
                 Store.addOwn(key, meaning, example)
                 onDone()
             }, enabled = word.isNotBlank()) { Text(tr("加入"), color = T.btnInk) }

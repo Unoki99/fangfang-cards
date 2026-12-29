@@ -72,8 +72,8 @@ open class RoomLink(val myName: String) {
     fun open(server: String, code: String) {
         close()
         val s = server.trim().trimEnd('/')
-        if (s.isEmpty()) { status = 3; error = tr("還沒有連線伺服器：設定 → 卡片與練習 → 一起玩 → 連線伺服器。"); return }
-        if (RoomCrypto.norm(code).length < 6) { status = 3; error = tr("房間代碼太短了。"); return }
+        if (s.isEmpty()) { status = 3; error = tr("未設定連線伺服器（設定 → 卡片與練習）"); return }
+        if (RoomCrypto.norm(code).length < 6) { status = 3; error = tr("房間代碼過短"); return }
         this.code = code
         key = RoomCrypto.key(code)
         val url = (if (s.startsWith("http://")) "ws://" + s.removePrefix("http://") else if (s.startsWith("https://")) "wss://" + s.removePrefix("https://")
@@ -84,7 +84,7 @@ open class RoomLink(val myName: String) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 main.launch {
                     if (ws !== webSocket) return@launch
-                    status = 3; error = tr("連不上伺服器：") + (t.message ?: "")
+                    status = 3; error = tr("無法連線伺服器：") + (t.message ?: "")
                     for (n in players.values.toList()) left(n)
                     players.clear()
                 }

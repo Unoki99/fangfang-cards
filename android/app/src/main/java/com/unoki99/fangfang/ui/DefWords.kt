@@ -143,8 +143,8 @@ fun DefWordSheetRoot(word: String, lang: Int) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { TextButton(onClick = { UI.closeSheet() }) { Text(tr("完成"), color = T.btnInk) } }
         Box(Modifier.fillMaxWidth().weight(1f).padding(24.dp), contentAlignment = Alignment.Center) {
             when {
-                d != null -> Txt(tr("找不到「{0}」。", word), ff(FF.Body), T.muted)
-                !DefWords.installed(lang) -> Txt(tr("還沒有{0}詞典：到「設定 → 詞典資料」安裝。", tr(Lang.names[lang])), ff(FF.Body), T.muted)
+                d != null -> Txt(tr("找不到「{0}」", word), ff(FF.Body), T.muted)
+                !DefWords.installed(lang) -> Txt(tr("未安裝{0}詞典（設定 → 詞典資料）", tr(Lang.names[lang])), ff(FF.Body), T.muted)
                 else -> CircularProgressIndicator(color = T.greenInk)
             }
         }

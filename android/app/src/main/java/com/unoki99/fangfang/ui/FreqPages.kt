@@ -121,7 +121,7 @@ fun FrequencyBars(key: String) {
 fun MarkButtons(key: String) {
     Store.rev
     val st = Store.wordStatus(key)
-    CapsuleButton(if (st == 2) tr("在「不熟」") else tr("加到「不熟」"), if (st == 2) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+    CapsuleButton(if (st == 2) tr("學習中") else tr("加入不熟"), if (st == 2) Icons.Rounded.Star else Icons.Rounded.StarBorder,
         st == 2, T.rust, T.rustEdge, T.rustInk) { Store.toggleUnknownWord(key) }
     CapsuleButton(if (st == 1) tr("熟悉") else tr("認識"), if (st == 1) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
         st == 1, T.green, T.greenEdge, T.greenInk) { Store.toggleKnown(key) }
@@ -189,7 +189,7 @@ fun FreqBandsPage(zh: Boolean, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Txt(tr("和每個詞旁邊的常用度一樣分五級。綠色是熟悉的詞，紅色是不熟的詞。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                HelpNote(tr("和每個詞旁邊的常用度一樣分五級。綠色是熟悉的詞，紅色是不熟的詞。"))
             }
         }
     }

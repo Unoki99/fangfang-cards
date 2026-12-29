@@ -55,7 +55,7 @@ fun ReadingsPane() {
     val yueRom = if (Store.lang == 2) Prefs.zhRom.value else Prefs.yueRom.value
     val tk = textKey()
     Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SearchField(query, { query = it }, tr("漢字（詞或字），例如：學生、食飯、行"))
+        SearchField(query, { query = it }, tr("輸入漢字"))
         val q = query.trim()
         if (q.isNotEmpty()) {
             val rows = remember(q, d, zh, yue, hak, rom, zhRom, yueRom, hakRom, toneSys, tk) {
@@ -80,8 +80,7 @@ fun ReadingsPane() {
                 Txt(tr("載入詞典…"), ff(FF.Footnote), T.muted)
             }
         }
-        Txt(tr("台語照各地的讀音（教育部辭典寫的，或照規則推出來的）；華語分臺灣和大陸；粵語有幾個讀音就列幾個。詞典沒有這個詞的時候，照每個字的讀音排（「逐字」）。"),
-            ff(FF.Caption2), T.muted)
+        HelpNote(tr("台語照各地的讀音（教育部辭典寫的，或照規則推出來的）；華語分臺灣和大陸；粵語有幾個讀音就列幾個。詞典沒有這個詞的時候，照每個字的讀音排（「逐字」）。"))
         Spacer(Modifier.height(30.dp))
     }
 }
@@ -113,7 +112,7 @@ private fun taigiRows(d: Dict?, q0: String, rom: Int, toneSys: Int): List<Readin
         if (cs.isNotEmpty() && cs.all { it != null }) {
             val codes = cs.filterNotNull().joinToString(" ")
             out.add(ReadingRow(0, tr("台語") + "・" + tr("通行"), AnnotatedString(d.codes(codes, rom, -1)), d.codes(codes, 3, -1), tr("逐字")))
-        } else out.add(ReadingRow(0, tr("台語"), AnnotatedString("—"), "", tr("台語詞典沒有這個詞")))
+        } else out.add(ReadingRow(0, tr("台語"), AnnotatedString("—"), "", tr("台語查無此詞")))
         return out
     }
     for ((n, codes) in codesList.take(4).withIndex()) {
@@ -181,7 +180,7 @@ private fun zhRows(d: ZhDict?, q: String, kind: Int, mode: Int): List<ReadingRow
         }
         val name = if (kind == 2) tr("粵語") else tr("華語")
         out.add(if (syl.isNotEmpty()) ReadingRow(kind, name, d.reading(syl, mode).annotated(), d.readingPlain(syl, 1 - mode), tr("逐字"))
-            else ReadingRow(kind, name, AnnotatedString("—"), "", if (kind == 2) tr("粵語詞典沒有這個詞") else tr("華語詞典沒有這個詞")))
+            else ReadingRow(kind, name, AnnotatedString("—"), "", if (kind == 2) tr("粵語查無此詞") else tr("華語查無此詞")))
     }
     return out
 }
@@ -207,6 +206,6 @@ private fun hakRows(d: ZhDict?, q: String, mode: Int): List<ReadingRow> {
         }
         for (g in groups) out.add(ReadingRow(3, tr("客") + "・" + g.names.joinToString("、") + alt, d.reading(g.syl, mode).annotated(), d.readingPlain(g.syl, 1 - mode)))
     }
-    if (out.isEmpty()) out.add(ReadingRow(3, tr("客語"), AnnotatedString("—"), "", tr("客語詞典沒有這個詞")))
+    if (out.isEmpty()) out.add(ReadingRow(3, tr("客語"), AnnotatedString("—"), "", tr("客語查無此詞")))
     return out
 }

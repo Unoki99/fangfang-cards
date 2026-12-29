@@ -237,12 +237,12 @@ private fun RelatedWordsPanel(head: String, found: List<RelatedWord>?, readings:
         val st = found.associate { it.key to Store.wordStatus(it.key) }
         val known = st.values.count { it == 1 }; val learning = st.values.count { it == 2 }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((c, t) in listOf(KNOWN to tr("熟悉 {0}", known), LEARNING to tr("不熟 {0}", learning), T.muted to tr("還沒看 {0}", st.size - known - learning)))
+            for ((c, t) in listOf(KNOWN to tr("熟悉 {0}", known), LEARNING to tr("不熟 {0}", learning), T.muted to tr("未看 {0}", st.size - known - learning)))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(8.dp).background(c, CircleShape)); Txt(t, ff(FF.Caption), T.muted)
                 }
         }
-        Segmented(listOf(0 to tr("全部"), 1 to tr("還不熟悉的"), 2 to tr("熟悉的")), filter, { filter = it })
+        Segmented(listOf(0 to tr("全部"), 1 to tr("未熟悉"), 2 to tr("熟悉的")), filter, { filter = it })
         val list = found.filter { filter == 0 || (st[it.key] == 1) == (filter == 2) }
         for ((n, ws) in list.take(shown).groupBy { it.chars.size }) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Txt(when (n) { 2 -> tr("兩個字"); 3 -> tr("三個字"); 4 -> tr("四個字"); else -> tr("{0} 個字", n) }, ff(FF.Caption, FontWeight.Bold), T.muted)
@@ -262,6 +262,6 @@ private fun RelatedWordsPanel(head: String, found: List<RelatedWord>?, readings:
                 }
             }
         }
-        if (list.size > shown) SoftButton(onClick = { shown += 40 }) { Txt(tr("再顯示 {0} 個（共 {1} 個）", minOf(40, list.size - shown), list.size), ff(FF.Subheadline), T.glyph) }
+        if (list.size > shown) SoftButton(onClick = { shown += 40 }) { Txt(tr("顯示更多（{0}／{1}）", minOf(40, list.size - shown), list.size), ff(FF.Subheadline), T.glyph) }
     }
 }

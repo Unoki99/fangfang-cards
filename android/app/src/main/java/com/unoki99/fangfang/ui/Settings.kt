@@ -63,7 +63,7 @@ fun SettingsScreen() {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (_: Exception) { null }
-            if (text == null) message = tr("讀不到這個檔案。")
+            if (text == null) message = tr("無法讀取檔案")
             else {
                 importing = 0f
                 scope.launch {
@@ -79,7 +79,7 @@ fun SettingsScreen() {
         if (uri != null) message = Backup.setFolder(uri)
     }
 
-    val titles = listOf("顏色與外觀", "語言與讀音", "卡片與練習", "詞典", "聲音", "備份與同步", "匯出與匯入", "用法及資料來源", "詞典資料").map { tr(it) }
+    val titles = listOf("顏色與外觀", "語言與讀音", "卡片與練習", "詞典", "聲音", "備份與同步", "匯出與匯入", "說明與資料來源", "詞典資料").map { tr(it) }
     // (pages under a page: 9 複製意思的格式, 10 選聲調顏色, 11 日語的顏色)
     AppBackground(Modifier.background(T.bg)) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
@@ -88,7 +88,10 @@ fun SettingsScreen() {
                 if (p != null) GlassCircle(Icons.Rounded.ArrowBackIosNew, tr("返回"), Modifier.padding(start = 8.dp, end = 6.dp)) {
                     page = if (p == 9) 3 else if (p == 10 || p == 11 || p == 12) 0 else null
                 } else Spacer(Modifier.width(12.dp))
-                Txt(if (p == null) tr("設定") else if (p == 9) tr(if (copyZh) "複製意思的格式（華語）" else "複製意思的格式（台語）") else if (p == 10) tr("選聲調顏色") else if (p == 11) tr("日語的顏色") else if (p == 12) tr("按鈕與標示的顏色") else titles[p], ff(FF.Headline), T.glyph, Modifier.weight(1f))
+                Txt(if (p == null) tr("設定") else if (p == 9) tr(if (copyZh) "複製格式（華語）" else "複製格式（台語）") else if (p == 10) tr("選聲調顏色") else if (p == 11) tr("日語的顏色") else if (p == 12) tr("按鈕與標籤顏色") else titles[p], ff(FF.Headline), T.glyph, Modifier.padding(end = 8.dp).weight(1f, fill = false))
+                // (問號 over the pages, on or off)
+                if (p == null) { var help by Prefs.helpButton; GlassCircle(Icons.Rounded.QuestionMark, null, size = 34.dp, tint = if (help) T.btn else null, iconTint = if (help) T.btnInk else T.muted) { help = !help } }
+                Spacer(Modifier.weight(1f))
                 GlassPill(tr("完成"), Modifier.padding(end = 8.dp)) { UI.settingsOpen = false }
             }
             Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 700.dp),
@@ -115,14 +118,14 @@ fun SettingsScreen() {
                             Column(Modifier.padding(14.dp)) { InkColorControls() }
                             RowDivider()
                             MenuRow(tr("手寫：字體"), Kai.names[Kai.style], Kai.names.withIndex().map { it.index to it.value }) { Prefs.handFont.value = it }
-                            RowDivider(); StepRow(tr("連續答對 {0} 次算學會", Prefs.goal.value), Prefs.goal, 1, 6, 1)
-                            RowDivider(); StepRow(tr("每次練習 {0} 個詞", Prefs.sessionSize.value), Prefs.sessionSize, 5, 40, 5)
+                            RowDivider(); StepRow(tr("學會門檻：{0} 次", Prefs.goal.value), Prefs.goal, 1, 6, 1)
+                            RowDivider(); StepRow(tr("每次題數：{0}", Prefs.sessionSize.value), Prefs.sessionSize, 5, 40, 5)
                             RowDivider(); SwitchRow(tr("寫字題"), Prefs.practiceWrite)
                         }
-                        Txt(tr("開始練習和本週學習裡，看意思和讀音把整個詞寫出來，寫完自己對答案。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+                        HelpNote(tr("開始練習和今天要學的詞裡，看意思和讀音把整個詞寫出來，寫完自己對答案。"))
                         Spacer(Modifier.height(10.dp))
                         Group { ActionRow(tr("全部重來"), danger = true) { confirmReset = true } }
-                        Txt(tr("所有的「熟悉」和「不熟」都清掉，從頭開始。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("所有的「熟悉」和「不熟」都清掉，從頭開始。"))
                         Spacer(Modifier.height(14.dp))
                         SectionTitle(tr("一起玩"))
                         Group {
@@ -131,28 +134,27 @@ fun SettingsScreen() {
                                 GameField(Prefs.relayServer.value, { Prefs.relayServer.value = it.trim() }, tr("連線伺服器，例如 https://fangfang-relay.你的帳號.workers.dev"), style = TextStyle(fontSize = 15.sp))
                             }
                         }
-                        Txt(tr("在不同地方的人透過網路一起玩（一起玩、詞龍）：用專案 relay 資料夾裡的說明，免費放一個自己的連線伺服器，再把網址貼在這裡。一起玩的每個人都要填同一個網址。訊息在 App 裡用房間代碼加密，伺服器只轉送、看不懂內容。"),
-                            ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("在不同地方的人透過網路一起玩（一起玩、詞龍）：用專案 relay 資料夾裡的說明，免費放一個自己的連線伺服器，再把網址貼在這裡。一起玩的每個人都要填同一個網址。訊息在 App 裡用房間代碼加密，伺服器只轉送、看不懂內容。"))
                     }
                     3 -> {
                         Group {
-                            SwitchRow(tr("例句的詞分開一點"), Prefs.wordGap)
+                            SwitchRow(tr("例句分詞間距"), Prefs.wordGap)
                             RowDivider()
-                            SwitchRow(tr("一行顯示兩個詞"), Prefs.entryBoxes)
+                            SwitchRow(tr("雙欄顯示"), Prefs.entryBoxes)
                             RowDivider()
                             Row(Modifier.fillMaxWidth().clickable { copyZh = false; page = 9 }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Txt(tr("複製意思的格式（台語）"), ff(FF.Body), modifier = Modifier.weight(1f))
+                                Txt(tr("複製格式（台語）"), ff(FF.Body), modifier = Modifier.weight(1f))
                                 Txt(copyStyleName(false), ff(FF.Body), T.muted)
                                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                             }
                             RowDivider()
                             Row(Modifier.fillMaxWidth().clickable { copyZh = true; page = 9 }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Txt(tr("複製意思的格式（華語）"), ff(FF.Body), modifier = Modifier.weight(1f))
+                                Txt(tr("複製格式（華語）"), ff(FF.Body), modifier = Modifier.weight(1f))
                                 Txt(copyStyleName(true), ff(FF.Body), T.muted)
                                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
                             }
                         }
-                        Txt(tr("台語和華語各有自己的複製格式。華語可以加英文解釋：{英文} 或 {英文列表}。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("台語和華語各有自己的複製格式。華語可以加英文解釋：{英文} 或 {英文列表}。"))
                         SectionTitle(tr("主要解釋：卡片和列表上的解釋"))
                         Group {
                             // (粵語's and 日語's meanings are English already)
@@ -165,25 +167,24 @@ fun SettingsScreen() {
                                 }
                             }
                         }
-                        Txt(tr("卡片和查詞列表上先顯示哪一種解釋。點進一個詞以後兩種都看得到。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("卡片和查詞列表上先顯示哪一種解釋。點進一個詞以後兩種都看得到。"))
                         SectionTitle(tr("輸入法拆碼"))
                         Group {
-                            SwitchRow(tr("在詞典顯示輸入法拆碼"), Prefs.imeOn)
+                            SwitchRow(tr("顯示輸入法拆碼"), Prefs.imeOn)
                             if (Prefs.imeOn.value) {
                                 RowDivider(); SwitchRow(tr("倉頡"), Prefs.imeCJ)
                                 RowDivider(); SwitchRow(tr("五筆（86 版）"), Prefs.imeWB)
                                 if (Store.inputCodes.has(2)) { RowDivider(); SwitchRow(tr("無蝦米"), Prefs.imeLiu) }
                             }
                         }
-                        Txt(if (Store.inputCodes.has(2)) tr("顯示在詞典每個詞的上面。")
-                            else tr("顯示在詞典每個詞的上面。無蝦米要用自己的碼表：把 .cin 檔放到 iOS 專案的 tools 資料夾，執行 build-data.sh ime，再把 inputcodes.json 放到 app/src/main/assets。"),
-                            ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(if (Store.inputCodes.has(2)) tr("顯示於詞條上方")
+                            else tr("顯示在詞典每個詞的上面。無蝦米要用自己的碼表：把 .cin 檔放到 iOS 專案的 tools 資料夾，執行 build-data.sh ime，再把 inputcodes.json 放到 app/src/main/assets。"))
                         SectionTitle("Gemini")
                         Group { GeminiSettings() }
                     }
                     4 -> {
                         Group {
-                            SwitchRow(tr("新卡片自動播放發音"), Prefs.autoPlay)
+                            SwitchRow(tr("自動播放"), Prefs.autoPlay)
                             RowDivider()
                             if (Prefs.autoPlay.value) { StepRow(tr("播放 {0} 次", Prefs.autoPlayTimes.value), Prefs.autoPlayTimes, 1, 5, 1); RowDivider() }
                             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -207,9 +208,9 @@ fun SettingsScreen() {
                                 trailingIcon = { ClearIcon(base, { base = it }, fBase) },
                                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
                             RowDivider()
-                            ActionRow(tr("清除已下載的音檔")) { Player.clearCache(); message = tr("已清除。") }
+                            ActionRow(tr("清除音檔快取")) { Player.clearCache(); message = tr("已清除。") }
                         }
-                        Txt(tr("華語用手機內建的語音（設定 → 系統 → 語言 → 文字轉語音）。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("華語用手機內建的語音（設定 → 系統 → 語言 → 文字轉語音）。"))
                     }
                     5 -> {
                         Group {
@@ -217,24 +218,22 @@ fun SettingsScreen() {
                             if (name != null) {
                                 InfoRow(tr("資料夾"), name)
                                 Prefs.lastBackup.value.toLongOrNull()?.let { RowDivider(); InfoRow(tr("上次備份"), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))) }
-                                RowDivider(); SwitchRow(tr("跟其他裝置同步"), Prefs.syncDevices)
+                                RowDivider(); SwitchRow(tr("裝置同步"), Prefs.syncDevices)
                                 RowDivider(); ActionRow(tr("立即備份")) { message = Backup.syncNow() }
-                                RowDivider(); ActionRow(tr("換資料夾")) { pickFolder.launch(null) }
+                                RowDivider(); ActionRow(tr("更換資料夾")) { pickFolder.launch(null) }
                                 RowDivider(); ActionRow(tr("停止自動備份"), danger = true) { Backup.clearFolder() }
                             } else ActionRow(tr("選擇備份資料夾…")) { pickFolder.launch(null) }
                         }
-                        Txt(tr("選一個資料夾（例如 Google 雲端硬碟或手機裡的資料夾），每次打開和離開 App 都會自動備份。其他裝置選同一個資料夾，進度就會互相同步（跟 iPhone／iPad 版的備份檔一樣）。每天另外存一份到「方方詞卡舊備份」，保留 14 天。"),
-                            ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("選一個資料夾（例如 Google 雲端硬碟或手機裡的資料夾），每次打開和離開 App 都會自動備份。其他裝置選同一個資料夾，進度就會互相同步（跟 iPhone／iPad 版的備份檔一樣）。每天另外存一份到「方方詞卡舊備份」，保留 14 天。"))
                     }
                     6 -> {
                         Group {
-                            ActionRow(tr("匯出「不熟」CSV")) { pending = Store.csv(Store.unknownCards); saveFile.launch(tr("方方-不熟.csv")) }
-                            RowDivider(); ActionRow(tr("匯出「熟悉」CSV")) { pending = Store.csv(Store.knownCards); saveFile.launch(tr("方方-熟悉.csv")) }
+                            ActionRow(tr("不熟（CSV）")) { pending = Store.csv(Store.unknownCards); saveFile.launch(tr("方方-不熟.csv")) }
+                            RowDivider(); ActionRow(tr("熟悉（CSV）")) { pending = Store.csv(Store.knownCards); saveFile.launch(tr("方方-熟悉.csv")) }
                             RowDivider(); ActionRow(tr("備份檔另存")) { pending = Store.backupData(); saveFile.launch(tr("方方詞卡備份.json")) }
-                            RowDivider(); ActionRow(tr("匯入備份／方方收藏")) { openFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                            RowDivider(); ActionRow(tr("匯入備份檔")) { openFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
                         }
-                        Txt(tr("CSV 跟方方網站的收藏格式一樣（分號分隔，九欄）。用備份可以把進度搬到另一台裝置。匯入方方網站或 Safari 擴充功能的備份，收藏的詞會加到「不熟」。"),
-                            ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("CSV 跟方方網站的收藏格式一樣（分號分隔，九欄）。用備份可以把進度搬到另一台裝置。匯入方方網站或 Safari 擴充功能的備份，收藏的詞會加到「不熟」。"))
                         // 瀏覽器查詞 (the add-on in Firefox): the words you know, so its subtitle panel marks the new ones
                         Spacer(Modifier.height(14.dp))
                         SectionTitle(tr("瀏覽器查詞（Firefox）"))
@@ -242,21 +241,20 @@ fun SettingsScreen() {
                         Group {
                             ActionRow(tr("把認識的詞傳到瀏覽器查詞")) {
                                 val pl = BrowserKnown.payload()
-                                if (pl != null) { BrowserKnown.open(ctx, pl.url); message = tr("傳了認識的詞 {0} 個、不熟的詞 {1} 個。", pl.known, pl.unknown) }
+                                if (pl != null) { BrowserKnown.open(ctx, pl.url); message = tr("已傳送：熟悉 {0} 個、不熟 {1} 個", pl.known, pl.unknown) }
                             }
                             RowDivider(); ActionRow(tr("複製認識的詞（貼到瀏覽器查詞的設定頁）")) {
                                 val pl = BrowserKnown.payload()
                                 if (pl != null) {
                                     val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("fangfang-known", pl.text))
-                                    message = tr("複製了。在瀏覽器查詞的設定頁「認識的詞」貼上。")
+                                    message = tr("已複製，請貼到瀏覽器查詞的「認識的詞」")
                                 }
                             }
                             val w = remember { BrowserImport.waitingCount }
                             if (w > 0) { RowDivider(); InfoRow(tr("等其他語言的詞"), "$w") }
                         }
-                        Txt(tr("在 Firefox 裝了方方詞卡 查詞以後：這裡把認識和不熟的詞傳過去，影片字幕裡沒學過的詞就會標出來；在 Firefox 按「傳到 App」，選的詞會照語言放進 App（影片的詞放進那部影片的詞組）。只有傳過去的詞會在兩邊，沒有其他同步。"),
-                            ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+                        HelpNote(tr("在 Firefox 裝了方方詞卡 查詞以後：這裡把認識和不熟的詞傳過去，影片字幕裡沒學過的詞就會標出來；在 Firefox 按「傳到 App」，選的詞會照語言放進 App（影片的詞放進那部影片的詞組）。只有傳過去的詞會在兩邊，沒有其他同步。"))
                     }
                     7 -> AboutPage()
                     8 -> DictDataPage()
@@ -274,7 +272,7 @@ fun SettingsScreen() {
                 Txt(tr("匯入備份中…"), ff(FF.Headline), T.glyph)
                 PotionBar(v.toDouble(), 28.dp, showMarks = false, label = tr("匯入進度"))
                 Txt("${Math.round(v * 100)}%", lat(15f), T.muted)
-                Txt(tr("資料很多的時候要等一下，請不要關掉 App。"), ff(FF.Caption), T.muted)
+                Txt(tr("處理中，請勿關閉 App"), ff(FF.Caption), T.muted)
             }
         }
     }
@@ -283,7 +281,7 @@ fun SettingsScreen() {
             confirmButton = { TextButton(onClick = { message = null }) { Text(tr("好"), color = T.btnInk) } })
     }
     if (confirmReset) AlertDialog(onDismissRequest = { confirmReset = false }, containerColor = T.fn,
-        text = { Txt(tr("所有的「熟悉」和「不熟」都會清掉，從頭開始。"), ff(FF.Body)) },
+        text = { Txt(tr("將清除所有熟悉與不熟的紀錄"), ff(FF.Body)) },
         confirmButton = { TextButton(onClick = { Store.resetAll(); confirmReset = false }) { Text(tr("全部重來"), color = Color(0xFFFF6B6B)) } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("取消"), color = T.muted) } })
 }
@@ -311,9 +309,9 @@ private fun SettingsGrid(titles: List<String>, open: (Int) -> Unit) {
         tr("答對 {0} 次・每次 {1} 個", Prefs.goal.value, Prefs.sessionSize.value),
         tr("複製：{0}・拆碼{1}", copyStyleName(), if (Prefs.imeOn.value) tr("開") else tr("關")),
         tr("自動播放{0}・音量 {1}%", if (Prefs.autoPlay.value) tr("開") else tr("關"), Math.round(Prefs.volume.value * 100)),
-        Backup.folderName ?: tr("還沒設定"),
+        Backup.folderName ?: tr("未設定"),
         tr("CSV・備份檔"),
-        tr("每個部分能做什麼・資料、授權"),
+        tr("用法・授權"),
         tr("安裝、移除詞典"),
     )
     val icons = listOf(Icons.Rounded.Palette, Icons.Rounded.Translate, Icons.Rounded.Layers, Icons.Rounded.MenuBook,
@@ -351,8 +349,8 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
             Txt(tr("方方詞卡・漢字 かな Abc"), sz(22f))
         }
     }
-    Txt(tr("整個 App 的漢字和假名用系統字體或手寫練習的字體；英文和拼音不變。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
-    Txt(tr("主題動畫關掉的話，背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+    HelpNote(tr("整個 App 的漢字和假名用系統字體或手寫練習的字體；英文和拼音不變。"))
+    HelpNote(tr("主題動畫關掉的話，背景（螢火蟲、星星、雪）和藥水條都不會動，比較省電。"))
     Group {
         var theme by Prefs.theme
         MenuRow(tr("主題"), tr(AppTheme.of(theme).title), AppTheme.entries.map { it.raw to tr(it.title) }) { theme = it }
@@ -361,7 +359,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
         RowDivider()
         // every button colour and colour-coded box, each shown as it looks
         Row(Modifier.fillMaxWidth().clickable { openButtons() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt(tr("按鈕與標示的顏色"), ff(FF.Body), modifier = Modifier.weight(1f))
+            Txt(tr("按鈕與標籤顏色"), ff(FF.Body), modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 for (c in listOf(T.twEdge, T.zhEdge, T.greenEdge, T.rustEdge, T.oliveEdge, T.ownEdge))
                     Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
@@ -396,15 +394,15 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Txt(tr("背景照片"), ff(FF.Body), T.glyph, Modifier.weight(1f))
-                    SoftButton({ if (com.unoki99.fangfang.BgPhoto.pick()) Prefs.bgPhotoVersion.value += 1 }) { Text(if (has) tr("換一張照片") else tr("選一張照片")) }
-                    if (has) SoftButton({ com.unoki99.fangfang.BgPhoto.remove(); Prefs.bgPhotoVersion.value += 1 }) { Text(tr("拿掉照片")) }
+                    SoftButton({ if (com.unoki99.fangfang.BgPhoto.pick()) Prefs.bgPhotoVersion.value += 1 }) { Text(if (has) tr("更換照片") else tr("選擇照片")) }
+                    if (has) SoftButton({ com.unoki99.fangfang.BgPhoto.remove(); Prefs.bgPhotoVersion.value += 1 }) { Text(tr("移除照片")) }
                 }
                 if (has) {
-                    Txt(tr("照片顯示多少：{0}%", (Prefs.bgPhotoAmount.value * 100).roundToInt()), ff(FF.Subheadline), T.muted)
+                    Txt(tr("照片透明度：{0}%", (Prefs.bgPhotoAmount.value * 100).roundToInt()), ff(FF.Subheadline), T.muted)
                     Slider(Prefs.bgPhotoAmount.value, { Prefs.bgPhotoAmount.value = it }, valueRange = 0.05f..1f,
                         colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
                 }
-                Txt(tr("電腦裡的一張照片當整個 App 的背景，蓋在主題上面。顯示得少一點，字比較好讀。"), ff(FF.Footnote), T.muted)
+                HelpNote(tr("電腦裡的一張照片當整個 App 的背景，蓋在主題上面。顯示得少一點，字比較好讀。"))
             }
             RowDivider()
         }
@@ -415,7 +413,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
         else
             MenuRow(tr("聲調顏色"), if (ts != 0) "開" else "關", listOf(0 to "關", 7 to "開")) { Prefs.toneSys.value = it }
         if (ts != 0) {
-            RowDivider(); SwitchRow(tr("聲調符號照變調寫"), Prefs.toneMarks)
+            RowDivider(); SwitchRow(tr("調號標變調"), Prefs.toneMarks)
             RowDivider(); SwitchRow(tr("聲調光暈"), Prefs.toneGlow)
         }
         RowDivider()
@@ -436,7 +434,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
         }
-        RowDivider(); SwitchRow(tr("指到的字放大"), Prefs.swellAnim)
+        RowDivider(); SwitchRow(tr("放大指到的字"), Prefs.swellAnim)
         RowDivider()
         Column(Modifier.padding(14.dp)) {
             // (while the slider moves only the sample grows; the whole app follows when it's let go)
@@ -452,12 +450,12 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
                     androidx.compose.material3.Text("字", color = T.glyph, fontSize = androidx.compose.ui.unit.TextUnit(22f * TextSize.factor(lvl), androidx.compose.ui.unit.TextUnitType.Sp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Txt(tr("拖的時候這裡先變大；放開以後整個 App 才跟著變。"), ff(FF.Footnote), T.muted)
+                    Txt(tr("放開後套用"), ff(FF.Footnote), T.muted)
                     // (the Windows / Mac program: the keys for it)
                     if (PointerUI.mouse) Txt(tr("鍵盤：Ctrl＋、Ctrl－、Ctrl＋0（Mac：⌘＋、⌘－、⌘0）"), ff(FF.Footnote), T.muted)
                 }
             }
-            Txt(tr("也會跟著手機的字型大小。"), ff(FF.Footnote), T.muted)
+            HelpNote(tr("也會跟著手機的字型大小。"))
         }
     }
     SectionTitle(tr("小工具"))
@@ -470,7 +468,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
             }
             Slider(bg, { Prefs.widgetBG.value = (Math.round(it * 20) / 20f) }, onValueChangeFinished = { WidgetBridge.writeState() },
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
-            Txt(tr("越往左越透明，看得到桌布。字會加一點陰影，比較好讀。在桌面長按 → 小工具 → 方方詞卡，可以加「分類詞卡」。"), ff(FF.Footnote), T.muted)
+            HelpNote(tr("越往左越透明，看得到桌布。字會加一點陰影，比較好讀。在桌面長按 → 小工具 → 方方詞卡，可以加「分類詞卡」。"))
         }
     }
 }
@@ -489,7 +487,7 @@ private fun LanguagePage() {
             Spacer(Modifier.height(6.dp))
             Segmented(listOf(0 to "中文", 1 to "English"), Prefs.uiLanguage.value, { Prefs.uiLanguage.value = it })
             Spacer(Modifier.height(6.dp))
-            Txt(tr("按鈕、選單和說明的語言。詞典的內容（意思、例句）不會變。"), ff(FF.Footnote), T.muted)
+            HelpNote(tr("按鈕、選單和說明的語言。詞典的內容（意思、例句）不會變。"))
         }
     }
     SectionTitle(tr("台語"))
@@ -504,12 +502,12 @@ private fun LanguagePage() {
         MenuRow(tr("腔口"), if (place in PLACE_NAMES.indices) tr(PLACE_NAMES[place]) else tr("通行"), listOf(-1 to tr("通行")) + PLACE_NAMES.mapIndexed { i, p -> i to tr(p) }) {
             Prefs.place.value = it
         }
-        RowDivider(); SwitchRow(tr("方音標第一聲（ˉ）"), Prefs.hongimTone1)
+        RowDivider(); SwitchRow(tr("標示第一聲（ˉ）"), Prefs.hongimTone1)
         // (only when the mark is left out: a space in its place)
-        RowDivider(); SwitchRow(tr("第一聲的地方空一格"), Prefs.hongimTone1Space, enabled = !Prefs.hongimTone1.value)
-        RowDivider(); SwitchRow(tr("方音每個音節中間空一格"), Prefs.hongimSpaceAll)
+        RowDivider(); SwitchRow(tr("第一聲留空格"), Prefs.hongimTone1Space, enabled = !Prefs.hongimTone1.value)
+        RowDivider(); SwitchRow(tr("音節間空一格"), Prefs.hongimSpaceAll)
         // (˙ㄐㄧㆵ̇˙ㄍㄨㄚˋ or ˙ㄐㄧㆵ˙ㄍㄨㄚ)
-        RowDivider(); SwitchRow(tr("方音輕聲保留原本的調號"), Prefs.hongimLightKeep)
+        RowDivider(); SwitchRow(tr("輕聲保留調號"), Prefs.hongimLightKeep)
     }
     SectionTitle(tr("字形"))
     Group {
@@ -517,7 +515,7 @@ private fun LanguagePage() {
             Segmented(listOf(false to tr("正體字"), true to tr("簡體字")), Prefs.simplified.value, {
                 Prefs.simplified.value = it; Store.simplifiedChanged()
             })
-            Txt(tr("華語和粵語的卡片、詞典和例句用哪一種字寫。台語一直用正體字；手寫練習也是正體字。"), ff(FF.Footnote), T.muted)
+            HelpNote(tr("華語和粵語的卡片、詞典和例句用哪一種字寫。台語一直用正體字；手寫練習也是正體字。"))
         }
     }
     // (each of 華語 and 粵語 has its own spelling; Prefs.zhRom is the one of the language shown)
@@ -541,7 +539,7 @@ private fun LanguagePage() {
             Txt(tr("拼寫"), ff(FF.Body))
             Segmented(listOf(0 to tr("粵拼"), 1 to tr("耶魯")), if (Store.lang == 2) Prefs.zhRom.value else Prefs.yueRom.value,
                 { if (Store.lang == 2) Prefs.zhRom.value = it else Prefs.yueRom.value = it })
-            Txt(tr("粵拼（香港語言學學會）或耶魯拼音。詞是照常用的程度分組，每組 500 個。"), ff(FF.Footnote), T.muted)
+            HelpNote(tr("粵拼（香港語言學學會）或耶魯拼音。詞是照常用的程度分組，每組 500 個。"))
         }
     }
     SectionTitle(tr("客語"))
@@ -556,8 +554,7 @@ private fun LanguagePage() {
         MenuRow(tr("腔"), tr(Lang.hakAccents[acc]), Lang.hakAccents.mapIndexed { i, n -> i to tr(n) }) {
             if (it != Prefs.hakAccent.value) { Prefs.hakAccent.value = it; Store.hakAccentChanged() }
         }
-        Txt(tr("臺灣客家語拼音（聲調記號照各腔），或客語注音。換腔的時候詞典會重新讀一次。詞是照在辭典例句裡出現的次數分組，每組 500 個。"),
-            ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        HelpNote(tr("臺灣客家語拼音（聲調記號照各腔），或客語注音。換腔的時候詞典會重新讀一次。詞是照在辭典例句裡出現的次數分組，每組 500 個。"))
     }
     SectionTitle(tr("日語"))
     Group {
@@ -565,7 +562,7 @@ private fun LanguagePage() {
             Txt(tr("拼寫"), ff(FF.Body))
             Segmented(listOf(0 to tr("羅馬字"), 1 to tr("假名")), if (Store.lang == 4) Prefs.zhRom.value else Prefs.jaRom.value,
                 { if (Store.lang == 4) Prefs.zhRom.value = it else Prefs.jaRom.value = it })
-            Txt(tr("讀音用羅馬字（平文式）或假名寫。詞是照常用的程度分組，每組 500 個。"), ff(FF.Footnote), T.muted)
+            HelpNote(tr("讀音用羅馬字（平文式）或假名寫。詞是照常用的程度分組，每組 500 個。"))
         }
     }
     // 瑞典語 (the computer version only)
@@ -585,8 +582,7 @@ private fun LanguagePage() {
             }
             RowDivider()
             SwitchRow(tr("顯示由英文推測的中文"), Prefs.svGuessZh)
-            Txt(tr("詞下面用連字號分開詞素（be-tal-a），每個部分一種顏色。詞是照字幕裡出現的次數分組，每組 500 個（FrequencyWords）。由英文推測的中文是照 CC-CEDICT 裡英文解釋相同的華語詞，標「由英文推測」，不一定準。顏色在「設定 → 顏色與外觀 → 選聲調顏色」選瑞典語。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            HelpNote(tr("詞下面用連字號分開詞素（be-tal-a），每個部分一種顏色。詞是照字幕裡出現的次數分組，每組 500 個（FrequencyWords）。由英文推測的中文是照 CC-CEDICT 裡英文解釋相同的華語詞，標「由英文推測」，不一定準。顏色在「設定 → 顏色與外觀 → 選聲調顏色」選瑞典語。"))
         }
         SectionTitle(tr("英語"))
         Group {
@@ -613,8 +609,7 @@ private fun LanguagePage() {
                     Segmented(Lang.listNames.mapIndexed { i, n -> i to tr(n) }, Prefs.listNow, { Store.setZhList(it) })
                 }
             }
-            Txt(tr("讀音用 IPA：英式的來自 ECDICT，美式的來自 CMUdict。解釋可以顯示英文、中文（ECDICT，轉成正體字）和瑞典文（Folkets lexikon 反查），至少選一種；卡片和詞典都照這裡。詞表：常用度（照美國當代英語語料庫的詞頻，每組 500 個）、Collins 星級（五星最常用）或考試詞表（中考、高考、CET-4、CET-6、考研、TOEFL／IELTS、GRE，照最早出現的那一個）。"),
-                ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            HelpNote(tr("讀音用 IPA：英式的來自 ECDICT，美式的來自 CMUdict。解釋可以顯示英文、中文（ECDICT，轉成正體字）和瑞典文（Folkets lexikon 反查），至少選一種；卡片和詞典都照這裡。詞表：常用度（照美國當代英語語料庫的詞頻，每組 500 個）、Collins 星級（五星最常用）或考試詞表（中考、高考、CET-4、CET-6、考研、TOEFL／IELTS、GRE，照最早出現的那一個）。"))
         }
     }
 }
@@ -693,7 +688,7 @@ private fun SenseCopyEditor(zh: Boolean = false) {
             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
         tokens(if (zh) SenseCopy.zhWordTokens else SenseCopy.wordTokens) { tpl += it }
     }
-    Txt(tr("{所有例句} 是例句放的位置（沒寫就放在最後）。值是空的時候，旁邊的括號或 ** 也會一起拿掉。點下面的名字可以加到最後面。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+    HelpNote(tr("{所有例句} 是例句放的位置（沒寫就放在最後）。值是空的時候，旁邊的括號或 ** 也會一起拿掉。點下面的名字可以加到最後面。"))
     SectionTitle(tr("每個例句"))
     Group {
         val fEx = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -702,11 +697,10 @@ private fun SenseCopyEditor(zh: Boolean = false) {
             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
         tokens(if (zh) SenseCopy.zhExTokens else SenseCopy.exTokens) { ex += it }
         RowDivider()
-        MenuRow(tr("例句跟例句中間"), SenseCopy.seps[sep.coerceIn(0, SenseCopy.seps.size - 1)], SenseCopy.seps.mapIndexed { i, n -> i to n }) { sep = it }
+        MenuRow(tr("例句分隔"), SenseCopy.seps[sep.coerceIn(0, SenseCopy.seps.size - 1)], SenseCopy.seps.mapIndexed { i, n -> i to n }) { sep = it }
     }
-    Txt((if (zh) tr("{羅馬字} 和 {例句羅馬字} 跟著上面選的拼音或注音；也可以直接用 {拼音}、{注音}。{英文} 是英文解釋（用 ; 分開），{英文列表} 是一行一個、有編號。")
-        else tr("{羅馬字} 和 {例句羅馬字} 跟著設定裡選的羅馬字；也可以直接用 {皓羅}、{台羅}、{白話字}。")) + tr("Discord 看得懂 **粗體**、*斜體*、## 標題、> 引用、- 清單、-# 小字。"),
-        ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp))
+    HelpNote((if (zh) tr("{羅馬字} 和 {例句羅馬字} 跟著上面選的拼音或注音；也可以直接用 {拼音}、{注音}。{英文} 是英文解釋（用 ; 分開），{英文列表} 是一行一個、有編號。")
+        else tr("{羅馬字} 和 {例句羅馬字} 跟著設定裡選的羅馬字；也可以直接用 {皓羅}、{台羅}、{白話字}。")) + tr("Discord 看得懂 **粗體**、*斜體*、## 標題、> 引用、- 清單、-# 小字。"))
     SectionTitle(tr("預覽"))
     Group {
         val preview: String? = run {

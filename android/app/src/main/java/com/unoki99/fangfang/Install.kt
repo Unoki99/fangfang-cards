@@ -284,7 +284,7 @@ object DictInstaller {
                         }
                         have[s.file] = dest.path
                     } catch (e: Exception) {
-                        if (!s.optional) throw InstallException(tr("下載不到 {0}：{1}", s.file, e.message ?: e.javaClass.simpleName))
+                        if (!s.optional) throw InstallException(tr("下載失敗：{0}（{1}）", s.file, e.message ?: e.javaClass.simpleName))
                     }
                 }
                 // 2. the app's files, made from them
@@ -317,7 +317,7 @@ object DictInstaller {
                         val made = File(out, "$o.json")
                         if (!made.exists()) {
                             // (the first file is the dictionary; the others, like 華語's 倉頡／五筆 codes, can be missing)
-                            if (o == p.outputs.first()) throw InstallException(tr("沒有做出 {0}.json。", o)) else continue
+                            if (o == p.outputs.first()) throw InstallException(tr("未產生 {0}.json", o)) else continue
                         }
                         val dest = DataFiles.installed(o)
                         dest.delete()

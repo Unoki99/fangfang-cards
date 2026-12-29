@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,7 +91,7 @@ fun ZhComponentsPage(z: ZhDict, word: String) {
                             }
                         }
                     }
-                    if (parts.isEmpty() && cj.isNullOrEmpty()) Txt(tr("這個字沒有組成的資料。"), ff(FF.Footnote), T.muted)
+                    if (parts.isEmpty() && cj.isNullOrEmpty()) Txt(tr("沒有字形資料"), ff(FF.Footnote), T.muted)
                 }
             }
         }

@@ -3,13 +3,12 @@
 Rounds that were done on one platform first. Each item: what changed, where it was done, and what the other
 versions still need. When an item has been done everywhere, delete it here.
 
-## Android and desktop: the iPhone / iPad rounds up to 2.7
+## Android and desktop: the iPhone / iPad rounds up to 2.21
 
-1. 詞典: done in 2.8 (台語 English per meaning with its sources, words of an explanation, 一行顯示兩個詞, 查過的詞, the tags
-   beside the play button, word classes per meaning, 組成・相關詞, 瑞典語 更多 and -n/-t, where a 台語 word is said).
-2. 練習: 今天要學的詞 in place of the weekly exam, 詞彙分析, the rest of the 不熟 page; 瑞典語's own practice (SvDrill.swift, SvPractice.swift: spelling, forms, en / ett, compounds) and practice sentences whose words open (PracticeSentence.swift). Not yet.
-3. 歌詞: what's missing, such as the translations under each line. Not yet.
-4. 筆記 and 語法: PDF notes, 考考你, 內容圖, tables, highlighters, the grammar check. Not yet.
+Brought over in 2.8 (詞典) and 2.22 (練習, 歌詞, 筆記, 語法, the wording, 問號). Left out on purpose: Apple Music, 動態島 and
+子母畫面, the lock screen's lyrics, 開發者模式, Apple 智慧, Safari's own parts. Different here: notes and 語法點 are exported as a
+web page (saved as PDF from the browser's print). 問號 finds its buttons by the label shown (HelpButton.kt), so a button
+whose name isn't in assets/help.json has no card; keep that file the same as apple/FangfangCards/help.json.
 
 ## Round of 2026-11-27 (iPhone / iPad first, then Android and desktop)
 

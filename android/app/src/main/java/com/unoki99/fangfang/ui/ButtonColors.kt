@@ -97,7 +97,7 @@ fun ButtonColorsBody() {
     fun col(f: ColorFamily, s: String) = hex(value(f, s))
     fun mainSlot(f: ColorFamily) = if ("e" in f.slots) "e" else f.slots[0]
 
-    Txt(tr("點一個，從聲調顏色一樣的球裡選顏色。選「整組」的話，底色、邊框和字會一起配好；也可以三個分開選。沒選的跟著主題。"), ff(FF.Footnote), T.muted, Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+    HelpNote(tr("點一個，從聲調顏色一樣的球裡選顏色。選「整組」的話，底色、邊框和字會一起配好；也可以三個分開選。沒選的跟著主題。"))
     for ((title, footer, families) in ColorFamily.groups) {
         Txt(tr(title), ff(FF.Footnote, FontWeight.SemiBold), T.muted, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp))
         ListCard {
@@ -119,7 +119,7 @@ fun ButtonColorsBody() {
     }
     Spacer(Modifier.height(10.dp))
     ListCard {
-        Txt(tr("全部還原成主題的顏色"), ff(FF.Body), if (chosen.isEmpty()) T.muted else Color(0xFFFF6B6B),
+        Txt(tr("還原主題顏色"), ff(FF.Body), if (chosen.isEmpty()) T.muted else Color(0xFFFF6B6B),
             Modifier.fillMaxWidth().clickable(enabled = chosen.isNotEmpty()) { CustomColors.save(emptyMap()) }.padding(14.dp))
     }
 
