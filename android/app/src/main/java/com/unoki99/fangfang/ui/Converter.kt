@@ -650,7 +650,7 @@ fun ConvWordSheet(d: Dict, index: Int) {
         LaunchedEffect(index) {
             if (Prefs.convAnyPlace.value && it.opts.size <= 1 && it.current.codes != null && it.current.han != null && d.raw.places.isNotEmpty()) placePick = true
         }
-        if (addingOwn) AddOwnWordDialog(d, it.current.han ?: "", it.current.codes?.let { c -> d.codes(c.joinToString(" "), 1, -1) } ?: "") {
+        if (addingOwn) AddOwnWordDialog(d, it.current.han ?: "", it.current.codes ?: emptyList()) {
             addingOwn = false; ConvModel.run()
         }
     }

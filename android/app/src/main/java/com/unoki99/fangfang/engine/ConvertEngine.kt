@@ -46,6 +46,8 @@ class OutPiece(val text: String, val item: Int?)
 
 class ConvertEngine(val d: Dict, private val prefs: KeyValue) {
     var latinMode: LatinMode = LatinMode.of(prefs.getString("ff-latin"))
+    /** 加一個詞: read only in the spelling chosen (tshue in 白話字 isn't quietly read as 台羅) */
+    var onlyMode = false
     private val mem: HashMap<String, String> = HashMap(
         try { prefs.getString("ff-picks")?.let { JReader(it).strMap() } ?: emptyMap() } catch (_: Exception) { emptyMap() })
     /** 歌詞: the song the text is the lyrics of. A reading picked in it is kept for that song and always used in it,
@@ -193,10 +195,23 @@ class ConvertEngine(val d: Dict, private val prefs: KeyValue) {
     }
 
     private fun look(sys: String, w: String, rk: String?): List<String>? = when (sys) {
-        "lat" -> d.latRev[w.lowercase()]
+        "lat" -> d.latRev[w.lowercase()] ?: run {
+            // (皓羅 with the tone as a number: tng5)
+            val n = w.lastOrNull()
+            if (!onlyMode || n == null || !n.isDigit()) null
+            else {
+                val letters = Dict.plainKey(w.dropLast(1))
+                d.plainRev[letters]?.filter { it.lastOrNull() == n && Dict.plainKey(d.syl(it, 0, -1)) == letters }?.takeIf { it.isNotEmpty() }
+            }
+        }
         "tl" -> if (rk != null && !w.contains("ⁿ") && !w.codePoints().anyMatch { pojDots.contains(it) }) d.tlRev[rk] else null
-        else -> rk?.let { d.pojRev[it] }
+        else -> rk?.let { d.pojRev[it] ?: d.pojRev[pojSame(it)] }
     }
+
+    /** 白話字 written another way, as the app also shows it: o͘ⁿ for oⁿ, ihⁿ for iⁿh, chhing for chheng */
+    private fun pojSame(k: String): String = k.replace("oonn", "onn").replace("oohnn", "ohnn")
+        .replace(pojH1, "nnh4").replace(pojH, "nnh").replace(pojIng, "eng")
+    private val pojH1 = Regex("hnn1$"); private val pojH = Regex("hnn(?=\\d$)"); private val pojIng = Regex("ing(?=\\d$)")
 
     private fun atomize(text: String, res: ConvResult): List<Atom> {
         val u = Dict.nfc(text).codePoints().toArray()
@@ -237,7 +252,7 @@ class ConvertEngine(val d: Dict, private val prefs: KeyValue) {
         for (k in listOf("tl", "poj")) if (votes[k]!! > votes[auto]!! + 1e-6) auto = k
         res.autoLatin = auto
         val used = if (latinMode == LatinMode.AUTO) auto else latinMode.raw
-        val order = listOf(used) + listOf("lat", "tl", "poj").filter { it != used }
+        val order = if (onlyMode) listOf(used) else listOf(used) + listOf("lat", "tl", "poj").filter { it != used }
         return atoms.map { a ->
             if (a !is Atom.Latin) a else {
                 val rk = romKey(a.w)

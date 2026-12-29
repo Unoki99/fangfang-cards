@@ -705,7 +705,7 @@ internal fun svFix(es: List<ZhEntry>, byPlain: Map<String, List<Int>>, partsToo:
     }
     // o- that isn't "not": only where the dictionary has the o-word both ways (ovan "above" and o|van)
     val negative = Regex("\\b(un|in|im|ir|il|non|dis|mis)\\w|\\bnot\\b|\\bwithout\\b|\\bno\\b|\\bbad|不|非|無|沒|未|失", RegexOption.IGNORE_CASE)
-    fun negated(e: ZhEntry) = negative.containsMatchIn((listOf(e.en ?: "") + e.jp).joinToString(" "))
+    fun negated(e: ZhEntry) = negative.containsMatchIn((listOf(e.en ?: "") + e.jp.filter { !it.startsWith("＋") }).joinToString(" "))
     fun bothWays(w: String): Boolean {
         val l = idx(w).map { es[it] }.filter { it.h.lowercase() == w.lowercase() }
         return l.any { !negated(it) } && l.any { negated(it) }

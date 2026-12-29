@@ -66,13 +66,20 @@ object CsvText {
 }
 
 /** one word of your own: its 漢字 and reading → the reading's syllables, or what's wrong (the same rules as 加一個詞) */
-fun ownWordCheck(d: Dict, engine: ConvertEngine, hanIn: String, reading: String): Pair<List<String>?, String> {
+/** system: only this spelling (0 皓羅, 1 台羅, 2 白話字, 3 方音); -1: whichever it's written in */
+fun ownWordCheck(d: Dict, engine: ConvertEngine, hanIn: String, reading: String, system: Int = -1): Pair<List<String>?, String> {
     val h = hanIn.trim()
     val chars = h.cps()
     if (h.isEmpty()) return Pair(null, tr("先寫漢字。"))
     if (chars.any { !ConvertEngine.isHan(it.firstCp()) }) return Pair(null, tr("漢字欄只能寫漢字。"))
     if (reading.trim().isEmpty()) return Pair(null, tr("再寫讀音。"))
     val codes = ArrayList<String>()
+    if (system >= 0) {
+        engine.latinMode = listOf(LatinMode.LAT, LatinMode.TL, LatinMode.POJ, LatinMode.AUTO)[minOf(system, 3)]
+        engine.onlyMode = system < 3
+        val cps = reading.codePoints().toArray()
+        if (cps.any { if (system == 3) ConvertEngine.isLatinLetter(it) else it in 0x3100..0x31BF }) return Pair(null, tr("看不懂這個讀音。"))
+    }
     for (it in engine.convert(reading).items) {
         if (it.space || it.newline) continue
         val raw = it.raw

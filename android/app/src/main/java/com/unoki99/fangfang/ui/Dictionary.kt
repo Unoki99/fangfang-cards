@@ -1292,16 +1292,20 @@ private fun OwnPane(d: Dict) {
 
 /** add a word: 漢字 and its reading (typed in 皓羅, 台羅, 白話字 or 方音) */
 @Composable
-fun AddOwnWordDialog(d: Dict, han0: String = "", reading0: String = "", meaning0: String = "", onDone: () -> Unit) {
+fun AddOwnWordDialog(d: Dict, han0: String = "", codes0: List<String> = emptyList(), meaning0: String = "", onDone: () -> Unit) {
     var han by remember { mutableStateOf(han0) }
-    var reading by remember { mutableStateOf(reading0) }
+    var picked by Prefs.ownRom
+    val system = if (picked in 0..3) picked else TwRom.lat(Prefs.rom.value)
+    // (codes0: a reading known already, written in the spelling chosen)
+    fun filled(s: Int) = if (codes0.isEmpty()) "" else d.codes(codes0.joinToString(" "), s, -1)
+    var reading by remember { mutableStateOf(filled(system)) }
     val engine = remember { ConvertEngine(d, Prefs) }
     val fHan = remember { androidx.compose.ui.focus.FocusRequester() }
     val fReading = remember { androidx.compose.ui.focus.FocusRequester() }
     var meaning by remember { mutableStateOf(meaning0) }
     var example by remember { mutableStateOf("") }
     // (the same check as a CSV file's words)
-    val check: Pair<List<String>?, String> = ownWordCheck(d, engine, han, reading)
+    val check: Pair<List<String>?, String> = ownWordCheck(d, engine, han, reading, system)
     AlertDialog(
         onDismissRequest = onDone, containerColor = T.fn,
         title = { Txt(tr("加一個詞"), ff(FF.Headline)) },
@@ -1309,9 +1313,13 @@ fun AddOwnWordDialog(d: Dict, han0: String = "", reading0: String = "", meaning0
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(han, { han = it }, Modifier.focusRequester(fHan), label = { Text(tr("漢字")) }, placeholder = { Text(tr("例：揣頭路")) }, singleLine = true,
                     trailingIcon = { ClearIcon(han, { han = it }, fHan) })
-                OutlinedTextField(reading, { reading = it }, Modifier.focusRequester(fReading), label = { Text(tr("讀音")) }, placeholder = { Text(tr("例：tshuē-thâu-lōo")) }, singleLine = true,
+                Segmented(listOf(0 to tr("皓羅"), 1 to tr("台羅"), 2 to tr("白話字"), 3 to tr("方音")), system, { s ->
+                    // (one filled in and not changed: written anew)
+                    if (codes0.isNotEmpty() && reading == filled(system)) reading = filled(s)
+                    picked = s
+                })
+                OutlinedTextField(reading, { reading = it }, Modifier.focusRequester(fReading), label = { Text(tr("讀音")) }, placeholder = { Text(d.hanMap["揣頭路"]?.firstOrNull()?.let { tr("例：") + d.codes(it, system, -1) } ?: "") }, singleLine = true,
                     textStyle = lat(17f).copy(color = T.glyph), trailingIcon = { ClearIcon(reading, { reading = it }, fReading) })
-                Txt(tr("用皓羅、台羅、白話字或方音都可以。寫聲調比較準；沒寫聲調的話，請看下面的結果對不對。"), ff(FF.Caption), T.muted)
                 OutlinedTextField(meaning, { meaning = it }, label = { Text(tr("意思（可以不寫）")) })
                 OutlinedTextField(example, { example = it }, label = { Text(tr("例句（可以不寫）")) })
                 val codes = check.first
@@ -1322,7 +1330,7 @@ fun AddOwnWordDialog(d: Dict, han0: String = "", reading0: String = "", meaning0
                     }
                     Txt(d.codes(cs, 0, -1), lat(17f), T.readingInk)
                     Txt(d.codes(cs, 1, -1) + "　" + d.codes(cs, 2, -1), lat(14f), T.readingInk.copy(alpha = 0.8f))
-                    if (TwRom.line) Txt(d.codes(cs, 3, -1), ff(FF.Body), T.purpleInk)
+                    Txt(d.codes(cs, 3, -1), ff(FF.Body), T.purpleInk)
                 } else Txt(check.second, ff(FF.Footnote), T.muted)
             }
         },
