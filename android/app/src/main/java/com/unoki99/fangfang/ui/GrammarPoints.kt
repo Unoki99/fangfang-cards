@@ -346,7 +346,7 @@ object GrammarAI {
     fun langName(lang: Int): String = when (lang) {
         0 -> "Taiwanese Hokkien (台語)"; 2 -> "Cantonese (粵語)"; 3 -> "Hakka (客語)"; 4 -> "Japanese"; else -> "Mandarin Chinese (華語)"
     }
-    private const val keepHan = "Whatever language you write in, every word, phrase, example sentence and reference in the language being learnt stays in its own characters (漢字 / kana), never romanised or translated in place of them."
+    const val keepHan = "Whatever language you write in, every word, phrase, example sentence and reference in the language being learnt stays in its own characters (漢字 / kana), never romanised or translated in place of them."
     private val asks = mapOf(
         "summary" to "1–2 sentences: what the structure does.",
         "plain" to "a clear, everyday definition for someone who reads the explanation's language: what it means, said simply; the closest way(s) to say the same thing in the explanation's language (e.g. in English \"not only … but also\", \"both … and\"), and where that equivalent fits and where it doesn't; then 2 example sentences, each followed by a natural translation into the explanation's language that shows which words carry the structure's meaning.",
@@ -444,7 +444,15 @@ fun GrammarPointsPage(onBack: () -> Unit) {
     var add by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
-        TopBar(tr("語法點"), onBack = onBack)
+        var practising by remember { mutableStateOf<List<GrammarPoint>?>(null) }
+        val due = points.filter { it.isDue }
+        TopBar(tr("語法點"), onBack = onBack) {
+            if (points.isNotEmpty()) {
+                SoftButton({ practising = due.ifEmpty { points } }) { Text(if (due.isEmpty()) tr("全部練習") else tr("複習到期（{0}）", due.size)) }
+                HtmlExportButton(tr("語法點")) { GrammarExport.make(points, Prefs.noteReadings.value) }
+            }
+        }
+        practising?.let { GrammarPracticeSheet(it) { practising = null } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(add, { add = it }, Modifier.weight(1f), singleLine = true,
                 placeholder = { Txt(tr("新的語法點，例如：既…又…"), ff(FF.Body), T.muted) })
@@ -459,16 +467,17 @@ fun GrammarPointsPage(onBack: () -> Unit) {
                 placeholder = { Txt(tr("找語法點"), ff(FF.Body), T.muted) })
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (points.isEmpty()) item {
-                Txt(tr("寫下一個語法點（像「既…又…」「固然…可是」），App 會從詞典找有它的例句，AI 可以解釋它。"), ff(FF.Footnote), T.muted)
-            }
             items(points.filter { query.isBlank() || it.title.contains(query.trim()) }, key = { it.id }) { p ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.6f))
                     .clickable { nav.push(Route.GrammarPointPage(p.id)) }.padding(12.dp)) {
                     Txt(p.title, sz(20f, FontWeight.SemiBold), T.glyph)
                     val s = p.own("summary").ifEmpty { p.aiSections()["summary"] ?: "" }
                     if (s.isNotEmpty()) Txt(s, ff(FF.Footnote), T.muted, maxLines = 2)
-                    Txt(tr("例句 {0}", p.good.size.toString()), ff(FF.Caption2), T.muted)
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GrammarLevelBar(p.level)
+                        Txt(tr("例句 {0}", p.good.size.toString()), ff(FF.Caption2), T.muted, Modifier.weight(1f))
+                        if (p.isDue) Txt(tr("待複習"), ff(FF.Caption2, FontWeight.Bold), T.unknownInk)
+                    }
                 }
             }
         }
@@ -511,6 +520,15 @@ private fun GrammarEntry(p: GrammarPoint) {
         if (good.isNotEmpty()) {
             Txt(tr("例句"), ff(FF.Caption, FontWeight.Bold), T.muted)
             for (e in good) GrammarExampleView(p, e)
+        }
+        // 易混淆: what tells it apart from the ones linked to it
+        val linked = p.links.mapNotNull { GrammarPoints.point(it) }
+        if (linked.isNotEmpty()) {
+            Txt(tr("易混淆"), ff(FF.Caption, FontWeight.Bold), T.muted)
+            for (q in linked) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.45f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Txt(q.title, sz(18f, FontWeight.SemiBold), T.linkInk)
+                p.compareWith(q.id).takeIf { it.isNotEmpty() }?.let { SelectionContainer { Txt(it, ff(FF.Subheadline), T.glyph) } }
+            }
         }
     }
 }
@@ -657,6 +675,7 @@ private fun GrammarEditor(p0: GrammarPoint) {
                 }
             }
         }
+        GrammarLinks(p)
         Spacer(Modifier.height(8.dp))
         TextButton({ askDelete = true }) { Txt(tr("刪掉這個語法點"), ff(FF.Body), T.unknownInk) }
         Spacer(Modifier.height(24.dp))
@@ -732,10 +751,13 @@ fun GrammarPane() {
             .clickable { nav.push(Route.GrammarList) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Txt(tr("語法點"), ff(FF.Body, FontWeight.SemiBold), T.glyph)
-                Txt(tr("你在學的語法結構：說明、詞典裡的例句、要分清楚的、練習"), ff(FF.Caption), T.muted)
             }
             Txt(GrammarPoints.of(Prefs.lang.value).size.toString(), ff(FF.Title3, FontWeight.Bold), T.purpleInk)
         }
+        // 錯誤紀錄: the mistakes found before
+        var history by remember { mutableStateOf(false) }
+        if (history) GrammarHistorySheet { history = false }
+        SoftButton({ history = true }) { Txt(tr("錯誤紀錄"), ff(FF.Body, FontWeight.SemiBold)) }
         // the AI's language
         Box {
             TextButton({ langOpen = true }) {
@@ -745,7 +767,6 @@ fun GrammarPane() {
                 for ((code, name) in GrammarAI.langs) DropdownMenuItem({ Txt(tr(name), ff(FF.Body)) }, { Prefs.grammarExplainLang.value = code; langOpen = false })
             }
         }
-        Txt(tr("華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。"), ff(FF.Footnote), T.muted)
         OutlinedTextField(text, { text = it; result = null }, Modifier.fillMaxWidth().heightIn(min = 110.dp),
             placeholder = { Txt(tr("寫一段華語…"), ff(FF.Body), T.muted) }, textStyle = sz(19f))
         if (Gemini.on) {
@@ -753,7 +774,7 @@ fun GrammarPane() {
                 busy = true; error = null
                 val t = text.trim()
                 scope.launch {
-                    try { result = grammarCheck(t) } catch (e: Exception) { error = Gemini.message(e) }
+                    try { result = grammarCheck(t).also { r -> for (i in r.issues) GrammarHistory.add(t, i.wrong, i.right, i.whyWrong, i.whyRight, i.word) } } catch (e: Exception) { error = Gemini.message(e) }
                     busy = false
                 }
             }, enabled = !busy && text.isNotBlank()) {
