@@ -1009,6 +1009,7 @@ struct SvExampleBody: View {
     let dict: ZhDict
     let ex: ZhEx
     @EnvironmentObject var store: Store
+    @Environment(\.practiceOpener) private var opener
     @State private var tapped: ZhKey?
     @AppStorage(ToneColors.key) private var toneSys = 0
 
@@ -1047,7 +1048,7 @@ struct SvExampleBody: View {
                     ForEach(Array(words().enumerated()), id: \.offset) { _, w in
                         Text(text(w)).latFont(17)
                             .onTapGesture {
-                                if let key = w.key { tapped = ZhKey(k: key) }
+                                if let key = w.key { if let opener { opener.open(key) } else { tapped = ZhKey(k: key) } }
                                 else if !w.ms.isEmpty { compound = SvWordRef(id: w.core) }
                             }
                     }

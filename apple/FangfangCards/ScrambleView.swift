@@ -88,7 +88,7 @@ struct ScrambleView: View {
             .overlay(alignment: .top) { ResumedNote(shown: $resumed).padding(.top, 4) }
             .starBursts(stars)
             .modifier(OpenWord(dict: store.dict, item: $tapped))
-            .practiceWordOpener(store, $opened)
+            .practicePage(store, $opened)
             .appBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

@@ -212,18 +212,11 @@ struct ToneView: View {
             if answered {
                 Text(store.isYue ? tr("第 \(o.tone) 聲　\(YUE_TONE_NAMES[o.tone] ?? "")") : store.isZh ? (o.tone == 0 ? trs("輕聲") : tr("第 \(o.tone) 聲　\(ZH_TONE_NAMES[o.tone] ?? "")")) : "\(o.tone)　\(TONE_NAMES[o.tone] ?? "")")
                     .ffFont(.subheadline, .bold)
-                    .foregroundStyle(isRight ? T.greenInk : (isPicked ? T.rustInk : T.muted))
+                    .foregroundStyle(isRight ? AnswerShine.colour(true) : (isPicked ? AnswerShine.colour(false) : T.muted))
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: 60)
-        .glassSurface(RoundedRectangle(cornerRadius: 18),
-                      tint: answered && isRight ? T.greenEdge.opacity(0.75)
-                          : (answered && isPicked ? T.rustEdge.opacity(0.75) : T.key.opacity(0.35)),
-                      interactive: !answered,
-                      fallback: answered && isRight ? T.green : (answered && isPicked ? T.rust : T.key),
-                      edge: answered && isRight ? T.greenEdge : (answered && isPicked ? T.rustEdge : T.keyEdge))
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .padding(.horizontal, 4)
+        .answerOption(done: answered, good: answered && isRight, bad: answered && isPicked && !isRight)
     }
 
     private func pick(_ o: ToneOption, _ q: ToneQuestion) {
@@ -241,9 +234,9 @@ struct ToneView: View {
         let ok = chosen == q.answer
         let t = q.answer.tone
         return VStack(alignment: .leading, spacing: 14) {
-            Panel {
+            ShineBox(colour: AnswerShine.colour(ok)) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(ok ? trs("答對了！") : trs("答錯了")).ffFont(.headline).foregroundStyle(ok ? T.greenInk : T.rustInk)
+                    Text(ok ? trs("答對了！") : trs("答錯了")).ffFont(.headline).foregroundStyle(AnswerShine.colour(ok))
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(q.card.h).ffFont(.title2, .medium).foregroundStyle(T.blueInk)
                         Text(q.answer.rom[min(max(rom, 0), 2)]).latFont(22).foregroundStyle(T.readingInk)

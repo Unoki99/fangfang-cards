@@ -1055,7 +1055,9 @@ struct ZhExampleBlock: View {
     let dict: ZhDict
     let ex: ZhEx
     @EnvironmentObject var store: Store
+    @Environment(\.practiceOpener) private var opener
     @State private var tapped: ZhKey?
+    private func open(_ k: String) { if let opener { opener.open(k) } else { tapped = ZhKey(k: k) } }
     /// 日語: the sentence cut into its words (worked out once it's shown)
     @State private var jaPieces: [ZhPiece]?
     /// 設定 → 例句的詞分開一點
@@ -1081,7 +1083,7 @@ struct ZhExampleBlock: View {
                     let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
                     SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.linkInk), keys[i] != nil, false, 0) },
                                lineSpacing: -4, vPad: 7) { i in
-                        if let k = keys[i] { tapped = ZhKey(k: k) }
+                        if let k = keys[i] { open(k) }
                     }
                     .ffFont(.body)
                 } else {
@@ -1106,7 +1108,7 @@ struct ZhExampleBlock: View {
                 let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
                 SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.linkInk), keys[i] != nil, false, 0) },
                            lineSpacing: -4, vPad: 7, hPad: gap ? 2 : 0) { i in
-                    if let k = keys[i] { tapped = ZhKey(k: k) }
+                    if let k = keys[i] { open(k) }
                 }
                 .ffFont(.body)
                 Text(dict.sentence(ps, store.zhRom, store.zhPlace)).latFont(15).toneGlow().foregroundStyle(T.readingInk).textSelection(.enabled)

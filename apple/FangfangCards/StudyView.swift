@@ -17,6 +17,49 @@ struct Question: Identifiable {
     let example: Example?
 }
 
+// MARK: - the colours of an answer: 答對 our shining green, 答錯 our shining red (unless chosen in 按鈕與標籤顏色)
+
+enum AnswerShine {
+    static func colour(_ ok: Bool) -> Color {
+        if let v = CustomColors.map[ok ? "correct.e" : "wrong.e"] { return Color(hex: v) }
+        let c = ok ? ToneColors.green : ToneColors.red
+        return ToneColors.onPaper(c) ?? c
+    }
+}
+
+/// a box that shines in a colour
+struct ShineBox<C: View>: View {
+    let colour: Color
+    var radius: CGFloat = 22
+    @ViewBuilder let content: () -> C
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content()
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(shape.fill(colour.opacity(0.2)))
+            .background(shape.fill(T.fn))
+            .overlay(shape.stroke(colour.opacity(0.9), lineWidth: 1.5))
+            .shadow(color: colour.opacity(0.4), radius: 10)
+    }
+}
+
+extension View {
+    /// a choice of a question: shining green when it's the right one, red when it's the one picked and wrong
+    func answerOption(done: Bool, good: Bool, bad: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let c = good || bad ? AnswerShine.colour(good) : T.btnInk
+        return padding(14)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(shape.fill(c.opacity(good || bad ? 0.22 : 0.1)))
+            .background(shape.fill(T.fn))
+            .overlay(shape.stroke(c.opacity(good || bad ? 0.9 : 0.4), lineWidth: 1.5))
+            .shadow(color: good || bad ? c.opacity(0.45) : .clear, radius: 9)
+            .opacity(done && !good && !bad ? 0.5 : 1)
+            .contentShape(shape)
+    }
+}
+
 struct StudyView: View {
     /// true: only 例句填空 (fill in the blank in example sentences)
     var blanksOnly = false
@@ -56,6 +99,35 @@ struct StudyView: View {
     @AppStorage(Kaiti.styleKey) private var fontStyle = 0
     @StateObject private var stars = StarField()
     @State private var resumed = false
+    /// a word tapped in a sentence, its entry open over the question
+    @State private var opened: PracticeWord?
+    /// a word without sentences of its own: other words' sentences that use it (its key → whose, the sentence)
+    @State private var others: [String: [Shown]] = [:]
+
+    private struct Shown { let card: Card; let x: Example }
+
+    // MARK: the round as it is right now
+
+    /// Kept while the page is open: were the page made again under you, it goes on at the same question, answered as it
+    /// was (the round kept on the disk goes on at the next one).
+    private struct Live {
+        var queue: [Question], idx: Int, chosen: Card?, wroteRight: Bool?, right: Int, wrong: Int
+        var learned: [Card], retried: Set<String>, writeTries: [String: Int]
+    }
+    @MainActor private static var live: [String: Live] = [:]
+    private var liveKey: String { "\(store.lang)|\(saveName)|\(saveScope)|\(store.practiceGroup ?? "")" }
+    private func keepLive() {
+        Self.live[liveKey] = idx < queue.count
+            ? Live(queue: queue, idx: idx, chosen: chosen, wroteRight: wroteRight, right: right, wrong: wrong,
+                   learned: learned, retried: retried, writeTries: writeTries) : nil
+    }
+    private func goOn() -> Bool {
+        guard let l = Self.live[liveKey], l.idx < l.queue.count else { return false }
+        queue = l.queue; idx = l.idx; chosen = l.chosen; wroteRight = l.wroteRight; right = l.right; wrong = l.wrong
+        learned = l.learned; retried = l.retried; writeTries = l.writeTries
+        return true
+    }
+    private func leave() { Self.live[liveKey] = nil; dismiss() }
 
     // MARK: a round left half way
 
@@ -86,8 +158,12 @@ struct StudyView: View {
         for (i, sq) in s.qs.enumerated() {
             guard let c = store.card(for: sq.k), sq.kind < QuizKind.allCases.count else { continue }
             let kind = QuizKind.allCases[sq.kind]
-            let opts = sq.opts.compactMap { store.card(for: $0) }
+            var opts = sq.opts.compactMap { store.card(for: $0) }
             guard opts.contains(c) else { continue }
+            // (kept by an older version: choices of other lengths)
+            if kind == .romanization, opts.contains(where: { store.syllables($0) != store.syllables(c) }) {
+                opts = (store.distractors(for: c) + [c]).shuffled()
+            }
             var ex: Example? = nil
             if let h = sq.ex {
                 ex = (kind == .fillBlank ? store.blanks(c) : c.d.flatMap { $0.x }).first { $0.h == h }
@@ -131,9 +207,10 @@ struct StudyView: View {
             .overlay(alignment: .top) { ResumedNote(shown: $resumed).padding(.top, 4) }
             .starBursts(stars)
             .appBackground()
+            .practicePage(store, $opened)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
+                    Button { leave() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack {
@@ -146,14 +223,14 @@ struct StudyView: View {
         .onAppear {
             // (台語: the dictionary, for the sentences' words)
             if !store.isZh && store.dict == nil { store.loadDict() }
-            if queue.isEmpty && !restore() { start() }
+            if queue.isEmpty && !goOn() && !restore() { start() }
         }
-        .onChange(of: idx) { saveNow() }
+        .onChange(of: idx) { saveNow(); keepLive() }
     }
 
     // MARK: building a session
 
-    private func start() { wroteRight = nil; begin(); saveNow() }
+    private func start() { wroteRight = nil; begin(); saveNow(); keepLive() }
 
     private func begin() {
         if blanksOnly { startBlanks(); return }
@@ -225,15 +302,19 @@ struct StudyView: View {
         if q.kind == .write {
             // (no scrolling: the finger writes in the square)
             VStack(alignment: .leading, spacing: 14) {
-                prompt(q)
+                if chosen != nil { answerBox(q) } else { prompt(q) }
                 WordWriteArea(chars: q.card.h.map(String.init), answered: chosen != nil, dontKnow: { answer(q, ok: false, again: true) }) { ok in answer(q, ok: ok) }
                     .id(q.id)
-                if let c = chosen { feedback(q, picked: c) }
+                if chosen != nil {
+                    sentences(examples(q), of: q.card)
+                    nextButton
+                }
             }
             .padding()
             // (an iPad: room for a square for every character)
             .frame(maxWidth: hSize == .regular ? 1100 : 640)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .task(id: q.id) { await findOthers(q.card) }
         } else {
             choiceQuestion(q)
         }
@@ -243,18 +324,23 @@ struct StudyView: View {
     private func choiceQuestion(_ q: Question) -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
-                prompt(q)
-                options(q)
-                if let c = chosen { feedback(q, picked: c) }
+                // (answered: the question's box is the answer, shining green or red, and the sentences with the word
+                // take the choices' place; a word without any: the choices stay)
+                let xs = chosen == nil ? [] : examples(q)
+                if chosen != nil { answerBox(q, wrongPick: !xs.isEmpty) } else { prompt(q) }
+                if xs.isEmpty { options(q) } else { sentences(xs, of: q.card) }
+                if chosen != nil { nextButton }
             }
             .padding()
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
+            .layoutPriority(1)
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .task(id: q.id) {
-            if q.kind == .listen, let a = q.card.audio { Player.shared.play(a) }
+            if q.kind == .listen, chosen == nil, let a = q.card.audio { Player.shared.play(a) }
+            await findOthers(q.card)
         }
     }
 
@@ -373,8 +459,6 @@ struct StudyView: View {
         let answered = chosen != nil
         let isRight = o == q.card
         let isPicked = chosen == o
-        let fill: Color = answered && isRight ? T.correctFill : (answered && isPicked ? T.wrongFill : T.key)
-        let edge: Color = answered && isRight ? T.correctEdge : (answered && isPicked ? T.wrongEdge : T.keyEdge)
         return VStack(spacing: 4) {
             switch q.kind {
             case .wordToMeaning:
@@ -390,14 +474,7 @@ struct StudyView: View {
                 }
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .glassSurface(RoundedRectangle(cornerRadius: 18),
-                      tint: answered && isRight ? T.correctEdge.opacity(0.75)
-                          : (answered && isPicked ? T.wrongEdge.opacity(0.75) : T.key.opacity(0.35)),
-                      interactive: !answered,
-                      fallback: fill, edge: edge)
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .answerOption(done: answered, good: answered && isRight, bad: answered && isPicked && !isRight)
         .animation(.smooth(duration: 0.25), value: answered)
     }
 
@@ -455,50 +532,130 @@ struct StudyView: View {
             queue.append(make(q.card, other))
         }
         saveNow(next: true)
+        keepLive()
     }
 
-    private func feedback(_ q: Question, picked: Card) -> some View {
+    // MARK: the answer
+
+    /// the question's box once it's answered: green or red, the word, its reading, its sound, what it means
+    /// (wrongPick: with the choice picked under it, when that was wrong and the choices are gone)
+    private func answerBox(_ q: Question, wrongPick: Bool = false) -> some View {
         let ok = isRight(q)
         let c = q.card
-        return VStack(alignment: .leading, spacing: 14) {
-            Panel {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(ok ? (learned.contains(c) ? (store.reviewDays(c).map { tr("正確！\($0) 天後複習") } ?? trs("正確！已學會")) : trs("答對了！")) : trs("答錯了"))
-                        .ffFont(.headline).foregroundStyle(ok ? T.correctInk : T.wrongInk)
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+        let shine = AnswerShine.colour(ok)
+        return ShineBox(colour: shine) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(ok ? (learned.contains(c) ? (store.reviewDays(c).map { tr("正確！\($0) 天後複習") } ?? trs("正確！已學會")) : trs("答對了！")) : trs("答錯了"))
+                    .ffFont(.headline).foregroundStyle(shine)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
                         // (寫字題: the word in the 楷體 chosen for writing)
                         if q.kind == .write {
-                            KaitiText(text: c.h, size: 34, color: T.blueInk).id(fontStyle)
+                            KaitiText(text: c.h, size: 38, color: T.blueInk).id(fontStyle)
                         } else {
-                            Text(c.h).ffFont(.title, .medium).foregroundStyle(T.blueInk)
+                            Text(c.h).scaledFont(40, weight: .medium).foregroundStyle(T.blueInk)
+                                .lineLimit(1).minimumScaleFactor(0.5)
                         }
                         Text(store.cardRom(c, rom, place)).latFont(20).foregroundStyle(T.readingInk)
                         Text(store.cardZy(c, place)).foregroundStyle(T.purpleInk).hongimLine()
-                        Spacer()
-                        if let a = c.audio { PlayButton(path: a, size: 34) }
                     }
-                    // 例句填空: the meaning the sentence is about; otherwise the word's first meaning (英文: the English)
-                    let en = store.englishMeanings(c)
-                    let sense = q.kind == .fillBlank && en == nil ? q.example.flatMap { c.meaning(of: $0) } : nil
-                    let m = meaning(c)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if let p = sense?.p ?? (m.p.isEmpty ? nil : m.p), !p.isEmpty { Chip(text: p) }
-                        Text(sense?.t ?? (en.map { $0.prefix(3).joined(separator: "; ") } ?? m.t)).foregroundStyle(T.glyph)
+                    Spacer(minLength: 0)
+                    if let a = c.audio { PlayButton(path: a, size: 40) }
+                }
+                // 例句填空: the meaning the sentence is about; otherwise the word's first meaning (英文: the English)
+                let en = store.englishMeanings(c)
+                let sense = q.kind == .fillBlank && en == nil ? q.example.flatMap { c.meaning(of: $0) } : nil
+                let m = meaning(c)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let p = sense?.p ?? (m.p.isEmpty ? nil : m.p), !p.isEmpty { Chip(text: p) }
+                    Text(sense?.t ?? (en.map { $0.prefix(3).joined(separator: "; ") } ?? m.t)).foregroundStyle(T.glyph)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if wrongPick, !ok, let o = chosen {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "xmark").ffFont(.footnote, .bold).foregroundStyle(shine)
+                        if q.kind != .romanization { Text(o.h).foregroundStyle(T.blueInk) }
+                        Text(store.cardRom(o, rom, place)).latFont(16).foregroundStyle(T.readingInk)
+                        Text(meaning(o).t).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
                     }
-                    if q.kind == .fillBlank, let x = q.example { PracticeExample(card: c, x: x).padding(.top, 4) }
-                    // 寫字題: an example sentence with the word
-                    if q.kind == .write, let x = c.d.lazy.flatMap({ $0.x }).first { PracticeExample(card: c, x: x).padding(.top, 4) }
+                    .padding(.top, 2)
                 }
             }
-            Button {
-                chosen = nil
-                wroteRight = nil
-                idx += 1
-            } label: {
-                Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }.tip("看結果")
-            .prominentButton(T.btnEdge)
         }
+        .transition(.opacity)
+    }
+
+    /// the sentences with the word: the question's own first, then those you saved the word from, then the dictionary's
+    /// (one of each meaning first), else other words' sentences that use it. At most four
+    private func examples(_ q: Question) -> [Shown] {
+        let c = q.card
+        var xs: [Example] = []
+        if q.kind == .fillBlank, let x = q.example { xs.append(x) }
+        xs += store.foundSentences(c.k).filter { !c.h.isEmpty && $0.contains(c.h) }.suffix(1).map { s in
+            Example(h: s, r: [s, s, s], z: store.foundTranslation(s), n: store.clip(s) ?? "", bh: nil, br: nil)
+        }
+        xs += c.d.compactMap { $0.x.first }
+        xs += c.d.flatMap { $0.x.dropFirst() }
+        var seen = Set<String>()
+        let own = xs.filter { !$0.h.isEmpty && seen.insert($0.h).inserted }.prefix(4).map { Shown(card: c, x: $0) }
+        return own.isEmpty ? (others[c.k] ?? []) : own
+    }
+
+    /// (a word without sentences of its own: looked for in the other cards' sentences while the question is on show)
+    private func findOthers(_ c: Card) async {
+        guard others[c.k] == nil, c.h.count > 1, !store.isSv, !store.isEn, c.d.allSatisfy({ $0.x.isEmpty }) else { return }
+        let all = store.cards, word = c.h, key = c.k
+        let hits = await Task.detached(priority: .userInitiated) { () -> [Shown] in
+            var out: [Shown] = []
+            for card in all {
+                for d in card.d {
+                    for x in d.x where x.h.contains(word) { out.append(Shown(card: card, x: x)) }
+                }
+                if out.count >= 24 { break }
+            }
+            return out
+        }.value
+        guard !Task.isCancelled else { return }
+        // (the word itself, not the end of one word and the beginning of the next)
+        var seen = Set<String>()
+        others[key] = Array(hits.filter { s in
+            guard seen.insert(s.x.h).inserted else { return false }
+            if c.isZh, let d = store.zh { return d.convertPieces(s.x.h).contains { $0.text.joined() == word } }
+            guard let d = store.dict, let e = store.dictExample(d, s.card, s.x), e.count > 1 else { return false }
+            return d.exampleWords(e[0], e[1]).contains { $0.key == key }
+        }
+        .sorted { $0.x.h.count < $1.x.h.count }.prefix(3))
+    }
+
+    /// (as high as they are; scrolled when there isn't room for them all)
+    @ViewBuilder private func sentences(_ xs: [Shown], of c: Card) -> some View {
+        if !xs.isEmpty {
+            ViewThatFits(in: .vertical) {
+                sentenceList(xs, c)
+                ScrollView { sentenceList(xs, c) }
+            }
+            .transition(.opacity)
+        }
+    }
+    private func sentenceList(_ xs: [Shown], _ c: Card) -> some View {
+        VStack(spacing: 10) {
+            ForEach(xs.indices, id: \.self) { i in
+                Panel { PracticeExample(card: xs[i].card, x: xs[i].x, own: c.k) }
+            }
+        }
+    }
+
+    private var nextButton: some View {
+        Button {
+            // (a word's entry open over the page, or just opening: the question stays)
+            guard opened == nil else { return }
+            chosen = nil
+            wroteRight = nil
+            idx += 1
+        } label: {
+            Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
+        }.tip("看結果")
+        .prominentButton(T.btnEdge)
     }
 
     // MARK: end
@@ -525,7 +682,7 @@ struct StudyView: View {
                     } label: { Text(more == nil ? tr("再練一次") : tr("下一輪")).frame(maxWidth: .infinity, minHeight: 40) }.tip("再練一次")
                         .softButton()
                         .disabled((again ?? given ?? store.studyCards).isEmpty)
-                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.tip("完成")
+                    Button { leave() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.tip("完成")
                         .prominentButton(T.btnEdge)
                 }
             }

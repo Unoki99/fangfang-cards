@@ -48,6 +48,7 @@ final class Store: ObservableObject {
     /// 台語 words by how common they are (the 台語 deck's order), for 搜尋結果的順序's 常用的詞先
     var taigiRank: [String: Int] { lang == 0 ? rank : (other?.kind == 0 ? other?.rank ?? [:] : [:]) }
     private var pools: [Int: [Card]] = [:]          // common words by syllable count, for wrong answers
+    private var lengthPools: (tag: String, pools: [Int: [Card]]) = ("", [:])
     private var undoStack: [(key: String, status: Int?, added: Double?, streak: Int?)] = []
 
     // MARK: 華語 mode
@@ -1901,9 +1902,41 @@ final class Store: ObservableObject {
     // MARK: study helpers
 
     /// wrong answers for a multiple-choice question
+    /// how many syllables a word has (日語: how many kana; 瑞典語 and 英語: not counted, 0)
+    func syllables(_ c: Card) -> Int {
+        switch Lang.kind(c.k) {
+        case 0: return c.r[0].split(whereSeparator: { $0 == "-" || $0 == " " }).count
+        case 5, 6: return 0
+        case 4: return (c.zs ?? []).joined().count
+        default: return (c.zs ?? []).filter { $0 != "-" && $0 != "_" }.count
+        }
+    }
+    /// the most common words of each length (made once for the cards there are)
+    private func samePool(_ c: Card, _ count: Int) -> [Card] {
+        let tag = "\(lang)|\(cards.count)|\(cards.first?.k ?? "")"
+        if lengthPools.tag != tag {
+            var p: [Int: [Card]] = [:]
+            for x in cards {
+                let n = syllables(x)
+                if p[n, default: []].count < 4000 { p[n, default: []].append(x) }
+            }
+            lengthPools = (tag, p)
+        }
+        let n = syllables(c)
+        var out = lengthPools.pools[n] ?? []
+        // (hardly any of that length: the nearest lengths too)
+        var d = 1
+        while out.count < count * 4 && d < 12 {
+            out += (lengthPools.pools[n + d] ?? []).prefix(60)
+            if n - d > 0 { out += (lengthPools.pools[n - d] ?? []).prefix(60) }
+            d += 1
+        }
+        return out
+    }
+
     func distractors(for c: Card, count: Int = 3) -> [Card] {
-        var pool = pools[c.syllables] ?? []
-        if pool.count < 20 { pool = Array(cards.prefix(4000)) }
+        // (as many syllables as the word itself: a longer or shorter one gives the answer away)
+        let pool = samePool(c, count)
         var out: [Card] = []
         var usedH: Set<String> = [c.h], usedM: Set<String> = [c.firstMeaning], usedR: Set<String> = [c.r[0]]
         var tries = 0

@@ -477,7 +477,7 @@ struct SvStudyView: View {
             .overlay(alignment: .top) { ResumedNote(shown: $resumed).padding(.top, 4) }
             .starBursts(stars)
             .appBackground()
-            .practiceWordOpener(store, $opened)
+            .practicePage(store, $opened)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
@@ -605,14 +605,7 @@ struct SvStudyView: View {
                         .scaledFont(24, weight: .medium).foregroundStyle(T.blueInk).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .glassSurface(RoundedRectangle(cornerRadius: 18),
-                          tint: good ? T.correctEdge.opacity(0.75) : bad ? T.wrongEdge.opacity(0.75) : T.key.opacity(0.35),
-                          interactive: !done,
-                          fallback: good ? T.correctFill : bad ? T.wrongFill : T.key,
-                          edge: good ? T.correctEdge : bad ? T.wrongEdge : T.keyEdge)
-            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .answerOption(done: done, good: good, bad: bad)
         }.tip("#答案")
         .buttonStyle(.fangPlain)
         .disabled(done)
@@ -706,10 +699,10 @@ struct SvStudyView: View {
     @ViewBuilder private func feedback(_ q: SvQuestion) -> some View {
         let ok = result == true
         VStack(alignment: .leading, spacing: 14) {
-            Panel {
+            ShineBox(colour: AnswerShine.colour(ok)) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(ok ? (learned.contains(q.k) ? trs("正確！已學會") : trs("答對了！")) : trs("答錯了"))
-                        .ffFont(.headline).foregroundStyle(ok ? T.correctInk : T.wrongInk)
+                        .ffFont(.headline).foregroundStyle(AnswerShine.colour(ok))
                     if let c = store.card(for: q.k) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Button { opened = PracticeWord(id: q.k) } label: {
@@ -865,7 +858,7 @@ struct SvGenderGame: View {
             Group { if over { end } else { play } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .appBackground()
-                .practiceWordOpener(store, $opened)
+                .practicePage(store, $opened)
                 .navigationTitle("en / ett")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
