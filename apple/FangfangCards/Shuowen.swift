@@ -79,7 +79,7 @@ struct FoundSentences: View {
         let list = store.foundSentences(key)
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text(tr("你看到、聽到的句子")).ffFont(.caption, .bold).foregroundStyle(T.muted)
+                Text(tr("新增例句")).ffFont(.caption, .bold).foregroundStyle(T.muted)
                 ForEach(list.reversed(), id: \.self) { s in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         // (saved from the 歌詞 page while the radio played: the radio's own sound)
@@ -97,7 +97,7 @@ struct FoundSentences: View {
                         }
                     }
                 }
-                Text(tr("「例句填空」會用這些句子出題。")).ffFont(.caption2).foregroundStyle(T.muted)
+                Text(tr("用於例句填空")).ffFont(.caption2).foregroundStyle(T.muted)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

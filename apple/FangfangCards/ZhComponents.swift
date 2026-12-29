@@ -29,7 +29,7 @@ struct ZhComponentsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(chars, id: \.self) { ch in card(ch) }
-            Text(tr("組成：用「部首組合」查字時，這個字裡面找得到的部件；點一個看有它的其他字。倉頡：第一個碼，字根和字母。"))
+            HelpNote(tr("組成：用「部首組合」查字時，這個字裡面找得到的部件；點一個看有它的其他字。倉頡：第一個碼，字根和字母。"))
                 .ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
@@ -72,7 +72,7 @@ struct ZhComponentsPage: View {
                                         .frame(minWidth: RelatedTile.cell, minHeight: RelatedTile.cell)
                                         .background(RoundedRectangle(cornerRadius: 9).fill(on ? T.btn : T.key))
                                         .overlay(RoundedRectangle(cornerRadius: 9).stroke(on ? T.btnEdge : T.keyEdge, lineWidth: 1.5))
-                                }
+                                }.tip("組成")
                                 .buttonStyle(.fangPlain)
                                 .accessibilityLabel(tr("組成") + " " + p)
                             }
@@ -98,7 +98,7 @@ struct ZhComponentsPage: View {
                     }
                 }
                 if parts.isEmpty && (cj ?? []).isEmpty {
-                    Text(tr("這個字沒有組成的資料。")).ffFont(.footnote).foregroundStyle(T.muted)
+                    Text(tr("沒有字形資料")).ffFont(.footnote).foregroundStyle(T.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,7 +136,7 @@ struct ZhComponentsPage: View {
             NavigationLink(value: ZhKey(k: dict.entries[i].k)) {
                 Text(Simp.show(ch)).font(.system(size: size, weight: .regular)).foregroundStyle(T.glyph)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-            }
+            }.tip("#詞條")
             .buttonStyle(.fangPlain)
         } else {
             Text(Simp.show(ch)).font(.system(size: size, weight: .regular)).foregroundStyle(T.glyph)

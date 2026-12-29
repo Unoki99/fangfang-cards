@@ -126,7 +126,7 @@ struct ButtonColorsPage: View {
         let _ = theme
         Form {
             Section {
-                Text(tr("點一個，從聲調顏色一樣的球裡選顏色。選「整組」的話，底色、邊框和字會一起配好；也可以三個分開選。沒選的跟著主題。"))
+                HelpNote(tr("點一個，從聲調顏色一樣的球裡選顏色。選「整組」的話，底色、邊框和字會一起配好；也可以三個分開選。沒選的跟著主題。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
             ForEach(Array(ColorFamily.groups.enumerated()), id: \.offset) { _, g in
@@ -139,15 +139,15 @@ struct ButtonColorsPage: View {
                 }
             }
             Section {
-                Button(tr("全部還原成主題的顏色"), role: .destructive) {
+                Button(tr("還原主題顏色"), role: .destructive) {
                     draft = [:]; save(now: true)
-                }
+                }.tip("還原主題顏色")
                 .disabled(draft.isEmpty)
             }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .navigationTitle(tr("按鈕與標示的顏色"))
+        .navigationTitle(tr("按鈕與標籤顏色"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { f in
             NavigationStack { pickSheet(f) }
@@ -197,7 +197,7 @@ struct ButtonColorsPage: View {
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
-        }
+        }.tip("#改這個顏色")
         .buttonStyle(.fangPlain)
     }
 
@@ -216,7 +216,7 @@ struct ButtonColorsPage: View {
                     Picker("", selection: $part) {
                         Text(tr("整組")).tag("")
                         ForEach(f.slots, id: \.self) { s in Text(trs(s == "f" ? "底色" : (s == "e" ? "邊框" : "字的顏色"))).tag(s) }
-                    }
+                    }.tip("#顏色部分")
                     .fitSegments()
                 }
                 .listRowBackground(Color.clear)
@@ -236,7 +236,7 @@ struct ButtonColorsPage: View {
                                         .overlay(Circle().stroke(on ? T.glyph : Color.clear, lineWidth: 2.5).padding(-3))
                                         .frame(width: 31, height: 31)
                                         .contentShape(Circle())
-                                }
+                                }.tip("#選顏色")
                                 .buttonStyle(.fangPlain)
                                 .accessibilityLabel(trs(cols[c].name))
                                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -247,7 +247,7 @@ struct ButtonColorsPage: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
             } footer: {
-                Text(part.isEmpty && f.slots.count > 1
+                HelpNote(part.isEmpty && f.slots.count > 1
                      ? tr("中間那一排是原本的顏色，往上越淺，往下越深。整組：選的顏色當邊框，底色和字照它配。")
                      : tr("中間那一排是原本的顏色，往上越淺，往下越深。"))
             }
@@ -257,7 +257,7 @@ struct ButtonColorsPage: View {
                     Button(tr("還原")) {
                         for s in f.slots { draft[f.id + "." + s] = nil }
                         save()
-                    }
+                    }.tip("還原")
                     .foregroundStyle(T.rustInk)
                 }
                 .listRowBackground(T.fn.opacity(0.7))
@@ -267,7 +267,7 @@ struct ButtonColorsPage: View {
         .background(T.bg)
         .navigationTitle(trs(f.name))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { editing = nil } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { editing = nil }.barTip("完成") } }
     }
 
     /// how it looks, right there

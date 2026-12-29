@@ -483,9 +483,9 @@ final class DictInstaller: ObservableObject {
         case script(String)
         var text: String {
             switch self {
-            case .download(let f, let why): return tr("下載不到 \(f)：\(why)")
-            case .notMade(let o): return tr("沒有做出 \(o).json。")
-            case .script(let s): return tr("整理資料的時候出錯：\(s)")
+            case .download(let f, let why): return tr("下載失敗：\(f)（\(why)）")
+            case .notMade(let o): return tr("未產生 \(o).json")
+            case .script(let s): return tr("處理資料時發生錯誤：\(s)")
             }
         }
     }
@@ -628,22 +628,22 @@ struct DictDataSettings: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let r = installer.allRunning {
                         ProgressView(value: Double(r.n - 1), total: Double(max(r.of, 1))) {
-                            Text(tr("全部安裝：第 \(r.n) / \(r.of) 個")).ffFont(.subheadline, .semibold)
+                            Text(tr("安裝中 \(r.n)／\(r.of)")).ffFont(.subheadline, .semibold)
                         }
                     } else {
                         Button {
                             installer.installAll()
                         } label: {
-                            Label(missing.isEmpty ? trs("全部詞典都安裝好了") : tr("安裝全部詞典（還有 \(missing.count) 個）"),
+                            Label(missing.isEmpty ? trs("已全部安裝") : tr("全部安裝（\(missing.count)）"),
                                   systemImage: missing.isEmpty ? "checkmark.circle" : "arrow.down.circle")
                                 .ffFont(.headline)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
-                        }
+                        }.tip("已全部安裝")
                         .prominentButton()
                         .disabled(missing.isEmpty || installer.busy)
                     }
-                    Text(tr("一個接一個下載和整理，全部要幾分鐘。整理的時候讓 App 開著。")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("需要幾分鐘，請保持 App 開啟")).ffFont(.caption).foregroundStyle(T.muted)
                 }
                 .padding(.vertical, 4)
             }
@@ -655,25 +655,25 @@ struct DictDataSettings: View {
                 } header: {
                     Text(tr("打開的速度"))
                 } footer: {
-                    Text(tr("這次打開詞典用了多久。"))
+                    Text(tr("詞典載入時間"))
                 }
             }
             Section {
                 ForEach(DictPack.all) { p in row(p) }
             } footer: {
-                Text(tr("詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、熟悉和收藏的詞不會因為移除詞典而不見。"))
+                HelpNote(tr("詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、熟悉和收藏的詞不會因為移除詞典而不見。"))
             }
             Section {
             } footer: {
-                Text(tr("詞典不是內建的：第一次選語言的時候會自動下載安裝，之後在這裡安裝其他語言的。維基詞典的檔案太大（2.5 GB），不在手機上整理：華語的四川話讀音和台語詞的英文（英文查詞要用）是 install.sh 在 Mac 上做好放進 App 的；粵語的例句和錄音只有 Mac 上建立的資料裡有。"))
+                HelpNote(tr("詞典不是內建的：第一次選語言的時候會自動下載安裝，之後在這裡安裝其他語言的。維基詞典的檔案太大（2.5 GB），不在手機上整理：華語的四川話讀音和台語詞的英文（英文查詞要用）是 install.sh 在 Mac 上做好放進 App 的；粵語的例句和錄音只有 Mac 上建立的資料裡有。"))
             }
         }
         .confirmationDialog(tr("移除這個詞典？"), isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
             if let p = confirmRemove {
-                Button(tr("移除\(trs(p.name))詞典"), role: .destructive) { installer.remove(p); confirmRemove = nil }
+                Button(tr("移除"), role: .destructive) { installer.remove(p); confirmRemove = nil }
             }
         } message: {
-            Text(tr("要用的時候可以再安裝。"))
+            Text(tr("之後可以重新安裝"))
         }
     }
 
@@ -757,12 +757,12 @@ struct DictDataSettings: View {
                 } else if builtIn {
                     Text(tr("App 內建")).ffFont(.footnote).foregroundStyle(T.muted)
                 } else {
-                    Text(tr("還沒安裝")).ffFont(.footnote).foregroundStyle(T.muted)
+                    Text(tr("未安裝")).ffFont(.footnote).foregroundStyle(T.muted)
                 }
             }
             Text(p.from).ffFont(.caption).foregroundStyle(T.muted)
             if installed, DictInstaller.isOutdated(p), case .idle = installer.state(p) {
-                Text(tr("這是舊版的資料：按「重新安裝」換成新版（App 打開的時候也會自己更新）。")).ffFont(.caption).foregroundStyle(T.rustInk)
+                Text(tr("有新版本")).ffFont(.caption).foregroundStyle(T.rustInk)
             }
             switch installer.state(p) {
             case .working(let f, let what):
@@ -779,11 +779,11 @@ struct DictDataSettings: View {
 
     @ViewBuilder private func buttons(_ p: DictPack, installed: Bool) -> some View {
         FitRow(spacing: 10) {
-            Button(installed ? trs("重新安裝") : (DictInstaller.allInApp(p) ? trs("安裝") : tr("安裝（下載\(p.download)）"))) { installer.install(p) }
+            Button(installed ? trs("重新安裝") : (DictInstaller.allInApp(p) ? trs("安裝") : tr("安裝（下載\(p.download)）"))) { installer.install(p) }.tip("重新安裝")
                 .softButton()
                 .disabled(installer.busy)
             if installed {
-                Button(tr("移除"), role: .destructive) { confirmRemove = p }
+                Button(tr("移除"), role: .destructive) { confirmRemove = p }.tip("移除")
                     .softButton()
                     .disabled(installer.busy)
             }
@@ -798,7 +798,7 @@ struct MissingDictView: View {
     @ObservedObject private var installer = DictInstaller.shared
     var body: some View {
         VStack(spacing: 16) {
-            Text(tr("還沒有\(trs(Lang.names[lang]))詞典")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
+            Text(tr("未安裝\(trs(Lang.names[lang]))詞典")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
             if let p = DictPack.of(lang: lang) {
                 Text(p.from).ffFont(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.center)
                 switch installer.state(p) {
@@ -807,14 +807,14 @@ struct MissingDictView: View {
                         .frame(maxWidth: 320)
                 case .failed(let why):
                     Text(why).ffFont(.footnote).foregroundStyle(T.rustInk).multilineTextAlignment(.center)
-                    Button(tr("再試一次")) { installer.install(p) }.prominentButton(T.langColors(lang).edge)
+                    Button(tr("再試一次")) { installer.install(p) }.tip("再試一次").prominentButton(T.langColors(lang).edge)
                 case .idle:
-                    Button(tr("安裝（下載\(p.download)）")) { installer.install(p) }.prominentButton(T.langColors(lang).edge)
+                    Button(tr("安裝（下載\(p.download)）")) { installer.install(p) }.tip("安裝（下載{0}）").prominentButton(T.langColors(lang).edge)
                 }
-                Text(tr("App 會從原本發布的地方下載詞典，在這台裝置上整理，大概一兩分鐘。也可以到「設定 → 語言與讀音」先換別的語言。"))
+                Text(tr("下載約需一兩分鐘"))
                     .ffFont(.caption).foregroundStyle(T.muted).multilineTextAlignment(.center)
             } else {
-                Text(tr("在 Mac 上用 install.sh 建立詞典資料。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("請在 Mac 執行 install.sh")).ffFont(.footnote).foregroundStyle(T.muted)
             }
         }
         .padding(28)

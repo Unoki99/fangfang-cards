@@ -210,7 +210,7 @@ final class SongPlayer: ObservableObject {
     func checkFull() async -> Bool {
         #if targetEnvironment(macCatalyst)
         canFull = false
-        why = trs("Mac 上只能聽試聽（Apple 的整首歌播放器在 Mac 上不能用）。")
+        why = trs("Mac 僅支援試聽")
         return false
         #else
         var st = MPMediaLibrary.authorizationStatus()
@@ -221,7 +221,7 @@ final class SongPlayer: ObservableObject {
         }
         guard st == .authorized else {
             canFull = false
-            why = trs("方方詞卡還沒被允許用 Apple Music，所以只有試聽。到 設定 → 方方詞卡 → 媒體與 Apple Music 打開。")
+            why = trs("試聽中。請允許 Apple Music：設定 → 方方詞卡")
             whySettings = true
             return false
         }
@@ -308,8 +308,8 @@ final class SongPlayer: ObservableObject {
                 guard let self, self.song?.id == h.id else { return }
                 // (not in Apple Music in this country, or it can't be played: the preview)
                 if let err {
-                    self.why = trs("Apple Music 播不了這首，所以是試聽：") + err.localizedDescription
-                        + (self.canFull == false ? trs("（Apple Music 說這個帳號不能播整首歌）") : "")
+                    self.why = trs("無法播放，改為試聽：") + err.localizedDescription
+                        + (self.canFull == false ? trs("帳號無法播放完整歌曲") : "")
                     self.playPreview(h)
                 } else {
                     m.play()
@@ -353,7 +353,7 @@ final class SongPlayer: ObservableObject {
             guard let self, !Task.isCancelled, self.song?.id == h.id, self.mode == .full else { return }
             if self.music.playbackState != .playing && (self.position ?? 0) < 0.5 {
                 self.music.stop()
-                self.why = trs("Apple Music 沒有開始播這首，所以是試聽。") + (self.canFull == false ? trs("（Apple Music 說這個帳號不能播整首歌）") : "")
+                self.why = trs("無法播放，改為試聽") + (self.canFull == false ? trs("帳號無法播放完整歌曲") : "")
                 self.playPreview(h)
             }
         }
@@ -594,18 +594,18 @@ struct SongSearchView: View {
                         .focused($focused)
                         .onSubmit { run() }
                     if busy { ProgressView() } else {
-                        Button { run() } label: { Image(systemName: "magnifyingglass") }
+                        Button { run() } label: { Image(systemName: "magnifyingglass") }.tip("#搜尋")
                             .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
             } footer: {
-                Text(player.canFull == false
+                HelpNote(player.canFull == false
                      ? tr("沒有 Apple Music 的話，只能聽 30 秒的試聽。試聽是從歌的中間開始，歌詞可以用「跳到哪一行」對上。")
                      : tr("有 Apple Music 的話整首歌都可以聽，歌詞會自己跟著歌走。沒有的話可以聽 30 秒的試聽。歌來自 Apple 的音樂目錄，歌詞來自 LRCLIB。"))
                     .ffFont(.footnote)
             }
             if failed {
-                Text(tr("連不上，等一下再試試看。")).foregroundStyle(T.muted)
+                Text(tr("無法連線，請稍後再試")).foregroundStyle(T.muted)
             } else if searched && hits.isEmpty && !busy {
                 Text(tr("找不到這首歌")).foregroundStyle(T.muted)
             }
@@ -615,7 +615,7 @@ struct SongSearchView: View {
                         Button {
                             player.play(h)
                             if jumpToLyrics { dismiss(); LyricsBridge.showInConvert() }
-                        } label: { row(h) }
+                        } label: { row(h) }.tip("#播這首")
                         .contextMenu { SongMenuItems(song: h) { namingSong = h; naming = true } }
                         .swipeActions(edge: .leading) {
                             Button { library.toggleSave(h) } label: {
@@ -632,7 +632,7 @@ struct SongSearchView: View {
         .modifier(PlaylistNaming(open: $naming, song: namingSong))
         .navigationTitle(tr("找歌來聽"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         .onAppear {
             if hits.isEmpty {
                 if let s = player.song { query = s.artistName + " " + s.trackName; run() } else { focused = true }
@@ -712,17 +712,17 @@ struct SongPlayerBar: View {
                     }
                     Spacer(minLength: 4)
                     if player.queue.count > 1 {
-                        Button { player.previous() } label: { Image(systemName: "backward.fill").frame(width: 24, height: 28) }
+                        Button { player.previous() } label: { Image(systemName: "backward.fill").frame(width: 24, height: 28) }.tip("上一首")
                             .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(tr("上一首"))
                     }
                     Button { player.togglePause() } label: {
                         Image(systemName: player.playing ? "pause.fill" : "play.fill").frame(width: 30, height: 28)
-                    }
+                    }.tip("暫停")
                     .softButton()
                     .accessibilityLabel(player.playing ? tr("暫停") : tr("播放"))
                     if player.queue.count > 1 {
-                        Button { player.next() } label: { Image(systemName: "forward.fill").frame(width: 24, height: 28) }
+                        Button { player.next() } label: { Image(systemName: "forward.fill").frame(width: 24, height: 28) }.tip("下一首")
                             .buttonStyle(.fangPlain).foregroundStyle(player.hasNext ? T.btnInk : T.muted)
                             .disabled(!player.hasNext)
                             .accessibilityLabel(tr("下一首"))
@@ -730,10 +730,10 @@ struct SongPlayerBar: View {
                     // (the music: Apple Music's page with the 歌單 and 找歌; a YouTube video playing instead: its window big again)
                     Button {
                         if !player.active && YtPlayer.shared.open { YtPlayer.shared.show() } else { LyricsBridge.showMusic() }
-                    } label: { Image(systemName: "music.note.list") }
+                    } label: { Image(systemName: "music.note.list") }.tip("音樂")
                         .softButton()
                         .accessibilityLabel(tr("音樂"))
-                    Button { player.stop() } label: { Image(systemName: "xmark") }
+                    Button { player.stop() } label: { Image(systemName: "xmark") }.tip("停止播放")
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("停止播放"))
                 }
@@ -742,7 +742,7 @@ struct SongPlayerBar: View {
                         Text(w).ffFont(.caption2).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if player.whySettings, let u = URL(string: UIApplication.openSettingsURLString) {
-                            Button(tr("打開設定")) { UIApplication.shared.open(u) }.ffFont(.caption)
+                            Button(tr("打開設定")) { UIApplication.shared.open(u) }.tip("打開設定").ffFont(.caption)
                         }
                     }
                 }

@@ -46,11 +46,11 @@ struct ReviewBar: View {
                     .background(Capsule().fill(T.btn))
                     .overlay(Capsule().stroke(T.btnEdge, lineWidth: 1.5))
                     .contentShape(Capsule())
-                }
-                .accessibilityLabel(tr("練習要複習的詞"))
+                }.tip("開始複習")
+                .accessibilityLabel(tr("開始複習"))
             } else {
                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(T.btnInk)
-                Text(tr("現在沒有要複習的詞")).foregroundStyle(T.muted)
+                Text(tr("沒有待複習的詞")).foregroundStyle(T.muted)
             }
             Spacer(minLength: 4)
             Button(action: stats) {
@@ -60,7 +60,7 @@ struct ReviewBar: View {
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
-            }
+            }.tip("統計")
             .buttonStyle(.fangPlain)
         }
         .ffFont(.subheadline)
@@ -137,7 +137,7 @@ struct ReviewStatsView: View {
                     tile(tr("記熟了"), c.mature, T.greenInk)
                     tile(tr("滑過去的熟悉"), c.swiped, T.muted)
                 }
-                Text(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。滑過去的熟悉：在「新詞」往右滑的詞，不會回來複習。"))
+                HelpNote(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。滑過去的熟悉：在「新詞」往右滑的詞，不會回來複習。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
 
                 section(tr("今天")) {
@@ -148,11 +148,11 @@ struct ReviewStatsView: View {
                     }
                 }
 
-                section(tr("接下來 7 天要複習的詞")) {
+                section(tr("未來 7 天複習")) {
                     bars(next.map { (Double($0), 0) }, labels: (0..<7).map { $0 == 0 ? trs("今天") : dayLabel($0) }, showNumbers: true)
                 }
 
-                section(tr("最近 30 天的答題")) {
+                section(tr("近 30 天答題")) {
                     bars(last.map { (Double($0.right), Double($0.wrong)) }, labels: (0..<30).map { $0 % 7 == 2 ? dayLabel($0 - 29) : "" }, showNumbers: false)
                     FitRow(spacing: 14) {
                         legend(T.greenInk, tr("答對")); legend(T.rustInk, tr("答錯"))
@@ -170,7 +170,7 @@ struct ReviewStatsView: View {
                     FitRow(spacing: 18) {
                         stat(tr("電台（分鐘）"), Int(todayL.radio.rounded()), T.blueInk)
                         stat(tr("影片（分鐘）"), Int(todayL.video.rounded()), T.oliveInk)
-                        stat(tr("今天存的詞"), todayL.words, T.greenInk)
+                        stat(tr("今日收藏"), todayL.words, T.greenInk)
                     }
                     bars(lis.map { ($0.radio, $0.video) }, labels: (0..<30).map { $0 % 7 == 2 ? dayLabel($0 - 29) : "" }, showNumbers: false,
                          colors: (T.blueInk, T.oliveInk))
@@ -179,16 +179,16 @@ struct ReviewStatsView: View {
                         Spacer()
                         Text(tr("30 天共 \(Int(lis.reduce(0) { $0 + $1.radio + $1.video }.rounded())) 分鐘")).ffFont(.subheadline, .bold).foregroundStyle(T.glyph)
                     }
-                    Text(tr("影片的時間在 Safari 查詞按「傳到 App」的時候一起傳過來。")).ffFont(.caption).foregroundStyle(T.muted)
+                    HelpNote(tr("影片的時間在 Safari 查詞按「傳到 App」的時候一起傳過來。")).ffFont(.caption).foregroundStyle(T.muted)
                 }
 
                 // every day you did something, the last 20 weeks (all languages)
                 section(tr("學習日曆")) {
                     Heatmap(days: activity)
-                    Text(tr("顏色越亮，那天做得越多：練習答題、聽電台、看影片字幕、存詞都算。")).ffFont(.caption).foregroundStyle(T.muted)
+                    HelpNote(tr("顏色越亮，那天做得越多：練習答題、聽電台、看影片字幕、存詞都算。")).ffFont(.caption).foregroundStyle(T.muted)
                 }
 
-                Text(tr("複習的間隔照 SM-2 的方法：學會以後 1 天、3 天，再來每次大約 2.5 倍；答錯就回到「不熟」重新學，以後的間隔也短一點。Algorithm SM-2, (C) Copyright SuperMemo World, 1991."))
+                HelpNote(tr("複習的間隔照 SM-2 的方法：學會以後 1 天、3 天，再來每次大約 2.5 倍；答錯就回到「不熟」重新學，以後的間隔也短一點。Algorithm SM-2, (C) Copyright SuperMemo World, 1991."))
                     .ffFont(.caption2).foregroundStyle(T.muted)
             }
             .padding()
@@ -196,7 +196,7 @@ struct ReviewStatsView: View {
         .appBackground()
         .navigationTitle(tr("練習統計"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
     }
 
     private static func dayString(_ d: Date) -> String {
@@ -327,7 +327,7 @@ struct ProfileButton: View {
             // (the iPhone / iPad app on a Mac: its toolbar drew the circle grey; a picture of it keeps the colour)
             if ProcessInfo.processInfo.isiOSAppOnMac, let img = MacToolbarImage.of(ProfileCircle(profile: profiles.current, size: 26)) { img }
             else { ProfileCircle(profile: profiles.current, size: 26) }
-        }
+        }.tip("我的進度")
         .buttonStyle(.plain)
         .accessibilityLabel(tr("我的進度"))
     }
@@ -356,7 +356,7 @@ struct ProfileView: View {
                     .frame(maxWidth: .infinity)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
                     // (studying first, then the videos, the levels last)
-                    tile(tr("最近 30 天的練習"), "graduationcap") { practiceTile }
+                    tile(tr("近 30 天練習"), "graduationcap") { practiceTile }
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }
                     tile(tr("認識的詞"), "checkmark.seal") { wordsTile }
                     // (its icon, a button: each day's videos and how much of them you understood)
@@ -364,10 +364,10 @@ struct ProfileView: View {
                         HStack(spacing: 10) {
                             NavigationLink { VideoDaysView().environmentObject(store) } label: {
                                 Image(systemName: "play.rectangle").font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30)
-                            }
+                            }.tip("每天的影片")
                             .softButton().buttonBorderShape(.circle)
                             .accessibilityLabel(tr("每天的影片"))
-                            Text(tr("影片懂多少")).ffFont(.headline).foregroundStyle(T.glyph)
+                            Text(tr("影片理解度")).ffFont(.headline).foregroundStyle(T.glyph)
                         }
                         VideoLangMenu().environmentObject(store)
                         videoTile
@@ -382,7 +382,7 @@ struct ProfileView: View {
             .appBackground()
             .navigationTitle(tr("我的進度"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
     }
 
@@ -454,7 +454,7 @@ struct ProfileView: View {
 
     // ── HSK / TOCFL (華語) or 常用詞 (台語): each level, and the level you're at ──
     private var levelTitle: String {
-        store.lang == 1 || store.isEn ? tr("\(Lang.listNames[min(max(store.zhList, 0), Lang.listNames.count - 1)]) 等級") : (store.isZh ? tr("常用詞") : tr("常用詞和常用字"))
+        store.lang == 1 || store.isEn ? tr("\(Lang.listNames[min(max(store.zhList, 0), Lang.listNames.count - 1)]) 等級") : (store.isZh ? tr("常用詞") : tr("常用字詞"))
     }
 
     private var levelTile: some View {
@@ -481,7 +481,7 @@ struct ProfileView: View {
                 // 選擇: pick levels (several), then mark all their words 熟悉
                 Button(picking ? tr("取消") : tr("選擇")) {
                     picking.toggle(); picked = []; confirming = false; doneNote = nil
-                }
+                }.tip("取消")
                 .softButton()
             }
             ForEach(words + chars) { t in
@@ -513,28 +513,28 @@ struct ProfileView: View {
             if picking {
                 if confirming {
                     // (asked here, on the page: the words of the levels picked, how many)
-                    Text(tr("把 \(toMark.count) 個詞標成「熟悉」？（不熟的也會標成熟悉）")).ffFont(.subheadline).foregroundStyle(T.glyph)
+                    Text(tr("將 \(toMark.count) 個詞標為熟悉？")).ffFont(.subheadline).foregroundStyle(T.glyph)
                     FitRow {
-                        Button(tr("取消")) { confirming = false }.softButton()
-                        Button(tr("標成熟悉")) {
+                        Button(tr("取消")) { confirming = false }.tip("取消").softButton()
+                        Button(tr("標為熟悉")) {
                             let n = toMark.count
                             store.markAll(toMark, known: true)
-                            doneNote = tr("標好了：\(n) 個詞。")
+                            doneNote = tr("已標記 \(n) 個詞")
                             picking = false; picked = []; confirming = false
-                        }
+                        }.tip("標為熟悉")
                         .prominentButton(T.greenEdge)
                     }
                 } else {
                     Button { confirming = true } label: {
-                        Text(picked.isEmpty ? tr("選幾個等級") : tr("把選的 \(picked.count) 個等級標成熟悉（\(toMark.count) 個詞）"))
+                        Text(picked.isEmpty ? tr("選擇等級") : tr("標為熟悉（\(picked.count) 級・\(toMark.count) 詞）"))
                             .frame(maxWidth: .infinity, minHeight: 30)
-                    }
+                    }.tip("選擇等級")
                     .prominentButton(T.greenEdge)
                     .disabled(toMark.isEmpty)
                 }
             }
             if let doneNote { Text(doneNote).ffFont(.caption).foregroundStyle(T.greenInk) }
-            Text(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成熟悉。")).ffFont(.caption2).foregroundStyle(T.muted)
+            HelpNote(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成熟悉。")).ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
 
@@ -578,7 +578,7 @@ struct ProfileView: View {
                 }
             }
             .frame(height: 60)
-            Text(tr("綠：答對　灰：答錯（每一天一條，最右邊是今天）")).ffFont(.caption2).foregroundStyle(T.muted)
+            Text(tr("綠：答對　灰：答錯")).ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
 
@@ -606,7 +606,7 @@ struct ProfileView: View {
                 }
             }
             .frame(height: 60)
-            Text(tr("綠：電台　藍：影片（最近 30 天）")).ffFont(.caption2).foregroundStyle(T.muted)
+            Text(tr("綠：電台　藍：影片")).ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
 
@@ -632,7 +632,7 @@ struct ProfileView: View {
         }.filter { $0.pct != nil || $0.n > 0 }.sorted { $0.date < $1.date }
         return VStack(alignment: .leading, spacing: 8) {
             if rows.isEmpty {
-                Text(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」（或同步），就會有每個影片你懂多少。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("還沒有影片紀錄")).ffFont(.footnote).foregroundStyle(T.muted)
             } else {
                 // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
                 let last = Array(rows.suffix(40))
@@ -647,7 +647,7 @@ struct ProfileView: View {
         let mature = srs.filter { $0[1] >= SRS.matureDays }.count
         let due = store.allDueCards.count
         return FitRow {
-            big("\(srs.count)", trs("在複習裡"))
+            big("\(srs.count)", trs("複習中"))
             big("\(mature)", trs("記熟了"), T.oliveInk)
             big("\(due)", trs("要複習"), T.pinkInk)
         }
@@ -759,7 +759,7 @@ struct VideoDaysView: View {
                 VideoLangMenu().environmentObject(store)
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
-                Toggle(tr("顯示影片的連結"), isOn: $links)
+                Toggle(tr("顯示影片連結"), isOn: $links).tip("顯示影片連結")
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
                 // (the videos' word lists: kept apart from your progress; cleared, the words stay as they are)
@@ -767,22 +767,22 @@ struct VideoDaysView: View {
                 if total > 0 {
                     FitRow {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(tr("影片的詞清單：\(total) 個詞")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
+                            Text(tr("影片詞清單：\(total) 個詞")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                             Text(tr("打開一天，點影片的「詞」看它的詞。")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                         Spacer()
-                        Button(role: .destructive) { askClear = true } label: { Label(tr("清掉"), systemImage: "trash") }
+                        Button(role: .destructive) { askClear = true } label: { Label(tr("清掉"), systemImage: "trash") }.tip("清掉")
                             .softButton()
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.6)))
                 }
                 if ds.isEmpty {
-                    Text(tr("還沒有影片。用查詞看影片字幕，再按「傳到 App」（或同步），就會有每個影片你懂多少。"))
+                    Text(tr("還沒有影片紀錄"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 ForEach(ds, id: \.day) { d in dayCard(d.day, d.videos, d.avg) }
-                Text(tr("懂 = 看的時候字幕裡的詞你認識多少。一個影片算在最後看它的那一天。"))
+                HelpNote(tr("懂 = 看的時候字幕裡的詞你認識多少。一個影片算在最後看它的那一天。"))
                     .ffFont(.caption2).foregroundStyle(T.muted)
             }
             .padding()
@@ -793,10 +793,10 @@ struct VideoDaysView: View {
         .navigationTitle(tr("每天的影片"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { vw.load() }
-        .confirmationDialog(tr("清掉所有影片的詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
+        .confirmationDialog(tr("清除所有影片詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
             Button(tr("清掉"), role: .destructive) { withAnimation { vw.clearAll() } }
         } message: {
-            Text(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"))
+            Text(tr("不影響熟悉與不熟"))
         }
     }
 
@@ -817,7 +817,7 @@ struct VideoDaysView: View {
                         .rotationEffect(.degrees(isOpen ? 180 : 0))
                 }
                 .contentShape(Rectangle())
-            }
+            }.tip("{0} 個影片")
             .buttonStyle(.fangPlain)
             bar(avg)
             if isOpen {
@@ -834,7 +834,7 @@ struct VideoDaysView: View {
                         if n > 0 {
                             NavigationLink { VideoWordsView(id: v.id, name: v.name).environmentObject(store) } label: {
                                 Label(tr("詞 \(n)"), systemImage: "list.bullet").ffFont(.caption, .semibold)
-                            }
+                            }.tip("詞 {0}")
                             .softButton()
                         }
                         if links, let u = v.url {
@@ -880,7 +880,7 @@ struct VideoLangMenu: View {
             Picker(tr("語言"), selection: $lang) {
                 Text(tr("全部")).tag("")
                 ForEach(langs, id: \.0) { l in Text(trs(l.1)).tag(l.0) }
-            }
+            }.tip("語言")
             .pickerStyle(.menu)
             .tint(T.blueInk)
         }

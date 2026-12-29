@@ -20,7 +20,7 @@ struct VideoGroupsView: View {
             List {
                 let groups = store.groupIds
                 if groups.isEmpty {
-                    Text(tr("還沒有影片詞組。在 Safari 查詞的影片字幕裡選的詞，傳到 App 的時候會照影片分組放在這裡。"))
+                    Text(tr("還沒有影片詞組"))
                         .foregroundStyle(T.muted)
                 }
                 // (a 範圍: its name, then each of its groups, still apart)
@@ -35,10 +35,10 @@ struct VideoGroupsView: View {
             .navigationTitle(tr("影片詞組"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") }
                 if !store.groupIds.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { scopeSheet = .init(name: nil) } label: { Label(tr("創作範圍"), systemImage: "plus") }
+                        Button { scopeSheet = .init(name: nil) } label: { Label(tr("創作範圍"), systemImage: "plus") }.barTip("創作範圍")
                     }
                 }
             }
@@ -52,9 +52,9 @@ struct VideoGroupsView: View {
                 }
             }
             .sheet(item: $scopeSheet) { sh in ScopeEditor(editing: sh.name).environmentObject(store) }
-            .confirmationDialog(tr("刪掉這個影片詞組？"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            .confirmationDialog(tr("刪除此詞組？"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
-                Button(tr("刪掉詞組（詞留在不熟）"), role: .destructive) {
+                Button(tr("刪除詞組"), role: .destructive) {
                     if let g = deleting { store.deleteGroup(g) }
                     deleting = nil
                 }
@@ -89,11 +89,11 @@ struct VideoGroupsView: View {
             Spacer(minLength: 6)
             Menu {
                 Button { store.practiceGroup = "folder:" + f; dismiss() } label: { Label(tr("練習這個範圍"), systemImage: "graduationcap") }
-                Button { scopeSheet = .init(name: f) } label: { Label(tr("編輯（名字、詞組）"), systemImage: "pencil") }
-                Button(role: .destructive) { store.deleteFolder(f) } label: { Label(tr("刪掉範圍（詞組留著）"), systemImage: "trash") }
+                Button { scopeSheet = .init(name: f) } label: { Label(tr("編輯"), systemImage: "pencil") }
+                Button(role: .destructive) { store.deleteFolder(f) } label: { Label(tr("刪除範圍"), systemImage: "trash") }
             } label: {
                 Image(systemName: "ellipsis.circle").ffFont(.title3).foregroundStyle(T.oliveInk)
-            }
+            }.tip("#範圍選單")
         }
         .textCase(nil)
         .padding(.top, 10)
@@ -111,10 +111,10 @@ struct VideoGroupsView: View {
                     Button { store.practiceGroup = g; dismiss() } label: { Label(tr("練習這一組"), systemImage: "graduationcap") }
                     if let u = store.groupURL(g) { Link(destination: u) { Label(tr("打開影片"), systemImage: "play.rectangle") } }
                     Button { newName = store.groupName(g); renaming = g } label: { Label(tr("改名"), systemImage: "pencil") }
-                    Button(role: .destructive) { deleting = g } label: { Label(tr("刪掉詞組"), systemImage: "trash") }
+                    Button(role: .destructive) { deleting = g } label: { Label(tr("刪除詞組"), systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis.circle").ffFont(.title3).foregroundStyle(T.btnInk)
-                }
+                }.tip("#詞組選單")
             }
             FitRow(spacing: 10) {
                 Text(store.groupDate(g), style: .date)
@@ -133,7 +133,7 @@ struct VideoGroupsView: View {
                 WordRow(card: c, streak: store.streak(c), goal: goal)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-            }
+            }.tip("#詞條")
             .buttonStyle(.fangPlain)
             .swipeActions(edge: .trailing) {
                 Button(role: .destructive) { store.removeFromGroup(g, key: k) } label: { Label(tr("移出詞組"), systemImage: "minus.circle") }

@@ -466,12 +466,12 @@ struct GrammarPointsView: View {
         List {
             Section {
                 HStack(spacing: 8) {
-                    TextField(tr("新的語法點，例如：連…都…、固然…可是／也…"), text: $newTitle)
+                    TextField(tr("新語法點，如：連…都…"), text: $newTitle)
                         .scaledFont(17)
                         .focused($addFocus)
                         .submitLabel(.done)
                         .onSubmit(add)
-                    Button(action: add) { Image(systemName: "plus.circle.fill").scaledFont(22) }
+                    Button(action: add) { Image(systemName: "plus.circle.fill").scaledFont(22) }.tip("新增")
                         .buttonStyle(.fangPlain).foregroundStyle(T.greenInk)
                         .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityLabel(tr("新增"))
@@ -482,14 +482,14 @@ struct GrammarPointsView: View {
                     Button {
                         practising = (dueNow.isEmpty ? points : dueNow).map(\.id)
                     } label: {
-                        Label(dueNow.isEmpty ? tr("全部練習") : tr("練習到期的 \(dueNow.count) 個"), systemImage: "figure.run")
+                        Label(dueNow.isEmpty ? tr("全部練習") : tr("複習到期（\(dueNow.count)）"), systemImage: "figure.run")
                             .ffFont(.body, .semibold)
-                    }
+                    }.tip("全部練習")
                     .keyboardShortcut("p", modifiers: .command)
                 }
                 Section {
                     ForEach(points) { p in
-                        NavigationLink { GrammarPointPage(id: p.id).environmentObject(store) } label: { row(p) }
+                        NavigationLink { GrammarPointPage(id: p.id).environmentObject(store) } label: { row(p) }.tip("#語法點")
                     }
                     .onDelete { ix in for i in ix { gp.remove(points[i].id) } }
                 } header: {
@@ -503,7 +503,7 @@ struct GrammarPointsView: View {
         .pageTools()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
+                Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }.barTip("匯出 PDF")
                     .disabled(points.isEmpty)
                     .keyboardShortcut("e", modifiers: [.command, .shift])
             }
@@ -537,7 +537,7 @@ struct GrammarPointsView: View {
             }
             Spacer()
             if p.due <= Date() {
-                Text(tr("該練習了")).ffFont(.caption2, .bold).foregroundStyle(T.unknownInk)
+                Text(tr("待複習")).ffFont(.caption2, .bold).foregroundStyle(T.unknownInk)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .overlay(Capsule().stroke(T.unknownEdge, lineWidth: 1))
             } else {
@@ -597,7 +597,7 @@ struct GrammarPointPage: View {
             .pageTools()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(edit ? tr("完成") : tr("編輯")) { editing = !edit }
+                    Button(edit ? tr("完成") : tr("編輯")) { editing = !edit }.barTip("完成")
                         .keyboardShortcut("e", modifiers: .command)
                 }
             }
@@ -606,7 +606,7 @@ struct GrammarPointPage: View {
             .sheet(isPresented: $reviewing) { NavigationStack { GrammarReviewView(id: id).environmentObject(store) } }
             .sheet(isPresented: $linking) { NavigationStack { linkPicker(p) } }
         } else {
-            Text(tr("這個語法點已經刪掉了。")).foregroundStyle(T.muted)
+            Text(tr("此語法點已刪除")).foregroundStyle(T.muted)
         }
     }
 
@@ -619,7 +619,7 @@ struct GrammarPointPage: View {
                         GrammarLevelBar(level: p.level)
                         if let a = p.accuracy { Text(tr("最近答對 \(Int(a * 100))%")).ffFont(.caption).foregroundStyle(T.muted) }
                         Spacer()
-                        Button { practising = true } label: { Label(tr("練習"), systemImage: "figure.run") }
+                        Button { practising = true } label: { Label(tr("練習"), systemImage: "figure.run") }.tip("練習")
                             .softButton()
                             .keyboardShortcut("p", modifiers: .command)
                     }
@@ -687,18 +687,18 @@ struct GrammarPointPage: View {
                     if var now = gp.point(id) { now.aiParts = t; now.aiText = ""; gp.update(now) }
                 }
             } label: {
-                Label(busy == "explain" ? tr("AI 寫說明中…") : (p.aiText.isEmpty ? tr("請 AI 寫語法說明") : tr("請 AI 重寫說明")), systemImage: "sparkles")
-            }
+                Label(busy == "explain" ? tr("產生說明中…") : (p.aiText.isEmpty ? tr("AI 語法說明") : tr("重新產生")), systemImage: "sparkles")
+            }.tip("產生說明中…")
             .disabled(busy != nil || !Gemini.on)
             // (which language the AI writes in)
-            Picker(tr("AI 用的語言"), selection: $explainLang) {
+            Picker(tr("AI 語言"), selection: $explainLang) {
                 ForEach(GrammarFind.explainLangs, id: \.0) { l in Text(trs(l.1)).tag(l.0) }
-            }
+            }.tip("AI 語言")
             .pickerStyle(.menu)
         } header: {
             Text(tr("說明"))
         } footer: {
-            Text(tr("上面寫你自己的說明；AI 的說明會講這個語法的結構、每個部分的作用、限制和常見的錯。"))
+            HelpNote(tr("上面寫你自己的說明；AI 的說明會講這個語法的結構、每個部分的作用、限制和常見的錯。"))
         }
     }
 
@@ -707,14 +707,14 @@ struct GrammarPointPage: View {
             ForEach(p.examples.filter { showRejected || $0.ai != false }) { e in exampleRow(p, e) }
             if !p.pending.isEmpty {
                 Button { reviewing = true } label: {
-                    Label(tr("挑例句：還有 \(p.pending.count) 句"), systemImage: "hand.draw")
-                }
+                    Label(tr("挑例句（\(p.pending.count)）"), systemImage: "hand.draw")
+                }.tip("挑例句（{0}）")
                 .keyboardShortcut("r", modifiers: .command)
             }
             Button {
                 run("find") {
                     let found = await GrammarFind.candidates(p, dict: store.isZh ? nil : store.dict, zh: store.isZh ? store.zh : nil)
-                    if found.isEmpty { error = trs("詞典裡沒有新的例句有這個結構的全部部分。"); return }
+                    if found.isEmpty { error = trs("沒有符合的例句"); return }
                     guard var q = gp.point(id) else { return }
                     q.pending += found
                     gp.update(q)
@@ -722,13 +722,13 @@ struct GrammarPointPage: View {
                 }
             } label: {
                 Label(busy == "find" ? tr("找例句中…") : tr("從詞典找例句"), systemImage: "text.magnifyingglass")
-            }
+            }.tip("找例句中…")
             .disabled(busy != nil || p.pattern.isEmpty)
             .keyboardShortcut("f", modifiers: [.command, .shift])
         } header: {
             Text(tr("例句（\(p.good.count)）"))
         } footer: {
-            Text(tr("找到有全部部分的句子以後，一句一句挑：往右滑留下當例句，往左滑不是這個語法點（不會再出現）。例句往左滑可以拿掉。"))
+            HelpNote(tr("找到有全部部分的句子以後，一句一句挑：往右滑留下當例句，往左滑不是這個語法點（不會再出現）。例句往左滑可以拿掉。"))
         }
     }
 
@@ -766,7 +766,7 @@ struct GrammarPointPage: View {
                                     if var q = gp.point(id) { q.compare[lid.uuidString] = t; gp.update(q) }
                                     if var r = gp.point(lid) { r.compare[id.uuidString] = t; gp.update(r) }
                                 }
-                            }
+                            }.tip("AI 比較")
                             .softButton()
                             .disabled(busy != nil || !Gemini.on)
                         }
@@ -778,10 +778,10 @@ struct GrammarPointPage: View {
                     .swipeActions { Button(role: .destructive) { gp.link(id, lid, on: false) } label: { Label(tr("取消連結"), systemImage: "link") } }
                 }
             }
-            Button { linking = true } label: { Label(tr("連結要分清楚的語法點"), systemImage: "link.badge.plus") }
+            Button { linking = true } label: { Label(tr("連結易混淆語法"), systemImage: "link.badge.plus") }.tip("連結易混淆語法")
                 .keyboardShortcut("l", modifiers: .command)
         } header: {
-            Text(tr("要分清楚"))
+            Text(tr("易混淆"))
         }
     }
 
@@ -796,11 +796,11 @@ struct GrammarPointPage: View {
                         Spacer()
                         if (gp.point(id)?.links ?? []).contains(o.id) { Image(systemName: "checkmark").foregroundStyle(T.greenInk) }
                     }
-                }
+                }.tip("#連結語法")
             }
         }
         .navigationTitle(tr("連結"))
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("完成")) { linking = false }.keyboardShortcut(.defaultAction) } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("完成")) { linking = false }.barTip("完成").keyboardShortcut(.defaultAction) } }
         .scrollContentBackground(.hidden)
         .appBackground()
     }
@@ -864,12 +864,12 @@ struct GrammarPracticeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if rounds.isEmpty {
-                Text(tr("還沒有可以練習的：先替語法點找例句，或打開 AI（自己造句要用）。")).foregroundStyle(T.muted)
+                Text(tr("尚無練習，請先加入例句")).foregroundStyle(T.muted)
             } else if at >= rounds.count {
                 VStack(spacing: 12) {
-                    Text(tr("練習完了")).scaledFont(24, weight: .bold)
+                    Text(tr("練習完成")).scaledFont(24, weight: .bold)
                     Text(tr("答對 \(right)／\(rounds.count)")).ffFont(.title3).foregroundStyle(T.muted)
-                    Button(tr("完成")) { dismiss() }.prominentButton().keyboardShortcut(.defaultAction)
+                    Button(tr("完成")) { dismiss() }.tip("完成").prominentButton().keyboardShortcut(.defaultAction)
                 }
                 .frame(maxWidth: .infinity)
             } else if let p = gp.point(rounds[at].id) {
@@ -883,7 +883,7 @@ struct GrammarPracticeView: View {
         .appBackground()
         .navigationTitle(tr("語法練習"))
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(tr("結束")) { dismiss() }.keyboardShortcut(.cancelAction) }
+            ToolbarItem(placement: .cancellationAction) { Button(tr("結束")) { dismiss() }.barTip("結束").keyboardShortcut(.cancelAction) }
             if !rounds.isEmpty && at < rounds.count {
                 ToolbarItem(placement: .principal) { Text("\(at + 1)／\(rounds.count)").ffFont(.caption).foregroundStyle(T.muted) }
             }
@@ -917,7 +917,7 @@ struct GrammarPracticeView: View {
         Text(p.title).scaledFont(15, weight: .semibold).foregroundStyle(T.muted)
         switch r.kind {
         case .fill:
-            Text(tr("把語法點的部分填進去")).ffFont(.subheadline).foregroundStyle(T.muted)
+            Text(tr("填入語法")).ffFont(.subheadline).foregroundStyle(T.muted)
             if let e = r.example { Text(blanked(e.text, p.pattern)).scaledFont(24).lineSpacing(6) }
             if let e = r.example, !e.trans.isEmpty { Text(e.trans).ffFont(.footnote).foregroundStyle(T.muted) }
             ForEach(r.answers.indices, id: \.self) { i in
@@ -937,7 +937,7 @@ struct GrammarPracticeView: View {
                 }
             }
             if result == nil {
-                Button(tr("對答案")) { answerFill(p, r) }.prominentButton().keyboardShortcut(.return, modifiers: .command)
+                Button(tr("對答案")) { answerFill(p, r) }.tip("對答案").prominentButton().keyboardShortcut(.return, modifiers: .command)
             } else {
                 if let e = r.example { Text(GrammarHighlight.text(e.text, p.pattern)).scaledFont(20) }
                 nextButton
@@ -963,7 +963,7 @@ struct GrammarPracticeView: View {
                     answerWrite(p)
                 } label: {
                     HStack { if busy { ProgressView() }; Text(busy ? tr("AI 檢查中…") : tr("檢查")) }
-                }
+                }.tip("AI 檢查中…")
                 .prominentButton()
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(busy || written.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -972,7 +972,7 @@ struct GrammarPracticeView: View {
     }
 
     private var nextButton: some View {
-        Button(tr("下一題")) { at += 1; reset() }
+        Button(tr("下一題")) { at += 1; reset() }.tip("下一題")
             .prominentButton()
             .keyboardShortcut(.rightArrow, modifiers: .command)
     }
@@ -1055,25 +1055,25 @@ struct GrammarReviewView: View {
                     HStack(spacing: 22) {
                         Button { decide(false) } label: {
                             Label(tr("不是"), systemImage: "xmark").frame(minWidth: 110)
-                        }
+                        }.tip("不是")
                         .softButton()
                         .keyboardShortcut(.leftArrow, modifiers: [])
-                        Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                        Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }.tip("復原")
                             .softButton()
                             .disabled(last == nil)
                             .keyboardShortcut("z", modifiers: .command)
                             .accessibilityLabel(tr("復原"))
                         Button { decide(true) } label: {
                             Label(tr("留下"), systemImage: "checkmark").frame(minWidth: 110)
-                        }
+                        }.tip("留下")
                         .prominentButton()
                         .keyboardShortcut(.rightArrow, modifiers: [])
                     }
-                    Text(tr("還有 \(p.pending.count) 句・已經留下 \(p.examples.count) 句")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("剩 \(p.pending.count) 句・已留 \(p.examples.count) 句")).ffFont(.caption).foregroundStyle(T.muted)
                 } else {
-                    Text(tr("都挑好了")).scaledFont(22, weight: .bold)
-                    Text(tr("留下 \(p.examples.count) 句例句")).foregroundStyle(T.muted)
-                    Button(tr("完成")) { dismiss() }.prominentButton().keyboardShortcut(.defaultAction)
+                    Text(tr("已全部挑完")).scaledFont(22, weight: .bold)
+                    Text(tr("已留 \(p.examples.count) 句")).foregroundStyle(T.muted)
+                    Button(tr("完成")) { dismiss() }.tip("完成").prominentButton().keyboardShortcut(.defaultAction)
                 }
             }
             Spacer(minLength: 0)
@@ -1083,7 +1083,7 @@ struct GrammarReviewView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .appBackground()
         .navigationTitle(tr("挑例句"))
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("結束")) { dismiss() }.keyboardShortcut(.cancelAction) } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("結束")) { dismiss() }.barTip("結束").keyboardShortcut(.cancelAction) } }
     }
 
     private func card(_ p: GrammarPoint, _ e: GrammarPoint.Example) -> some View {
@@ -1240,13 +1240,13 @@ struct GrammarEntryView: View {
                     }
                     let linked = p.links.compactMap { gp.point($0) }
                     if !linked.isEmpty {
-                        section(tr("要分清楚")) {
+                        section(tr("易混淆")) {
                             VStack(alignment: .leading, spacing: 14) {
                                 ForEach(linked) { o in
                                     VStack(alignment: .leading, spacing: 6) {
                                         NavigationLink { GrammarPointPage(id: o.id).environmentObject(store) } label: {
                                             words(GrammarInk.pieces(o.title, store: store).pieces, keys: nil, size: 22)
-                                        }
+                                        }.tip("#語法點")
                                         .buttonStyle(.fangPlain)
                                         if let t = p.compare[o.id.uuidString] {
                                             Text(t).scaledFont(15).foregroundStyle(T.glyph).lineSpacing(3).textSelection(.enabled)
@@ -1281,7 +1281,7 @@ struct GrammarEntryView: View {
                 GrammarLevelBar(level: p.level)
                 if let a = p.accuracy { Text(tr("最近答對 \(Int(a * 100))%")).ffFont(.caption).foregroundStyle(T.muted) }
                 Spacer()
-                Button(action: onPractise) { Label(tr("練習"), systemImage: "figure.run") }
+                Button(action: onPractise) { Label(tr("練習"), systemImage: "figure.run") }.tip("練習")
                     .softButton()
                     .keyboardShortcut("p", modifiers: .command)
             }
@@ -1422,7 +1422,7 @@ struct GrammarRubricButtons: View {
                         .shadow(color: on ? T.wrongInk.opacity(0.45) : .clear, radius: on ? 6 : 0)
                         .scaleEffect(on ? 1.04 : 1)
                         .contentShape(Capsule())
-                }
+                }.tip("#語法評分")
                 .buttonStyle(.fangPlain)
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: on)
             }

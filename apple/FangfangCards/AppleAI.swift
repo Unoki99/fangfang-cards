@@ -28,15 +28,15 @@ enum AppleAI {
             case .available: return nil
             case .unavailable(let r):
                 switch r {
-                case .deviceNotEligible: return tr("這台裝置不支援 Apple 智慧。")
-                case .appleIntelligenceNotEnabled: return tr("Apple 智慧還沒打開：iOS 設定 → Apple 智慧與 Siri。")
-                case .modelNotReady: return tr("Apple 智慧的模型還在下載，晚一點再試。")
-                @unknown default: return tr("Apple 智慧現在不能用。")
+                case .deviceNotEligible: return tr("這台裝置不支援 Apple 智慧")
+                case .appleIntelligenceNotEnabled: return tr("請先開啟：iOS 設定 → Apple 智慧與 Siri")
+                case .modelNotReady: return tr("Apple 智慧下載中，請稍後再試")
+                @unknown default: return tr("Apple 智慧目前無法使用")
                 }
             }
         }
         #endif
-        return tr("要 iOS 26 才有裝置上的 Apple 智慧。")
+        return tr("需要 iOS 26")
     }
 
     enum Failure: Error { case unavailable(String), failed(String) }

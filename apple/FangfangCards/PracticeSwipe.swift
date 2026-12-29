@@ -25,12 +25,12 @@ struct PracticeSwipeView: View {
                 if !started {
                     Color.clear
                 } else if total == 0 {
-                    Text(tr("練習範圍裡沒有要練習的詞。")).foregroundStyle(T.muted).padding()
+                    Text(tr("練習範圍沒有詞")).foregroundStyle(T.muted).padding()
                 } else if queue.isEmpty {
                     summary
                 } else {
                     VStack(spacing: 12) {
-                        Text(tr("\(store.practiceName)・還有 \(queue.count) 個"))
+                        Text(tr("\(store.practiceName)・剩 \(queue.count) 個"))
                             .ffFont(.footnote).foregroundStyle(T.muted)
                         DeckArea(cards: Array(queue.prefix(4)), leftLabel: trs("不會"), rightLabel: trs("會"),
                                  onSwipe: { c, r in swiped(c, r) })
@@ -46,7 +46,7 @@ struct PracticeSwipeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if started && total > 0 {
@@ -81,20 +81,20 @@ struct PracticeSwipeView: View {
     private var summary: some View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(T.doneInk)
-            Text(tr("這一輪練完了")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
+            Text(tr("練習完成")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
             Text(tr("會 \(right)・不會 \(wrong)")).ffFont(.body).foregroundStyle(T.muted)
             if learned > 0 {
-                Text(tr("\(learned) 個詞學會了，放到「熟悉」，過幾天會再出來複習。")).ffFont(.subheadline).foregroundStyle(T.doneInk)
+                Text(tr("學會 \(learned) 個詞")).ffFont(.subheadline).foregroundStyle(T.doneInk)
                     .multilineTextAlignment(.center)
             }
             HStack(spacing: 12) {
                 Button { build() } label: {
                     Label(tr("再來一輪"), systemImage: "arrow.clockwise").frame(minWidth: 120, minHeight: 44)
-                }
+                }.tip("再來一輪")
                 .softButton()
                 Button { dismiss() } label: {
                     Text(tr("結束")).frame(minWidth: 120, minHeight: 44)
-                }
+                }.tip("結束")
                 .softButton()
             }
         }

@@ -404,12 +404,12 @@ struct SvStudyView: View {
         case .right: finish(q, ok: true)
         case .accents, .near:
             // (one letter off: once more)
-            if slip == nil { slip = t; note = trs("很接近，再檢查一次"); focused = true } else { finish(q, ok: false) }
+            if slip == nil { slip = t; note = trs("很接近，請再檢查"); focused = true } else { finish(q, ok: false) }
         case .wrong:
             // (another word that means the same isn't wrong, only not the one asked)
             if q.kind == .spell, let d = store.zh, let me = SvBank.of(d).item(key: q.k),
                d.svIndices(t).contains(where: { d.entries[$0].h.lowercased() == t && SvDrill.alikeInMeaning(me, SvBank.of(d).item($0)) }) {
-                note = trs("這個詞也可以，但是這題要的是另一個"); typed = ""; focused = true
+                note = trs("意思相符，但答案是另一個詞"); typed = ""; focused = true
             } else { finish(q, ok: false) }
         }
     }
@@ -468,7 +468,7 @@ struct SvStudyView: View {
                     .frame(maxWidth: 700)
                 }
                 Group {
-                    if queue.isEmpty { Text(mode == .gender ? tr("沒有不熟的名詞可以練習。") : tr("沒有不熟的詞可以練習。")).foregroundStyle(T.muted) }
+                    if queue.isEmpty { Text(mode == .gender ? tr("沒有不熟的名詞") : tr("沒有不熟的詞")).foregroundStyle(T.muted) }
                     else if idx >= queue.count { summary }
                     else { page(queue[idx]) }
                 }
@@ -480,7 +480,7 @@ struct SvStudyView: View {
             .practiceWordOpener(store, $opened)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if idx > 0 && idx < queue.count { RestartPracticeButton { start() } }
@@ -515,11 +515,11 @@ struct SvStudyView: View {
 
     private func title(_ q: SvQuestion) -> String {
         switch q.kind {
-        case .meaning: return trs("這個詞是什麼意思？")
-        case .word: return trs("這個意思的瑞典語是？")
-        case .listen: return trs("聽發音，選出正確的詞")
+        case .meaning: return trs("選出意思")
+        case .word: return trs("選出瑞典語")
+        case .listen: return trs("聽音選詞")
         case .gap: return trs("例句填空")
-        case .build: return trs("用短的詞拼出這個詞")
+        case .build: return trs("拼出複合詞")
         case .spell: return trs("拼出這個詞")
         case .dictation: return trs("聽寫")
         case .gender: return "en / ett"
@@ -613,7 +613,7 @@ struct SvStudyView: View {
                           fallback: good ? T.correctFill : bad ? T.wrongFill : T.key,
                           edge: good ? T.correctEdge : bad ? T.wrongEdge : T.keyEdge)
             .contentShape(RoundedRectangle(cornerRadius: 18))
-        }
+        }.tip("#答案")
         .buttonStyle(.fangPlain)
         .disabled(done)
     }
@@ -621,7 +621,7 @@ struct SvStudyView: View {
     private func genders(_ q: SvQuestion) -> some View {
         HStack(spacing: 14) {
             ForEach(q.options, id: \.self) { o in
-                Button { pick(o, q) } label: { Text(o).scaledFont(30, weight: .bold).frame(maxWidth: .infinity, minHeight: 60) }
+                Button { pick(o, q) } label: { Text(o).scaledFont(30, weight: .bold).frame(maxWidth: .infinity, minHeight: 60) }.tip("#答案")
                     .prominentButton(genderTint(o, q))
                     .allowsHitTesting(result == nil)
                     .keyboardShortcut(o == "en" ? .leftArrow : .rightArrow, modifiers: [])
@@ -659,13 +659,13 @@ struct SvStudyView: View {
                 HStack(spacing: 8) {
                     // (a keyboard without them)
                     ForEach(["å", "ä", "ö"], id: \.self) { l in
-                        Button { typed += l; focused = true } label: { Text(l).ffFont(.title3, .semibold).frame(width: 30, height: 30) }
+                        Button { typed += l; focused = true } label: { Text(l).ffFont(.title3, .semibold).frame(width: 30, height: 30) }.tip("#補字母")
                             .softButton()
                     }
                     Spacer()
-                    Button { finish(q, ok: false) } label: { Text(tr("不會")).frame(minHeight: 30) }
+                    Button { finish(q, ok: false) } label: { Text(tr("不會")).frame(minHeight: 30) }.tip("不會")
                         .softButton()
-                    Button { submit(q) } label: { Text(tr("對答案")).frame(minHeight: 30) }
+                    Button { submit(q) } label: { Text(tr("對答案")).frame(minHeight: 30) }.tip("對答案")
                         .prominentButton(T.btnEdge)
                         .disabled(SvDrill.fold(typed).isEmpty)
                 }
@@ -677,7 +677,7 @@ struct SvStudyView: View {
         VStack(alignment: .leading, spacing: 14) {
             FlowLayout(spacing: 6) {
                 ForEach(placed, id: \.self) { i in
-                    Button { if result == nil { withAnimation(.snappy) { placed.removeAll { $0 == i } } } } label: { piece(q.options[i], on: true) }
+                    Button { if result == nil { withAnimation(.snappy) { placed.removeAll { $0 == i } } } } label: { piece(q.options[i], on: true) }.tip("#排好的詞")
                         .buttonStyle(.fangPlain)
                 }
             }
@@ -688,7 +688,7 @@ struct SvStudyView: View {
             if result == nil {
                 FlowLayout(spacing: 8) {
                     ForEach(q.options.indices.filter { !placed.contains($0) }, id: \.self) { i in
-                        Button { put(i, q) } label: { piece(q.options[i], on: false) }.buttonStyle(.fangPlain)
+                        Button { put(i, q) } label: { piece(q.options[i], on: false) }.tip("#排詞").buttonStyle(.fangPlain)
                     }
                 }
             }
@@ -708,14 +708,14 @@ struct SvStudyView: View {
         VStack(alignment: .leading, spacing: 14) {
             Panel {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(ok ? (learned.contains(q.k) ? trs("答對了！學會了") : trs("答對了！")) : trs("答錯了"))
+                    Text(ok ? (learned.contains(q.k) ? trs("正確！已學會") : trs("答對了！")) : trs("答錯了"))
                         .ffFont(.headline).foregroundStyle(ok ? T.correctInk : T.wrongInk)
                     if let c = store.card(for: q.k) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Button { opened = PracticeWord(id: q.k) } label: {
                                 Text(store.cardHan(c, -1, base: T.blueInk)).scaledFont(30, weight: .medium).toneGlow()
                                     .lineLimit(1).minimumScaleFactor(0.5)
-                            }
+                            }.tip("#詞條")
                             .buttonStyle(.fangPlain)
                             Spacer()
                             PlayButton(path: "tts:" + c.h, size: 34)
@@ -727,7 +727,7 @@ struct SvStudyView: View {
             }
             Button { advance() } label: {
                 Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }
+            }.tip("看結果")
             .prominentButton(T.btnEdge)
             .keyboardShortcut(.defaultAction)
         }
@@ -764,7 +764,7 @@ struct SvStudyView: View {
                         Text(d.svWordGloss(m.word)?.replacingOccurrences(of: "≈", with: "") ?? "").ffFont(.subheadline).foregroundStyle(T.muted)
                     }
                     .contentShape(Rectangle())
-                }
+                }.tip("#詞條")
                 .buttonStyle(.fangPlain)
             }
         }
@@ -774,18 +774,18 @@ struct SvStudyView: View {
         let again = more?()
         return ScrollView {
             VStack(spacing: 18) {
-                Text(tr("練習完了")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
-                Text(tr("答對 \(right) 題，答錯 \(wrong) 題")).foregroundStyle(T.muted)
-                list(tr("學會了，移到「熟悉」："), learned, T.doneInk)
+                Text(tr("練習完成")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
+                Text(tr("答對 \(right)・答錯 \(wrong)")).foregroundStyle(T.muted)
+                list(tr("已學會："), learned, T.doneInk)
                 list(tr("答錯的詞"), missed, T.wrongInk)
                 HStack(spacing: 12) {
                     Button {
                         if let again { next = again }
                         start()
-                    } label: { Text(more == nil ? tr("再練一次") : tr("下一輪")).frame(maxWidth: .infinity, minHeight: 40) }
+                    } label: { Text(more == nil ? tr("再練一次") : tr("下一輪")).frame(maxWidth: .infinity, minHeight: 40) }.tip("再練一次")
                         .softButton()
                         .disabled(again?.isEmpty ?? false)
-                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }
+                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.tip("完成")
                         .prominentButton(T.btnEdge)
                 }
             }
@@ -802,7 +802,7 @@ struct SvStudyView: View {
                     Text(name).ffFont(.headline).foregroundStyle(ink)
                     ForEach(ks, id: \.self) { k in
                         if let c = store.card(for: k) {
-                            Button { opened = PracticeWord(id: k) } label: { WordRow(card: c).contentShape(Rectangle()) }.buttonStyle(.fangPlain)
+                            Button { opened = PracticeWord(id: k) } label: { WordRow(card: c).contentShape(Rectangle()) }.tip("#詞條").buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -829,7 +829,7 @@ struct SvGapSentence: View {
                 } else {
                     Button { if let k = store.zh?.svKey(t.core) { open(PracticeWord(id: k)) } } label: {
                         Text(t.lead + t.core + t.tail).foregroundStyle(T.blueInk).contentShape(Rectangle())
-                    }
+                    }.tip("#詞條")
                     .buttonStyle(.fangPlain)
                 }
             }
@@ -870,7 +870,7 @@ struct SvGenderGame: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                        Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                     }
                 }
         }
@@ -967,7 +967,7 @@ struct SvGenderGame: View {
                 ForEach(["en", "ett"], id: \.self) { a in
                     Button { answer(a) } label: {
                         Text(a).scaledFont(30, weight: .bold).frame(maxWidth: .infinity, minHeight: 60)
-                    }
+                    }.tip("#答案")
                     .prominentButton(a == "en" ? T.blueEdge : T.pinkEdge)
                     .keyboardShortcut(a == "en" ? .leftArrow : .rightArrow, modifiers: [])
                 }
@@ -982,7 +982,7 @@ struct SvGenderGame: View {
             VStack(spacing: 16) {
                 Text(tr("遊戲結束")).ffFont(.title, .bold).foregroundStyle(T.glyph)
                 Text(tr("分數 \(score)")).ffFont(.title2).foregroundStyle(T.btnInk)
-                if score >= best && score > 0 { Text(tr("新的最高分！")).foregroundStyle(T.oliveInk) }
+                if score >= best && score > 0 { Text(tr("新紀錄！")).foregroundStyle(T.oliveInk) }
                 if !missed.isEmpty, let d = store.zh {
                     Panel {
                         VStack(alignment: .leading, spacing: 10) {
@@ -995,7 +995,7 @@ struct SvGenderGame: View {
                                             Text(store.svShort(k)).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(1)
                                         }
                                         .contentShape(Rectangle())
-                                    }
+                                    }.tip("#詞條")
                                     .buttonStyle(.fangPlain)
                                 }
                             }
@@ -1003,8 +1003,8 @@ struct SvGenderGame: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    Button { start() } label: { Text(tr("再玩一次")).frame(maxWidth: .infinity, minHeight: 40) }.softButton()
-                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.prominentButton(T.btnEdge)
+                    Button { start() } label: { Text(tr("再玩一次")).frame(maxWidth: .infinity, minHeight: 40) }.tip("再玩一次").softButton()
+                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.tip("完成").prominentButton(T.btnEdge)
                 }
             }
             .padding()

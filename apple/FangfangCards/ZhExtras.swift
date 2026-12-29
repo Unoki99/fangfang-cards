@@ -217,7 +217,7 @@ struct MeaningsOverview: View {
             if !more.isEmpty {
                 Button { withAnimation(.snappy) { expanded.toggle() } } label: {
                     Label(expanded ? tr("收起") : tr("更多"), systemImage: expanded ? "chevron.up" : "chevron.down").ffFont(.caption, .semibold)
-                }
+                }.tip("收起")
                 .softButton()
             }
         }
@@ -288,17 +288,17 @@ struct ZhWordClassListPage: View {
                             Spacer()
                             Text("\(x.n)").ffFont(.footnote, mono: true).foregroundStyle(T.muted)
                         }
-                    }
+                    }.tip("#詞類")
                 }
             } footer: {
-                Text(tr("詞類來自 HSK 3.0 和 TOCFL 的詞表，所以只有詞表裡的詞有。"))
+                HelpNote(tr("詞類來自 HSK 3.0 和 TOCFL 的詞表，所以只有詞表裡的詞有。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
             // (not a word class: four-character expressions built of words woven together, 生龍活虎, 憑心藉筆)
             if !dict.isJa && !dict.isSv {
                 Section {
                     ForEach(Interleave.lists, id: \.self) { k in
-                        NavigationLink(value: ZhInterleaveRef(kind: k)) { Text(Interleave.title(k)).foregroundStyle(T.pinkInk) }
+                        NavigationLink(value: ZhInterleaveRef(kind: k)) { Text(Interleave.title(k)).foregroundStyle(T.pinkInk) }.tip("#疊字")
                     }
                 }
                 .listRowBackground(T.fn.opacity(0.7))
@@ -338,7 +338,7 @@ struct ZhWordClassPage: View {
                     } rows: {
                         LongRows(list, id: \.self) { i in
                             let e = dict.entries[i]
-                            NavigationLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e) }
+                            NavigationLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e) }.tip("#詞條")
                                 .swipeActions(edge: .leading) {
                                     Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
                                 }

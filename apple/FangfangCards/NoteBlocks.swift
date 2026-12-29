@@ -294,15 +294,15 @@ struct NoteTableEditor: View {
                 }
             }
             FitRow(spacing: 8) {
-                Button { rows.append(Array(repeating: "", count: rows.first?.count ?? 2)) } label: { Label(tr("加一列"), systemImage: "plus") }
-                Button { for i in rows.indices { rows[i].append("") } } label: { Label(tr("加一欄"), systemImage: "plus") }
+                Button { rows.append(Array(repeating: "", count: rows.first?.count ?? 2)) } label: { Label(tr("加一列"), systemImage: "plus") }.tip("加一列")
+                Button { for i in rows.indices { rows[i].append("") } } label: { Label(tr("加一欄"), systemImage: "plus") }.tip("加一欄")
                 Spacer()
                 Menu {
-                    Button(tr("刪掉最後一列"), role: .destructive) { if rows.count > 2 { rows.removeLast() } }
-                    Button(tr("刪掉最後一欄"), role: .destructive) {
+                    Button(tr("刪除末列"), role: .destructive) { if rows.count > 2 { rows.removeLast() } }
+                    Button(tr("刪除末欄"), role: .destructive) {
                         if (rows.first?.count ?? 0) > 1 { for i in rows.indices { rows[i].removeLast() } }
                     }
-                } label: { Image(systemName: "minus.circle") }
+                } label: { Image(systemName: "minus.circle") }.tip("#刪列欄")
             }
             .ffFont(.caption, .semibold)
             .buttonStyle(.borderless)

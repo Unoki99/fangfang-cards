@@ -135,7 +135,7 @@ struct SenseCopyButton: View {
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(done ? T.green : T.fn.opacity(0.8)))
                 .overlay(Circle().stroke(done ? T.greenEdge : T.fnEdge, lineWidth: 1.5))
-        }
+        }.tip("已複製")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(done ? trs("已複製") : trs("複製這個意思"))
     }
@@ -188,7 +188,7 @@ struct SenseCopySettings: View {
                                 Image(systemName: "checkmark").foregroundStyle(T.greenInk)
                             }
                         }
-                    }
+                    }.tip("#複製樣式")
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -204,7 +204,7 @@ struct SenseCopySettings: View {
             } header: {
                 Text(tr("整個意思"))
             } footer: {
-                Text(tr("{所有例句} 是例句放的位置（沒寫就放在最後）。值是空的時候，旁邊的括號或 ** 也會一起拿掉。點下面的名字可以加到最後面。")
+                HelpNote(tr("{所有例句} 是例句放的位置（沒寫就放在最後）。值是空的時候，旁邊的括號或 ** 也會一起拿掉。點下面的名字可以加到最後面。")
                      + (zh ? trs("{英文} 是英文解釋（用 ; 分開），{英文列表} 是一行一個、有編號。") : ""))
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -217,13 +217,13 @@ struct SenseCopySettings: View {
                     .textInputAutocapitalization(.never)
                     .clearButton(exTpl, editor: true)
                 tokenRow(zh ? SenseCopy.zhExTokens : SenseCopy.exTokens) { exTpl.wrappedValue += $0 }
-                Picker(tr("例句跟例句中間"), selection: sep) {
+                Picker(tr("例句分隔"), selection: sep) {
                     ForEach(0..<SenseCopy.seps.count, id: \.self) { Text(SenseCopy.seps[$0]).tag($0) }
-                }
+                }.tip("例句分隔")
             } header: {
                 Text(tr("每個例句"))
             } footer: {
-                Text((zh ? trs("{羅馬字} 和 {例句羅馬字} 跟著上面選的拼音或注音；也可以直接用 {拼音}、{注音}。")
+                HelpNote((zh ? trs("{羅馬字} 和 {例句羅馬字} 跟著上面選的拼音或注音；也可以直接用 {拼音}、{注音}。")
                          : trs("{羅馬字} 和 {例句羅馬字} 跟著設定裡選的羅馬字；也可以直接用 {皓羅}、{台羅}、{白話字}。"))
                      + trs("Discord 看得懂 **粗體**、*斜體*、## 標題、> 引用、- 清單、-# 小字。"))
             }
@@ -243,7 +243,7 @@ struct SenseCopySettings: View {
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .navigationTitle(zh ? tr("複製意思的格式（華語）", en: "Copy format · ZH") : tr("複製意思的格式（台語）", en: "Copy format · TW"))
+        .navigationTitle(zh ? tr("複製格式（華語）", en: "Copy format · ZH") : tr("複製格式（台語）", en: "Copy format · TW"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if zh { store.preloadZh() } else { store.loadDict() } }
     }
@@ -267,7 +267,7 @@ struct SenseCopySettings: View {
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(T.fn))
                         .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1))
-                }
+                }.tip("#複製欄位")
                 .buttonStyle(.fangPlain)
             }
         }
@@ -334,7 +334,7 @@ struct ZhSenseCopyButton: View {
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(done ? T.green : T.fn.opacity(0.8)))
                 .overlay(Circle().stroke(done ? T.greenEdge : T.fnEdge, lineWidth: 1.5))
-        }
+        }.tip("已複製")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(done ? trs("已複製") : trs("複製這個意思"))
     }

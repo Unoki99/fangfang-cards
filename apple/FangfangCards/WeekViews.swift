@@ -23,9 +23,9 @@ struct TodayPanel: View {
                     Label(tr("今天要學的詞"), systemImage: "calendar").ffFont(.headline).foregroundStyle(T.glyph)
                     Group {
                         if daily > 0 {
-                            Text(!words.isEmpty && known == words.count ? tr("今天的詞都學會了！") : tr("學會 \(known)／\(words.count) 個"))
+                            Text(!words.isEmpty && known == words.count ? tr("今日完成！") : tr("學會 \(known)／\(words.count) 個"))
                         } else {
-                            Text(tr("今天學會 \(PracticeNumbers.lastDays(store, 1).last?.learned ?? 0) 個"))
+                            Text(tr("今日學會 \(PracticeNumbers.lastDays(store, 1).last?.learned ?? 0) 個"))
                         }
                     }
                     .ffFont(.caption).foregroundStyle(T.muted)
@@ -33,7 +33,7 @@ struct TodayPanel: View {
                 Spacer(minLength: 4)
                 // how many new words a day
                 Menu {
-                    Picker(tr("每天幾個新詞"), selection: $daily) {
+                    Picker(tr("每日新詞數"), selection: $daily) {
                         ForEach(Store.dailyChoices, id: \.self) { n in Text(tr("每天 \(n) 個")).tag(n) }
                         Text(tr("不限")).tag(0)
                     }
@@ -43,12 +43,12 @@ struct TodayPanel: View {
                         Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
                     }
                     .ffFont(.subheadline, .semibold)
-                }
+                }.tip("每日新詞數")
                 .softButton()
-                .accessibilityLabel(tr("每天幾個新詞"))
+                .accessibilityLabel(tr("每日新詞數"))
             }
             if daily > 0 && !words.isEmpty {
-                PotionBar(value: Double(known) / Double(words.count), height: 14, showMarks: false, label: trs("已經學會"), palette: .blue)
+                PotionBar(value: Double(known) / Double(words.count), height: 14, showMarks: false, label: trs("已學會"), palette: .blue)
             }
             HStack(spacing: 4) {
                 RoundAction(title: trs("看詞"), icon: "list.bullet", ink: T.blueInk, enabled: !(words.isEmpty && round.isEmpty)) { listing = true }
@@ -102,7 +102,7 @@ struct TodayList: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
-                    }
+                    }.tip("#詞條")
                     .buttonStyle(.fangPlain)
                     .swipeActions(edge: .leading) {
                         if !known {
@@ -121,7 +121,7 @@ struct TodayList: View {
             .appBackground()
             .navigationTitle(tr("今天要學的詞"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
         }
     }
@@ -157,7 +157,7 @@ struct LevelWordsView: View {
                     Text(tr("沒看過")).tag(1)
                     Text(tr("熟悉")).tag(2)
                     Text(tr("不熟")).tag(3)
-                }
+                }.tip("#篩選")
                 .fitSegments()
             }
             .listRowBackground(Color.clear)
@@ -166,11 +166,11 @@ struct LevelWordsView: View {
                 Section {
                     CharLevelGrid(cards: shown) { detail = $0 }
                 } footer: {
-                    Text(tr("按住一個字可以在熟悉和不熟之間換。藍色 = 熟悉，橘色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。")).ffFont(.caption)
+                    HelpNote(tr("按住一個字可以在熟悉和不熟之間換。藍色 = 熟悉，橘色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。")).ffFont(.caption)
                 }
                 .listRowBackground(Color.clear)
             } else {
-            Section(tr("\(shown.count) 個詞（往右滑 = 熟悉，往左滑 = 不熟）")) {
+            Section(tr("\(shown.count) 個詞")) {
                 LongRows(shown) { c in
                     Button { detail = c } label: {
                         HStack {
@@ -179,7 +179,7 @@ struct LevelWordsView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
-                    }
+                    }.tip("#詞條")
                     .buttonStyle(.fangPlain)
                     .swipeActions(edge: .leading) {
                         Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.btnEdge)
@@ -199,15 +199,15 @@ struct LevelWordsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button { confirm = 1 } label: { Label(tr("全部標成熟悉"), systemImage: "checkmark.circle") }
-                    Button { confirm = 2 } label: { Label(tr("沒看過的標成熟悉"), systemImage: "checkmark.circle.badge.questionmark") }
+                    Button { confirm = 1 } label: { Label(tr("全部標為熟悉"), systemImage: "checkmark.circle") }
+                    Button { confirm = 2 } label: { Label(tr("未看的標為熟悉"), systemImage: "checkmark.circle.badge.questionmark") }
                     Button(role: .destructive) { confirm = 3 } label: { Label(tr("全部移回新詞"), systemImage: "arrow.uturn.backward") }
-                } label: { Image(systemName: "checklist.checked") }
+                } label: { Image(systemName: "checklist.checked") }.barTip("整個等級")
                 .accessibilityLabel(tr("整個等級"))
             }
         }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
-            Button(confirm == 3 ? trs("移回新詞") : trs("標成熟悉"), role: confirm == 3 ? .destructive : nil) {
+            Button(confirm == 3 ? trs("移回新詞") : trs("標為熟悉"), role: confirm == 3 ? .destructive : nil) {
                 switch confirm {
                 case 1: store.markAll(all, known: true)
                 case 2: store.markAll(all.filter { (store.status($0) ?? 0) == 0 }, known: true)
@@ -226,9 +226,9 @@ struct LevelWordsView: View {
 
     private var confirmTitle: String {
         switch confirm {
-        case 1: return tr("把 \(name) 的詞全部標成熟悉？")
-        case 2: return tr("把 \(name) 還沒看過的詞標成熟悉？")
-        case 3: return tr("把 \(name) 的詞全部移回新詞？（熟悉和不熟的都會）")
+        case 1: return tr("將 \(name) 全部標為熟悉？")
+        case 2: return tr("將 \(name) 未看的詞標為熟悉？")
+        case 3: return tr("將 \(name) 全部移回新詞？")
         default: return ""
         }
     }

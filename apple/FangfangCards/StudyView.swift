@@ -118,7 +118,7 @@ struct StudyView: View {
                 }
                 Group {
                     if queue.isEmpty {
-                        Text(blanksOnly ? trs("不熟的詞裡沒有可以填空的例句。") : (writeOnly ? trs("這些詞裡沒有可以寫的詞。") : trs("沒有不熟的詞可以練習。"))).foregroundStyle(T.muted)
+                        Text(blanksOnly ? trs("沒有可填空的例句") : (writeOnly ? trs("沒有可書寫的詞") : trs("沒有不熟的詞"))).foregroundStyle(T.muted)
                     } else if idx >= queue.count {
                         summary
                     } else {
@@ -133,7 +133,7 @@ struct StudyView: View {
             .appBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack {
@@ -265,10 +265,10 @@ struct StudyView: View {
             VStack(alignment: .leading, spacing: 10) {
                 switch q.kind {
                 case .meaningToWord:
-                    label(store.isZh ? trs("這個意思是哪個詞？") : trs("這個意思的台語是？"))
+                    label(store.isZh ? trs("選出對應的詞") : trs("選出台語"))
                     meaningLine(c, hide: true)
                 case .wordToMeaning:
-                    label(trs("這個詞是什麼意思？"))
+                    label(trs("選出意思"))
                     HStack {
                         Text(c.h).scaledFont(52, weight: .medium).foregroundStyle(T.blueInk)
                         Spacer()
@@ -276,7 +276,7 @@ struct StudyView: View {
                     }
                     Text(store.cardRom(c, rom, place)).latFont(24).foregroundStyle(T.readingInk)
                 case .listen:
-                    label(trs("聽發音，選出正確的詞"))
+                    label(trs("聽音選詞"))
                     HStack {
                         Spacer()
                         if let a = c.audio { PlayButton(path: a, size: 84) }
@@ -292,19 +292,19 @@ struct StudyView: View {
                         // video's subtitles, and the video)
                         if !x.z.isEmpty { Text(x.z).ffFont(.subheadline).foregroundStyle(T.muted) }
                         if let src = store.foundSource(x.h) {
-                            Text(tr("你看到、聽到的句子") + "・" + src).ffFont(.caption).foregroundStyle(T.oliveInk).lineLimit(2)
+                            Text(tr("新增例句") + "・" + src).ffFont(.caption).foregroundStyle(T.oliveInk).lineLimit(2)
                         } else if x.z.isEmpty || store.foundSentences(c.k).contains(x.h) {
-                            Text(tr("你看到、聽到的句子")).ffFont(.caption).foregroundStyle(T.oliveInk)
+                            Text(tr("新增例句")).ffFont(.caption).foregroundStyle(T.oliveInk)
                         }
                         if !x.n.isEmpty {
                             HStack(spacing: 8) {
                                 PlayButton(path: Audio.examplePath(x.n), size: 28)
-                                Text(tr("聽例句（提示）")).ffFont(.caption).foregroundStyle(T.muted)
+                                Text(tr("例句提示")).ffFont(.caption).foregroundStyle(T.muted)
                             }
                         }
                     }
                 case .romanization:
-                    label(trs("這個詞怎麼唸？"))
+                    label(trs("選出讀音"))
                     Text(c.h).scaledFont(60, weight: .medium).foregroundStyle(T.blueInk)
                     Text(meaning(c).t).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
                 case .write:
@@ -362,7 +362,7 @@ struct StudyView: View {
         let cols = wide ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())]
         LazyVGrid(columns: cols, spacing: 12) {
             ForEach(q.options) { o in
-                Button { pick(o, in: q) } label: { optionLabel(o, q) }
+                Button { pick(o, in: q) } label: { optionLabel(o, q) }.tip("#答案")
                     .buttonStyle(.fangPlain)
                     .disabled(chosen != nil)
             }
@@ -463,7 +463,7 @@ struct StudyView: View {
         return VStack(alignment: .leading, spacing: 14) {
             Panel {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(ok ? (learned.contains(c) ? (store.reviewDays(c).map { tr("答對了！\($0) 天後再複習") } ?? trs("答對了！學會了")) : trs("答對了！")) : trs("答錯了"))
+                    Text(ok ? (learned.contains(c) ? (store.reviewDays(c).map { tr("正確！\($0) 天後複習") } ?? trs("正確！已學會")) : trs("答對了！")) : trs("答錯了"))
                         .ffFont(.headline).foregroundStyle(ok ? T.correctInk : T.wrongInk)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         // (寫字題: the word in the 楷體 chosen for writing)
@@ -496,7 +496,7 @@ struct StudyView: View {
                 idx += 1
             } label: {
                 Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }
+            }.tip("看結果")
             .prominentButton(T.btnEdge)
         }
     }
@@ -508,12 +508,12 @@ struct StudyView: View {
         let again = more?()
         return ScrollView {
             VStack(spacing: 18) {
-                Text(tr("練習完了")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
-                Text(tr("答對 \(right) 題，答錯 \(wrong) 題")).foregroundStyle(T.muted)
+                Text(tr("練習完成")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
+                Text(tr("答對 \(right)・答錯 \(wrong)")).foregroundStyle(T.muted)
                 if !learned.isEmpty {
                     Panel {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(tr("學會了，移到「熟悉」：")).ffFont(.headline).foregroundStyle(T.doneInk)
+                            Text(tr("已學會：")).ffFont(.headline).foregroundStyle(T.doneInk)
                             ForEach(learned) { WordRow(card: $0) }
                         }
                     }
@@ -522,10 +522,10 @@ struct StudyView: View {
                     Button {
                         if let again { next = again }
                         start()
-                    } label: { Text(more == nil ? tr("再練一次") : tr("下一輪")).frame(maxWidth: .infinity, minHeight: 40) }
+                    } label: { Text(more == nil ? tr("再練一次") : tr("下一輪")).frame(maxWidth: .infinity, minHeight: 40) }.tip("再練一次")
                         .softButton()
                         .disabled((again ?? given ?? store.studyCards).isEmpty)
-                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }
+                    Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.tip("完成")
                         .prominentButton(T.btnEdge)
                 }
             }

@@ -122,7 +122,7 @@ final class DevNotes: ObservableObject {
     private static func windows() -> [UIWindow] {
         guard let scene = DevOverlay.scene else { return [] }
         return scene.windows
-            .filter { !$0.isHidden && $0 !== DevOverlay.window && $0.windowLevel.rawValue < UIWindow.Level.alert.rawValue }
+            .filter { !$0.isHidden && $0 !== DevOverlay.window && $0 !== HelpOverlay.window && $0.windowLevel.rawValue < UIWindow.Level.alert.rawValue }
             .sorted { $0.windowLevel.rawValue < $1.windowLevel.rawValue }
     }
 
@@ -156,7 +156,7 @@ final class DevNotes: ObservableObject {
     }
 
     /// a picture of the screen (every window, 開發者模式's own left out)
-    private static func shot() -> UIImage? {
+    static func shot() -> UIImage? {
         let ws = windows()
         guard let size = ws.first?.bounds.size, size.width > 0, size.height > 0 else { return nil }
         let f = UIGraphicsImageRendererFormat()
@@ -362,7 +362,7 @@ private struct DevHost: View {
                 draft = DevDraft(note: now.note, picture: now.picture)
             } label: {
                 Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .semibold)).frame(width: 24, height: 24)
-            }
+            }.tip("記一則筆記")
             .softButton()
             .buttonBorderShape(.circle)
             .accessibilityLabel(tr("記一則筆記"))
@@ -437,9 +437,9 @@ private struct DevNoteEditor: View {
         .navigationTitle(tr("筆記"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
             ToolbarItem(placement: .confirmationAction) {
-                Button(tr("儲存")) { DevNotes.shared.put(note, picture: picture); dismiss() }.disabled(empty)
+                Button(tr("儲存")) { DevNotes.shared.put(note, picture: picture); dismiss() }.barTip("儲存").disabled(empty)
             }
         }
         // (something written isn't lost by a swipe down)
@@ -473,13 +473,13 @@ struct DevSettings: View {
     var body: some View {
         let list = dev.list(done: part == 1)
         SettingsPage(title: tr("開發者模式")) {
-            Section { Toggle(tr("開發者模式"), isOn: $on) }
+            Section { Toggle(tr("開發者模式"), isOn: $on).tip("開發者模式") }
             if !dev.notes.isEmpty {
                 Section {
                     Picker("", selection: $part) {
                         Text(tr("新的")).tag(0)
                         Text(tr("完成")).tag(1)
-                    }
+                    }.tip("#筆記狀態")
                     .fitSegments()
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -491,20 +491,20 @@ struct DevSettings: View {
                         Button {
                             UIPasteboard.general.string = dev.allText(list)
                             copied = true
-                        } label: { Label(copied ? tr("已複製") : tr("複製全部"), systemImage: copied ? "checkmark" : "doc.on.doc") }
+                        } label: { Label(copied ? tr("已複製") : tr("複製全部"), systemImage: copied ? "checkmark" : "doc.on.doc") }.tip("已複製")
                         .softButton()
                         Button { if let u = dev.pdf(list) { share = ShareItem(url: u) } } label: {
                             Label(tr("分享"), systemImage: "square.and.arrow.up")
-                        }
+                        }.tip("分享")
                         .softButton()
                         Spacer(minLength: 0)
                         // (all of them to 完成, or all of 完成 back)
                         Button { withAnimation(.snappy) { dev.finish(Set(list.map(\.id)), part == 0) } } label: {
                             Image(systemName: part == 0 ? "checkmark" : "arrow.uturn.backward").foregroundStyle(T.greenInk)
-                        }
+                        }.tip("全部完成")
                         .softButton()
                         .accessibilityLabel(part == 0 ? tr("全部完成") : tr("全部移回"))
-                        Button { asking = true } label: { Image(systemName: "trash").foregroundStyle(T.rustInk) }
+                        Button { asking = true } label: { Image(systemName: "trash").foregroundStyle(T.rustInk) }.tip("全部刪除")
                             .softButton()
                             .accessibilityLabel(tr("全部刪除"))
                             .confirmationDialog(tr("全部刪除"), isPresented: $asking, titleVisibility: .visible) {
@@ -524,7 +524,7 @@ struct DevSettings: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                        }
+                        }.tip("#筆記")
                         .buttonStyle(.fangPlain)
                         .swipeActions(edge: .leading) {
                             Button { withAnimation(.snappy) { dev.finish([n.id], part == 0) } } label: {

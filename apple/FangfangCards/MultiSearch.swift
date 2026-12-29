@@ -66,7 +66,7 @@ struct WordPickRow: View {
                             .overlay(Capsule().stroke(on ? Rainbow.edge(i) : T.fnEdge, lineWidth: 2))
                             .foregroundStyle(on ? Rainbow.ink(i) : T.glyph)
                             .contentShape(Capsule())
-                    }
+                    }.tip("#只看這個詞")
                     .buttonStyle(.fangPlain)
                     .accessibilityLabel(w)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -119,10 +119,10 @@ struct JapaneseWordsPage: View {
                                     }
                                 }
                             }
-                        }
+                        }.tip("日")
                         .swipeActions(edge: .leading) {
                             if store.cardStatus(w.key) == 0 {
-                                Button { store.toggleUnknown(w.key) } label: { Label(tr("加到不熟"), systemImage: "star") }.tint(T.rustEdge)
+                                Button { store.toggleUnknown(w.key) } label: { Label(tr("加入不熟"), systemImage: "star") }.tint(T.rustEdge)
                             }
                         }
                         .swipeActions(edge: .trailing) {

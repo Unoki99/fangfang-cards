@@ -770,7 +770,7 @@ struct SvWordExtras: View {
             // (its Chinese meanings: beside the English at the top, MeaningsOverview)
             if ms.count > 1 {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(tr("詞的組成（點一個看它的意思）")).ffFont(.caption, .semibold).foregroundStyle(T.muted)
+                    Text(tr("詞的組成")).ffFont(.caption, .semibold).foregroundStyle(T.muted)
                     FlowLayout(spacing: 6) {
                         ForEach(Array(ms.enumerated()), id: \.offset) { i, m in
                             if m.kind == .space {
@@ -778,7 +778,7 @@ struct SvWordExtras: View {
                                 Color.clear.frame(width: 14, height: 1)
                             } else {
                                 if i > 0 && ms[i - 1].kind != .space { Text("+").ffFont(.subheadline).foregroundStyle(T.muted) }
-                                Button { open = SvOpen(m: m, all: ms) } label: { part(m, ms) }
+                                Button { open = SvOpen(m: m, all: ms) } label: { part(m, ms) }.tip("#詞素")
                                     .buttonStyle(.fangPlain)
                             }
                         }
@@ -839,7 +839,7 @@ struct SvWordForms: View {
                         Text(formText(f, ms)).latFont(16)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(T.fn.opacity(0.8)))
-                    }
+                    }.tip("#詞素")
                     .buttonStyle(.fangPlain)
                     .disabled(dict.isEn)
                 }
@@ -893,7 +893,7 @@ struct SvMorphemeSheet: View {
                                     .foregroundStyle(o.id == m.id ? T.glyph : T.muted.opacity(0.6))
                                     .padding(.horizontal, 2)
                                     .background(RoundedRectangle(cornerRadius: 6).fill(o.id == m.id ? c.opacity(0.5) : .clear))
-                            }
+                            }.tip("#詞素")
                             .buttonStyle(.fangPlain)
                         }
                     }
@@ -911,7 +911,7 @@ struct SvMorphemeSheet: View {
             .background(T.bg.ignoresSafeArea())
             .navigationTitle(m.text)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
@@ -921,13 +921,13 @@ struct SvMorphemeSheet: View {
     /// a root: the word it comes from, with its meanings
     @ViewBuilder private var root: some View {
         let es = dict.svEntries(m.word).filter { $0.k != entry.k }
-        Text(tr("詞根是詞的核心，帶著主要的意思；前綴、後綴和詞尾加在它前後，改變詞的意思或詞類。"))
+        HelpNote(tr("詞根是詞的核心，帶著主要的意思；前綴、後綴和詞尾加在它前後，改變詞的意思或詞類。"))
             .ffFont(.subheadline).foregroundStyle(T.muted)
         if es.isEmpty {
             if let e = dict.svEntries(m.word).first { meaning(e) }
         } else {
             ForEach(es.prefix(3), id: \.k) { e in
-                NavigationLink(value: ZhKey(k: e.k)) { meaning(e) }.buttonStyle(.fangPlain)
+                NavigationLink(value: ZhKey(k: e.k)) { meaning(e) }.tip("#詞條").buttonStyle(.fangPlain)
             }
         }
     }
@@ -964,7 +964,7 @@ struct SvMorphemeSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
         } else {
-            Text(tr("這個部分沒有說明。")).ffFont(.subheadline).foregroundStyle(T.muted)
+            Text(tr("沒有說明")).ffFont(.subheadline).foregroundStyle(T.muted)
         }
     }
 
@@ -981,7 +981,7 @@ struct SvMorphemeSheet: View {
         if m.kind != .link && m.kind != .ending {
             let ws = dict.svWords(with: m, except: entry.k)
             if !ws.isEmpty {
-                Text(m.kind == .root ? tr("有這個詞根的詞") : (m.kind == .prefix ? tr("有這個前綴的詞") : tr("有這個後綴的詞")))
+                Text(m.kind == .root ? tr("同詞根的詞") : (m.kind == .prefix ? tr("同前綴的詞") : tr("同後綴的詞")))
                     .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                 FlowLayout(spacing: 6) {
                     ForEach(ws, id: \.k) { e in
@@ -994,7 +994,7 @@ struct SvMorphemeSheet: View {
                             }
                             .padding(.horizontal, 9).padding(.vertical, 4)
                             .background(RoundedRectangle(cornerRadius: 9).fill(T.fn.opacity(0.8)))
-                        }
+                        }.tip("#詞條")
                         .buttonStyle(.fangPlain)
                     }
                 }
@@ -1137,9 +1137,9 @@ struct SvConvertPane: View {
                     HStack(spacing: 6) {
                         Button {
                             if let s = UIPasteboard.general.string { text = s }
-                        } label: { Image(systemName: "doc.on.clipboard") }
+                        } label: { Image(systemName: "doc.on.clipboard") }.tip("貼上")
                         if !text.isEmpty {
-                            Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }
+                            Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }.tip("清除")
                                 .accessibilityLabel(tr("清除"))
                         }
                     }
@@ -1151,7 +1151,7 @@ struct SvConvertPane: View {
                     coloured
                     split
                     vocabulary
-                    Text(tr("詞素是照詞典的詞推算的：變化過的詞，多出來的部分當作詞尾。詞典裡沒有的詞不上色。"))
+                    HelpNote(tr("詞素是照詞典的詞推算的：變化過的詞，多出來的部分當作詞尾。詞典裡沒有的詞不上色。"))
                         .ffFont(.caption).foregroundStyle(T.muted)
                 }
                 }
@@ -1168,7 +1168,7 @@ struct SvConvertPane: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(tr("完成")) { focused = false }
+                Button(tr("完成")) { focused = false }.barTip("完成")
             }
         }
     }
@@ -1182,7 +1182,7 @@ struct SvConvertPane: View {
                 if let i {
                     Button { UIPasteboard.general.string = plain(i); flash(i) } label: {
                         Image(systemName: copied == i ? "checkmark" : "doc.on.doc").foregroundStyle(T.muted)
-                    }
+                    }.tip("#複製結果")
                     .buttonStyle(.fangPlain)
                 }
             }
@@ -1287,7 +1287,7 @@ struct SvConvertPane: View {
                             Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
                         }
                         .contentShape(Rectangle())
-                    }
+                    }.tip("#詞條")
                     .buttonStyle(.fangPlain)
                 }
             }
@@ -1826,7 +1826,7 @@ struct SvCompoundBlock: View {
                         .padding(.vertical, 6).padding(.horizontal, 10)
                         .background(RoundedRectangle(cornerRadius: 10).fill(T.fn.opacity(0.8)))
                         .contentShape(RoundedRectangle(cornerRadius: 10))
-                    }
+                    }.tip("#詞條")
                     .buttonStyle(.fangPlain)
                 }
             }
@@ -1851,7 +1851,7 @@ struct SvCompoundBlock: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 10).fill(T.fn.opacity(0.5)))
             }
-            Text(tr("這個詞詞典裡沒有：照詞典裡的詞和構詞規則推算，可能有誤。"))
+            Text(tr("依構詞規則推算，可能有誤"))
                 .ffFont(.caption).foregroundStyle(T.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1874,7 +1874,7 @@ struct SvCompoundSheet: View {
             .background(T.bg.ignoresSafeArea())
             .navigationTitle(word)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])

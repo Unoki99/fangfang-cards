@@ -129,7 +129,7 @@ struct ToneView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack {
@@ -168,7 +168,7 @@ struct ToneView: View {
                 }
                 Panel {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(tr("聽發音，選出正確的拼法")).ffFont(.subheadline, .bold).foregroundStyle(T.oliveInk)
+                        Text(tr("聽音選拼法")).ffFont(.subheadline, .bold).foregroundStyle(T.oliveInk)
                         HStack {
                             Text(q.card.h).scaledFont(56, weight: .medium).foregroundStyle(T.blueInk)
                                 .lineLimit(1).minimumScaleFactor(0.5)
@@ -176,14 +176,14 @@ struct ToneView: View {
                             if let a = q.card.audio { PlayButton(path: a, size: 60) }
                         }
                         if q.card.isZh ? (q.card.zs?.count ?? 1) > 1 : q.card.syllables > 1 {
-                            Text(q.card.isZh ? trs("只有最後一個字的聲調不一樣") : trs("只有最後一個字的聲調不一樣（前面的字唸起來會變調）"))
+                            Text(q.card.isZh ? trs("僅末字聲調不同") : trs("僅末字聲調不同"))
                                 .ffFont(.caption).foregroundStyle(T.muted)
                         }
                     }
                 }
                 VStack(spacing: 12) {
                     ForEach(q.options) { o in
-                        Button { pick(o, q) } label: { optionLabel(o, q) }
+                        Button { pick(o, q) } label: { optionLabel(o, q) }.tip("#答案")
                             .buttonStyle(.fangPlain)
                             .disabled(chosen != nil)
                     }
@@ -264,7 +264,7 @@ struct ToneView: View {
                 idx += 1
             } label: {
                 Text(idx + 1 >= queue.count ? trs("看結果") : trs("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }
+            }.tip("看結果")
             .prominentButton(T.btnEdge)
         }
     }
@@ -289,7 +289,7 @@ struct ToneView: View {
     }
 
     private var rule: some View {
-        Text(store.isYue ? trs("粵語：第 1 聲高平、第 2 聲高升、第 3 聲中平、第 4 聲低降、第 5 聲低升、第 6 聲低平（粵拼寫數字，耶魯用記號和 h）。")
+        HelpNote(store.isYue ? trs("粵語：第 1 聲高平、第 2 聲高升、第 3 聲中平、第 4 聲低降、第 5 聲低升、第 6 聲低平（粵拼寫數字，耶魯用記號和 h）。")
              : store.isZh ? trs("華語：第 1 聲 ā／ㄚ（注音不標）、第 2 聲 á／ˊ、第 3 聲 ǎ／ˇ、第 4 聲 à／ˋ、輕聲 a／˙。")
              : rom == 0
              ? trs("皓羅：第 1 聲和第 8 聲記號一樣，第 3 聲和第 4 聲記號一樣；第 4、8 聲結尾有 p／t／k／h。")
@@ -300,12 +300,12 @@ struct ToneView: View {
 
     private var summary: some View {
         VStack(spacing: 18) {
-            Text(tr("練習完了")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
-            Text(tr("答對 \(right) 題，答錯 \(wrong) 題")).foregroundStyle(T.muted)
+            Text(tr("練習完成")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
+            Text(tr("答對 \(right)・答錯 \(wrong)")).foregroundStyle(T.muted)
             FitRow(spacing: 12) {
-                Button { start() } label: { Text(tr("再一輪")).frame(maxWidth: .infinity, minHeight: 40) }
+                Button { start() } label: { Text(tr("再一輪")).frame(maxWidth: .infinity, minHeight: 40) }.tip("再一輪")
                     .softButton()
-                Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }
+                Button { dismiss() } label: { Text(tr("完成")).frame(maxWidth: .infinity, minHeight: 40) }.tip("完成")
                     .prominentButton(T.btnEdge)
             }
         }

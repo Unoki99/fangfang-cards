@@ -30,7 +30,7 @@ struct WordCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     if hideMeaning && !revealed {
-                        Text(tr("點一下看意思")).ffFont(.headline).foregroundStyle(T.muted)
+                        Text(tr("顯示意思")).ffFont(.headline).foregroundStyle(T.muted)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     } else {
                         // 華語: the 詞類 (from the word lists)
@@ -81,7 +81,7 @@ struct WordCard: View {
                     .lineLimit(1).minimumScaleFactor(0.3)
                 if hideReading && !revealed {
                     // 設定 → 卡片上不顯示讀音: tap the card to see it
-                    Text(tr("點一下看讀音")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    Text(tr("顯示讀音")).ffFont(.subheadline).foregroundStyle(T.muted)
                 } else {
                     Text(store.cardRom(card, rom, place)).latFont(compact ? 22 : 34).toneGlow().foregroundStyle(T.readingInk)
                         .lineLimit(1).minimumScaleFactor(0.5)
@@ -114,7 +114,7 @@ struct WordCard: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                }
+                }.tip("詳細")
                 .buttonStyle(.fangPlain)   // frosted, so it doesn't stretch while the card moves
             }
         }
@@ -259,16 +259,16 @@ struct CardDetail: View {
                         Panel { LinkRows(sy: card.sy, an: card.an) }
                     }
                     if card.t == "臺華共同" {
-                        Text(tr("臺華共同詞：意思跟華語一樣。")).ffFont(.footnote).foregroundStyle(T.muted)
+                        Text(tr("臺華共同詞，意思同華語")).ffFont(.footnote).foregroundStyle(T.muted)
                     }
                     HStack(spacing: 12) {
                         Button { store.mark(card, known: false, undoable: false); dismiss() } label: {
                             Label(tr("不熟"), systemImage: "xmark").frame(maxWidth: .infinity)
-                        }
+                        }.tip("不熟")
                         .prominentButton(T.rustEdge)
                         Button { store.mark(card, known: true, undoable: false); dismiss() } label: {
                             Label(tr("熟悉"), systemImage: "checkmark").frame(maxWidth: .infinity)
-                        }
+                        }.tip("熟悉")
                         .prominentButton(T.btnEdge)
                     }
                     .padding(.top, 4)
@@ -282,7 +282,7 @@ struct CardDetail: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { RomButton() }
-                ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") }
             }
         }
     }
@@ -291,7 +291,7 @@ struct CardDetail: View {
         switch store.status(card) {
         case 1?: return trs("熟悉")
         case 2?: return tr("不熟（連續答對 \(store.streak(card)) 次）")
-        default: return trs("還沒看過")
+        default: return trs("未看過")
         }
     }
 }
@@ -437,7 +437,7 @@ struct SichuanChip: View {
     var body: some View {
         let c = Self.colours(kind)
         let text = small ? [tr("普通話"), tr("推算"), tr("預測")][min(max(kind, 0), 2)]
-                         : [tr("標準讀音（普通話）"), tr("推算的四川話讀音"), tr("預測的四川話讀音")][min(max(kind, 0), 2)]
+                         : [tr("普通話"), tr("四川話（推算）"), tr("四川話（預測）")][min(max(kind, 0), 2)]
         Chip(text: text, fill: c.fill, edge: c.edge, ink: c.ink)
     }
 }
@@ -447,7 +447,7 @@ struct SichuanNote: View {
     let kind: Int
     var body: some View {
         let c = SichuanChip.colours(kind)
-        Text([tr("這個詞沒有四川話的讀音資料，這裡是標準讀音（普通話）。"),
+        Text([tr("無四川話讀音，顯示普通話"),
               tr("四川話讀音是推算的：照每個字在其他詞裡的四川話讀音拼起來，可能不對。"),
               tr("四川話讀音是預測的：有的字沒有任何四川話讀音的資料，照普通話和四川話一般的語音對應（聲母、韻母、聲調，入聲字照粵語判斷）推出來的，常常會錯。")][min(max(kind, 0), 2)])
             .ffFont(.footnote)

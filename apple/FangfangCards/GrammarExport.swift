@@ -22,35 +22,35 @@ struct GrammarExportSheet: View {
                     Picker(tr("方向"), selection: $landscape) {
                         Label(tr("直式"), systemImage: "rectangle.portrait").tag(false)
                         Label(tr("橫式"), systemImage: "rectangle").tag(true)
-                    }
+                    }.tip("方向")
                     .fitSegments()
                     Picker(tr("顏色"), selection: $paper) {
-                        Text(tr("紙張（適合列印）")).tag(true)
-                        Text(tr("跟 App 一樣")).tag(false)
-                    }
+                        Text(tr("白色（列印）")).tag(true)
+                        Text(tr("App 主題")).tag(false)
+                    }.tip("顏色")
                     Picker(tr("內容"), selection: $full) {
                         Text(tr("完整")).tag(true)
-                        Text(tr("精簡（概要、結構、例句）")).tag(false)
-                    }
+                        Text(tr("精簡")).tag(false)
+                    }.tip("內容")
                 } footer: {
-                    Text(tr("每個語法點一張卡片，排成格子：直式一行兩張，橫式一行三張。A4，頁數不限。"))
+                    HelpNote(tr("每個語法點一張卡片，排成格子：直式一行兩張，橫式一行三張。A4，頁數不限。"))
                 }
                 Section {
                     if let url {
                         ShareLink(item: url) {
-                            Label(tr("分享或存起來（\(pages) 頁）"), systemImage: "square.and.arrow.up")
+                            Label(tr("分享（\(pages) 頁）"), systemImage: "square.and.arrow.up")
                                 .ffFont(.body, .semibold)
-                        }
+                        }.tip("分享（{0} 頁）")
                     } else {
                         Button {
                             make()
                         } label: {
                             HStack {
-                                Label(busy ? tr("做 PDF 中…") : tr("做 PDF（\(points.count) 個語法點）"), systemImage: "doc.richtext")
+                                Label(busy ? tr("製作 PDF 中…") : tr("製作 PDF（\(points.count)）"), systemImage: "doc.richtext")
                                     .ffFont(.body, .semibold)
                                 if busy { Spacer(); ProgressView() }
                             }
-                        }
+                        }.tip("製作 PDF 中…")
                         .disabled(busy || points.isEmpty)
                     }
                 }
@@ -59,7 +59,7 @@ struct GrammarExportSheet: View {
             .appBackground()
             .navigationTitle(tr("匯出 PDF"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             // (a setting changed: the PDF made again)
             .onChange(of: landscape) { url = nil }
             .onChange(of: paper) { url = nil }
@@ -247,7 +247,7 @@ struct GrammarPDFCard: View {
             }
             if !linked.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(tr("要分清楚")).font(.system(size: 7.5, weight: .bold)).foregroundStyle(T.muted)
+                    Text(tr("易混淆")).font(.system(size: 7.5, weight: .bold)).foregroundStyle(T.muted)
                     Text(linked.map(\.title).joined(separator: "、")).font(GrammarPDF.font(9)).foregroundStyle(T.glyph)
                 }
                 .padding(.top, 2)

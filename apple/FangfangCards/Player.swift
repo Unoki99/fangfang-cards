@@ -151,7 +151,7 @@ struct PlayButton: View {
                               fallback: bad ? T.rust : (on ? T.btnEdge : T.btn.opacity(0.6)),
                               edge: bad ? T.rustEdge : T.btnEdge)
             }
-        }
+        }.tip("播放")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("播放"))
     }

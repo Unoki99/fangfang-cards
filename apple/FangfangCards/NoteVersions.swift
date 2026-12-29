@@ -17,8 +17,8 @@ struct NoteVersion: Codable, Identifiable, Equatable {
         switch why {
         case .manual: return tr("備份")
         case .edit: return tr("編輯之前")
-        case .ai: return tr("AI 加東西之前")
-        case .restore: return tr("回到舊版本之前")
+        case .ai: return tr("AI 編輯前")
+        case .restore: return tr("還原前")
         }
     }
     var icon: String {
@@ -109,17 +109,17 @@ struct NoteVersionsSheet: View {
             List {
                 Section {
                     HStack {
-                        TextField(tr("名字（可以空著）"), text: $name)
-                        Button(tr("現在備份")) {
+                        TextField(tr("名稱（選填）"), text: $name)
+                        Button(tr("立即備份")) {
                             if let n = notes.note(noteID) {
                                 versions.keep(n, why: .manual, name: name.trimmingCharacters(in: .whitespacesAndNewlines))
                                 name = ""
                             }
-                        }
+                        }.tip("立即備份")
                         .softButton()
                     }
                 } footer: {
-                    Text(tr("編輯之前、AI 加東西之前也會自己備份一份（每篇最多 \(NoteVersions.autoLimit) 份；自己做的都會留著）。備份存在這台裝置上。"))
+                    HelpNote(tr("編輯之前、AI 加東西之前也會自己備份一份（每篇最多 \(NoteVersions.autoLimit) 份；自己做的都會留著）。備份存在這台裝置上。"))
                 }
                 let list = versions.of(noteID)
                 if !list.isEmpty {
@@ -133,7 +133,7 @@ struct NoteVersionsSheet: View {
                                         Text(v.at.formatted(date: .abbreviated, time: .shortened)).ffFont(.caption).foregroundStyle(T.muted)
                                     }
                                 }
-                            }
+                            }.tip("#筆記版本")
                             .swipeActions {
                                 Button(tr("刪掉"), role: .destructive) { versions.remove(v, of: noteID) }
                             }
@@ -145,7 +145,7 @@ struct NoteVersionsSheet: View {
             .appBackground()
             .navigationTitle(tr("備份"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
     }
 }
@@ -163,17 +163,17 @@ struct NoteVersionPage: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(tr("回到這個版本", en: "Restore")) { asking = true }
+                    Button(tr("還原此版本", en: "Restore")) { asking = true }.barTip("還原此版本")
                 }
             }
-            .confirmationDialog(tr("把筆記換回這個版本？"), isPresented: $asking, titleVisibility: .visible) {
-                Button(tr("換回這個版本")) {
+            .confirmationDialog(tr("還原此版本？"), isPresented: $asking, titleVisibility: .visible) {
+                Button(tr("還原此版本")) {
                     NoteVersions.shared.restore(version)
                     onRestored()
                 }
                 Button(tr("取消"), role: .cancel) {}
             } message: {
-                Text(tr("現在的筆記會先備份一份，想要的話還可以回來。"))
+                Text(tr("目前的筆記會先備份"))
             }
     }
 }

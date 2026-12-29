@@ -188,23 +188,23 @@ enum Gemini {
         if let a = e as? AppleAI.Failure {
             switch a {
             case .unavailable(let why): return why
-            case .failed(let m): return tr("Apple 智慧沒有回答。") + (m.isEmpty ? "" : "\n" + m)
+            case .failed(let m): return tr("Apple 智慧沒有回應") + (m.isEmpty ? "" : "\n" + m)
             }
         }
-        if useApple, e as? Failure == .empty { return tr("Apple 智慧的回答讀不懂，再試一次。") }
-        if (e as? URLError)?.code == .timedOut { return tr("Gemini 太久沒有回答，連少想一點也是。過一下再試。") }
-        guard let f = e as? Failure else { return tr("連不到 Gemini：") + e.localizedDescription }
+        if useApple, e as? Failure == .empty { return tr("回應格式有誤，請重試") }
+        if (e as? URLError)?.code == .timedOut { return tr("Gemini 逾時，請稍後再試") }
+        guard let f = e as? Failure else { return tr("無法連線 Gemini：") + e.localizedDescription }
         switch f {
-        case .noKey: return tr("還沒有 Gemini 的 API 金鑰：設定 → 詞典 → Gemini。")
+        case .noKey: return tr("未設定 API 金鑰（設定 → 詞典 → Gemini）")
         case .http(let c, let m):
-            if c == 400 || c == 401 || c == 403 { return tr("Gemini 不接受這個 API 金鑰（\(c)）。") + (m.isEmpty ? "" : "\n" + m) }
-            if c == 429 { return tr("Gemini 現在太忙，或是今天用完了免費的次數（429）。") }
-            if [500, 502, 503, 504].contains(c) { return tr("Gemini 的伺服器現在很忙（\(c)）：試了幾次，也換了模型，都沒有回答。過一下再試。") }
-            return tr("Gemini 沒有回答（\(c)）。") + (m.isEmpty ? "" : "\n" + m)
-        case .empty: return tr("Gemini 的回答讀不懂。")
+            if c == 400 || c == 401 || c == 403 { return tr("API 金鑰無效（\(c)）") + (m.isEmpty ? "" : "\n" + m) }
+            if c == 429 { return tr("Gemini 忙碌或免費額度已用完（429）") }
+            if [500, 502, 503, 504].contains(c) { return tr("Gemini 忙碌中（\(c)），請稍後再試") }
+            return tr("Gemini 沒有回應（\(c)）") + (m.isEmpty ? "" : "\n" + m)
+        case .empty: return tr("回應格式有誤")
         case .cut(let r):
-            if r == "MAX_TOKENS" { return tr("Gemini 的回答太長，沒寫完（試了幾次）。") }
-            return tr("Gemini 沒有寫完回答（\(r)）。")
+            if r == "MAX_TOKENS" { return tr("回應過長，未能完成") }
+            return tr("回應未完成（\(r)）")
         }
     }
 
@@ -333,32 +333,32 @@ struct GeminiSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle(tr("用 AI 幫忙"), isOn: $on)
-            Picker(tr("用哪個 AI"), selection: $source) {
+            Toggle(tr("AI 功能"), isOn: $on).tip("AI 功能")
+            Picker(tr("AI 服務"), selection: $source) {
                 Text(tr("Gemini（網路）")).tag(0)
                 Text(tr("Apple 智慧（裝置上）")).tag(1)
-            }
+            }.tip("AI 服務")
             if source == 1 {
                 if let why = AppleAI.whyNot { Text(why).ffFont(.footnote).foregroundStyle(T.rustInk) }
-                else { Text(tr("可以用：在這台裝置上回答，不用網路。")).ffFont(.footnote).foregroundStyle(T.greenInk) }
+                else { Text(tr("可使用（離線）")).ffFont(.footnote).foregroundStyle(T.greenInk) }
             } else {
                 SecureField(tr("API 金鑰"), text: $key)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 let current = Gemini.models.contains(where: { $0.0 == model }) ? model : Gemini.defaultModel
                 Picker(tr("模型"), selection: Binding(get: { current }, set: { model = $0 })) {
                     ForEach(Gemini.models, id: \.0) { Text($0.1).tag($0.0) }
-                }
+                }.tip("模型")
             }
             Picker(tr("例句翻成"), selection: Binding(get: { Gemini.transLang }, set: { transTo = $0 })) {
                 ForEach(Gemini.transLangs, id: \.0) { Text($0.1).tag($0.0) }
-            }
-            Button(testing ? tr("試試看中…") : tr("試試看")) { test() }
+            }.tip("例句翻成")
+            Button(testing ? tr("測試中…") : tr("試試看")) { test() }.tip("測試中…")
                 .disabled(testing || !Gemini.ready(apple: source == 1, key: key))
             if let result { Text(result).ffFont(.footnote).foregroundStyle(T.muted) }
         } header: {
             Text(tr("AI 查詞"))
         } footer: {
-            Text(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；今天要學的詞多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
+            HelpNote(tr("打開以後：查詞找不到的時候，AI 會猜你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；今天要學的詞多一個「造句」練習，AI 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了 AI 把例句翻成你選的語言。Gemini：用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請），只有用到的時候才把你查的字或寫的句子送給 Google，金鑰只存在這台裝置上。Apple 智慧：在這台裝置上回答，什麼都不送出去，沒有網路也能用（要 iOS 26 和支援 Apple 智慧的裝置；答得比 Gemini 簡單）。"))
         }
     }
 
@@ -419,7 +419,7 @@ struct GeminiSuggestSection: View {
                             if let addOwn {
                                 Button { addOwn(g.phrase) } label: {
                                     Label(tr("存成自訂詞"), systemImage: "plus.circle").labelStyle(.iconOnly).foregroundStyle(T.ownInk)
-                                }
+                                }.tip("存成自訂詞")
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel(tr("存成自訂詞"))
                             }
@@ -435,30 +435,30 @@ struct GeminiSuggestSection: View {
                                         Spacer()
                                         Image(systemName: "magnifyingglass").foregroundStyle(T.btnInk)
                                     }
-                                }
+                                }.tip("#查這個詞")
                                 .buttonStyle(.fangPlain)
                                 // (not in the dictionary: kept as your own word, meaning what you searched)
                                 if let addOwn {
                                     Button { addOwn(w) } label: {
                                         Label(tr("存成自訂詞"), systemImage: "plus.circle").labelStyle(.iconOnly).foregroundStyle(T.ownInk)
-                                    }
+                                    }.tip("存成自訂詞")
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel(tr("存成自訂詞"))
                                 }
                             }
                         }
                     }
-                    if g.words.isEmpty { Text(source == 1 ? tr("Apple 智慧也不知道。") : tr("Gemini 也不知道。")).foregroundStyle(T.muted) }
+                    if g.words.isEmpty { Text(source == 1 ? tr("Apple 智慧沒有結果") : tr("Gemini 沒有結果")).foregroundStyle(T.muted) }
                     if let t = g.term, let addTerm {
                         Button { addTerm(t) } label: {
                             Label(tr("把「\(t.h)」加到自訂（\(t.pinyin)）"), systemImage: "plus.circle").foregroundStyle(T.ownInk)
-                        }
+                        }.tip("把「{0}」加到自訂（{1}）")
                     }
                 }
             } header: {
-                Text(source == 1 ? tr("Apple 智慧猜你要找的詞") : tr("Gemini 猜你要找的詞")).textCase(nil)
+                Text(source == 1 ? tr("Apple 智慧建議") : tr("Gemini 建議")).textCase(nil)
             } footer: {
-                Text(addOwn == nil ? tr("AI 猜的，不是詞典的內容：點一個詞，再用詞典查。")
+                Text(addOwn == nil ? tr("AI 建議，非詞典內容")
                      : tr("AI 猜的，不是詞典的內容：點一個詞，再用詞典查。詞典沒有的詞，按旁邊的＋存成自訂詞（意思先填你查的「\(query)」）。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -518,7 +518,7 @@ struct UsagePracticeView: View {
             Form {
                 if !Gemini.on {
                     Section {
-                        Text(tr("這個練習要用 Gemini：在 設定 → 詞典 → Gemini 打開，填你自己的 API 金鑰。")).foregroundStyle(T.muted)
+                        Text(tr("需要 Gemini 金鑰（設定 → 詞典）")).foregroundStyle(T.muted)
                     }
                 }
                 if let c = card {
@@ -534,26 +534,26 @@ struct UsagePracticeView: View {
                             }
                         }
                         .padding(.vertical, 4)
-                    } header: { Text(tr("用這個詞造一個句子（\(i % max(words.count, 1) + 1)／\(words.count)）")) }
+                    } header: { Text(tr("造句（\(i % max(words.count, 1) + 1)／\(words.count)）")) }
                     Section {
                         TextField(tr("你的句子"), text: $sentence, axis: .vertical)
                             .focused($focused)
                             .lineLimit(2...5)
-                        Button(asking ? tr("Gemini 改句子中…") : tr("請 Gemini 改")) { check(c) }
+                        Button(asking ? tr("批改中…") : tr("批改")) { check(c) }.tip("批改中…")
                             .disabled(asking || sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !Gemini.on)
                     }
                     if let failed { Section { Text(failed).foregroundStyle(T.rustInk) } }
                     if let r = result {
                         Section(tr("這個詞的用法")) {
-                            Label(r.good ? tr("用對了") : tr("用法要改"), systemImage: r.good ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            Label(r.good ? tr("用對了") : tr("用法需修正"), systemImage: r.good ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                                 .foregroundStyle(r.good ? T.greenInk : T.rustInk)
                             Text(r.usage).textSelection(.enabled)
                         }
-                        Section(tr("整句改好")) {
+                        Section(tr("修正後")) {
                             Text(r.corrected).scaledFont(20).foregroundStyle(T.glyph).textSelection(.enabled)
                         }
                         Section {
-                            Button(tr("下一個詞")) { next() }
+                            Button(tr("下一個詞")) { next() }.tip("下一個詞")
                         }
                     }
                 }
@@ -563,8 +563,8 @@ struct UsagePracticeView: View {
             .navigationTitle(tr("造句"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { Button(tr("換一個詞")) { next() }.disabled(words.count < 2) }
+                ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("換一個詞")) { next() }.barTip("換一個詞").disabled(words.count < 2) }
             }
         }
     }
@@ -727,7 +727,7 @@ struct TranslateButton: View {
                               interactive: true,
                               fallback: shown ? T.transEdge : T.transFill,
                               edge: T.transEdge)
-            }
+            }.tip("翻譯例句")
             .buttonStyle(.fangPlain)
             .accessibilityLabel(tr("翻譯例句"))
         }

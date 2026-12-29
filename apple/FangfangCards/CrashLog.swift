@@ -90,13 +90,13 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         if wasRunning {
             let phase = ud.string(forKey: Self.phaseKey) ?? ""
             if phase == "active" || phase == "inactive" {
-                add(Entry(date: Date(), kind: "ended", title: trs("App 開著的時候突然結束"),
+                add(Entry(date: Date(), kind: "ended", title: trs("App 意外結束"),
                           text: trs("上次 App 開著，沒有關掉也沒有到背景就結束了：可能是當機，或是 iOS 因為用太多記憶體把它關掉。iOS 的當機報告如果有，會另外出現在這裡（有時候要等一下）。")
-                            + "\n\n" + trs("結束前做的事：") + "\n" + before))
+                            + "\n\n" + trs("結束前：") + "\n" + before))
             } else if phase == "background", ud.bool(forKey: Self.islandKey) {
                 add(Entry(date: Date(), kind: "background", title: trs("在背景被關掉"),
                           text: trs("動態島的歌詞開著，App 在背景的時候結束了：iOS 為了記憶體把它關掉，或是你自己滑掉的。")
-                            + "\n\n" + trs("結束前做的事：") + "\n" + before))
+                            + "\n\n" + trs("結束前：") + "\n" + before))
             }
         }
         ud.set(true, forKey: Self.runningKey)
@@ -118,7 +118,7 @@ final class CrashLog: NSObject, MXMetricManagerSubscriber, ObservableObject, @un
         NotificationCenter.default.addObserver(forName: Notification.Name("ffScrollCaught"), object: nil, queue: .main) { n in
             let text = n.userInfo?["text"] as? String ?? ""
             CrashLog.shared.note("捲動的例外")
-            CrashLog.shared.add(Entry(date: Date(), kind: "caught", title: trs("捲動時擋下的當機"), text: text))
+            CrashLog.shared.add(Entry(date: Date(), kind: "caught", title: trs("已攔截的捲動當機"), text: text))
         }
         NSSetUncaughtExceptionHandler { e in
             CrashLog.shared.note("例外：" + e.name.rawValue + " " + (e.reason ?? ""))
@@ -305,7 +305,7 @@ struct CrashLogView: View {
     var body: some View {
         List {
             Section {
-                Text(tr("App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。"))
+                HelpNote(tr("App 當機或突然結束的時候，下次打開會記在這裡，連同結束前做的事。iOS 自己的當機報告有時候隔一下才會給 App。點一筆可以複製或分享，傳給開發的人。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
             if LyricsIsland.on || !log.islandText.isEmpty {
@@ -316,14 +316,14 @@ struct CrashLogView: View {
                                           clear: { log.clearIsland() })
                     } label: {
                         Text(tr("動態島紀錄")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
-                    }
+                    }.tip("動態島紀錄")
                 } footer: {
-                    Text(tr("動態島的歌詞每一次換行、App 打開或到背景、靜音音檔停了又播放，都記在這裡。歌詞停住的時候，看那個時間前後：中間沒有紀錄，表示 App 在睡或被關掉了。"))
+                    HelpNote(tr("動態島的歌詞每一次換行、App 打開或到背景、靜音音檔停了又播放，都記在這裡。歌詞停住的時候，看那個時間前後：中間沒有紀錄，表示 App 在睡或被關掉了。"))
                 }
             }
             if log.entries.isEmpty {
                 Section {
-                    Text(tr("還沒有當機紀錄。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    Text(tr("沒有當機紀錄")).ffFont(.subheadline).foregroundStyle(T.muted)
                 }
             } else {
                 Section {
@@ -333,12 +333,12 @@ struct CrashLogView: View {
                                 Text(e.title).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                                 Text(e.date.formatted(date: .abbreviated, time: .standard)).ffFont(.caption).foregroundStyle(T.muted)
                             }
-                        }
+                        }.tip("#紀錄")
                     }
                     .onDelete { ix in for i in ix { log.remove(log.entries[i].id) } }
                 }
                 Section {
-                    Button(role: .destructive) { asking = true } label: { Text(tr("清除當機紀錄")) }
+                    Button(role: .destructive) { asking = true } label: { Text(tr("清除當機紀錄")) }.tip("清除當機紀錄")
                         .confirmationDialog(tr("清除當機紀錄"), isPresented: $asking) {
                             Button(tr("清除"), role: .destructive) { log.clear() }
                         }
@@ -368,12 +368,12 @@ private struct CrashLogEntryView: View {
                     Button {
                         UIPasteboard.general.string = full
                         copied = true
-                    } label: { Label(copied ? tr("已複製") : tr("複製"), systemImage: copied ? "checkmark" : "doc.on.doc") }
+                    } label: { Label(copied ? tr("已複製") : tr("複製"), systemImage: copied ? "checkmark" : "doc.on.doc") }.tip("已複製")
                     .softButton()
-                    ShareLink(item: full) { Label(tr("分享"), systemImage: "square.and.arrow.up") }
+                    ShareLink(item: full) { Label(tr("分享"), systemImage: "square.and.arrow.up") }.tip("分享")
                         .softButton()
                     if let clear {
-                        Button { clear(); dismiss() } label: { Label(tr("清除"), systemImage: "trash") }
+                        Button { clear(); dismiss() } label: { Label(tr("清除"), systemImage: "trash") }.tip("清除")
                             .softButton()
                     }
                 }

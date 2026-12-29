@@ -288,7 +288,7 @@ struct VocabInsightView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if let a {
                     if a.total == 0 {
-                        Text(tr("還沒有熟悉的詞。往右滑一張卡，或在詞典裡把詞標成熟悉，這裡就會開始算。"))
+                        Text(tr("還沒有熟悉的詞"))
                             .ffFont(.subheadline).foregroundStyle(T.muted)
                     } else {
                         summary(a)
@@ -371,11 +371,11 @@ struct VocabInsightView: View {
                         .padding(10)
                         .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(tab == k.id ? 0.9 : 0.5)))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(tab == k.id ? k.tint : .clear, lineWidth: 1.5))
-                    }
+                    }.tip("#詞彙分類")
                     .buttonStyle(.fangPlain)
                 }
             }
-            Text(han
+            HelpNote(han
                  ? tr("組合詞：整個詞可以拆成兩個以上你已經熟悉的詞（像「電腦」＝「電」＋「腦」，前提是這兩個你都標成熟悉了）。獨立的詞：拆不成你熟悉的詞，要單獨記。單字詞：只有一個字的詞。")
                  : tr("組合詞：整個詞可以拆成兩個以上你已經熟悉的詞（像 arbetsdag ＝ arbete ＋ dag 這種接起來的，瑞典語中間可以多一個 s）。獨立的詞：拆不成你熟悉的詞，要單獨記。"))
                 .ffFont(.caption).foregroundStyle(T.muted)
@@ -390,16 +390,16 @@ struct VocabInsightView: View {
         if !a.parts.isEmpty {
             let top = a.parts.first?.uses ?? 1
             VStack(alignment: .leading, spacing: 10) {
-                Text(tr("最常拿來組詞的詞")).ffFont(.headline).foregroundStyle(T.glyph)
-                Text(tr("你熟悉的詞裡，哪些詞當作組成的部分用得最多；旁邊是它在這個語言裡常不常用（第幾常用的詞）。點一個看用到它的詞。"))
+                Text(tr("常用構詞成分")).ffFont(.headline).foregroundStyle(T.glyph)
+                HelpNote(tr("你熟悉的詞裡，哪些詞當作組成的部分用得最多；旁邊是它在這個語言裡常不常用（第幾常用的詞）。點一個看用到它的詞。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
                 ForEach(a.parts.prefix(partsShown), id: \.head) { p in
                     partRow(p, top: top)
                 }
                 if a.parts.count > partsShown {
-                    Button(tr("再顯示 \(min(15, a.parts.count - partsShown)) 個")) {
+                    Button(tr("顯示更多（\(min(15, a.parts.count - partsShown))）")) {
                         withAnimation(.snappy) { partsShown += 15 }
-                    }
+                    }.tip("顯示更多（{0}）")
                     .softButton()
                 }
             }
@@ -433,7 +433,7 @@ struct VocabInsightView: View {
                         .rotationEffect(.degrees(on ? 180 : 0))
                 }
                 .contentShape(Rectangle())
-            }
+            }.tip("用在 {0} 個詞裡")
             .buttonStyle(.fangPlain)
             if on {
                 FlowLayout(spacing: 6) {
@@ -456,9 +456,9 @@ struct VocabInsightView: View {
                 Text(tr("組合詞")).tag(0)
                 Text(tr("獨立的詞", en: "Standalone")).tag(1)
                 if han { Text(tr("單字詞", en: "One character")).tag(2) }
-            }
+            }.tip("#詞彙分類")
             .fitSegments()
-            Text(tr("常用的在前。點一個詞看它的解釋。")).ffFont(.caption).foregroundStyle(T.muted)
+            Text(tr("依常用度排列")).ffFont(.caption).foregroundStyle(T.muted)
             if list.isEmpty {
                 Text(tr("沒有。")).ffFont(.subheadline).foregroundStyle(T.muted)
             } else if tab == 0 {
@@ -473,9 +473,9 @@ struct VocabInsightView: View {
                 }
             }
             if list.count > shown {
-                Button(tr("再顯示 \(min(60, list.count - shown)) 個（共 \(list.count) 個）")) {
+                Button(tr("顯示更多（\(min(60, list.count - shown))／\(list.count)）")) {
                     withAnimation(.snappy) { shown += 60 }
-                }
+                }.tip("顯示更多（{0}／{1}）")
                 .softButton()
             }
         }
@@ -500,7 +500,7 @@ struct VocabInsightView: View {
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
             .contentShape(Rectangle())
-        }
+        }.tip("#詞條")
         .buttonStyle(.fangPlain)
     }
 
@@ -510,7 +510,7 @@ struct VocabInsightView: View {
                 .padding(.horizontal, 9).padding(.vertical, 4)
                 .background(Capsule().fill(T.fn.opacity(0.85)))
                 .overlay(Capsule().stroke(bold ? tint.opacity(0.7) : .clear, lineWidth: 1))
-        }
+        }.tip("#詞條")
         .buttonStyle(.fangPlain)
     }
 
@@ -578,7 +578,7 @@ struct ZhRelatedWords: View {
         return NavigationLink(value: ZhKey(k: e.k)) {
             RelatedTileFace(chars: chars.map { String($0) },
                             readings: readings.map { r in r.map { dict.reading([$0], store.zhRom) } }, marked: marked, status: s)
-        }
+        }.tip("#詞條")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(e.h)
     }
@@ -649,9 +649,9 @@ struct TwRelatedWords: View {
         let face = RelatedTileFace(chars: hs.map { String($0) }, readings: readings,
                                    marked: st.map { Set($0..<($0 + mine.count)) } ?? [], status: store.wordStatus(w))
         if let compareOpen {
-            Button { compareOpen(w) } label: { face }.buttonStyle(.fangPlain).accessibilityLabel(Dict.hanOf(w))
+            Button { compareOpen(w) } label: { face }.tip("#詞條").buttonStyle(.fangPlain).accessibilityLabel(Dict.hanOf(w))
         } else {
-            NavigationLink(value: DictKey(k: w)) { face }.buttonStyle(.fangPlain).accessibilityLabel(Dict.hanOf(w))
+            NavigationLink(value: DictKey(k: w)) { face }.tip("#詞條").buttonStyle(.fangPlain).accessibilityLabel(Dict.hanOf(w))
         }
     }
 }
@@ -679,7 +679,7 @@ struct RelatedWordsPanel<Tile: View>: View {
             }
             if let found {
                 if found.isEmpty {
-                    Text(tr("詞典裡沒有其他有「\(head)」的詞。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    Text(tr("沒有其他含「\(head)」的詞")).ffFont(.subheadline).foregroundStyle(T.muted)
                 } else {
                     let st = found.map { status($0) }
                     let known = st.filter { $0 == 1 }.count, learning = st.filter { $0 == 2 }.count
@@ -687,13 +687,13 @@ struct RelatedWordsPanel<Tile: View>: View {
                     FitRow(spacing: 12) {
                         dot(Color(hex: 0x6eaaff), tr("熟悉 \(known)"))
                         dot(Color(hex: 0xffa94d), tr("不熟 \(learning)"))
-                        dot(T.muted, tr("還沒看 \(found.count - known - learning)"))
+                        dot(T.muted, tr("未看 \(found.count - known - learning)"))
                     }
                     Picker("", selection: Binding(get: { filter }, set: { v in withAnimation(.snappy) { filter = v; shown = 40 } })) {
                         Text(tr("全部")).tag(0)
-                        Text(tr("還不熟悉的")).tag(1)
+                        Text(tr("未熟悉")).tag(1)
                         Text(tr("熟悉的")).tag(2)
-                    }
+                    }.tip("#篩選")
                     .fitSegments()
                     // the words in tiles: one square per character (its reading over it), the 2-character words
                     // first, then the 3-character ones…; each length in a grid of its own, the tiles all as wide
@@ -712,12 +712,12 @@ struct RelatedWordsPanel<Tile: View>: View {
                     .id(filter)
                     .transition(.opacity)
                     if list.count > shown {
-                        Button(tr("再顯示 \(min(40, list.count - shown)) 個（共 \(list.count) 個）")) {
+                        Button(tr("顯示更多（\(min(40, list.count - shown))／\(list.count)）")) {
                             withAnimation(.snappy) { shown += 40 }
-                        }
+                        }.tip("顯示更多（{0}／{1}）")
                         .softButton()
                     }
-                    Text(tr("短的詞在前，一樣長的常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
+                    HelpNote(tr("短的詞在前，一樣長的常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
                         .ffFont(.caption2).foregroundStyle(T.muted)
                 }
             } else {

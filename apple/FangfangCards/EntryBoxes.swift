@@ -82,7 +82,7 @@ struct EntryBoxes<Item, Box: View, Rows: View>: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(picker?.picked == v ? T.btn.opacity(0.55) : T.fn.opacity(0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
+        }.tip("#詞條")
         .buttonStyle(.fangPlain)
     }
 }

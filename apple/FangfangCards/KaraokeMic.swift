@@ -879,10 +879,10 @@ struct KaraokeMicSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle(tr("讓其他手機、平板、電腦當麥克風"), isOn: Binding(get: { host.on }, set: { $0 ? host.start() : host.stop() }))
+                    Toggle(tr("接受其他裝置麥克風"), isOn: Binding(get: { host.on }, set: { $0 ? host.start() : host.stop() })).tip("接受其他裝置麥克風")
                     if host.on {
                         if host.mics.isEmpty {
-                            HStack(spacing: 10) { ProgressView(); Text(tr("等麥克風連上…")).foregroundStyle(T.muted) }
+                            HStack(spacing: 10) { ProgressView(); Text(tr("等待麥克風…")).foregroundStyle(T.muted) }
                         }
                         ForEach(host.mics.sorted { $0.value < $1.value }, id: \.key) { _, name in
                             Label(name, systemImage: "mic.fill")
@@ -892,25 +892,25 @@ struct KaraokeMicSheet: View {
                 if host.on && (host.playingItem != nil || !host.upcoming.isEmpty) {
                     Section {
                         if let n = host.playingItem {
-                            NavigationLink { KaraokeLyricsView(item: n) { host.setLyrics(n.id, $0) } } label: { KaraokeQueueRow(item: n, now: true) }
+                            NavigationLink { KaraokeLyricsView(item: n) { host.setLyrics(n.id, $0) } } label: { KaraokeQueueRow(item: n, now: true) }.tip("#點的歌")
                         }
                         ForEach(host.upcoming) { i in
-                            NavigationLink { KaraokeLyricsView(item: i) { host.setLyrics(i.id, $0) } } label: { KaraokeQueueRow(item: i) }
+                            NavigationLink { KaraokeLyricsView(item: i) { host.setLyrics(i.id, $0) } } label: { KaraokeQueueRow(item: i) }.tip("#點的歌")
                         }
                             .onDelete { host.remove(at: $0) }
                             .onMove { host.move(from: $0, to: $1) }
                         if !host.upcoming.isEmpty {
-                            Button { host.playNext() } label: { Label(tr("下一首"), systemImage: "forward.fill") }
+                            Button { host.playNext() } label: { Label(tr("下一首"), systemImage: "forward.fill") }.tip("下一首")
                         }
                     } header: { Text(tr("點歌")) }
                 }
                 Section {
-                    Button { asMic = true } label: { Label(tr("這台當麥克風"), systemImage: "mic.badge.plus") }
+                    Button { asMic = true } label: { Label(tr("作為麥克風"), systemImage: "mic.badge.plus") }.tip("作為麥克風")
                 }
             }
             .navigationTitle(tr("麥克風"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.prominentButton() } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成").prominentButton() } }
         }
         .presentationDetents([.medium, .large])
         .fullScreenCover(isPresented: $asMic) { KaraokeMicView() }
@@ -947,23 +947,23 @@ struct KaraokeMicView: View {
     private var micFooter: some View {
         VStack(spacing: 10) {
             HStack(spacing: 14) {
-                Button { mic.togglePlay() } label: { Image(systemName: mic.hostPlaying ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                Button { mic.togglePlay() } label: { Image(systemName: mic.hostPlaying ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }.tip("暫停")
                     .softButton().buttonBorderShape(.circle)
                     .accessibilityLabel(mic.hostPlaying ? tr("暫停") : tr("播放"))
-                Button { mic.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                Button { mic.next() } label: { Image(systemName: "forward.end.fill").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }.tip("下一首")
                     .softButton().buttonBorderShape(.circle)
                     .accessibilityLabel(tr("下一首"))
                 Button { mic.muted.toggle() } label: {
                     Image(systemName: mic.muted ? "mic.slash.fill" : "mic.fill").font(.system(size: 24, weight: .semibold))
                         .frame(width: 56, height: 56)
                         .overlay(Circle().stroke(T.greenInk.opacity(mic.muted ? 0 : Double(min(1, mic.level * 2.5))), lineWidth: 3))
-                }
+                }.tip("#靜音")
                 .prominentButton(mic.muted ? T.rustInk : T.btnEdge)
                 .buttonBorderShape(.circle)
-                Button { adding = true } label: { Image(systemName: "text.badge.plus").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                Button { adding = true } label: { Image(systemName: "text.badge.plus").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }.tip("點歌")
                     .softButton().buttonBorderShape(.circle)
                     .accessibilityLabel(tr("點歌"))
-                Button { mic.leave() } label: { Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }
+                Button { mic.leave() } label: { Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34) }.tip("離開")
                     .softButton().buttonBorderShape(.circle)
                     .accessibilityLabel(tr("離開"))
             }
@@ -982,7 +982,7 @@ struct KaraokeMicView: View {
             HStack {
                 Button { mic.close(); dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 18, weight: .semibold)).frame(width: 40, height: 40)
-                }
+                }.tip("關閉")
                 .softButton()
                 .accessibilityLabel(tr("關閉"))
                 Spacer()
@@ -996,10 +996,10 @@ struct KaraokeMicView: View {
                                         .padding(3).background(Circle().fill(T.greenInk)).offset(x: 6, y: -6)
                                 }
                             }
-                    }
+                    }.tip("點歌")
                     .softButton().buttonBorderShape(.circle)
                     .accessibilityLabel(tr("點歌"))
-                    Button { mic.leave() } label: { Text(tr("離開")).padding(.horizontal, 6).frame(height: 40) }.softButton()
+                    Button { mic.leave() } label: { Text(tr("離開")).padding(.horizontal, 6).frame(height: 40) }.tip("離開").softButton()
                 }
             }
             if let j = mic.joined {
@@ -1026,17 +1026,17 @@ struct KaraokeMicView: View {
         VStack(spacing: 12) {
             Image(systemName: "music.mic").font(.system(size: 44)).foregroundStyle(T.muted).padding(.top, 30)
             if mic.hosts.isEmpty {
-                HStack(spacing: 10) { ProgressView(); Text(tr("找附近的卡拉 OK…")).foregroundStyle(T.muted) }
+                HStack(spacing: 10) { ProgressView(); Text(tr("搜尋附近的卡拉 OK…")).foregroundStyle(T.muted) }
             }
             ForEach(mic.hosts) { h in
                 Button { mic.join(h) } label: {
                     Label(h.name, systemImage: "music.mic").frame(maxWidth: 360, minHeight: 44)
-                }
+                }.tip("#加入卡拉OK")
                 .prominentButton()
                 .disabled(mic.connecting)
             }
             if mic.connecting { ProgressView() }
-            if mic.noMic { Text(tr("不能用麥克風：設定 → 方方詞卡 → 麥克風。")).ffFont(.footnote).foregroundStyle(T.rustInk) }
+            if mic.noMic { Text(tr("請允許麥克風：設定 → 方方詞卡")).ffFont(.footnote).foregroundStyle(T.rustInk) }
         }
     }
 
@@ -1059,7 +1059,7 @@ struct KaraokeMicView: View {
                     Image(systemName: mic.muted ? "mic.slash.fill" : "mic.fill").font(.system(size: 30, weight: .semibold))
                         .frame(width: 76, height: 76)
                         .overlay(Circle().stroke(T.greenInk.opacity(mic.muted ? 0 : Double(min(1, mic.level * 2.5))), lineWidth: 4))
-                }
+                }.tip("#靜音")
                 .prominentButton(mic.muted ? T.rustInk : T.btnEdge)
                 .clipShape(Circle())
                 slider(tr("音量"), "speaker.wave.2.fill", $mic.volume, 0...2)
@@ -1138,7 +1138,7 @@ struct KaraokeAddSongView: View {
                         Picker("", selection: $source) {
                             Text("Apple Music").tag(0)
                             Text("YouTube").tag(1)
-                        }
+                        }.tip("#歌曲來源")
                         .fitSegments()
                         .listRowBackground(Color.clear)
                     }
@@ -1174,7 +1174,7 @@ struct KaraokeAddSongView: View {
             .appBackground()
             .navigationTitle(tr("點歌"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.prominentButton() } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成").prominentButton() } }
         }
     }
 
@@ -1182,7 +1182,7 @@ struct KaraokeAddSongView: View {
     private func lyricsLink(_ i: KaraokeQueueItem, now: Bool = false) -> some View {
         NavigationLink {
             KaraokeLyricsView(item: i) { mic.setLyrics(i.id, $0) }
-        } label: { KaraokeQueueRow(item: i, now: now) }
+        } label: { KaraokeQueueRow(item: i, now: now) }.tip("#點的歌")
     }
 
     private var amField: some View {
@@ -1192,7 +1192,7 @@ struct KaraokeAddSongView: View {
                 .focused($focused)
                 .onSubmit { search() }
             if busy { ProgressView() } else {
-                Button { search() } label: { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }
+                Button { search() } label: { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }.tip("#搜尋")
                     .softButton().buttonBorderShape(.circle)
                     .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -1220,7 +1220,7 @@ struct KaraokeAddSongView: View {
             send(); sent.insert(key)
         } label: {
             Image(systemName: sent.contains(key) ? "checkmark" : "plus").font(.system(size: 15, weight: .bold)).frame(width: 28, height: 28)
-        }
+        }.tip("點歌")
         .softButton().buttonBorderShape(.circle)
         .disabled(sent.contains(key))
         .accessibilityLabel(tr("點歌"))
@@ -1300,10 +1300,10 @@ struct KaraokeLyricsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { searching = true } label: { Image(systemName: "magnifyingglass") }
+                Button { searching = true } label: { Image(systemName: "magnifyingglass") }.barTip("找歌詞")
                     .accessibilityLabel(tr("找歌詞"))
-                Button { typing = true } label: { Image(systemName: "square.and.pencil") }
-                    .accessibilityLabel(tr("自己打歌詞"))
+                Button { typing = true } label: { Image(systemName: "square.and.pencil") }.barTip("手動輸入歌詞")
+                    .accessibilityLabel(tr("手動輸入歌詞"))
             }
         }
         .sheet(isPresented: $searching) {
@@ -1362,7 +1362,7 @@ struct KaraokeLyricsSearch: View {
             HStack {
                 TextField(tr("歌名或歌手"), text: $query).submitLabel(.search).onSubmit { run() }
                 if busy { ProgressView() } else {
-                    Button { run() } label: { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }
+                    Button { run() } label: { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }.tip("#搜尋")
                         .softButton().buttonBorderShape(.circle)
                 }
             }
@@ -1376,14 +1376,14 @@ struct KaraokeLyricsSearch: View {
                         Spacer(minLength: 4)
                         if h.timedRows != nil { Image(systemName: "clock").foregroundStyle(T.btnInk) }
                     }
-                }
+                }.tip("#選這份歌詞")
             }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
         .navigationTitle(tr("找歌詞"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() }.barTip("取消") } }
         .sheet(item: $open) { h in
             NavigationStack {
                 ScrollView {
@@ -1394,7 +1394,7 @@ struct KaraokeLyricsSearch: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(tr("用這個")) { onPick(h); open = nil; dismiss() }.prominentButton()
+                        Button(tr("用這個")) { onPick(h); open = nil; dismiss() }.barTip("用這個").prominentButton()
                     }
                 }
             }
@@ -1426,16 +1426,16 @@ struct KaraokeLyricsTyping: View {
             .scrollContentBackground(.hidden)
             .padding(12)
             .appBackground()
-            .navigationTitle(tr("自己打歌詞"))
+            .navigationTitle(tr("手動輸入歌詞"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() }.barTip("取消") }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(tr("好")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !t.isEmpty { onDone(t) }
                         dismiss()
-                    }
+                    }.barTip("好")
                     .prominentButton()
                 }
             }

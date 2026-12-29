@@ -679,7 +679,7 @@ struct LyricsWindow: View {
                         Group {
                             if i == 0 {
                                 if lyrics.timed { LyricsNudge() }
-                                else { Text(tr("這首歌的歌詞沒有時間。")).ffFont(.caption).foregroundStyle(T.muted).frame(maxWidth: .infinity) }
+                                else { Text(tr("歌詞沒有時間資訊")).ffFont(.caption).foregroundStyle(T.muted).frame(maxWidth: .infinity) }
                             }
                             else if i == 1 { songName(h) }
                             else { toolsOnly(h) }
@@ -747,13 +747,13 @@ struct LyricsWindow: View {
     private func tools(_ h: LyricHit) -> some View {
         HStack(spacing: 2) {
             // (找別的歌詞 first: always in reach, not scrolled away at the end)
-            Button { picking = true } label: { Image(systemName: "text.magnifyingglass").toolCircle() }
+            Button { picking = true } label: { Image(systemName: "text.magnifyingglass").toolCircle() }.tip("其他歌詞")
                 .buttonStyle(.fangPlain)
-                .accessibilityLabel(tr("找別的歌詞"))
+                .accessibilityLabel(tr("其他歌詞"))
             if lyrics.canSwitchScript {
                 Button { lyrics.keepSimplified.toggle() } label: {
                     Text(lyrics.keepSimplified ? "簡" : "繁").ffFont(.subheadline, .bold).toolCircle()
-                }
+                }.tip("簡體或繁體")
                 .buttonStyle(.fangPlain)
                 .accessibilityLabel(tr("簡體或繁體"))
             }
@@ -762,9 +762,9 @@ struct LyricsWindow: View {
             Button { readings.toggle() } label: {
                 Text(tr("讀音")).ffFont(.caption, .semibold).opacity(readings ? 1 : 0.4)
                     .padding(.horizontal, 8).frame(minHeight: 34).contentShape(Rectangle())
-            }
+            }.tip("隱藏讀音")
             .buttonStyle(.fangPlain)
-            .accessibilityLabel(readings ? tr("關掉讀音那一邊") : tr("打開讀音那一邊"))
+            .accessibilityLabel(readings ? tr("隱藏讀音") : tr("顯示讀音"))
             }
             LyricsGlowToggle(circle: true).buttonStyle(.fangPlain)
             // (歌的語言: the lyrics read in the language the song is sung in)
@@ -774,11 +774,11 @@ struct LyricsWindow: View {
             // (the song playing in 音樂: lyrics of your own, or these timed again)
             LyricsEditButton(plain: true) { editorSong = $0 }
             if lyrics.timed {
-                Button { lineList = true } label: { Image(systemName: "list.number").toolCircle() }
+                Button { lineList = true } label: { Image(systemName: "list.number").toolCircle() }.tip("跳到哪一行")
                     .buttonStyle(.fangPlain)
                     .accessibilityLabel(tr("跳到哪一行"))
                 // 卡拉 OK: the whole screen the lyrics, line by line
-                Button { karaokeOpen = true } label: { Image(systemName: "music.mic").toolCircle() }
+                Button { karaokeOpen = true } label: { Image(systemName: "music.mic").toolCircle() }.tip("卡拉 OK")
                     .buttonStyle(.fangPlain)
                     .accessibilityLabel(tr("卡拉 OK"))
             }
@@ -842,22 +842,22 @@ struct LyricsPage: View {
         List {
             Section {
                 Button { songSearch = true } label: {
-                    Label(tr("找歌來聽（Apple Music）"), systemImage: "play.circle")
-                }
+                    Label(tr("搜尋 Apple Music"), systemImage: "play.circle")
+                }.tip("搜尋 Apple Music")
                 LyricsEditButton(label: true)
                 // (your own lyrics, and the 歌詞 folder's files: for the song playing, a YouTube video's too)
                 Button { ownPick = true } label: {
                     Label(tr("選自己的歌詞"), systemImage: "folder")
-                }
+                }.tip("選自己的歌詞")
             } footer: {
-                Text(tr("找一首歌來放，歌詞會跟著歌走。")).ffFont(.footnote)
+                Text(tr("播放一首歌")).ffFont(.footnote)
             }
             // YouTube: the lyrics database or the video's own subtitles
             Section {
-                Picker(tr("YouTube 的歌詞先用"), selection: $ytSource) {
+                Picker(tr("YouTube 歌詞來源"), selection: $ytSource) {
                     Text(tr("歌詞資料庫")).tag(0)
                     Text(tr("影片的字幕")).tag(1)
-                }
+                }.tip("YouTube 歌詞來源")
                 if yt.now != nil {
                     Button {
                         subsBusy = true; subsNone = false
@@ -868,16 +868,16 @@ struct LyricsPage: View {
                         }
                     } label: {
                         HStack {
-                            Label(tr("用這部影片的字幕"), systemImage: "captions.bubble")
+                            Label(tr("使用影片字幕"), systemImage: "captions.bubble")
                             Spacer()
                             if subsBusy { ProgressView() }
                         }
-                    }
+                    }.tip("使用影片字幕")
                     .disabled(subsBusy)
-                    if subsNone { Text(tr("這部影片沒有字幕。")).ffFont(.footnote).foregroundStyle(T.muted) }
+                    if subsNone { Text(tr("影片沒有字幕")).ffFont(.footnote).foregroundStyle(T.muted) }
                 }
             } footer: {
-                Text(tr("找不到的話會用另一個。")).ffFont(.footnote)
+                Text(tr("找不到時改用另一來源")).ffFont(.footnote)
             }
             Section {
                 HStack {
@@ -885,39 +885,39 @@ struct LyricsPage: View {
                         .submitLabel(.search)
                         .onSubmit { run() }
                     if busy { ProgressView() } else {
-                        Button { run() } label: { Image(systemName: "magnifyingglass") }
+                        Button { run() } label: { Image(systemName: "magnifyingglass") }.tip("#搜尋")
                             .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
                 if let p = radio.nowPlaying, p != query {
                     Button { query = p; run() } label: {
-                        Label(tr("電台正在放：\(p)"), systemImage: "dot.radiowaves.left.and.right").lineLimit(2)
-                    }
+                        Label(tr("電台播放中：\(p)"), systemImage: "dot.radiowaves.left.and.right").lineLimit(2)
+                    }.tip("電台播放中：{0}")
                 }
-                Toggle(tr("換歌的時候自己找歌詞"), isOn: $auto)
-                Picker(tr("歌詞頁正在唱的詞"), selection: $pageLight) {
+                Toggle(tr("自動搜尋歌詞"), isOn: $auto).tip("自動搜尋歌詞")
+                Picker(tr("歌詞頁目前的詞"), selection: $pageLight) {
                     Text(tr("變大")).tag(false)
                     Text(tr("發光")).tag(true)
-                }
-                Toggle(tr("在其他頁面顯示歌詞條"), isOn: $float)
+                }.tip("歌詞頁目前的詞")
+                Toggle(tr("顯示歌詞條"), isOn: $float).tip("顯示歌詞條")
                 if float {
-                    Picker(tr("歌詞條正在唱的詞"), selection: $barLight) {
+                    Picker(tr("歌詞條目前的詞"), selection: $barLight) {
                         Text(tr("變大")).tag(false)
                         Text(tr("發光")).tag(true)
-                    }
+                    }.tip("歌詞條目前的詞")
                 }
                 // (only for words that grow: 發光 is bright already)
-                if !pageLight || (float && !barLight) { Toggle(tr("正在唱的詞變亮"), isOn: $bright) }
+                if !pageLight || (float && !barLight) { Toggle(tr("目前的詞變亮"), isOn: $bright).tip("目前的詞變亮") }
             } footer: {
-                Text(tr("電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大或發光；跟電台對不上的話，用「對時」的按鈕往前或往後調。"))
+                HelpNote(tr("電台有送歌名的話會自己找。沒有的話可以自己打歌名（控制中心的「音樂辨識」可以聽出手機正在放的歌）。歌詞來自 LRCLIB（lrclib.net）。有時間的歌詞會跟著歌走，正在唱的詞會變大或發光；跟電台對不上的話，用「對時」的按鈕往前或往後調。"))
                     .ffFont(.footnote)
             }
             // 浮動歌詞: Picture in Picture, over the other apps
             LyricsPiPSection()
             if failed {
-                Text(tr("連不上 LRCLIB，等一下再試試看。")).foregroundStyle(T.muted)
+                Text(tr("無法連線 LRCLIB，請稍後再試")).foregroundStyle(T.muted)
             } else if searched && hits.isEmpty && !busy {
-                Text(tr("找不到這首歌的歌詞")).foregroundStyle(T.muted)
+                Text(tr("找不到歌詞")).foregroundStyle(T.muted)
             }
             if !hits.isEmpty {
                 Section {
@@ -931,10 +931,10 @@ struct LyricsPage: View {
                                 Spacer()
                                 if lyrics.song?.id == h.id { Image(systemName: "checkmark").foregroundStyle(T.btnInk) }
                             }
-                        }
+                        }.tip("#選這份歌詞")
                     }
                 } footer: {
-                    Text(tr("選一首：漢字和讀音會並排顯示，點詞就看得到意思、可以收藏。")).ffFont(.footnote)
+                    Text(tr("選擇一首歌")).ffFont(.footnote)
                 }
             }
         }
@@ -961,7 +961,7 @@ struct LyricsPage: View {
             .tint(AppTint.accent)
         }
         .toolbar {
-            if inSheet { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+            if inSheet { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .onAppear {
             if hits.isEmpty {
@@ -1132,10 +1132,10 @@ struct SaveSongButton: View {
             Image(systemName: saved ? "bookmark.fill" : "bookmark")
                 .font(.system(size: size))
                 .foregroundStyle(saved ? T.btnInk : (can ? T.glyph : T.muted.opacity(0.5)))
-        }
+        }.tip("從我的歌移除")
         .buttonStyle(.fangPlain)
         .disabled(!can)
-        .accessibilityLabel(saved ? tr("從我的歌拿掉") : tr("存到我的歌"))
+        .accessibilityLabel(saved ? tr("從我的歌移除") : tr("加入我的歌"))
     }
 }
 
@@ -1153,14 +1153,14 @@ struct SavedSongsView: View {
     var body: some View {
         List {
             if list.songs.isEmpty {
-                Text(tr("還沒有存歌。聽電台的時候按書籤，歌名和歌手就會存在這裡。")).foregroundStyle(T.muted)
+                Text(tr("還沒有收藏的歌")).foregroundStyle(T.muted)
             } else {
                 let langs = Array(Set(list.songs.map(\.lang))).sorted()
                 if langs.count > 1 {
                     Picker(tr("語言"), selection: $filter) {
                         Text(tr("全部")).tag(Int?.none)
                         ForEach(langs, id: \.self) { Text(trs(Lang.names[min(max($0, 0), Lang.count - 1)])).tag(Int?.some($0)) }
-                    }
+                    }.tip("語言")
                 }
                 ForEach(list.songs.filter { filter == nil || $0.lang == filter }) { s in
                     Button { play(s) } label: {
@@ -1173,12 +1173,12 @@ struct SavedSongsView: View {
                             if finding == s.id { ProgressView() }
                             else if missing.contains(s.id) {
                                 Image(systemName: "text.alignleft").foregroundStyle(T.muted)
-                                    .accessibilityLabel(tr("找不到這首歌，只有歌詞"))
+                                    .accessibilityLabel(tr("僅歌詞"))
                             } else {
                                 Image(systemName: "play.circle").foregroundStyle(T.btnInk)
                             }
                         }
-                    }
+                    }.tip("僅歌詞")
                     .disabled(finding != nil)
                     .contextMenu {
                         Button { UIPasteboard.general.string = s.artist.isEmpty ? s.title : s.artist + " - " + s.title } label: {
@@ -1206,7 +1206,7 @@ struct SavedSongsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     ShareLink(item: list.songs.map { s in s.artist.isEmpty ? s.title : s.artist + " - " + s.title }.joined(separator: "\n")) {
                         Image(systemName: "square.and.arrow.up")
-                    }
+                    }.barTip("分享清單")
                     .accessibilityLabel(tr("分享清單"))
                 }
             }
@@ -1372,17 +1372,17 @@ struct LyricsNudge: View {
         HStack(spacing: 0) {
             icon("backward.end", tr("跳到上一行")) { lyrics.skipLine(-1) }
             step("−1", -1, tr("歌詞晚一秒"))
-            step("−¼", -0.25, tr("歌詞晚四分之一秒"))
+            step("−¼", -0.25, tr("歌詞延後 ¼ 秒"))
             Button { lyrics.resetOffset() } label: {
                 Text(lyrics.offset == 0 ? tr("對時") : Self.shown(lyrics.offset))
                     .monospacedDigit().ffFont(.caption, .semibold).foregroundStyle(lyrics.offset == 0 ? T.muted : T.btnInk)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(minWidth: 50, maxWidth: .infinity, minHeight: 34)
                     .contentShape(Rectangle())
-            }
+            }.tip("對時還原")
             .buttonStyle(.fangPlain)
             .accessibilityLabel(tr("對時還原"))
-            step("+¼", 0.25, tr("歌詞早四分之一秒"))
+            step("+¼", 0.25, tr("歌詞提早 ¼ 秒"))
             step("+1", 1, tr("歌詞早一秒"))
             icon("forward.end", tr("跳到下一行")) { lyrics.skipLine(1) }
         }
@@ -1402,7 +1402,7 @@ struct LyricsNudge: View {
             Text(label).ffFont(.subheadline, .semibold).monospacedDigit().foregroundStyle(T.glyph)
                 .frame(minWidth: 34, maxWidth: .infinity, minHeight: 34)
                 .contentShape(Rectangle())
-        }
+        }.tip(name)
         .buttonStyle(.fangPlain)
         .accessibilityLabel(name)
     }
@@ -1411,7 +1411,7 @@ struct LyricsNudge: View {
             Image(systemName: name).ffFont(.subheadline, .semibold).foregroundStyle(T.btnInk)
                 .frame(minWidth: 34, maxWidth: .infinity, minHeight: 34)
                 .contentShape(Rectangle())
-        }
+        }.tip(label)
         .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
     }
@@ -1521,31 +1521,31 @@ struct LyricsFloat: View {
                     Spacer(minLength: 4)
                     if songs.active {
                         // (音樂's songs: the one before (or back to the start of this one) and the next in the list)
-                        Button { songs.previous() } label: { Image(systemName: "backward.fill") }
+                        Button { songs.previous() } label: { Image(systemName: "backward.fill") }.tip("上一首")
                             .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(tr("上一首"))
-                        Button { songs.togglePause() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill") }
+                        Button { songs.togglePause() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill") }.tip("暫停")
                             .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))
-                        Button { songs.next() } label: { Image(systemName: "forward.fill") }
+                        Button { songs.next() } label: { Image(systemName: "forward.fill") }.tip("下一首")
                             .buttonStyle(.fangPlain).foregroundStyle(songs.hasNext ? T.btnInk : T.muted.opacity(0.4))
                             .disabled(!songs.hasNext)
                             .accessibilityLabel(tr("下一首"))
                     } else if yt.following {
-                        Button { yt.togglePause() } label: { Image(systemName: yt.playing ? "pause.fill" : "play.fill") }
+                        Button { yt.togglePause() } label: { Image(systemName: yt.playing ? "pause.fill" : "play.fill") }.tip("暫停")
                             .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                             .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                     }
                     LyricsGlowToggle().buttonStyle(.fangPlain)
-                    Button { lyrics.picking = true } label: { Image(systemName: "text.magnifyingglass") }
+                    Button { lyrics.picking = true } label: { Image(systemName: "text.magnifyingglass") }.tip("其他歌詞")
                         .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
-                        .accessibilityLabel(tr("找別的歌詞"))
-                    Button { LyricsBridge.showInConvert() } label: { Image(systemName: "text.alignleft") }
+                        .accessibilityLabel(tr("其他歌詞"))
+                    Button { LyricsBridge.showInConvert() } label: { Image(systemName: "text.alignleft") }.tip("打開歌詞")
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                         .accessibilityLabel(tr("打開歌詞"))
-                    Button { lyrics.barHiddenFor = h.id } label: { Image(systemName: "xmark") }
+                    Button { lyrics.barHiddenFor = h.id } label: { Image(systemName: "xmark") }.tip("這首歌隱藏歌詞條")
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
-                        .accessibilityLabel(tr("這首歌不顯示歌詞條"))
+                        .accessibilityLabel(tr("這首歌隱藏歌詞條"))
                 }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
@@ -1693,9 +1693,9 @@ struct LyricsGlowToggle: View {
                     .foregroundStyle(lyricsGlow ? AnyShapeStyle(T.btnInk) : AnyShapeStyle(T.muted))
                     .frame(width: circle ? 34 : nil, height: circle ? 34 : nil)
                     .contentShape(Rectangle())
-            }
-            .accessibilityLabel(lyricsGlow ? tr("關掉歌詞的顏色光暈") : tr("打開歌詞的顏色光暈"))
-            .help(lyricsGlow ? tr("關掉歌詞的顏色光暈") : tr("打開歌詞的顏色光暈"))
+            }.tip("關閉光暈")
+            .accessibilityLabel(lyricsGlow ? tr("關閉光暈") : tr("開啟光暈"))
+            .help(lyricsGlow ? tr("關閉光暈") : tr("開啟光暈"))
         }
     }
 }
@@ -1723,7 +1723,7 @@ struct LyricsLineList: View {
                                 .foregroundStyle(n == beat.line ? T.btnInk : T.glyph)
                                 .fontWeight(n == beat.line ? .semibold : .regular)
                         }
-                    }
+                    }.tip("#跳到這行")
                     .id(n)
                 }
             }
@@ -1731,7 +1731,7 @@ struct LyricsLineList: View {
         }
         .navigationTitle(tr("跳到哪一行"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
     }
 
     /// 1:05
@@ -2038,7 +2038,7 @@ struct SongLanguageMenu: View {
     var body: some View {
         let t = tags.tag(song)
         Menu {
-            Picker(tr("歌的語言"), selection: Binding(get: { t ?? -1 }, set: { tags.set(song, $0 < 0 ? nil : $0) })) {
+            Picker(tr("歌曲語言"), selection: Binding(get: { t ?? -1 }, set: { tags.set(song, $0 < 0 ? nil : $0) })) {
                 Text(tr("跟詞典一樣（") + trs(Lang.names[min(max(store.lang, 0), Lang.names.count - 1)]) + "）").tag(-1)
                 ForEach(Lang.names.indices, id: \.self) { i in
                     if i == 0 ? DataFiles.has("dict") : DataFiles.has(["zh", "zh", "yue", "hak", "ja", "sv", "en"][i]) {
@@ -2052,8 +2052,8 @@ struct SongLanguageMenu: View {
                 .ffFont(.subheadline, .bold)
                 .opacity(t == nil ? 0.5 : 1)
                 .toolCircle()
-        }
-        .accessibilityLabel(tr("歌的語言"))
+        }.tip("歌曲語言")
+        .accessibilityLabel(tr("歌曲語言"))
     }
 }
 
@@ -2080,7 +2080,7 @@ struct SongSpeedMenu: View {
             Text(name(now)).ffFont(.caption, .semibold).monospacedDigit()
                 .foregroundStyle(now == 1 ? T.btnInk : T.greenInk)
                 .padding(.horizontal, 6).frame(minHeight: 34).contentShape(Rectangle())
-        }
+        }.tip("速度")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("速度"))
     }
@@ -2325,7 +2325,7 @@ struct LyricsEnglishMenu: View {
 
     var body: some View {
         Menu {
-            Toggle(tr("翻譯（每一行下面）"), isOn: $on)
+            Toggle(tr("翻譯"), isOn: $on)
             Picker(tr("翻成"), selection: Binding(get: { LyricsEnglish.lang }, set: { lang = $0 })) {
                 ForEach(LyricsEnglish.langs.indices, id: \.self) { i in Text(LyricsEnglish.langs[i].1).tag(LyricsEnglish.langs[i].0) }
             }
@@ -2337,7 +2337,7 @@ struct LyricsEnglishMenu: View {
             Text("譯").ffFont(.subheadline, .bold)
                 .opacity(on ? 1 : 0.4)
                 .toolCircle()
-        }
+        }.tip("歌詞翻譯")
         .accessibilityLabel(tr("歌詞翻譯"))
     }
 }
@@ -2359,15 +2359,15 @@ struct LyricsEnglishRow: View {
                 if en.isBusy(song) {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text(tr("AI 翻譯歌詞中…")).ffFont(.footnote).foregroundStyle(T.muted)
+                        Text(tr("翻譯中…")).ffFont(.footnote).foregroundStyle(T.muted)
                     }
                 } else if aiOn && Gemini.ready(apple: source == 1, key: key) {
                     Button { en.make(song) } label: {
-                        Label(tr("用 AI 把歌詞翻成\(LyricsEnglish.langName(LyricsEnglish.lang))"), systemImage: "sparkles")
-                    }
+                        Label(tr("AI 翻譯成\(LyricsEnglish.langName(LyricsEnglish.lang))"), systemImage: "sparkles")
+                    }.tip("AI 翻譯成{0}")
                     .prominentButton()
                 } else {
-                    Text(tr("要先在 設定 → AI 查詞 打開「用 AI 幫忙」。")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("請先開啟 AI 功能（設定 → 詞典）")).ffFont(.caption).foregroundStyle(T.muted)
                 }
                 if let f = en.failure(song) { Text(f).ffFont(.caption).foregroundStyle(T.rustInk) }
             }

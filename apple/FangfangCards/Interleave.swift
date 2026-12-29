@@ -261,7 +261,7 @@ struct ZhInterleavePage: View {
                     ZhWordRow(dict: dict, entry: dict.entries[x.i])
                     InterleaveRowParts(s: x.s)
                 }
-            }
+            }.tip("#詞條")
         }
     }
 
@@ -278,7 +278,7 @@ struct ZhInterleavePage: View {
                 InterleaveExplain(kind: kind)
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(tr("漢字或其中一個詞"), text: $query)
+                    TextField(tr("搜尋漢字或詞"), text: $query)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .clearButton($query)
@@ -321,7 +321,7 @@ struct TwInterleavePage: View {
                 InterleaveExplain(kind: kind)
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(tr("漢字或其中一個詞"), text: $query)
+                    TextField(tr("搜尋漢字或詞"), text: $query)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .clearButton($query)

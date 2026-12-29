@@ -297,7 +297,7 @@ struct ProfileSwitcher: View {
                             Text(p.name).ffFont(.caption, on ? .semibold : .regular).foregroundStyle(on ? T.glyph : T.muted).lineLimit(1)
                         }
                         .frame(width: 64)
-                    }
+                    }.tip("#使用者")
                     .buttonStyle(.plain)
                     .contextMenu {
                         Button { editing = p } label: { Label(tr("編輯"), systemImage: "pencil") }
@@ -316,7 +316,7 @@ struct ProfileSwitcher: View {
                         Text(tr("新增")).ffFont(.caption).foregroundStyle(T.muted)
                     }
                     .frame(width: 64)
-                }
+                }.tip("新增")
                 .buttonStyle(.plain)
             }
             .padding(.vertical, 4)
@@ -353,7 +353,7 @@ struct ProfileEditor: View {
                         Circle().fill(Profiles.colour(i)).frame(width: 36, height: 36)
                             .padding(3)
                             .overlay(Circle().stroke(color == i ? T.glyph : .clear, lineWidth: 2.5))
-                    }
+                    }.tip("#選顏色")
                     .buttonStyle(.plain)
                     .accessibilityLabel(trs(NoteMarkStyle.names[i]))
                 }
@@ -363,7 +363,7 @@ struct ProfileEditor: View {
                 if !first { dismiss() }
             } label: {
                 Text(first ? tr("開始") : tr("好")).ffFont(.headline).frame(maxWidth: 240).padding(.vertical, 6)
-            }
+            }.tip("開始")
             .prominentButton()
             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -388,7 +388,7 @@ struct ProfileFirstView: View {
                                 Text(p.name).ffFont(.caption).foregroundStyle(T.glyph).lineLimit(1)
                             }
                             .frame(width: 70)
-                        }
+                        }.tip("#使用者")
                         .buttonStyle(.plain)
                     }
                 }

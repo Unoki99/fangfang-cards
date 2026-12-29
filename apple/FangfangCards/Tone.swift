@@ -605,7 +605,7 @@ struct ToneMenu: View {
             ToneMenuItems()
         } label: {
             label
-        }
+        }.tip("聲調顏色")
         .accessibilityLabel(tr("聲調顏色"))
         #if targetEnvironment(macCatalyst)
         .menuStyle(.button)
@@ -635,7 +635,7 @@ struct ToneMenuItems: View {
             }
             .pickerStyle(.inline)
             if system != 0 {
-                if store.lang == 0 { Toggle(tr("聲調符號照變調寫"), isOn: $marks) }
+                if store.lang == 0 { Toggle(tr("調號標變調"), isOn: $marks) }
                 Toggle(tr("聲調光暈"), isOn: $glow)
             }
         } else {
@@ -779,9 +779,9 @@ struct GlowToggle: View {
             Button { glow.toggle() } label: {
                 Image(systemName: glow ? "sparkles" : "sparkle")
                     .foregroundStyle(glow ? AnyShapeStyle(T.btnInk) : AnyShapeStyle(T.muted))
-            }
-            .accessibilityLabel((glow ? tr("關掉顏色光暈") : tr("打開顏色光暈")))
-            .help((glow ? tr("關掉顏色光暈") : tr("打開顏色光暈")))
+            }.tip("關閉光暈")
+            .accessibilityLabel((glow ? tr("關閉光暈") : tr("開啟光暈")))
+            .help((glow ? tr("關閉光暈") : tr("開啟光暈")))
         }
     }
 }

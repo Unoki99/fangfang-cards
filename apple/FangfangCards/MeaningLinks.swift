@@ -156,7 +156,7 @@ private struct SourceButton: View {
     var body: some View {
         let name = Text(s.name).ffFont(.caption2, .semibold).foregroundStyle(s.ink).multilineTextAlignment(.leading)
         if let light, !s.from.isEmpty {
-            Button { light.go(sources: s.from) } label: { name }
+            Button { light.go(sources: s.from) } label: { name }.tip("#來源")
                 .softButton().controlSize(.small)
                 .buttonBorderShape(.roundedRectangle(radius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(s.edge, lineWidth: 1.5).allowsHitTesting(false))

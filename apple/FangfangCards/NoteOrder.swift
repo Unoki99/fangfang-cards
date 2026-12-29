@@ -132,7 +132,7 @@ struct NoteOrderPicker: View {
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
-            }
+            }.tip("#搬移順序")
             .buttonStyle(.fangPlain)
             .listRowBackground(n == 1 ? T.greenInk.opacity(0.12) : (n != nil ? T.blueInk.opacity(0.1) : nil))
         }

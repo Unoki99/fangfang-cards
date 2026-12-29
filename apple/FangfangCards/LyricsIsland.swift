@@ -119,7 +119,7 @@ final class LyricsIsland: ObservableObject {
         let quiet = player?.isPlaying == true ? "" : "・靜音音檔沒在播"
         let shown = String(text.prefix(12))
         status = Date().formatted(date: .omitted, time: .standard) + "・" + (bg ? trs("背景") : trs("App 開著"))
-            + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔沒在播"))
+            + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔未播放"))
         // (high: before other Live Activities, where iOS lets it choose)
         let content = ActivityContent(state: state, staleDate: nil, relevanceScore: 100)
         // (one island for every song: iOS lets an app start a Live Activity only while it's open, so a new song, or
@@ -200,7 +200,7 @@ final class LyricsIsland: ObservableObject {
         let where_ = pos.map { String(format: "%d:%02d", Int(max(0, $0)) / 60, Int(max(0, $0)) % 60) } ?? "–"
         alive = now.formatted(date: .omitted, time: .standard) + "・" + trs("歌在") + " " + where_
             + "・" + (bg ? trs("背景") : trs("App 開著"))
-            + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔沒在播"))
+            + "・" + (player?.isPlaying == true ? trs("靜音音檔播放中") : trs("靜音音檔未播放"))
             + "・" + (SongPlayer.shared.playing ? trs("播放中") : trs("暫停"))
     }
 
@@ -373,7 +373,7 @@ struct LyricsIslandSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle(tr("動態島的歌詞"), isOn: $on)
+            Toggle(tr("動態島的歌詞"), isOn: $on).tip("動態島的歌詞")
                 .onChange(of: on) { _, v in if !v { LyricsIsland.shared.stop() } }
             if on, !island.status.isEmpty {
                 Text(tr("最後換行：\(island.status)")).ffFont(.caption).foregroundStyle(T.muted)
@@ -384,7 +384,7 @@ struct LyricsIslandSettingsSection: View {
         } header: {
             Text(tr("歌詞"))
         } footer: {
-            Text(tr("用 Apple Music 聽整首歌的時候，正在唱的那一行出現在動態島和鎖定畫面。按住動態島會打開：這一行的讀音和聲調顏色、下一行；點一個詞就在詞典打開它。為了在背景一行一行換，App 會放一個沒有聲音的音檔（跟音樂混在一起，聽不到），所以比較耗一點電。音樂停了一分半，動態島的歌詞就收起來。App 開著的時候 iOS 不在動態島顯示 App 自己的內容；Apple Music 也在動態島的時候，iOS 可能把歌詞縮成小圓點，按住才看得到。"))
+            HelpNote(tr("用 Apple Music 聽整首歌的時候，正在唱的那一行出現在動態島和鎖定畫面。按住動態島會打開：這一行的讀音和聲調顏色、下一行；點一個詞就在詞典打開它。為了在背景一行一行換，App 會放一個沒有聲音的音檔（跟音樂混在一起，聽不到），所以比較耗一點電。音樂停了一分半，動態島的歌詞就收起來。App 開著的時候 iOS 不在動態島顯示 App 自己的內容；Apple Music 也在動態島的時候，iOS 可能把歌詞縮成小圓點，按住才看得到。"))
         }
     }
 }

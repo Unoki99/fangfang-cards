@@ -22,30 +22,30 @@ struct OwnPane: View {
         List {
             Section {
                 Button { adding = true } label: {
-                    Label(tr("加一個詞"), systemImage: "plus.circle.fill")
+                    Label(tr("新增詞"), systemImage: "plus.circle.fill")
                         .ffFont(.headline).foregroundStyle(T.ownInk)
-                }
+                }.tip("新增詞")
                 Button { picking = true } label: {
-                    Label(tr("從 CSV 檔加入"), systemImage: "tablecells")
+                    Label(tr("匯入 CSV"), systemImage: "tablecells")
                         .ffFont(.headline).foregroundStyle(T.ownInk)
-                }
+                }.tip("匯入 CSV")
                 if !keys.isEmpty {
                     Button { exporting = true } label: {
                         Label(tr("匯出 CSV"), systemImage: "square.and.arrow.up")
                             .ffFont(.headline).foregroundStyle(T.ownInk)
-                    }
+                    }.tip("匯出 CSV")
                 }
                 if let message {
                     Text(message).ffFont(.footnote).foregroundStyle(T.muted)
                 }
             } footer: {
-                Text(tr("自己加的詞不是教育部辭典的內容，在「轉換」和「詞典」都會用紫色和「自訂」標示。CSV 檔：一行一個詞，漢字和讀音一定要有，意思和例句可以有；加入之前可以選哪一欄是什麼。匯出的時候可以選讀音用哪一種寫法。"))
+                HelpNote(tr("自己加的詞不是教育部辭典的內容，在「轉換」和「詞典」都會用紫色和「自訂」標示。CSV 檔：一行一個詞，漢字和讀音一定要有，意思和例句可以有；加入之前可以選哪一欄是什麼。匯出的時候可以選讀音用哪一種寫法。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
             if !keys.isEmpty {
                 Section {
                     ForEach(keys, id: \.self) { k in
-                        NavigationLink(value: DictKey(k: k)) { row(k) }
+                        NavigationLink(value: DictKey(k: k)) { row(k) }.tip("#詞條")
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) { withAnimation { store.removeOwn(k) } } label: {
                                     Label(tr("刪除"), systemImage: "trash")
@@ -66,13 +66,13 @@ struct OwnPane: View {
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url), let text = CsvText.decode(data) else { message = trs("讀不到這個檔案。"); return }
+            guard let data = try? Data(contentsOf: url), let text = CsvText.decode(data) else { message = trs("無法讀取檔案"); return }
             let rows = CsvText.rows(text)
-            if rows.isEmpty { message = trs("這個檔案是空的。"); return }
+            if rows.isEmpty { message = trs("檔案是空的"); return }
             message = nil
             csv = CsvFile(name: url.lastPathComponent, rows: rows)
         }
-        .confirmationDialog(tr("讀音用哪一種寫法？"), isPresented: $exporting, titleVisibility: .visible) {
+        .confirmationDialog(tr("選擇拼寫"), isPresented: $exporting, titleVisibility: .visible) {
             Button(tr("皓羅")) { export(0) }
             Button(tr("台羅")) { export(1) }
             Button(tr("白話字")) { export(2) }
@@ -81,7 +81,7 @@ struct OwnPane: View {
         }
         .sheet(item: $shareItem) { ShareSheet(url: $0.url) }
         .sheet(item: $csv) { f in
-            CsvImportSheet(dict: dict, file: f) { n in message = tr("加入了 \(n) 個詞。") }.environmentObject(store)
+            CsvImportSheet(dict: dict, file: f) { n in message = tr("已加入 \(n) 個詞") }.environmentObject(store)
         }
     }
 
@@ -161,7 +161,7 @@ struct AddOwnWordSheet: View {
                         Text(tr("台羅")).tag(1)
                         Text(tr("白話字")).tag(2)
                         Text(tr("方音")).tag(3)
-                    }
+                    }.tip("讀音的寫法")
                     .fitSegments()
                     TextField(hint, text: $reading)
                         .latFont(17)
@@ -170,8 +170,8 @@ struct AddOwnWordSheet: View {
                         .clearButton($reading)
                 }
                 Section {
-                    TextField(tr("意思（可以不寫）"), text: $meaning, axis: .vertical)
-                    TextField(tr("例句（可以不寫）"), text: $example, axis: .vertical)
+                    TextField(tr("意思（選填）"), text: $meaning, axis: .vertical)
+                    TextField(tr("例句（選填）"), text: $example, axis: .vertical)
                 } header: {
                     Text(tr("意思和例句"))
                 }
@@ -193,17 +193,17 @@ struct AddOwnWordSheet: View {
             }
             .scrollContentBackground(.hidden)
             .appBackground()
-            .navigationTitle(tr("加一個詞"))
+            .navigationTitle(tr("新增詞"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("加入")) {
                         if case .ok(let codes) = check {
                             store.addOwn(han.trimmingCharacters(in: .whitespaces) + "\t" + codes.joined(separator: " "), meaning: meaning, example: example)
                             dismiss()
                         }
-                    }
+                    }.barTip("加入")
                     .disabled({ if case .ok = check { return false }; return true }())
                 }
             }

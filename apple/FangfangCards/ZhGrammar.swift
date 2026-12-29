@@ -102,7 +102,7 @@ struct GrammarPane: View {
                     // (錯誤紀錄: the mistakes found before)
                     Button { historyOpen = true } label: {
                         Label(tr("錯誤紀錄"), systemImage: "clock.arrow.circlepath")
-                    }
+                    }.tip("錯誤紀錄")
                     .softButton()
                     .disabled(history.items.isEmpty)
                 }
@@ -127,7 +127,7 @@ struct GrammarPane: View {
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.fnEdge, lineWidth: 1.2))
                     .contentShape(RoundedRectangle(cornerRadius: 14))
-                }
+                }.tip("語法點")
                 .buttonStyle(.fangPlain)
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 input
@@ -137,11 +137,11 @@ struct GrammarPane: View {
                         Text(aiBusy ? tr("AI 檢查中…") : tr("檢查")).ffFont(.body, .semibold)
                     }
                     .frame(maxWidth: .infinity)
-                }
+                }.tip("AI 檢查中…")
                 .prominentButton()
                 .disabled(aiBusy || !ready || empty)
                 if !ready {
-                    Text(tr("要先在 設定 → AI 查詞 打開「用 AI 幫忙」。")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("請先開啟 AI 功能（設定 → 詞典）")).ffFont(.caption).foregroundStyle(T.muted)
                 }
                 if let aiError { Text(aiError).ffFont(.footnote).foregroundStyle(T.rustInk) }
                 if let ai, aiFor == text {
@@ -150,11 +150,11 @@ struct GrammarPane: View {
                             Label(Gemini.name, systemImage: "sparkles").ffFont(.caption, .bold).foregroundStyle(T.muted)
                             Spacer()
                             if !ai.good, ai.corrected != text {
-                                Button(tr("用這個句子")) { text = ai.corrected }.softButton()
+                                Button(tr("用這個句子")) { text = ai.corrected }.tip("用這個句子").softButton()
                             }
                         }
                         if ai.good {
-                            Label(tr("AI 覺得沒有問題"), systemImage: "checkmark.circle").foregroundStyle(T.correctInk)
+                            Label(tr("AI 未發現錯誤"), systemImage: "checkmark.circle").foregroundStyle(T.correctInk)
                         } else {
                             // your text: grammar crossed out in red and put right in green, words that don't suit
                             // crossed out in pink and the better word in blue
@@ -183,7 +183,7 @@ struct GrammarPane: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(tr("完成")) { focused = false }
+                Button(tr("完成")) { focused = false }.barTip("完成")
             }
         }
         .sheet(isPresented: $historyOpen) { GrammarHistoryView() }
@@ -204,7 +204,7 @@ struct GrammarPane: View {
     private var input: some View {
         ZStack(alignment: .topLeading) {
             if text.isEmpty {
-                Text(tr("輸入或貼上華語句子（正體或簡體都可以）…")).foregroundStyle(T.muted).padding(.horizontal, 5).padding(.vertical, 8)
+                Text(tr("輸入或貼上句子…")).foregroundStyle(T.muted).padding(.horizontal, 5).padding(.vertical, 8)
             }
             TextEditor(text: $text)
                 .scaledFont(18)
@@ -220,9 +220,9 @@ struct GrammarPane: View {
             HStack(spacing: 6) {
                 Button {
                     if let s = UIPasteboard.general.string { text = s }
-                } label: { Image(systemName: "doc.on.clipboard") }
+                } label: { Image(systemName: "doc.on.clipboard") }.tip("貼上")
                 if !text.isEmpty {
-                    Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }.tip("清除")
                         .accessibilityLabel(tr("清除"))
                 }
             }
@@ -393,7 +393,7 @@ struct GrammarPointCard: View {
                 whyLine(tr("為什麼不對"), p.whyWrong, outInk)
             }
             if !p.whyRight.isEmpty {
-                whyLine(tr("為什麼這樣才對"), p.whyRight, putInk)
+                whyLine(tr("說明"), p.whyRight, putInk)
             }
         }
         .padding(12)
@@ -461,16 +461,16 @@ struct GrammarHistoryView: View {
             HStack {
                 Text(tr("錯誤紀錄")).ffFont(.headline).foregroundStyle(T.glyph)
                 Spacer()
-                Button(tr("完成")) { dismiss() }.softButton()
+                Button(tr("完成")) { dismiss() }.tip("完成").softButton()
             }
             Picker("", selection: $word) {
                 Text(tr("語法（\(h.items.filter { !$0.p.word }.count)）")).tag(false)
                 Text(tr("用詞（\(h.items.filter { $0.p.word }.count)）")).tag(true)
-            }
+            }.tip("#錯誤種類")
             .fitSegments()
             if list.isEmpty {
                 Spacer()
-                Text(word ? tr("還沒有用詞的錯誤。") : tr("還沒有語法的錯誤。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                Text(word ? tr("沒有用詞錯誤") : tr("沒有語法錯誤")).ffFont(.subheadline).foregroundStyle(T.muted)
                 Spacer()
             } else {
                 ScrollView {
@@ -484,10 +484,10 @@ struct GrammarHistoryView: View {
                     }
                 }
                 Button(role: .destructive) { asking = true } label: {
-                    Text(word ? tr("清除用詞的紀錄") : tr("清除語法的紀錄"))
-                }
+                    Text(word ? tr("清除用詞紀錄") : tr("清除語法紀錄"))
+                }.tip("清除用詞紀錄")
                 .softButton()
-                .confirmationDialog(word ? tr("清除用詞的紀錄") : tr("清除語法的紀錄"), isPresented: $asking) {
+                .confirmationDialog(word ? tr("清除用詞紀錄") : tr("清除語法紀錄"), isPresented: $asking) {
                     Button(tr("清除"), role: .destructive) { h.clear(word: word) }
                 }
             }

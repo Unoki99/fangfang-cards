@@ -59,7 +59,7 @@ struct ToneColorPicker: View {
                     Text(tr("客語", en: "HAK")).tag(3)
                     Text(tr("日語", en: "JA")).tag(4)
                     Text(tr("瑞典語", en: "SV")).tag(5)
-                }
+                }.tip("#顏色語言")
                 .fitSegments()
                 .onChange(of: which) { selected = which >= 4 ? 0 : 1 }
             }
@@ -80,7 +80,7 @@ struct ToneColorPicker: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 58)
                             .contentShape(Rectangle())
-                        }
+                        }.tip("#選聲調")
                         .buttonStyle(.fangPlain)
                         .accessibilityLabel(name(t))
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -88,10 +88,10 @@ struct ToneColorPicker: View {
                 }
                 .padding(.vertical, 4)
             } header: {
-                Text(own ? tr("文字（點一個，再點下面的顏色）") : tr("聲調（點一個，再點下面的顏色）"))
+                Text(own ? tr("選擇文字與顏色") : tr("選擇聲調與顏色"))
             } footer: {
-                if which == 0 && toneSys == 5 { Text(tr("五聲：第 8 聲用第 1 聲的顏色，第 4 聲用第 3 聲的顏色。")) }
-                if which == 3 { Text(tr("客語的聲調照類別上色：同一個類別在各腔的調值不一樣，顏色一樣（例如陰平在四縣是 24，在海陸是 53）。")) }
+                if which == 0 && toneSys == 5 { HelpNote(tr("五聲：第 8 聲用第 1 聲的顏色，第 4 聲用第 3 聲的顏色。")) }
+                if which == 3 { HelpNote(tr("客語的聲調照類別上色：同一個類別在各腔的調值不一樣，顏色一樣（例如陰平在四縣是 24，在海陸是 53）。")) }
             }
             .listRowBackground(T.fn.opacity(0.7))
 
@@ -111,7 +111,7 @@ struct ToneColorPicker: View {
             } header: {
                 Text(tr("\(name(selected))的顏色"))
             } footer: {
-                Text(which == 5 ? tr("中間那一排是原本的顏色，往上越淺，往下越深。球裡的數字是已經用這個顏色的部分（1 詞根、2 第二個詞根、3 前綴、4 後綴、5 連接音、6 詞尾）。")
+                HelpNote(which == 5 ? tr("中間那一排是原本的顏色，往上越淺，往下越深。球裡的數字是已經用這個顏色的部分（1 詞根、2 第二個詞根、3 前綴、4 後綴、5 連接音、6 詞尾）。")
                      : which == 4 ? tr("中間那一排是原本的顏色，往上越淺，往下越深。球裡的數字是已經用這個顏色的文字（1 漢字、2 平假名、3 片假名、4 助詞、5 語尾）。")
                      : tr("中間那一排是原本的顏色，往上越淺，往下越深。球裡的數字是已經用這個顏色的聲調。"))
             }
@@ -125,14 +125,14 @@ struct ToneColorPicker: View {
             .listRowBackground(T.fn.opacity(0.7))
 
             Section {
-                Button(tr("恢復原本的顏色（\(trs(Lang.names[which]))）")) {
+                Button(tr("恢復預設（\(trs(Lang.names[which]))）")) {
                     if own {
                         for k in ownKeys { UserDefaults.standard.removeObject(forKey: k) }
                         jaVersion += 1
                     } else {
                         ToneColors.resetAll(set: which)
                     }
-                }
+                }.tip("恢復預設（{0}）")
                     .foregroundStyle(T.rustInk)
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -165,7 +165,7 @@ struct ToneColorPicker: View {
                 }
                 .frame(width: 31, height: 31)
                 .contentShape(Circle())
-        }
+        }.tip("輕")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(picked ? .isSelected : [])

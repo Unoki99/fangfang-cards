@@ -145,15 +145,15 @@ struct DefWordSheet: View {
                     if let k = DefWords.key(word, d) {
                         ZhEntryView(dict: d, key: k).zhEntryPages(d)
                     } else {
-                        note(tr("找不到「\(word.text)」。"))
+                        note(tr("找不到「\(word.text)」"))
                     }
                 } else if !DataFiles.has(DefWords.file(word.lang)) {
-                    note(tr("還沒有\(trs(Lang.names[word.lang]))詞典：到「設定 → 詞典資料」安裝。"))
+                    note(tr("未安裝\(trs(Lang.names[word.lang]))詞典（設定 → 詞典資料）"))
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).appBackground()
                 }
             }
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .presentationDetents([.medium, .large])
         .presentationContentInteraction(.scrolls)

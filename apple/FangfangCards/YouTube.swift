@@ -722,40 +722,40 @@ struct YtHost: View {
             Button { yt.collapse() } label: {
                 Label(tr("收起"), systemImage: "chevron.down").labelStyle(.iconOnly).font(.system(size: 20, weight: .semibold))
                     .frame(width: 36, height: 36)
-            }
+            }.tip("收起")
             .accessibilityLabel(tr("收起"))
             Button { yt.back() } label: {
                 Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold)).frame(width: 32, height: 36)
-            }
+            }.tip("上一頁")
             .disabled(!yt.canBack).opacity(yt.canBack ? 1 : 0.35)
             .accessibilityLabel(tr("上一頁"))
             Picker("", selection: Binding(get: { site }, set: { v in site = v; yt.load(v) })) {
                 Text("YouTube").tag(0)
                 Text("YouTube Music").tag(1)
                 Text("bilibili").tag(2)
-            }
+            }.tip("#YouTube或音樂")
             .fitSegments()
             .frame(maxWidth: 400)
             Spacer(minLength: 0)
             Button { picking = true } label: {
                 Image(systemName: "text.magnifyingglass").font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
-            }
+            }.tip("選歌詞")
             .accessibilityLabel(tr("選歌詞"))
             // the lyrics over the video, on or off (when the song has timed lyrics)
             if yt.following && lyrics.timed {
                 Button { lyricsOver.toggle() } label: {
                     Image(systemName: lyricsOver ? "captions.bubble.fill" : "captions.bubble")
                         .font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
-                }
-                .accessibilityLabel(lyricsOver ? tr("關掉影片上的歌詞") : tr("歌詞放在影片上"))
+                }.tip("隱藏影片歌詞")
+                .accessibilityLabel(lyricsOver ? tr("隱藏影片歌詞") : tr("顯示影片歌詞"))
             }
             Button { yt.showLyrics() } label: {
                 Image(systemName: "music.note.list").font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
-            }
+            }.tip("歌詞")
             .accessibilityLabel(tr("歌詞"))
             Button { yt.close() } label: {
                 Image(systemName: "xmark").font(.system(size: 18, weight: .semibold)).frame(width: 36, height: 36)
-            }
+            }.tip("關閉 YouTube")
             .accessibilityLabel(tr("關閉 YouTube"))
         }
         .buttonStyle(.fangPlain)
@@ -788,7 +788,7 @@ struct YtHost: View {
         Button(action: tap) {
             Image(systemName: icon).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-        }
+        }.tip(label)
         .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
     }
@@ -800,7 +800,7 @@ struct YtMusicSection: View {
     @State private var picking = false
     var body: some View {
         Section {
-            Button { YtPlayer.shared.show() } label: { Label(tr("YouTube"), systemImage: "play.rectangle") }
+            Button { YtPlayer.shared.show() } label: { Label(tr("YouTube"), systemImage: "play.rectangle") }.tip("YouTube")
             if yt.open, let n = yt.now {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -810,15 +810,15 @@ struct YtMusicSection: View {
                     Spacer(minLength: 4)
                     Button { yt.togglePause() } label: {
                         Image(systemName: yt.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 36))
-                    }
+                    }.tip("暫停")
                     .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
                 }
-                Button { LyricsBridge.showInConvert() } label: { Label(tr("歌詞"), systemImage: "music.note.list") }
-                Button { picking = true } label: { Label(tr("選歌詞"), systemImage: "text.magnifyingglass") }
+                Button { LyricsBridge.showInConvert() } label: { Label(tr("歌詞"), systemImage: "music.note.list") }.tip("歌詞")
+                Button { picking = true } label: { Label(tr("選歌詞"), systemImage: "text.magnifyingglass") }.tip("選歌詞")
             }
         } footer: {
-            Text(tr("在 App 裡開 YouTube 或 YouTube Music。找到歌以後按收起，影片會縮成角落的小窗，歌詞在 轉換 → 歌詞 跟著歌走。離開 App 的時候歌會停。"))
+            HelpNote(tr("在 App 裡開 YouTube 或 YouTube Music。找到歌以後按收起，影片會縮成角落的小窗，歌詞在 轉換 → 歌詞 跟著歌走。離開 App 的時候歌會停。"))
                 .ffFont(.footnote)
         }
         .sheet(isPresented: $picking) {

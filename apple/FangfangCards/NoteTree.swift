@@ -51,7 +51,7 @@ struct NoteTreeView: View {
                         }
                     } label: {
                         Text(collapsed.isEmpty ? tr("收起") : tr("展開")).ffFont(.caption, .semibold)
-                    }
+                    }.tip("收起")
                     .softButton()
                 }
             }
@@ -117,7 +117,7 @@ struct NoteTreeView: View {
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(Capsule().fill(tint.opacity(0.15)))
             .overlay(Capsule().stroke(tint.opacity(0.45), lineWidth: 1))
-        }
+        }.tip("#考試分數")
         .buttonStyle(.fangPlain)
     }
 
@@ -207,7 +207,7 @@ struct NoteTreeNode: View {
                 .background(RoundedRectangle(cornerRadius: 10).fill(tint.opacity(depth == 0 ? 0.24 : 0.12)))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(tint.opacity(depth == 0 ? 0.6 : 0.35), lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 10))
-            }
+            }.tip("考試 {0}%")
             .buttonStyle(.fangPlain)
             if !topic.children.isEmpty {
                 Button {
@@ -222,7 +222,7 @@ struct NoteTreeNode: View {
                     .ffFont(.caption2, .bold).foregroundStyle(T.muted)
                     .padding(6)
                     .contentShape(Rectangle())
-                }
+                }.tip("#收合")
                 .buttonStyle(.fangPlain)
             }
         }

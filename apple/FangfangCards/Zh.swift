@@ -2254,7 +2254,7 @@ final class ZhSpeech: NSObject, AVSpeechSynthesizerDelegate {
         } else if Lang.isYue {
             // no Cantonese voice: say how to get one (instead of reading it in 華語)
             guard let v = Self.voice(yue: true) else {
-                Store.shared.speechHint = tr("這台裝置還沒有粵語的語音。到「設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文」，下載「中文（香港）」的聲音（例如 Sinji），再回來就可以聽了。")
+                Store.shared.speechHint = tr("請先下載粵語語音：iOS 設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文（香港）")
                 onFinish?()
                 return
             }

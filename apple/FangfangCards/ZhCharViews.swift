@@ -17,7 +17,7 @@ struct ZhCharView: View {
                     .frame(maxWidth: 760)
                     .frame(maxWidth: .infinity)
             } else {
-                Text(tr("找不到這個字。")).foregroundStyle(T.muted).padding()
+                Text(tr("查無此字")).foregroundStyle(T.muted).padding()
             }
         }
         .appBackground()
@@ -48,7 +48,7 @@ struct ZhCharSheet: View {
                     ZhCharView(dict: dict, ch: ch)
                 }
             }
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
@@ -109,7 +109,7 @@ struct ZhCharBody: View {
                 if let e = dict.entry(char: char.h, zy: r.zy), e.tw.first == r.zy {
                     NavigationLink(value: ZhKey(k: e.k)) {
                         Label(tr("詞典"), systemImage: "character.book.closed").ffFont(.caption, .semibold).foregroundStyle(T.oliveInk)
-                    }
+                    }.tip("詞典")
                 }
             }
             ForEach(Array(r.defs.enumerated()), id: \.offset) { i, d in
@@ -142,7 +142,7 @@ struct ZhCharBody: View {
                             .ffFont(.subheadline)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(Capsule().fill(T.fn.opacity(0.8)))
-                        }
+                        }.tip("#詞條")
                         .buttonStyle(.fangPlain)
                     }
                 }
@@ -211,11 +211,11 @@ struct ZhCharListView: View {
                     Text(tr("熟悉 \(sets.known.count)")).tag(1)
                     Text(tr("不熟 \(sets.unknown.count)", en: "Learning \(sets.unknown.count)")).tag(2)
                     Text(tr("沒看過", en: "New")).tag(3)
-                }
+                }.tip("#篩選")
                 .fitSegments()
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(tr("找字，例如：愛"), text: $query)
+                    TextField(tr("搜尋漢字"), text: $query)
                         .autocorrectionDisabled()
                         .submitLabel(.search)
                         .clearButton($query)
@@ -224,7 +224,7 @@ struct ZhCharListView: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 if !query.isEmpty && shown.isEmpty {
-                    Text(tr("這裡沒有「\(query)」。")).ffFont(.footnote).foregroundStyle(T.muted)
+                    Text(tr("沒有「\(query)」")).ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 6)], spacing: 6) {
                     ForEach(shown, id: \.self) { ch in
@@ -243,7 +243,7 @@ struct ZhCharListView: View {
                                 Button { open = CharRef(ch: ch) } label: { Label(tr("看詞典"), systemImage: "character.book.closed") }
                                 if !k {
                                     Button { withAnimation(.snappy) { _ = store.setCharKnown(ch, true) } } label: {
-                                        Label(tr("標成熟悉"), systemImage: "checkmark")
+                                        Label(tr("標為熟悉"), systemImage: "checkmark")
                                     }
                                 }
                                 if k || !u {
@@ -256,10 +256,10 @@ struct ZhCharListView: View {
                             .accessibilityLabel(ch + (k ? trs("，熟悉") : (u ? trs("，不熟") : "")))
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { open = CharRef(ch: ch) }
-                            .accessibilityAction(named: k ? trs("標成不熟") : trs("標成熟悉")) { _ = store.setCharKnown(ch, !k) }
+                            .accessibilityAction(named: k ? trs("標成不熟") : trs("標為熟悉")) { _ = store.setCharKnown(ch, !k) }
                     }
                 }
-                Text(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
+                HelpNote(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
             .padding()
@@ -272,7 +272,7 @@ struct ZhCharListView: View {
         // 猜字義: a game for fun, nothing marked
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { game = true } label: { Label(tr("猜字義"), systemImage: "gamecontroller") }
+                Button { game = true } label: { Label(tr("猜字義"), systemImage: "gamecontroller") }.barTip("猜字義")
                     .disabled(store.zh == nil)
             }
         }
@@ -295,7 +295,7 @@ struct ZhCharOrWordSheet: View {
         } else if let e = dict.entry(char: ch, zy: "") {
             ZhEntrySheet(dict: dict, key: e.k)
         } else {
-            Text(tr("找不到這個字。")).foregroundStyle(T.muted).padding()
+            Text(tr("查無此字")).foregroundStyle(T.muted).padding()
         }
     }
 }
@@ -337,7 +337,7 @@ struct CharMeaningGame: View {
                                 .padding(.horizontal, 14).padding(.vertical, 6)
                                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.75)))
                                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(edge(i), lineWidth: 2))
-                        }
+                        }.tip("#答案")
                         .buttonStyle(.fangPlain)
                         .disabled(picked != nil)
                     }
@@ -348,10 +348,10 @@ struct CharMeaningGame: View {
                         Button { next() } label: {
                             Text(tr("下一題")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 46)
                                 .background(Capsule().fill(T.btn)).foregroundStyle(T.btnInk)
-                        }
+                        }.tip("下一題")
                         .buttonStyle(.fangPlain)
                     }
-                    Text(tr("好玩的：答對答錯都不會改字是熟悉還是不熟。常用的字出現得比較多。")).ffFont(.caption).foregroundStyle(T.muted)
+                    HelpNote(tr("好玩的：答對答錯都不會改字是熟悉還是不熟。常用的字出現得比較多。")).ffFont(.caption).foregroundStyle(T.muted)
                 }
                 .padding()
                 .frame(maxWidth: 620)
@@ -360,7 +360,7 @@ struct CharMeaningGame: View {
             .appBackground()
             .navigationTitle(tr("猜字義"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .onAppear {
             if pool.isEmpty { pool = store.zhCharSets().all.filter { dict.charIndex[$0] != nil && meaning($0) != nil } }

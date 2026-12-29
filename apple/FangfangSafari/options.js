@@ -58,7 +58,7 @@
     const v = c => getComputedStyle(document.documentElement).getPropertyValue(c).trim();
 
     if (!d.ready) {
-        const o = el("div", ffT("還沒有安裝詞典，所以不會跳出卡片：在下面的「詞典」選一個語言安裝。"), "off");
+        const o = el("div", ffT("尚未安裝詞典，請在下方「詞典」安裝"), "off");
         main.appendChild(o);
     }
 
@@ -72,7 +72,7 @@
     const onOff = [[true, ffT("開")], [false, ffT("關")]];
 
     // ── 開關 ──
-    const sw = part("switches", ffT("開關"), v("--web"), ffT("兩個功能各有自己的開關：只看影片字幕的話，網頁上停在詞上不會跳出卡片。"));
+    const sw = part("switches", ffT("開關"), v("--web"), ffT("各功能可分別開關"));
     const legend = el("div", null, "legend");
     for (const [t, c] of [[ffT("怎麼用"), "--tip"], [ffT("小技巧"), "--good"], [ffT("注意"), "--warn"]]) {
         const s = el("span"); const i = el("i"); i.style.setProperty("--t", v(c)); s.append(i, t); legend.appendChild(s);
@@ -86,19 +86,19 @@
     const swG = grid(sw);
     const webSw = ffSwitch(prefs, "on", () => paintNeeds());
     webSw.style.setProperty("--c", v("--web"));
-    tile(swG, ffT("網頁查詞"), ffT("游標或 Apple Pencil 停在一個詞上，就跳出那個詞的卡片"), webSw);
+    tile(swG, ffT("網頁查詞"), ffT("停在詞上顯示卡片"), webSw);
     const subSw = ffSwitch(prefs, "subs", () => { subPart.classList.toggle("dim", !prefs.subs); paintNeeds(); });
     subSw.style.setProperty("--c", v("--subs"));
-    tile(swG, ffT("影片字幕"), ffT("YouTube、Viki、Disney+ 等：影片的字幕在旁邊的面板捲動，點一下字幕裡的詞查詞（停在上面不會跳出來）"), subSw);
+    tile(swG, ffT("影片字幕"), ffT("YouTube、Viki、Disney+ 等的字幕面板"), subSw);
     // (介面語言: the add-on's own words in 中文 or English)
     tile(swG, ffT("介面語言"), "中文 / English", choice("uiLang", [["zh", "中文"], ["en", "English"]], v("--web"), () => location.reload()));
     tip(sw, "how", ffT("iPad 用 Apple Pencil 懸停在字上面（不要碰到螢幕），Mac 用觸控板或滑鼠的游標停在字上。沒有懸停的 iPad 和 iPhone：用手指選取一個詞。"));
 
     // ── 詞典 ──
-    dictPart(part("dicts", ffT("詞典"), "#7fd1b9", ffT("查詞要用的詞典。詞典的授權不允許散布改過的版本，所以查詞裡面沒有附詞典：按「安裝」會下載詞典原本的檔案（先從方方詞卡在 GitHub 上的原檔副本，沒有的話從原本發布的地方），在這個瀏覽器裡整理好，存在瀏覽器裡。只會下載詞典的檔案，不會傳出任何東西。")));
+    dictPart(part("dicts", ffT("詞典"), "#7fd1b9", ffT("詞典由原發布處下載，並在此瀏覽器中整理")));
 
     // ── 語言 ──
-    const lg = part("languages", ffT("語言"), v("--tw"), ffT("查詞用的語言，一次只能開一個。"));
+    const lg = part("languages", ffT("語言"), v("--tw"), ffT("一次使用一種語言"));
     const langs = el("div", null, "langs");
     lg.appendChild(langs);
     // (one language at a time: turning one on turns the others off; the one on can't be turned off)
@@ -125,7 +125,7 @@
             if (!prefs[key]) g.classList.add("dim");
             c.appendChild(g);
         }
-        if (!opts.length) c.appendChild(el("label", ffT("粵拼。沒有其他要選的。")));
+        if (!opts.length) c.appendChild(el("label", ffT("粵拼")));
         langs.appendChild(c);
         s.style.setProperty("--c", v("--" + cls));
     };
@@ -135,46 +135,46 @@
     lang("yue", ffT("粵語"), "yue", []);
     lang("hak", ffT("客語"), "hak", [[ffT("腔"), "hakAcc", [ffT("四縣"), ffT("海陸"), ffT("大埔"), ffT("饒平"), ffT("詔安"), ffT("南四縣")].map((n, i) => [i, n])],
         [ffT("拼寫"), "hakRom", [[0, ffT("拼音")], [1, ffT("注音")]]]]);
-    lang("sv", ffT("瑞典語"), "sv", [[ffT("由英文推測中文"), "svGuess", [[true, ffT("開")], [false, ffT("關")]]]]);
+    lang("sv", ffT("瑞典語"), "sv", [[ffT("推測中文"), "svGuess", [[true, ffT("開")], [false, ffT("關")]]]]);
     lang("eng", ffT("英語"), "eng", [[ffT("讀音"), "engRom", [[0, ffT("英式＋美式")], [1, ffT("美式")], [2, ffT("英式")], [3, ffT("不顯示")]]],
         [ffT("英文解釋"), "engEn", [[true, ffT("顯示")], [false, ffT("不顯示")]]],
         [ffT("中文解釋"), "engZh", [[true, ffT("顯示")], [false, ffT("不顯示")]]],
         [ffT("瑞典文"), "engSv", [[true, ffT("顯示")], [false, ffT("不顯示")]]]]);
     paintLangs();
-    tip(lg, "how", ffT("卡片、網頁、字幕和按鍵都用開著的這個語言。"));
+    tip(lg, "how", ffT("套用於卡片、網頁、字幕與按鍵"));
     // (English: the Chinese languages' English meanings; English words are looked up with 英語 on, its own dictionary)
-    group(lg, ffT("英文"), ffT("華語、台語、粵語、客語的英文解釋。要查英文的詞，打開「英語」。"));
+    group(lg, ffT("英文"), ffT("華語、台語、粵語、客語的英文解釋"));
     const enG = grid(lg);
-    tile(enG, ffT("英文解釋"), ffT("意思用英文，不用中文"), choice("en", [[false, ffT("不顯示")], [true, ffT("顯示")]], v("--tw")));
-    needSubs.push(tile(enG, ffT("英文字幕下面標中文"), ffT("英文字幕的每個字下面加中文（要先裝英語詞典）"), choice("subsEnZh", onOff, v("--eng"))));
+    tile(enG, ffT("英文解釋"), ffT("意思顯示英文"), choice("en", [[false, ffT("不顯示")], [true, ffT("顯示")]], v("--tw")));
+    needSubs.push(tile(enG, ffT("英文字幕附中文"), ffT("每個英文字附中文（需英語詞典）"), choice("subsEnZh", onOff, v("--eng"))));
 
     // ── 聲調顏色 ──
-    const cl = part("colours", ffT("顏色"), "#4fd8c4", ffT("字照聲調上色，顏色和 App 一樣。"));
+    const cl = part("colours", ffT("顏色"), "#4fd8c4", ffT("與 App 顏色相同"));
     const clG = grid(cl);
     const cc = "#4fd8c4";
-    tile(clG, ffT("卡片"), ffT("查詞卡片上的字和讀音"), choice("colours", onOff, cc));
-    needSubs.push(tile(clG, ffT("字幕"), ffT("字幕裡的字和讀音"), choice("subsColours", onOff, cc)));
-    needWeb.push(tile(clG, ffT("網頁上的字"), ffT("網頁上哪些中文字上色"), choice("tint", [[false, ffT("不上色")], ["saved", ffT("收藏的詞")], ["all", ffT("全部（華語）")]], cc)));
-    needWeb.push(tile(clG, ffT("網頁上的讀音和意思"), ffT("標出來的詞上面加讀音、下面加意思，和字幕一樣"),
+    tile(clG, ffT("卡片"), "", choice("colours", onOff, cc));
+    needSubs.push(tile(clG, ffT("字幕"), "", choice("subsColours", onOff, cc)));
+    needWeb.push(tile(clG, ffT("網頁上的字"), ffT("上色範圍"), choice("tint", [[false, ffT("不上色")], ["saved", ffT("收藏的詞")], ["all", ffT("全部（華語）")]], cc)));
+    needWeb.push(tile(clG, ffT("網頁上的讀音和意思"), ffT("與字幕相同的標示"),
         choice("pageAnno", [[false, ffT("不標")], ["both", ffT("讀音和意思")], ["rd", ffT("只有讀音")], ["gl", ffT("只有意思")]], cc)));
     const onlySw = ffSwitch(prefs, "onlyNew");
     onlySw.style.setProperty("--c", cc);
-    tile(clG, ffT("只有不熟的詞上色"), ffT("其他的詞不上色（字幕和網頁都是）"), onlySw);
-    needWeb.push(tile(clG, ffT("收藏的詞"), ffT("網頁上收藏過的詞加彩虹框"), choice("ring", [[false, ffT("不標")], [true, ffT("彩虹框")]], cc)));
-    tip(cl, "warn", ffT("「全部」在很長的網頁上可能會慢。"));
+    tile(clG, ffT("僅不熟的詞上色"), ffT("其他詞維持原色"), onlySw);
+    needWeb.push(tile(clG, ffT("收藏的詞"), ffT("收藏的詞加彩虹框"), choice("ring", [[false, ffT("不標")], [true, ffT("彩虹框")]], cc)));
+    tip(cl, "warn", ffT("「全部」在長網頁上可能較慢"));
 
     // ── 卡片 ──
-    const cd = part("card", ffT("卡片"), v("--card"), ffT("查詞時跳出來的卡片。"));
+    const cd = part("card", ffT("卡片"), v("--card"), "");
     const cdG = grid(cd);
     tile(cdG, ffT("字的大小"), null, choice("font", FF_SIZES, v("--card")), true);
-    tile(cdG, ffT("位置"), ffT("卡片出現在哪裡"), choice("pos", [["word", ffT("詞的旁邊")], ["tl", ffT("左上角")], ["tr", ffT("右上角")], ["bl", ffT("左下角")], ["br", ffT("右下角")]], v("--card")));
+    tile(cdG, ffT("位置"), "", choice("pos", [["word", ffT("詞的旁邊")], ["tl", ffT("左上角")], ["tr", ffT("右上角")], ["bl", ffT("左下角")], ["br", ffT("右下角")]], v("--card")));
     const reset = el("button", ffT("大小還原"), "act");
     reset.addEventListener("click", () => { prefs.w = 0; prefs.h = 0; ffSave(prefs); reset.textContent = ffT("還原了"); });
     const resetRow = el("div", null, "btns"); resetRow.appendChild(reset);
-    tile(cdG, ffT("卡片大小"), ffT("拖拉卡片右下角可以改大小"), resetRow);
+    tile(cdG, ffT("卡片大小"), ffT("拖曳右下角調整"), resetRow);
 
     // ── 鍵盤 ──
-    const kb = part("keys", ffT("鍵盤"), "#ffe066", ffT("游標停在詞上，按一個鍵就標記它，不用打開卡片。"));
+    const kb = part("keys", ffT("鍵盤"), "#ffe066", ffT("指著詞按鍵即可標記"));
     const kbG = grid(kb);
     const kSw = ffSwitch(prefs, "keys"); kSw.style.setProperty("--c", "#ffe066");
     tile(kbG, ffT("用鍵盤標記"), null, kSw);
@@ -196,24 +196,24 @@
         });
         return i;
     };
-    tile(kbG, ffT("不熟"), ffT("加到不熟，連同那一句（不收藏）"), keyBox("keyNew"));
-    tile(kbG, ffT("收藏"), ffT("收藏，連同那一句（不加到不熟）"), keyBox("keySave"));
-    tile(kbG, ffT("認識"), ffT("標成認識，傳到 App 時變成熟悉"), keyBox("keyKnown"));
-    tip(kb, "how", ffT("標了什麼會跳出小提示，按「傳到 App」時一起傳。"));
+    tile(kbG, ffT("不熟"), "", keyBox("keyNew"));
+    tile(kbG, ffT("收藏"), "", keyBox("keySave"));
+    tile(kbG, ffT("認識"), "", keyBox("keyKnown"));
+    tip(kb, "how", ffT("按「傳到 App」時一起傳送"));
     tip(kb, "warn", ffT("預設是 A、S 和 D（注音鍵盤：ㄇ、ㄋ、ㄎ），因為 YouTube 用 K、J、L 和數字鍵。游標不在詞上時，按鍵照網站原本的用法。"));
 
     // ── 影片字幕 ──
-    const subPart = part("subs", ffT("影片字幕"), v("--subs"), ffT("YouTube、Viki、Disney+ 等的字幕放在面板裡，正在說的那一句會亮。"));
+    const subPart = part("subs", ffT("影片字幕"), v("--subs"), ffT("YouTube、Viki、Disney+ 等"));
     if (!prefs.subs) subPart.classList.add("dim");
     const sc = (k, o, f) => choice(k, o, v("--subs"), f);
     // (the panel: where, how big, how it looks)
     group(subPart, ffT("面板"));
     const pG = grid(subPart);
-    tile(pG, ffT("位置"), ffT("旁邊：一句一句往上捲。下面：一行字幕（全螢幕時都在下面）"), sc("subsFlow", [[false, ffT("旁邊")], [true, ffT("下面")]]));
-    tile(pG, ffT("下面一行的字幕"), ffT("一直往旁邊移，或一句說完往上換下一句（下一句小小的在下面）"), sc("subsFlowStyle", [["scroll", ffT("一直往旁邊移")], ["swap", ffT("一句一句往上換")]]));
-    tile(pG, ffT("詞跟著時間發光（英語、瑞典語…）"), ffT("正在說的詞亮起來"), sc("subsLight", onOff));
-    tile(pG, ffT("字跟著時間變大"), ffT("正在說的字變大，像歌詞一樣"), sc("subsSwell", onOff));
-    tile(pG, ffT("大小"), ffT("面板上的 A− A+ 也可以調"), sc("subsFont", FF_SIZES));
+    tile(pG, ffT("位置"), ffT("側邊捲動或下方一行"), sc("subsFlow", [[false, ffT("旁邊")], [true, ffT("下面")]]));
+    tile(pG, ffT("橫式字幕"), ffT("橫向捲動或逐句切換"), sc("subsFlowStyle", [["scroll", ffT("一直往旁邊移")], ["swap", ffT("逐句切換")]]));
+    tile(pG, ffT("詞隨時間發光"), "", sc("subsLight", onOff));
+    tile(pG, ffT("字隨時間放大"), "", sc("subsSwell", onOff));
+    tile(pG, ffT("大小"), ffT("也可用面板的 A− A+"), sc("subsFont", FF_SIZES));
     // 字幕時間: −/+ a tenth of a second, for every video
     {
         const box = el("div", null, "seg");
@@ -234,24 +234,24 @@
         };
         box.append(btn(ffT("延後"), -0.1), show, btn(ffT("提早"), 0.1), btn(ffT("歸零"), 0));
         paint();
-        tile(pG, ffT("字幕時間"), ffT("字幕早一點或晚一點出現，一次 0.1 秒（每部影片都一樣）"), box);
+        tile(pG, ffT("字幕時間"), ffT("每次調整 0.1 秒"), box);
     }
-    tile(pG, ffT("面板的底"), ffT("黑色、跟著影片的顏色，或透明"), sc("subsBg", [["dark", ffT("黑色")], ["tint", ffT("跟著底下的畫面")], ["clear", ffT("沒有底")]]));
-    tile(pG, ffT("影片上原本的字幕"), ffT("面板開著的時候"), sc("subsHideVideo", [[true, ffT("隱藏")], [false, ffT("顯示")]]));
-    tile(pG, ffT("查詞時影片暫停"), ffT("點字幕的詞時暫停，關掉卡片後繼續"), sc("subsPause", onOff));
-    tile(pG, ffT("字幕在下面橫排時的詞卡"), ffT("字幕在下面時，畫面上面列出這一句標出來的詞"), sc("subsDefs", [[true, ffT("顯示")], [false, ffT("不顯示")]]));
+    tile(pG, ffT("面板的底"), ffT("字幕面板背景"), sc("subsBg", [["dark", ffT("黑色")], ["tint", ffT("跟隨畫面")], ["clear", ffT("沒有底")]]));
+    tile(pG, ffT("影片原字幕"), ffT("面板開著的時候"), sc("subsHideVideo", [[true, ffT("隱藏")], [false, ffT("顯示")]]));
+    tile(pG, ffT("查詞時影片暫停"), ffT("關閉卡片後繼續"), sc("subsPause", onOff));
+    tile(pG, ffT("橫式字幕詞卡"), ffT("列出這句標示的詞"), sc("subsDefs", [[true, ffT("顯示")], [false, ffT("不顯示")]]));
     // (which subtitles: their language, the script, a second language under them)
     group(subPart, ffT("字幕的語言"));
     const lG = grid(subPart);
-    tile(lG, ffT("字幕的語言"), ffT("用哪個語言的詞典看字幕。自動：跟查詞的語言。"), sc("subsLang", [["auto", ffT("自動（跟查詞的語言）")], ["zh", ffT("華語")], ["tw", ffT("台語")], ["yue", ffT("粵語")], ["hak", ffT("客語")], ["eng", ffT("英語")]]));
-    tile(lG, ffT("簡體／繁體字幕"), ffT("把字幕轉成繁體或簡體"), sc("subsTrad", [[true, ffT("轉成繁體")], [false, ffT("照原樣")], ["simp", ffT("轉成簡體")]]));
-    tile(lG, ffT("第二種語言"), ffT("每一句下面用小字顯示另一種語言（影片要有那種字幕）"), sc("subs2", [["", ffT("不顯示")], ["en", "English"], ["zh-hant", ffT("繁體中文")], ["zh-hans", ffT("簡體中文")], ["ja", "日本語"], ["ko", "한국어"]]));
+    tile(lG, ffT("字幕的語言"), "", sc("subsLang", [["auto", ffT("自動")], ["zh", ffT("華語")], ["tw", ffT("台語")], ["yue", ffT("粵語")], ["hak", ffT("客語")], ["eng", ffT("英語")]]));
+    tile(lG, ffT("簡體／繁體字幕"), ffT("繁體或簡體"), sc("subsTrad", [[true, ffT("轉成繁體")], [false, ffT("照原樣")], ["simp", ffT("轉成簡體")]]));
+    tile(lG, ffT("第二種語言"), ffT("在下方顯示另一種語言"), sc("subs2", [["", ffT("不顯示")], ["en", "English"], ["zh-hant", ffT("繁體中文")], ["zh-hans", ffT("簡體中文")], ["ja", "日本語"], ["ko", "한국어"]]));
 
     // (標出來的詞: which words of the subtitles get their reading, meaning and colour)
-    group(subPart, ffT("標出來的詞"), ffT("這些詞會加讀音、意思和顏色。"));
+    group(subPart, ffT("標出來的詞"), ffT("加上讀音、意思與顏色"));
     const mG = grid(subPart);
-    tile(mG, ffT("標哪些詞"), ffT("不認識：App 裡還沒熟悉的詞。不常用：常用詞以外的詞。"), sc("subsMark", [["new", ffT("不認識的詞")], ["rare", ffT("不常用的詞")], ["both", ffT("不認識又不常用的詞")]], () => paintRare()), true);
-    const rareRow = tile(mG, ffT("多不常用才標"), ffT("比選的這一級少見的詞才標"), rareChoice(), true);
+    tile(mG, ffT("標哪些詞"), ffT("依認識程度或常用度"), sc("subsMark", [["new", ffT("不認識的詞")], ["rare", ffT("不常用的詞")], ["both", ffT("不認識且不常用")]], () => paintRare()), true);
+    const rareRow = tile(mG, ffT("多不常用才標"), ffT("標示較少見的詞"), rareChoice(), true);
     // (each choice: the bars beside the words in the App, the level it starts at, and which words that is)
     function rareChoice() {
         const opts = [[1000, 4, ffT("常用和更少見的"), ffT("第 1001 個以後的詞")], [3000, 3, ffT("一般和更少見的"), ffT("第 3001 個以後的詞")],
@@ -283,25 +283,25 @@
     // (the reading over them and the meaning under them: each with its size)
     tile(mG, ffT("上面標讀音"), ffT("詞上面加讀音"), [sc("subsRd", onOff),
         [ffT("讀音的大小"), sc("subsRdSize", [[0.25, ffT("最小")], [0.32, ffT("很小")], [0.4, ffT("小一點")], [0.45, ffT("小")], [0.56, ffT("中")], [0.7, ffT("大")], [0.85, ffT("更大")], [1, ffT("和字一樣")]])]]);
-    tile(mG, ffT("下面標意思"), prefs.en ? ffT("詞下面加意思（現在是英文）") : ffT("詞下面加意思（現在是中文）"), [sc("subsGl", onOff),
+    tile(mG, ffT("下面標意思"), prefs.en ? ffT("顯示英文意思") : ffT("顯示中文意思"), [sc("subsGl", onOff),
         [ffT("意思的大小"), sc("subsGlSize", [[0.25, ffT("最小")], [0.32, ffT("很小")], [0.4, ffT("小一點")], [0.5, ffT("中")], [0.6, ffT("大")], [0.75, ffT("更大")]])]]);
-    subPart.appendChild(el("p", ffT("字幕的顏色在上面的「顏色」。"), "lead"));
+    subPart.appendChild(el("p", ffT("字幕顏色在上方「顏色」"), "lead"));
 
-    group(subPart, ffT("面板上的學習工具"));
+    group(subPart, ffT("面板工具"));
     const tools = el("div", null, "tools");
-    for (const [b, t] of [[ffT("上一句"), ffT("回到上一句")], [ffT("重複"), ffT("一直重複這一句，練聽和跟讀")], [ffT("慢速"), ffT("放慢到 0.75 倍")],
-        [ffT("一句一停"), ffT("每一句說完就暫停，按播放再說下一句（跟讀用）")], [ffT("下一句"), ffT("跳到下一句")], [ffT("讀音"), ffT("標出來的詞上面標讀音")], [ffT("生詞"), ffT("一個大視窗列出影片裡所有還不認識的詞：點你認識的，再按確定（或確定，其他都加到不熟）")], [ffT("意思"), ffT("標出來的詞下面標意思")], [ffT("懂 87%"), ffT("你認識這部影片多少的詞（要先從 App 傳認識的詞過來）")]]) {
+    for (const [b, t] of [[ffT("上一句"), ffT("回到上一句")], [ffT("重複"), ffT("重複這一句")], [ffT("慢速"), ffT("0.75 倍速")],
+        [ffT("一句一停"), ffT("每句後暫停")], [ffT("下一句"), ffT("跳到下一句")], [ffT("讀音"), ffT("顯示標示詞的讀音")], [ffT("生詞"), ffT("一次標記影片所有生詞")], [ffT("意思"), ffT("顯示標示詞的意思")], [ffT("懂 87%"), ffT("影片理解度（需先傳入認識的詞）")]]) {
         const x = el("div", null, "tool"); x.append(el("b", b), el("span", t)); tools.appendChild(x);
     }
     subPart.appendChild(tools);
-    tip(subPart, "how", ffT("點一句前面的時間跳到那裡。拖動字幕可以往前往後看。"));
-    tip(subPart, "how", ffT("還沒從 App 傳認識的詞過來時，每個詞都算不認識。"));
-    tip(subPart, "good", ffT("影片沒有中文字幕時，會用 YouTube 的自動翻譯。"));
-    tip(subPart, "warn", ffT("iPhone 全螢幕時看不到面板，要在網頁裡看。"));
+    tip(subPart, "how", ffT("點時間可跳到該句"));
+    tip(subPart, "how", ffT("請先從 App 傳入認識的詞"));
+    tip(subPart, "good", ffT("沒有中文字幕時使用自動翻譯"));
+    tip(subPart, "warn", ffT("iPhone 全螢幕不支援面板"));
     paintNeeds();
 
     // ── 認識的詞 ──
-    const kn = part("known", ffT("認識的詞"), v("--known"), ffT("從 App 傳來的詞：沒學過的有虛線，不熟的有黃線。"));
+    const kn = part("known", ffT("認識的詞"), v("--known"), ffT("虛線：未學過　黃線：不熟"));
     const k = d.known;
     const st = el("div", null, "stats");
     const count = o => Object.values(o || {}).reduce((a, x) => a + x.length, 0);
@@ -321,7 +321,7 @@
             const n = Object.values(o.k || {}).reduce((a, x) => a + x.length, 0), u = Object.values(o.u || {}).reduce((a, x) => a + x.length, 0);
             msg.textContent = ffT("收到了：認識的詞 ") + n + ffT(" 個、不熟的詞 ") + u + ffT(" 個。");
             setTimeout(() => location.reload(), 1200);
-        } catch (e) { msg.textContent = ffT("剪貼簿裡不是從 App 複製的詞。先在 App 按「複製認識的詞」，再回來按「貼上」。"); }
+        } catch (e) { msg.textContent = ffT("剪貼簿沒有 App 的詞，請先在 App 複製熟悉的詞"); }
     };
     paste.addEventListener("click", async () => {
         try { await take(await navigator.clipboard.readText()); }
@@ -345,7 +345,7 @@
     kn.appendChild(el("h3", ffT("HSK／TOCFL 懂多少"), "sub"));
     if (!lv) {
         kn.appendChild(el("p", fromMac ? ffT("要在 Mac 上重新執行一次安裝（install.sh），查詞裡才會有每一級的詞。")
-            : ffT("要先安裝（或重新安裝）「詞典」裡的華語，才看得到每一級的詞。"), "lead"));
+            : ffT("請先安裝華語詞典"), "lead"));
     } else {
         const local = (await ffStore.get(["ffKnownLocal"]).catch(() => ({}))).ffKnownLocal || [];
         const knownZh = new Set([...((k && k.k && k.k.zh) || []), ...local.filter(x => !/^[a-z]+:/.test(x) || x.startsWith("zh:")).map(x => x.replace(/^zh:/, ""))]);
@@ -390,8 +390,8 @@
     }
     tip(kn, "how", ffT("在 App 的「設定 → Safari 查詞」按「複製認識的詞」，再回到這裡按「貼上從 App 複製的詞」。或者按「把認識的詞傳到 Safari 查詞」：它會在 Safari 打開 example.com，詞放在網址的 # 後面，不會傳到網路上（Safari 查詞要允許在 example.com 上，或允許所有網站）。"));
     tip(kn, "how", ffT("Android 的 Firefox：在 App 的「設定 → 匯出與匯入 → 瀏覽器查詞（Firefox）」按「把認識的詞傳到瀏覽器查詞」，或「複製認識的詞」再回到這裡貼上。"));
-    tip(kn, "good", ffT("學了新詞再傳一次，百分比就會更新。"));
-    tip(kn, "warn", ffT("網頁上要上色，「網頁上的字」選「全部（華語）」。")); 
+    tip(kn, "good", ffT("重新傳送可更新百分比"));
+    tip(kn, "warn", ffT("網頁上色請選「全部（華語）」")); 
     if (k) {
         const clr = el("button", ffT("清除"), "act");
         clr.addEventListener("click", async () => { await ffStore.set({ ffKnown: null }).catch(() => {}); clr.textContent = ffT("清除了"); });
@@ -399,7 +399,7 @@
     }
 
     // ── 傳到 App ──
-    const sd = part("send", ffT("傳到 App"), v("--send"), ffT("你在卡片上加的詞先存在這裡，按「傳到 App」連同句子一起傳。"));
+    const sd = part("send", ffT("傳到 App"), v("--send"), ffT("等待傳到 App 的詞"));
     const q = d.queue;
     const mins = Object.values(d.watch).reduce((a, x) => a + x, 0);
     // (the buttons first, the words under them)
@@ -561,10 +561,10 @@ async function dictPart(sec) {
                 st.className = "st" + (p ? " ok" : "");
                 st.textContent = p
                     ? ffT("已安裝・") + n.toLocaleString() + ffT(" 個詞・") + new Date(p.at || Date.now()).toLocaleDateString()
-                    : ffT("沒有安裝・下載約 ") + dict.mb + " MB";
+                    : ffT("未安裝・下載約 ") + dict.mb + " MB";
                 // (made by an older version of the add-on: what's new comes with installing it again)
                 const old = p && dict.ver && (p.ver || 0) < dict.ver;
-                if (old) st.textContent += ffT("・舊版的資料，請按「重新安裝」");
+                if (old) st.textContent += ffT("・有新版本，請重新安裝");
                 st.classList.toggle("old", !!old);
                 inst.textContent = p ? ffT("重新安裝") : ffT("安裝");
                 rm.style.display = p ? "" : "none";
@@ -672,9 +672,9 @@ async function dictPart(sec) {
                 const m = ev.data || {};
                 if (m.op === "progress") card.show(0.4 + 0.6 * m.f, ffT(m.text));
                 else if (m.op === "done") { w.terminate(); ok(); }
-                else if (m.op === "error") { w.terminate(); fail(new Error(ffT("整理資料的時候出錯：") + m.text)); }
+                else if (m.op === "error") { w.terminate(); fail(new Error(ffT("處理資料時發生錯誤：") + m.text)); }
             };
-            w.onerror = e => { w.terminate(); fail(new Error(ffT("整理資料的時候出錯：") + (e.message || ""))); };
+            w.onerror = e => { w.terminate(); fail(new Error(ffT("處理資料時發生錯誤：") + (e.message || ""))); };
             w.postMessage({ op: "install", dict, files, bundled });
         });
         await changed();

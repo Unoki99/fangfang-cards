@@ -22,7 +22,7 @@ struct ScopeEditor: View {
         NavigationStack {
             List {
                 Section {
-                    TextField(tr("名字（例如劇名）"), text: $name)
+                    TextField(tr("名稱"), text: $name)
                         .focused($nameFocused)
                         .submitLabel(.done)
                 } header: {
@@ -31,30 +31,30 @@ struct ScopeEditor: View {
                 Section {
                     let groups = store.groupIds
                     if groups.isEmpty {
-                        Text(tr("還沒有影片詞組。在 Safari 查詞的影片字幕裡選的詞，傳到 App 的時候會照影片分組放在這裡。"))
+                        Text(tr("還沒有影片詞組"))
                             .foregroundStyle(T.muted)
                     }
                     ForEach(groups, id: \.self) { g in row(g) }
                 } header: {
                     FitRow {
-                        Text(tr("要放進去的影片詞組"))
+                        Text(tr("影片詞組"))
                         Spacer()
                         if !store.groupIds.isEmpty {
                             Button(picked.count == store.groupIds.count ? tr("全部不選") : tr("全部選")) {
                                 picked = picked.count == store.groupIds.count ? [] : Set(store.groupIds)
-                            }
+                            }.tip("全部不選")
                             .ffFont(.caption, .semibold)
                             .textCase(nil)
                         }
                     }
                 } footer: {
-                    Text(tr("選了 \(picked.count) 組。一個詞組可以放在好幾個範圍裡。"))
+                    Text(tr("已選 \(picked.count) 組"))
                 }
                 if let editing {
                     Section {
                         Button(role: .destructive) { deleting = true } label: {
-                            Label(tr("刪掉「\(editing)」（詞組留著）"), systemImage: "trash")
-                        }
+                            Label(tr("刪除「\(editing)」"), systemImage: "trash")
+                        }.tip("刪除「{0}」")
                     }
                 }
             }
@@ -63,18 +63,18 @@ struct ScopeEditor: View {
             .navigationTitle(editing == nil ? tr("創作範圍") : tr("編輯範圍"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("完成")) {
                         store.saveFolder(old: editing, name: cleanName, groups: picked)
                         done?(cleanName)
                         dismiss()
-                    }
+                    }.barTip("完成")
                     .disabled(cleanName.isEmpty || picked.isEmpty)
                 }
             }
-            .confirmationDialog(tr("刪掉這個範圍？"), isPresented: $deleting, titleVisibility: .visible) {
-                Button(tr("刪掉範圍（詞組留著）"), role: .destructive) {
+            .confirmationDialog(tr("刪除此範圍？"), isPresented: $deleting, titleVisibility: .visible) {
+                Button(tr("刪除範圍"), role: .destructive) {
                     if let editing { store.deleteFolder(editing) }
                     dismiss()
                 }
@@ -116,7 +116,7 @@ struct ScopeEditor: View {
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
-        }
+        }.tip("{0} 個詞")
         .buttonStyle(.fangPlain)
         .listRowBackground(on ? T.green.opacity(0.35) : T.fn.opacity(0.7))
     }

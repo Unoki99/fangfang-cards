@@ -29,7 +29,7 @@ struct NoteMarkColours: View {
                     Circle().fill(NoteMarkStyle.base(i))
                         .frame(width: size, height: size)
                         .overlay(Circle().stroke(T.glyph, lineWidth: color == i ? 2 : 0).padding(-3))
-                }
+                }.tip("#標示顏色")
                 .buttonStyle(.fangPlain)
                 .accessibilityLabel(trs(NoteMarkStyle.names[i]))
             }
@@ -153,7 +153,7 @@ struct NoteMarksView: View {
                         VStack(spacing: 12) {
                             Image(systemName: "highlighter").font(.system(size: 34)).foregroundStyle(NoteMarkStyle.ink)
                             Text(tr("還沒有重點")).ffFont(.headline).foregroundStyle(T.glyph)
-                            Text(tr("按筆記上面的螢光筆，再點你想多看幾次的那幾行。標過的行會出現在這裡，跟它們所在的標題放在一起。（寫筆記時塗的顏色只是顏色，不會放進來。）"))
+                            Text(tr("還沒有重點"))
                                 .ffFont(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.center)
                         }
                         .padding(30)
@@ -174,9 +174,9 @@ struct NoteMarksView: View {
             .navigationTitle(tr("重點"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { exporting = true } label: { Image(systemName: "square.and.arrow.up") }
+                    Button { exporting = true } label: { Image(systemName: "square.and.arrow.up") }.barTip("匯出 PDF")
                         .disabled(notes.note(noteID)?.placedSaves.isEmpty ?? true)
                         .accessibilityLabel(tr("匯出 PDF"))
                 }
@@ -210,7 +210,7 @@ struct NoteMarksView: View {
                     dismiss()
                     let j = "mark-\(it.block.id.uuidString)|\(it.line)"
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { onJump(j) }
-                } label: { line(it.block, it.line, it.text, it.color) }
+                } label: { line(it.block, it.line, it.text, it.color) }.tip("#重點行")
                 .buttonStyle(.fangPlain)
             }
         }

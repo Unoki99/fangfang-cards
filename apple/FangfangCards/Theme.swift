@@ -312,7 +312,7 @@ struct RomButton: View {
             withAnimation(.snappy) { if store.isZh { store.zhRom = (store.zhRom + 1) % 2 } else { rom = (rom + 1) % 4 } }
         } label: {
             capsule
-        }
+        }.tip("切換羅馬字")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("切換羅馬字"))
     }
@@ -324,7 +324,7 @@ struct RomButton: View {
                 withAnimation(.snappy) { if store.isZh { store.zhRom = (store.zhRom + 1) % 2 } else { rom = (rom + 1) % 4 } }
             } label: {
                 label
-            }
+            }.tip("切換羅馬字")
             .accessibilityLabel(tr("切換羅馬字"))
             #if targetEnvironment(macCatalyst)
             .buttonStyle(.fangPlain)          // Mac: the same one-tap capsule as on the phone, not a toolbar button
@@ -494,8 +494,8 @@ struct CompactReadingMenu: View {
         } label: {
             // (the iPhone / iPad app on a Mac: the window's toolbar drew only the arrow; a picture of it keeps it all)
             if ProcessInfo.processInfo.isiOSAppOnMac, let img = MacToolbarImage.of(label) { img } else { label }
-        }
-        .accessibilityLabel(tr("讀音和聲調顏色"))
+        }.tip("讀音設定")
+        .accessibilityLabel(tr("讀音設定"))
     }
 
     private var label: some View {
@@ -536,7 +536,7 @@ struct PlaceMenu: View {
             PlaceMenuItems()
         } label: {
             label
-        }
+        }.tip("腔口")
         .accessibilityLabel(tr("腔口"))
         #if targetEnvironment(macCatalyst)
         .menuStyle(.button)
@@ -965,7 +965,7 @@ struct ClearButton: ViewModifier {
                 .foregroundStyle(T.muted)
                 .imageScale(.medium)
                 .contentShape(Rectangle())
-        }
+        }.tip("清除")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("清除"))
     }

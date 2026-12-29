@@ -511,7 +511,7 @@ async function ffSyncControls(d, colour, saidClass) {
     const fb = el("div", null, "btns");
     const readB = el("button", ffT("讀資料夾"), "act main");
     readB.style.setProperty("--c", colour);
-    const saveB = el("button", ffT("把這裡選的詞存到資料夾"), "act");
+    const saveB = el("button", ffT("存到資料夾"), "act");
     const said = el("p", "", saidClass);
     readB.addEventListener("click", () => pick.click());
     pick.addEventListener("change", async () => {
@@ -519,7 +519,7 @@ async function ffSyncControls(d, colour, saidClass) {
         try {
             const r = await ffReadFolder([...pick.files]);
             said.textContent = r.files ? ffT("讀了 ") + r.files + ffT(" 個裝置的備份：認識的詞 ") + r.known + ffT(" 個、不熟的詞 ") + r.unknown + ffT(" 個。")
-                : ffT("這個資料夾裡沒有方方詞卡的備份（方方詞卡-….json）。");
+                : ffT("資料夾中沒有備份");
             // (立刻同步 without a folder the browser keeps: now this add-on's file, saved where you choose; on an
             // iPhone / iPad with one more tap, for the share sheet)
             if (syncAfterRead && ffIOS) {
@@ -531,7 +531,7 @@ async function ffSyncControls(d, colour, saidClass) {
                 const w = await ffFolderFile(d.queue);
                 said.textContent += ffT("存了 ") + w.n + ffT(" 個詞：") + w.name;
             }
-        } catch (e) { said.textContent = ffT("讀不到這個資料夾。"); }
+        } catch (e) { said.textContent = ffT("無法讀取資料夾"); }
         syncAfterRead = false;
         pick.value = "";
     });
@@ -545,11 +545,11 @@ async function ffSyncControls(d, colour, saidClass) {
     });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") remake(); });
     const shareNow = () => {
-        if (!ready) { said.textContent = ffT("還在準備檔案，再按一次。"); return; }
+        if (!ready) { said.textContent = ffT("檔案準備中，請再按一次"); return; }
         const f = ready;
         ffShareFile(f).then(ok => {
             said.textContent = ok ? ffT("存了 ") + f.n + ffT(" 個詞：") + f.name : ffT("沒有存。");
-        }, () => { said.textContent = ffT("這個瀏覽器沒辦法存檔案。"); });
+        }, () => { said.textContent = ffT("此瀏覽器無法儲存檔案"); });
         ffFolderBuild(d.queue).then(x => { ready = x; }, () => {});
     };
     saveB.addEventListener("click", async () => {
@@ -571,9 +571,9 @@ async function ffSyncControls(d, colour, saidClass) {
         said.textContent = ffT("同步中…");
         try {
             const r = await ffSyncFolder(d.queue, pickNew);
-            said.textContent = !r ? ffT("沒有選資料夾，或瀏覽器不讓讀寫。")
+            said.textContent = !r ? ffT("未選擇資料夾或沒有權限")
                 : ffT("同步了「") + r.folder + ffT("」：讀了 ") + r.files + ffT(" 個裝置的備份（認識的詞 ") + r.known + ffT(" 個、不熟的詞 ") + r.unknown + ffT(" 個），存了這裡選的 ") + r.n + ffT(" 個詞。");
-        } catch (e) { said.textContent = ffT("同步失敗：讀不到或寫不進這個資料夾。"); }
+        } catch (e) { said.textContent = ffT("同步失敗：無法存取資料夾"); }
     };
     syncB.addEventListener("click", async () => {
         if (direct) return syncDirect(false);

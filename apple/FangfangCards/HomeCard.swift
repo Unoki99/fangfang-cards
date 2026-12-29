@@ -177,7 +177,7 @@ struct HomeCardFace: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
-                }
+                }.tip("詳細")
                 .buttonStyle(.fangPlain)
             }
         }

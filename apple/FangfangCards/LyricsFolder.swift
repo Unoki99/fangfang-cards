@@ -55,7 +55,7 @@ enum LyricsFolder {
             out.append(file(n, text))
         }
         out.sort { ($0.title + $0.artist).localizedStandardCompare($1.title + $1.artist) == .orderedAscending }
-        let note: String? = waiting > 0 ? tr("還有 \(waiting) 個檔案在 iCloud 上，正在下載，等一下再打開看看。") : nil
+        let note: String? = waiting > 0 ? tr("iCloud 下載中（\(waiting)），請稍後再試") : nil
         return (out, note)
     }
 
@@ -240,7 +240,7 @@ struct LyricsFolderPicker: View {
                 TextField(tr("歌名或歌手"), text: $query).autocorrectionDisabled()
             }
             Section(tr("自己的歌詞")) {
-                if own.items.isEmpty { Text(tr("還沒有自己的歌詞。")).foregroundStyle(T.muted) }
+                if own.items.isEmpty { Text(tr("還沒有自訂歌詞")).foregroundStyle(T.muted) }
                 ForEach(mine, id: \.trackId) { x in
                     row(x.hit, x.trackName, x.artistName)
                 }
@@ -253,21 +253,21 @@ struct LyricsFolderPicker: View {
                         row(f.hit, f.title, f.artist.isEmpty ? f.id : f.artist + (f.timed ? "" : " · " + trs("沒有時間")))
                     }
                 } header: {
-                    Text(tr("歌詞資料夾裡的其他檔案"))
+                    Text(tr("其他歌詞檔"))
                 } footer: {
-                    Text(tr("備份資料夾裡「歌詞」的其他 .lrc 檔，例如電腦版替 YouTube 影片存的歌詞。")).ffFont(.footnote)
+                    Text(tr("備份資料夾中的 .lrc 檔")).ffFont(.footnote)
                 }
             }
             Section {
             } footer: {
-                Text(tr("YouTube 的影片選了歌詞以後，下次放同一首歌（同一部影片，或歌名一樣的別的影片）會自己用。")).ffFont(.footnote)
+                HelpNote(tr("YouTube 的影片選了歌詞以後，下次放同一首歌（同一部影片，或歌名一樣的別的影片）會自己用。")).ffFont(.footnote)
             }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
         .navigationTitle(tr("選自己的歌詞"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         .task {
             let r = LyricsFolder.files()
             files = r.files; problem = r.problem
@@ -284,7 +284,7 @@ struct LyricsFolderPicker: View {
                 Spacer()
                 if lyrics.song?.id == h.id { Image(systemName: "checkmark").foregroundStyle(T.btnInk) }
             }
-        }
+        }.tip("#選這份歌詞")
     }
 }
 
@@ -298,11 +298,11 @@ struct LyricsFileMenu: View {
 
     var body: some View {
         Menu {
-            Button { importing = true } label: { Label(tr("打開 LRC 檔"), systemImage: "doc.badge.arrow.up") }
+            Button { importing = true } label: { Label(tr("開啟 LRC 檔"), systemImage: "doc.badge.arrow.up") }
             Button { share = ShareItem(url: file) } label: { Label(tr("分享 LRC 檔"), systemImage: "square.and.arrow.up") }
         } label: {
             Image(systemName: "square.and.arrow.up").toolCircle()
-        }
+        }.tip("分享")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(tr("分享"))
         .sheet(item: $share) { ShareSheet(url: $0.url) }
@@ -312,7 +312,7 @@ struct LyricsFileMenu: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             guard let d = try? Data(contentsOf: url),
                   let text = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .utf16), !text.isEmpty else {
-                problem = trs("讀不到這個檔案。"); return
+                problem = trs("無法讀取檔案"); return
             }
             Self.use(text, name: url.lastPathComponent)
         }

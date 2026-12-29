@@ -195,12 +195,12 @@ struct TextScanSheet: View {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             Button { camera = true } label: {
                                 Label(tr("拍照"), systemImage: "camera").frame(maxWidth: .infinity)
-                            }
+                            }.tip("拍照")
                             .prominentButton()
                         }
                         PhotosPicker(selection: $item, matching: .images) {
                             Label(tr("選照片"), systemImage: "photo").frame(maxWidth: .infinity)
-                        }
+                        }.tip("選照片")
                         .softButton()
                     }
                     if let image {
@@ -210,9 +210,9 @@ struct TextScanSheet: View {
                             .frame(maxWidth: .infinity)
                     }
                     if reading {
-                        HStack { ProgressView(); Text(tr("讀文字中…")).ffFont(.subheadline).foregroundStyle(T.muted) }
+                        HStack { ProgressView(); Text(tr("辨識中…")).ffFont(.subheadline).foregroundStyle(T.muted) }
                     } else if image != nil {
-                        Text(tr("讀到的文字（可以改）")).ffFont(.caption, .bold).foregroundStyle(T.muted)
+                        Text(tr("辨識結果")).ffFont(.caption, .bold).foregroundStyle(T.muted)
                         TextEditor(text: $text)
                             .scaledFont(18)
                             .scrollContentBackground(.hidden)
@@ -222,10 +222,10 @@ struct TextScanSheet: View {
                             .autocorrectionDisabled()
                         if !fixes.isEmpty { fixList }
                         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(tr("這張照片讀不到文字。")).ffFont(.footnote).foregroundStyle(T.muted)
+                            Text(tr("未辨識到文字")).ffFont(.footnote).foregroundStyle(T.muted)
                         }
                     }
-                    Text(tr("在手機上讀，照片不會傳出去。台語特有的字（𪜶、毋、𤆬…）常常被讀成別的字：會照詞典改，改不了的列在上面，點一下換。"))
+                    HelpNote(tr("在手機上讀，照片不會傳出去。台語特有的字（𪜶、毋、𤆬…）常常被讀成別的字：會照詞典改，改不了的列在上面，點一下換。"))
                         .ffFont(.caption).foregroundStyle(T.muted)
                 }
                 .padding()
@@ -234,12 +234,12 @@ struct TextScanSheet: View {
             .navigationTitle(tr("拍文字"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
                 ToolbarItem(placement: .confirmationAction) {
                     Menu {
-                        Button(tr("取代框裡的文字")) { onDone(text, false); dismiss() }
+                        Button(tr("取代原文")) { onDone(text, false); dismiss() }
                         if hasText { Button(tr("加在後面")) { onDone(text, true); dismiss() } }
-                    } label: { Text(tr("放進去")).bold() } primaryAction: { onDone(text, false); dismiss() }
+                    } label: { Text(tr("放進去")).bold() } primaryAction: { onDone(text, false); dismiss() }.barTip("放進去")
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reading)
                 }
             }
@@ -266,10 +266,10 @@ struct TextScanSheet: View {
             Text(tr("台語字")).ffFont(.caption, .bold).foregroundStyle(T.muted)
             ForEach(fixes) { f in
                 FitRow(spacing: 8) {
-                    Text(f.done ? tr("已經改：「\(f.read)」→「\(f.maybe)」") : tr("可能是：「\(f.read)」→「\(f.maybe)」"))
+                    Text(f.done ? tr("已更正：「\(f.read)」→「\(f.maybe)」") : tr("可能是：「\(f.read)」→「\(f.maybe)」"))
                         .ffFont(.subheadline).foregroundStyle(T.glyph)
                     Spacer()
-                    Button(f.done ? tr("改回來") : tr("換")) { toggle(f) }
+                    Button(f.done ? tr("改回來") : tr("換")) { toggle(f) }.tip("改回來")
                         .softButton()
                 }
             }

@@ -80,12 +80,12 @@ struct MediaHome: View {
                     Spacer(minLength: 4)
                     if radio.state == .playing { SaveSongButton(size: 22) }
                     // what the station sends (to see whether it says the song)
-                    NavigationLink { RadioMetaLog() } label: { Image(systemName: "info").frame(width: 30, height: 30) }
+                    NavigationLink { RadioMetaLog() } label: { Image(systemName: "info").frame(width: 30, height: 30) }.tip("電台資訊")
                         .softButton().buttonBorderShape(.circle)
-                        .accessibilityLabel(tr("電台送來的資料"))
+                        .accessibilityLabel(tr("電台資訊"))
                     Button { radio.toggle(s) } label: {
                         Image(systemName: radio.isOn ? "stop.fill" : "play.fill").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
-                    }
+                    }.tip("停止播放")
                     .prominentButton()
                     .buttonBorderShape(.circle)
                     .accessibilityLabel(radio.isOn ? tr("停止播放") : tr("播放"))
@@ -112,18 +112,18 @@ struct MediaHome: View {
                             Spacer(minLength: 4)
                         }
                         .contentShape(Rectangle())
-                    }
+                    }.tip("Apple Music")
                     .buttonStyle(.fangPlain)
-                    Button { songs.previous() } label: { Image(systemName: "backward.fill").frame(width: 36, height: 36) }
+                    Button { songs.previous() } label: { Image(systemName: "backward.fill").frame(width: 36, height: 36) }.tip("上一首")
                         .softButton().buttonBorderShape(.circle)
                         .accessibilityLabel(tr("上一首"))
                     Button { songs.togglePause() } label: {
                         Image(systemName: songs.playing ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
-                    }
+                    }.tip("暫停")
                     .prominentButton()
                     .buttonBorderShape(.circle)
                     .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))
-                    Button { songs.next() } label: { Image(systemName: "forward.fill").frame(width: 36, height: 36) }
+                    Button { songs.next() } label: { Image(systemName: "forward.fill").frame(width: 36, height: 36) }.tip("下一首")
                         .softButton().buttonBorderShape(.circle)
                         .disabled(!songs.hasNext)
                         .accessibilityLabel(tr("下一首"))
@@ -145,11 +145,11 @@ struct MediaHome: View {
                             Spacer(minLength: 4)
                         }
                         .contentShape(Rectangle())
-                    }
+                    }.tip("YouTube")
                     .buttonStyle(.fangPlain)
                     Button { yt.togglePause() } label: {
                         Image(systemName: yt.playing ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
-                    }
+                    }.tip("暫停")
                     .prominentButton()
                     .buttonBorderShape(.circle)
                     .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
@@ -170,31 +170,31 @@ struct MediaHome: View {
     // MARK: the main tiles
 
     @ViewBuilder private var mainTiles: some View {
-        Button { yt.show() } label: { MediaTile(icon: "play.rectangle.fill", title: "YouTube", tint: Color(hex: 0xff6b6b)) }
+        Button { yt.show() } label: { MediaTile(icon: "play.rectangle.fill", title: "YouTube", tint: Color(hex: 0xff6b6b)) }.tip("YouTube")
             .mediaTile()
         NavigationLink { MusicView().appBackground().navigationTitle("Apple Music").navigationBarTitleDisplayMode(.inline) } label: {
             MediaTile(icon: "music.note", title: "Apple Music", tint: Color(hex: 0xff8cc6))
-        }
+        }.tip("Apple Music")
         .mediaTile()
         Button { lyrics.pageOpen = true } label: {
             MediaTile(icon: "music.note.list", title: trs("歌詞"), sub: lyrics.song?.trackName, tint: T.btnInk)
-        }
+        }.tip("歌詞")
         .mediaTile()
-        Button { karaoke = true } label: { MediaTile(icon: "music.mic", title: trs("卡拉 OK"), tint: T.btnInk) }
+        Button { karaoke = true } label: { MediaTile(icon: "music.mic", title: trs("卡拉 OK"), tint: T.btnInk) }.tip("卡拉 OK")
             .mediaTile()
         // 麥克風: this device takes the others' voices (on / off), or is one of them
         Button { micSheet = true } label: {
             MediaTile(icon: micHost.on ? "music.mic.circle.fill" : "music.mic.circle", title: trs("收麥克風"),
                       sub: micHost.on ? tr("\(String(micHost.mics.count)) 支麥克風") + (micHost.upcoming.isEmpty ? "" : " · " + tr("\(micHost.upcoming.count) 首")) : nil, tint: micHost.on ? T.greenInk : T.btnInk)
-        }
+        }.tip("收麥克風")
         .mediaTile(on: micHost.on)
-        Button { asMic = true } label: { MediaTile(icon: "mic.fill", title: trs("當麥克風"), tint: T.btnInk) }
+        Button { asMic = true } label: { MediaTile(icon: "mic.fill", title: trs("當麥克風"), tint: T.btnInk) }.tip("當麥克風")
             .mediaTile()
-        NavigationLink { SavedSongsView() } label: { MediaTile(icon: "bookmark", title: trs("我的歌"), tint: T.btnInk) }
+        NavigationLink { SavedSongsView() } label: { MediaTile(icon: "bookmark", title: trs("我的歌"), tint: T.btnInk) }.tip("我的歌")
             .mediaTile()
         NavigationLink { RadioSettingsPage() } label: {
             MediaTile(icon: "moon.zzz", title: trs("定時"), sub: radio.sleepAt.map { tr("睡眠 \($0.formatted(date: .omitted, time: .shortened))") }, tint: T.btnInk)
-        }
+        }.tip("定時")
         .mediaTile(on: radio.sleepAt != nil || radio.alarmOn)
     }
 
@@ -205,13 +205,13 @@ struct MediaHome: View {
             HStack(spacing: 10) {
                 Text(tr("電台")).ffFont(.title3, .bold).foregroundStyle(T.glyph)
                 Spacer()
-                Button { finding = true } label: { Image(systemName: "magnifyingglass").frame(width: 34, height: 34) }
+                Button { finding = true } label: { Image(systemName: "magnifyingglass").frame(width: 34, height: 34) }.tip("找電台")
                     .softButton().buttonBorderShape(.circle)
                     .accessibilityLabel(tr("找電台"))
                 Menu {
                     Button { adding = true } label: { Label(tr("輸入網址"), systemImage: "link") }
                     Button { radio.restoreStarters() } label: { Label(tr("加回預設電台"), systemImage: "arrow.counterclockwise") }
-                } label: { Image(systemName: "ellipsis").frame(width: 34, height: 34) }
+                } label: { Image(systemName: "ellipsis").frame(width: 34, height: 34) }.tip("更多")
                 .softButton().buttonBorderShape(.circle)
                 .accessibilityLabel(tr("更多"))
             }
@@ -241,7 +241,7 @@ struct MediaHome: View {
             }
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
-        }
+        }.tip("#電台")
         .mediaTile(on: on)
         .contextMenu {
             Button(role: .destructive) { radio.remove(s) } label: { Label(tr("刪除"), systemImage: "trash") }

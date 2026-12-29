@@ -319,7 +319,7 @@ struct SwipeButtons: View {
                         .frame(width: 46, height: 46)
                         .foregroundStyle(canUndo ? T.oliveInk : T.fnEdge)
                         .glassSurface(Circle(), tint: T.fn.opacity(0.4), interactive: true)
-                }
+                }.tip("復原")
                 .disabled(!canUndo)
                 .keyboardShortcut("z", modifiers: .command)
                 .accessibilityLabel(tr("復原"))
@@ -341,7 +341,7 @@ struct SwipeButtons: View {
             .frame(width: 68, height: 68)
             .foregroundStyle(ink)
             .glassSurface(Circle(), tint: edge.opacity(0.55), interactive: true, fallback: fill, edge: edge)
-        }
+        }.tip(label)
         .accessibilityLabel(label)
     }
 }
@@ -384,7 +384,7 @@ struct NewDeckView: View {
             }
             if queue.isEmpty {
                 Spacer()
-                Text(FreqLevels.level(ofTopic: topic) != nil ? trs("這一級的詞都看過了！") : topic < 0 ? trs("全部的詞都看過了！") : trs("這個主題的詞都看過了！")).ffFont(.title3).foregroundStyle(T.muted)
+                Text(FreqLevels.level(ofTopic: topic) != nil ? trs("此級已看完！") : topic < 0 ? trs("全部看完！") : trs("此主題已看完！")).ffFont(.title3).foregroundStyle(T.muted)
                 Spacer()
             } else {
                 HStack(alignment: .top, spacing: smallSides ? 14 : 24) {
@@ -397,7 +397,7 @@ struct NewDeckView: View {
                                 Button { writing = top } label: {
                                     Label(tr("寫整個詞"), systemImage: "pencil.line").ffFont(.subheadline, .semibold)
                                         .frame(maxWidth: .infinity, minHeight: 44)
-                                }
+                                }.tip("寫整個詞")
                                 .softButton()
                             }
                         }
@@ -424,7 +424,7 @@ struct NewDeckView: View {
                                     .background(Circle().fill(.ultraThinMaterial))
                                     .background(Circle().fill(T.fn.opacity(0.35)))
                                     .overlay(Circle().stroke(T.fnEdge.opacity(0.6), lineWidth: 1))
-                            }
+                            }.tip("收起按鈕")
                             .buttonStyle(SwellButtonStyle())
                             .offset(x: 18, y: 4)
                             .accessibilityLabel(sideButtons ? trs("收起按鈕") : trs("顯示按鈕"))
@@ -475,7 +475,7 @@ struct NewDeckView: View {
                     .pickerStyle(.inline)
                 }
                 Picker(store.lang >= 2 ? trs("常用詞") : (store.isZh ? trs("等級") : trs("主題")), selection: topicBinding) {
-                    Text(store.lang == 1 ? trs("全部（從第一級開始）") : trs("全部（最常用的先）")).tag(-1)
+                    Text(store.lang == 1 ? trs("全部（依等級）") : trs("全部（依常用度）")).tag(-1)
                     ForEach(store.topics.filter { !store.isZh || $0.id < Lang.charTopicBase }) { t in Text(tr("\(t.name)（\(t.count)）")).tag(t.id) }
                 }
                 // 華語: the character cards, one level at a time
@@ -491,7 +491,7 @@ struct NewDeckView: View {
                     .ffFont(.subheadline, .semibold)
                     .lineLimit(1)
                     .frame(maxWidth: 130)        // (a long group name doesn't push the other buttons away)
-            }
+            }.tip("#卡片來源")
         }
         .onChange(of: queue.first?.k) { _, _ in
             // (設定 → 聲音: as many times as chosen)
@@ -787,7 +787,7 @@ struct CharSideSwipe: View {
                                     .background(Circle().fill(.ultraThinMaterial))
                                     .background(Circle().fill(T.fn.opacity(0.35)))
                                     .overlay(Circle().stroke(T.fnEdge.opacity(0.6), lineWidth: 1))
-                            }
+                            }.tip("寫這個字")
                             .buttonStyle(SwellButtonStyle())
                             .padding(small ? 8 : 12)
                             .accessibilityLabel(tr("寫這個字"))

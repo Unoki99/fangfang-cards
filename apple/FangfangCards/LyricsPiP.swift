@@ -38,7 +38,7 @@ final class LyricsPiP: NSObject, ObservableObject {
 
     func start() {
         guard Self.supported else {
-            message = tr("這台裝置不能用子母畫面（Picture in Picture），所以沒辦法有浮動歌詞。")
+            message = tr("這台裝置不支援子母畫面")
             return
         }
         // (an audio session that plays along with the music, not over it: Picture in Picture needs one)
@@ -54,7 +54,7 @@ final class LyricsPiP: NSObject, ObservableObject {
             else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     if c.isPictureInPicturePossible { c.startPictureInPicture() }
-                    else { self.message = tr("子母畫面還沒準備好，再按一次試試看。") }
+                    else { self.message = tr("子母畫面尚未就緒，請重試") }
                 }
             }
         }
@@ -111,7 +111,7 @@ final class LyricsPiP: NSObject, ObservableObject {
         let made = cached ?? KaraokeLines.make([text, next], colours: true, readings: reading)
         cached = made
         let view = LyricsPiPView(line: made.first, next: made.count > 1 ? made[1] : nil, frac: frac, size: size,
-                                 empty: lines.isEmpty ? (SongPlayer.shared.song?.trackName ?? tr("放一首歌")) : nil)
+                                 empty: lines.isEmpty ? (SongPlayer.shared.song?.trackName ?? tr("播放歌曲")) : nil)
         let r = ImageRenderer(content: view)
         r.scale = 2
         guard let img = r.cgImage, let buf = Self.pixelBuffer(img), let sample = Self.sample(buf) else { return }
@@ -162,7 +162,7 @@ extension LyricsPiP: AVPictureInPictureControllerDelegate {
         Task { @MainActor in self.active = false; self.timer?.invalidate(); self.timer = nil }
     }
     nonisolated func pictureInPictureController(_ c: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
-        Task { @MainActor in self.active = false; self.message = tr("子母畫面打不開：\(error.localizedDescription)") }
+        Task { @MainActor in self.active = false; self.message = tr("無法開啟子母畫面：\(error.localizedDescription)") }
     }
 }
 
@@ -247,14 +247,14 @@ struct LyricsPiPSection: View {
     var body: some View {
         Section {
             Button { pip.toggle() } label: {
-                Label(pip.active ? tr("關掉浮動歌詞") : tr("浮動歌詞（子母畫面）"), systemImage: pip.active ? "pip.exit" : "pip.enter")
-            }
+                Label(pip.active ? tr("關閉浮動歌詞") : tr("浮動歌詞"), systemImage: pip.active ? "pip.exit" : "pip.enter")
+            }.tip("關閉浮動歌詞")
             HStack {
-                Text(tr("字的大小"))
+                Text(tr("字體大小"))
                 Slider(value: $size, in: 20...48, step: 1)
                 Text("\(Int(size))").monospacedDigit().foregroundStyle(T.muted)
             }
-            Toggle(tr("浮動歌詞的讀音"), isOn: $reading)
+            Toggle(tr("浮動歌詞的讀音"), isOn: $reading).tip("浮動歌詞的讀音")
         } footer: {
             Text(pip.message ?? tr("正在唱的那一句和讀音，在一個小視窗裡，蓋在其他 App 上面（iOS 的子母畫面）。可以拖到別的地方、縮放；▶︎／❚❚ 放或停歌，±15 秒往前往後跳。小視窗裡的詞不能點：要看意思回到 App。"))
                 .ffFont(.footnote)

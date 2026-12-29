@@ -209,16 +209,16 @@ struct ZhOwnPane: View {
         List {
             Section {
                 Button { adding = true } label: {
-                    Label(tr("加一個詞"), systemImage: "plus.circle.fill").ffFont(.headline).foregroundStyle(T.ownInk)
-                }
+                    Label(tr("新增詞"), systemImage: "plus.circle.fill").ffFont(.headline).foregroundStyle(T.ownInk)
+                }.tip("新增詞")
                 if !keys.isEmpty {
                     Button { export(keys) } label: {
                         Label(tr("匯出 CSV"), systemImage: "square.and.arrow.up").ffFont(.headline).foregroundStyle(T.ownInk)
-                    }
+                    }.tip("匯出 CSV")
                 }
                 if let message { Text(message).ffFont(.footnote).foregroundStyle(T.muted) }
             } footer: {
-                Text(tr("自己加的詞不是詞典的內容，用紫色和「自訂」標示。查詞找得到，也可以加到「不熟」練習。"))
+                HelpNote(tr("自己加的詞不是詞典的內容，用紫色和「自訂」標示。查詞找得到，也可以加到「不熟」練習。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
             if !keys.isEmpty {
@@ -226,7 +226,7 @@ struct ZhOwnPane: View {
                     ForEach(keys, id: \.self) { k in
                         Group {
                             if let e = dict.entry(k) {
-                                NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) }
+                                NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) }.tip("#詞條")
                             } else {
                                 // (added just now: the dictionary is being read again)
                                 Text(ZhOwnWords.han(k)).scaledFont(20, weight: .semibold).foregroundStyle(T.ownInk)
@@ -298,9 +298,9 @@ struct AddZhOwnSheet: View {
         switch lang {
         case 2: return tr("粵拼，要有聲調數字：sik6 faan6")
         case 3: return tr("客語拼音，要有聲調類別的數字：siid8 fan3")
-        case 4: return tr("かな（可以不填，詞是かな的話）")
+        case 4: return tr("かな（選填）")
         case 5: return ""
-        case 6: return tr("IPA 讀音（可以不填）")
+        case 6: return tr("IPA（選填）")
         default: return tr("拼音（chi1 fan4、chīfàn，聲調可以不打）或注音；從詞典自己填，可以改")
         }
     }
@@ -319,17 +319,17 @@ struct AddZhOwnSheet: View {
                         }
                     } header: { Text(tr("讀音")) }
                 }
-                Section(tr("意思（可以不填）")) { TextField(tr("意思"), text: $meaning, axis: .vertical) }
-                Section(tr("例句（可以不填）")) { TextField(tr("例句"), text: $example, axis: .vertical) }
+                Section(tr("意思（選填）")) { TextField(tr("意思"), text: $meaning, axis: .vertical) }
+                Section(tr("例句（選填）")) { TextField(tr("例句"), text: $example, axis: .vertical) }
                 if let problem { Text(problem).foregroundStyle(T.rustInk) }
             }
             .scrollContentBackground(.hidden)
             .appBackground()
-            .navigationTitle(tr("加一個詞"))
+            .navigationTitle(tr("新增詞"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("加入")) { add() }.disabled(word.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("加入")) { add() }.barTip("加入").disabled(word.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
         .onAppear { if word.isEmpty { word = word0; reading = reading0; meaning = meaning0; fillReading() } }
@@ -344,9 +344,9 @@ struct AddZhOwnSheet: View {
 
     private func add() {
         let w = word.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let tw = parsed else { problem = tr("讀不懂這個讀音：") + readingHint; return }
+        guard let tw = parsed else { problem = tr("讀音格式不符：") + readingHint; return }
         let key = ZhOwnWords.key(lang, w, tw)
-        if store.isOwn(key) { problem = tr("這個詞已經在「自訂」裡了。"); return }
+        if store.isOwn(key) { problem = tr("自訂詞已有此詞"); return }
         store.addZhOwn(key, meaning: meaning, example: example)
         dismiss()
     }

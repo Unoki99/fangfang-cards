@@ -58,10 +58,10 @@ struct SettingsView: View {
             Topic(id: 2, title: tr("卡片與練習"), icon: "rectangle.stack", summary: tr("答對 \(goal) 次・每次 \(sessionSize) 個")),
             Topic(id: 3, title: tr("詞典"), icon: "character.book.closed", summary: tr("複製：\(copyStyle)・拆碼\(imeOn ? trs("開") : trs("關"))")),
             Topic(id: 4, title: tr("聲音"), icon: "speaker.wave.2", summary: tr("自動播放\(autoPlay ? trs("開") : trs("關"))・音量 \(Int((volume * 100).rounded()))%")),
-            Topic(id: 5, title: tr("備份與同步"), icon: "arrow.triangle.2.circlepath", summary: store.backupFolderName ?? trs("還沒設定")),
+            Topic(id: 5, title: tr("備份與同步"), icon: "arrow.triangle.2.circlepath", summary: store.backupFolderName ?? trs("未設定")),
             Topic(id: 8, title: tr("詞典資料"), icon: "arrow.down.circle", summary: tr("安裝、移除詞典")),
             Topic(id: 6, title: tr("匯出與匯入"), icon: "square.and.arrow.up", summary: tr("CSV・備份檔・Anki・Safari 查詞")),
-            Topic(id: 7, title: tr("用法及資料來源"), icon: "info.circle", summary: tr("每個部分能做什麼・資料、授權")),
+            Topic(id: 7, title: tr("說明與資料來源"), icon: "info.circle", summary: tr("用法・授權")),
             Topic(id: 9, title: tr("開發者模式"), icon: "hammer", summary: devMode ? trs("開") : trs("關")),
         ]
     }
@@ -70,9 +70,13 @@ struct SettingsView: View {
         let _ = uiLangNow
         let _ = customColors
         ScrollView {
+            // (the page's title is written here, with the ?'s switch beside it)
+            SettingsTitle().padding(.horizontal, 20)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(topics) { t in
-                    NavigationLink { page(t.id).environmentObject(store) } label: { tile(t) }
+                    NavigationLink { page(t.id).environmentObject(store) } label: { tile(t) }.tip(t.title)
                         .modifier(SettingsTileGlass(tint: tint(t.id)))
                 }
             }
@@ -81,7 +85,10 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity)
         }
         .appBackground()
+        // (for the way back from a topic; not shown in the bar, it's on the page)
         .navigationTitle(tr("設定"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
     }
 
     @ViewBuilder private func page(_ id: Int) -> some View {
@@ -226,7 +233,7 @@ private struct LookSettings: View {
             Section {
                 Picker(tr("字體"), selection: $dictFont) {
                     ForEach(Array(DictFont.names.enumerated()), id: \.offset) { i, n in Text(trs(n)).tag(i) }
-                }
+                }.tip("字體")
                 // a preview in the font chosen
                 Text(tr("方方詞卡・漢字 かな Abc"))
                     .font(DictFont.font(22) ?? .system(size: 22))
@@ -241,7 +248,7 @@ private struct LookSettings: View {
             Section {
                 Picker(tr("主題"), selection: $theme) {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.name).tag($0.rawValue) }
-                }
+                }.tip("主題")
                 .pickerStyle(.menu)
                 .onChange(of: theme) { _, t in
                     // (卷軸 the first time: its writing in 文楷, if the font hasn't been chosen; 字體 above changes it)
@@ -255,17 +262,17 @@ private struct LookSettings: View {
                     Picker(tr("卷軸的顏色"), selection: $scrollMode) {
                         Text(tr("亮")).tag(0)
                         Text(tr("暗")).tag(1)
-                    }
+                    }.tip("卷軸的顏色")
                     .fitSegments()
                 }
-                Toggle(tr("主題動畫"), isOn: $themeMotion)
-                Toggle(tr("省電動畫"), isOn: $motionSaver).disabled(!themeMotion)
+                Toggle(tr("主題動畫"), isOn: $themeMotion).tip("主題動畫")
+                Toggle(tr("省電動畫"), isOn: $motionSaver).tip("省電動畫").disabled(!themeMotion)
                 // (with a trackpad or mouse: what can be pressed swells a little and lights up under the pointer)
-                Toggle(tr("按得到的地方會發亮"), isOn: $hoverGlow)
+                Toggle(tr("指標光暈"), isOn: $hoverGlow).tip("指標光暈")
                 // every button colour and colour-coded box, each shown as it looks
                 NavigationLink { ButtonColorsPage().environmentObject(store) } label: {
                     HStack {
-                        Text(tr("按鈕與標示的顏色"))
+                        Text(tr("按鈕與標籤顏色"))
                         Spacer()
                         let _ = customColors
                         HStack(spacing: 3) {
@@ -274,7 +281,7 @@ private struct LookSettings: View {
                             }
                         }
                     }
-                }
+                }.tip("按鈕與標籤顏色")
             }
             // App 圖示: the icons themselves to pick from
             Section {
@@ -294,7 +301,7 @@ private struct LookSettings: View {
                                         .foregroundStyle(on ? T.glyph : T.muted).buttonName()
                                 }
                                 .frame(width: 74)
-                            }
+                            }.tip("App 圖示")
                             .buttonStyle(.fangPlain)
                             .accessibilityLabel(trs(icon.1))
                             .accessibilityAddTraits(on ? .isSelected : [])
@@ -308,14 +315,14 @@ private struct LookSettings: View {
             // 背景照片
             Section {
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    Label(BgPhoto.exists ? tr("換一張照片") : tr("選一張照片"), systemImage: "photo")
-                }
+                    Label(BgPhoto.exists ? tr("更換照片") : tr("選擇照片"), systemImage: "photo")
+                }.tip("更換照片")
                 if BgPhoto.exists {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(tr("照片顯示多少：\(Int((photoAmount * 100).rounded()))%"))
+                        Text(tr("照片透明度：\(Int((photoAmount * 100).rounded()))%"))
                         Slider(value: $photoAmount, in: 0.05...1, step: 0.05)
                     }
-                    Button(tr("拿掉照片"), role: .destructive) { BgPhoto.remove(); photoVersion += 1 }
+                    Button(tr("移除照片"), role: .destructive) { BgPhoto.remove(); photoVersion += 1 }.tip("移除照片")
                 }
             } header: {
                 Text(tr("背景照片"))
@@ -332,33 +339,33 @@ private struct LookSettings: View {
             if store.isEn {
             } else if store.isSv {
                 Section {
-                    Toggle(tr("詞素顏色"), isOn: Binding(get: { toneSys != 0 }, set: { toneSys = $0 ? (toneSys == 0 ? 7 : toneSys) : 0 }))
-                    if toneSys != 0 { Toggle(tr("顏色光暈"), isOn: $toneGlow) }
+                    Toggle(tr("詞素顏色"), isOn: Binding(get: { toneSys != 0 }, set: { toneSys = $0 ? (toneSys == 0 ? 7 : toneSys) : 0 })).tip("詞素顏色")
+                    if toneSys != 0 { Toggle(tr("顏色光暈"), isOn: $toneGlow).tip("顏色光暈") }
                     NavigationLink { ToneColorPicker(set: 5).environmentObject(store) } label: {
                         HStack {
-                            Text(tr("選瑞典語的顏色"))
+                            Text(tr("瑞典語顏色"))
                             Spacer()
                             HStack(spacing: 3) {
                                 ForEach(0..<SvColors.keys.count, id: \.self) { i in Circle().fill(SvColors.color(i)).frame(width: 7, height: 7) }
                             }
                         }
-                    }
+                    }.tip("瑞典語顏色")
                 } header: {
                     Text(tr("詞素顏色"))
                 }
             } else if store.isJa {
                 Section {
-                    Toggle(tr("文字顏色"), isOn: Binding(get: { toneSys != 0 }, set: { toneSys = $0 ? (toneSys == 0 ? 7 : toneSys) : 0 }))
-                    if toneSys != 0 { Toggle(tr("顏色光暈"), isOn: $toneGlow) }
+                    Toggle(tr("文字顏色"), isOn: Binding(get: { toneSys != 0 }, set: { toneSys = $0 ? (toneSys == 0 ? 7 : toneSys) : 0 })).tip("文字顏色")
+                    if toneSys != 0 { Toggle(tr("顏色光暈"), isOn: $toneGlow).tip("顏色光暈") }
                     NavigationLink { ToneColorPicker(set: 4).environmentObject(store) } label: {
                         HStack {
-                            Text(tr("選日語的顏色"))
+                            Text(tr("日語顏色"))
                             Spacer()
                             HStack(spacing: 3) {
                                 ForEach(0..<JaColors.keys.count, id: \.self) { i in Circle().fill(JaColors.color(i)).frame(width: 7, height: 7) }
                             }
                         }
-                    }
+                    }.tip("日語顏色")
                 } header: {
                     Text(tr("文字顏色"))
                 }
@@ -369,16 +376,16 @@ private struct LookSettings: View {
                         Text(tr("關")).tag(0)
                         Text(tr("七聲")).tag(7)
                         Text(tr("五聲")).tag(5)
-                    }
+                    }.tip("聲調顏色")
                     .fitSegments()
                 } else {
                     // (七聲 / 五聲 are 台語's: the other languages only turn the colours on and off; 客語 on is 七聲's,
                     // its 入聲 in colours of their own)
-                    Toggle(tr("聲調顏色"), isOn: Binding(get: { toneSys != 0 }, set: { toneSys = $0 ? 7 : 0 }))
+                    Toggle(tr("聲調顏色"), isOn: Binding(get: { toneSys != 0 }, set: { toneSys = $0 ? 7 : 0 })).tip("聲調顏色")
                 }
                 if toneSys != 0 {
-                    Toggle(tr("聲調光暈"), isOn: $toneGlow)
-                    if store.lang == 0 { Toggle(tr("聲調符號照變調寫"), isOn: $toneMarks) }
+                    Toggle(tr("聲調光暈"), isOn: $toneGlow).tip("聲調光暈")
+                    if store.lang == 0 { Toggle(tr("調號標變調"), isOn: $toneMarks).tip("調號標變調") }
                 }
                 NavigationLink { ToneColorPicker().environmentObject(store) } label: {
                     HStack {
@@ -390,7 +397,7 @@ private struct LookSettings: View {
                             }
                         }
                     }
-                }
+                }.tip("選聲調顏色")
             } header: {
                 Text(tr("聲調顏色"))
             }
@@ -423,7 +430,7 @@ private struct LookSettings: View {
                             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
                             .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.fnEdge, lineWidth: 1))
                             .animation(.snappy, value: lv)
-                        Text(tr("拖的時候這裡先變大；放開以後整個 App 才跟著變。")).ffFont(.footnote).foregroundStyle(T.muted)
+                        Text(tr("放開後套用")).ffFont(.footnote).foregroundStyle(T.muted)
                     }
                 } header: {
                     Text(tr("文字大小"))
@@ -431,7 +438,7 @@ private struct LookSettings: View {
                 .id("textSize")
             }
             Section {
-                Toggle(tr("指到的字放大"), isOn: $swellOn)
+                Toggle(tr("放大指到的字"), isOn: $swellOn).tip("放大指到的字")
             } header: {
                 Text(tr("詞放大"))
             }
@@ -474,7 +481,7 @@ private struct LanguageSettings: View {
                     ForEach(0..<Lang.count, id: \.self) { i in
                         Text(UILang.english ? ["TW", "ZH", "YUE", "HAK", "JA", "SV", "EN"][i] : ["台", "華", "粵", "客", "日", "瑞", "英"][i]).tag(i)
                     }
-                }
+                }.tip("語言")
                 .fitSegments()
             } header: {
                 Text(tr("要學的語言"))
@@ -486,7 +493,7 @@ private struct LanguageSettings: View {
                 Picker(tr("介面語言"), selection: $uiLang) {
                     Text(tr("中文")).tag(0)
                     Text("English").tag(1)
-                }
+                }.tip("介面語言")
                 .fitSegments()
             } header: {
                 Text(tr("介面語言"))
@@ -494,12 +501,12 @@ private struct LanguageSettings: View {
             Section(tr("台語")) {
                 Picker(tr("拼寫"), selection: $rom) {
                     ForEach(0..<ROM_NAMES.count, id: \.self) { Text(trs(ROM_NAMES[$0])).tag($0) }
-                }
+                }.tip("拼寫")
                 .fitSegments()
                 Picker(tr("腔口"), selection: $place) {
                     Text(tr("通行")).tag(-1)
                     ForEach(Array(PLACE_NAMES.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
-                }
+                }.tip("腔口")
                 .onChange(of: place) { if place >= 0 { store.loadDict() } }
                 // (the words' meanings shown first: 華語 or English)
                 MainMeaningPicker(key: ZhMeaning.twKey)
@@ -510,13 +517,13 @@ private struct LanguageSettings: View {
                         Spacer()
                         Text(showHongim ? tr("顯示") : tr("不顯示")).foregroundStyle(T.muted)
                     }
-                }
+                }.tip("方音")
             }
             Section {
                 Picker(tr("字形"), selection: $simplified) {
                     Text(tr("正體字")).tag(false)
                     Text(tr("簡體字")).tag(true)
-                }
+                }.tip("字形")
                 .fitSegments()
                 .onChange(of: simplified) { store.simplifiedChanged() }
             } header: {
@@ -526,22 +533,22 @@ private struct LanguageSettings: View {
                 Picker(tr("拼寫"), selection: $zhRomSaved) {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
-                }
+                }.tip("拼寫")
                 .fitSegments()
                 .onChange(of: zhRomSaved) { if store.lang == 1 { store.zhRom = zhRomSaved } }
                 Picker(tr("讀音"), selection: $store.zhPlace) {
                     ForEach(0..<Lang.zhPlaceNames.count, id: \.self) { Text(trs(Lang.zhPlaceNames[$0])).tag($0) }
-                }
+                }.tip("讀音")
                 .fitSegments()
                 if store.zhPlace == 2 {
-                    Text(ZhDict.sichuanFile.isEmpty
+                    HelpNote(ZhDict.sichuanFile.isEmpty
                          ? tr("還沒有四川話的讀音資料：在 Mac 上重新執行一次安裝（會從維基詞典整理），之前先把 kaikki.org 的中文檔案放在「下載」裡會比較快。現在顯示普通話的讀音。")
                          : tr("成都話的讀音（維基詞典），用四川話拼音，聲調標在母音上，照聲調的聲音：1 陰平 ā 高平（紅）、2 陽平 a̱ 低降（青綠）、3 上聲 à 高降（紫）、4 去聲 ǎ 低降升（藍）。搜尋的時候聲調可以打數字（ngai4）。讀音的來源：沒有框是維基詞典的；粉紅色的框是照每個字在其他詞裡的讀音推算的；黃色的框是照普通話和四川話一般的語音對應預測的（比較常錯）；橘色的框是沒辦法推的詞，顯示普通話的標準讀音。詞典也查得到四川話自己的詞（標「四川話」，從維基詞典的方言對照表），查華語的詞會列出四川話的講法。發音和聲調練習還是普通話的。"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 Picker(tr("詞表"), selection: $store.zhList) {
                     ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
-                }
+                }.tip("詞表")
                 .fitSegments()
                 MainMeaningPicker(key: ZhMeaning.key)
             }
@@ -549,7 +556,7 @@ private struct LanguageSettings: View {
                 Picker(tr("拼寫"), selection: $yueRomSaved) {
                     Text(trs("粵拼")).tag(0)
                     Text(trs("耶魯")).tag(1)
-                }
+                }.tip("拼寫")
                 .fitSegments()
                 .onChange(of: yueRomSaved) { if store.lang == 2 { store.zhRom = yueRomSaved } }
             } header: {
@@ -559,12 +566,12 @@ private struct LanguageSettings: View {
                 Picker(tr("拼寫"), selection: $hakRomSaved) {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
-                }
+                }.tip("拼寫")
                 .fitSegments()
                 .onChange(of: hakRomSaved) { if store.lang == 3 { store.zhRom = hakRomSaved } }
                 Picker(tr("腔"), selection: $store.hakAccent) {
                     ForEach(0..<Lang.hakAccents.count, id: \.self) { Text(trs(Lang.hakAccents[$0])).tag($0) }
-                }
+                }.tip("腔")
                 MainMeaningPicker(key: ZhMeaning.hakKey)
             } header: {
                 Text(tr("客語"))
@@ -573,7 +580,7 @@ private struct LanguageSettings: View {
                 Picker(tr("拼寫"), selection: $jaRomSaved) {
                     Text(trs("假名")).tag(1)
                     Text(trs("羅馬字")).tag(0)
-                }
+                }.tip("拼寫")
                 .fitSegments()
                 .onChange(of: jaRomSaved) { if store.lang == 4 { store.zhRom = jaRomSaved } }
             } header: {
@@ -583,7 +590,7 @@ private struct LanguageSettings: View {
                 Picker(tr("詞下面"), selection: $svRomSaved) {
                     Text(trs("詞素")).tag(0)
                     Text(trs("不顯示")).tag(1)
-                }
+                }.tip("詞下面")
                 .fitSegments()
                 .onChange(of: svRomSaved) { if store.lang == 5 { store.zhRom = svRomSaved } }
                 // 瑞典語的意思: Chinese, English or both
@@ -591,9 +598,9 @@ private struct LanguageSettings: View {
                     Text(tr("中文和英文", en: "Both")).tag(0)
                     Text(tr("中文")).tag(1)
                     Text(tr("英文")).tag(2)
-                }
+                }.tip("意思")
                 .fitSegments()
-                Toggle(tr("由英文推測更多中文"), isOn: $svGuess)
+                Toggle(tr("顯示推測的中文"), isOn: $svGuess).tip("顯示推測的中文")
             } header: {
                 Text(tr("瑞典語"))
             }
@@ -603,17 +610,17 @@ private struct LanguageSettings: View {
                     Text(trs("美式")).tag(1)
                     Text(trs("英式")).tag(2)
                     Text(trs("不顯示")).tag(3)
-                }
+                }.tip("讀音")
                 .fitSegments()
                 .onChange(of: enRomSaved) { if store.lang == 6 { store.zhRom = enRomSaved } }
                 // 英語的解釋: any of English, Chinese and Swedish (at least one)
-                Toggle(tr("英文解釋"), isOn: $enShowEn).disabled(enShowEn && !enShowZh && !enShowSv)
-                Toggle(tr("中文解釋"), isOn: $enShowZh).disabled(enShowZh && !enShowEn && !enShowSv)
-                Toggle(tr("瑞典文"), isOn: $enShowSv).disabled(enShowSv && !enShowEn && !enShowZh)
+                Toggle(tr("英文解釋"), isOn: $enShowEn).tip("英文解釋").disabled(enShowEn && !enShowZh && !enShowSv)
+                Toggle(tr("中文解釋"), isOn: $enShowZh).tip("中文解釋").disabled(enShowZh && !enShowEn && !enShowSv)
+                Toggle(tr("瑞典文"), isOn: $enShowSv).tip("瑞典文").disabled(enShowSv && !enShowEn && !enShowZh)
                 if store.isEn {
                     Picker(tr("詞表"), selection: $store.zhList) {
                         ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
-                    }
+                    }.tip("詞表")
                     .fitSegments()
                 }
             } header: {
@@ -644,11 +651,11 @@ private struct PracticeSettings: View {
     var body: some View {
         SettingsPage(title: tr("卡片與練習")) {
             Section {
-                Toggle(tr("卡片先隱藏意思"), isOn: $hideMeaning)
-                Toggle(tr("卡片先隱藏讀音"), isOn: $hideReading)
-                Stepper(tr("連續答對 \(goal) 次算學會"), value: $goal, in: 1...6)
-                Stepper(tr("每次練習 \(sessionSize) 個詞"), value: $sessionSize, in: 5...40, step: 5)
-                Toggle(tr("寫字題"), isOn: $practiceWrite)
+                Toggle(tr("隱藏意思"), isOn: $hideMeaning).tip("隱藏意思")
+                Toggle(tr("隱藏讀音"), isOn: $hideReading).tip("隱藏讀音")
+                Stepper(tr("學會門檻：\(goal) 次"), value: $goal, in: 1...6).tip("學會門檻：{0} 次")
+                Stepper(tr("每次題數：\(sessionSize)"), value: $sessionSize, in: 5...40, step: 5).tip("每次題數：{0}")
+                Toggle(tr("寫字題"), isOn: $practiceWrite).tip("寫字題")
             }
             Section {
                 PenSettings()
@@ -656,22 +663,22 @@ private struct PracticeSettings: View {
                     HStack {
                         Text(tr("筆的顏色"))
                         Spacer()
-                        Text(rainbow ? trs("彩虹") : (inkColor == 0 ? trs("墨色") : trs("自己選的"))).foregroundStyle(T.muted)
+                        Text(rainbow ? trs("彩虹") : (inkColor == 0 ? trs("墨色") : trs("自選"))).foregroundStyle(T.muted)
                         InkSwatch(size: 18)
                     }
-                }
+                }.tip("筆的顏色")
                 Picker(tr("字體"), selection: $handFont) {
                     ForEach(Kaiti.styles.indices, id: \.self) { Text(trs(Kaiti.styles[$0].name)).tag($0) }
-                }
+                }.tip("字體")
             } header: {
                 Text(tr("手寫練習"))
             }
             Section {
-                Button(tr("全部重來"), role: .destructive) { confirmReset = true }
+                Button(tr("全部重來"), role: .destructive) { confirmReset = true }.tip("全部重來")
             }
             CoopSettingsSection()
         }
-        .confirmationDialog(tr("所有的「熟悉」和「不熟」都會清掉，從頭開始。"), isPresented: $confirmReset, titleVisibility: .visible) {
+        .confirmationDialog(tr("將清除所有熟悉與不熟的紀錄"), isPresented: $confirmReset, titleVisibility: .visible) {
             Button(tr("全部重來"), role: .destructive) { store.resetAll() }
         }
     }
@@ -693,15 +700,15 @@ private struct DictionarySettings: View {
     var body: some View {
         SettingsPage(title: tr("詞典")) {
             Section {
-                Toggle(tr("一行顯示兩個詞"), isOn: $boxes)
-                Toggle(tr("例句的詞分開一點"), isOn: $wordGap)
+                Toggle(tr("雙欄顯示"), isOn: $boxes).tip("雙欄顯示")
+                Toggle(tr("例句分詞間距"), isOn: $wordGap).tip("例句分詞間距")
                 let _ = copyTpl + copyEx + zhCopyTpl + zhCopyEx + "\(copySep)\(zhCopySep)"
                 NavigationLink { SenseCopySettings(zh: false) } label: {
-                    LabeledContent(trs("複製意思的格式（台語）"), value: SenseCopy.styleName(zh: false))
-                }
+                    LabeledContent(trs("複製格式（台語）"), value: SenseCopy.styleName(zh: false))
+                }.tip("複製格式（台語）")
                 NavigationLink { SenseCopySettings(zh: true) } label: {
-                    LabeledContent(trs("複製意思的格式（華語）"), value: SenseCopy.styleName(zh: true))
-                }
+                    LabeledContent(trs("複製格式（華語）"), value: SenseCopy.styleName(zh: true))
+                }.tip("複製格式（華語）")
             }
             SearchOrderSection()
             GeminiSettingsSection()
@@ -720,10 +727,10 @@ private struct SearchOrderSection: View {
 
     var body: some View {
         Section {
-            Picker(tr("搜尋結果的順序"), selection: Binding(get: { list.isEmpty ? 0 : 1 }, set: { set($0 == 0 ? [] : saved.split(separator: ",").map(String.init)) })) {
+            Picker(tr("搜尋結果排序"), selection: Binding(get: { list.isEmpty ? 0 : 1 }, set: { set($0 == 0 ? [] : saved.split(separator: ",").map(String.init)) })) {
                 Text(tr("標準")).tag(0)
                 Text(tr("自己排")).tag(1)
-            }
+            }.tip("搜尋結果排序")
             .fitSegments()
             if !list.isEmpty {
                 ForEach(Array(list.enumerated()), id: \.element) { i, id in
@@ -733,11 +740,11 @@ private struct SearchOrderSection: View {
                         Text(trs(SearchOrder.all.first { $0.id == id }?.name ?? id))
                         Spacer()
                         if i > 0 {
-                            Button { var l = list; l.swapAt(i, i - 1); set(l) } label: { Image(systemName: "arrow.up") }
+                            Button { var l = list; l.swapAt(i, i - 1); set(l) } label: { Image(systemName: "arrow.up") }.tip("往上")
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel(tr("往上"))
                         }
-                        Button { var l = list; l.remove(at: i); set(l.isEmpty ? [] : l); if l.isEmpty { order = "" } } label: { Image(systemName: "minus.circle") }
+                        Button { var l = list; l.remove(at: i); set(l.isEmpty ? [] : l); if l.isEmpty { order = "" } } label: { Image(systemName: "minus.circle") }.tip("拿掉")
                             .buttonStyle(.borderless).foregroundStyle(T.muted)
                             .accessibilityLabel(tr("拿掉"))
                     }
@@ -747,11 +754,11 @@ private struct SearchOrderSection: View {
                         ForEach(SearchOrder.all.filter { a in !list.contains(a.id) }, id: \.id) { a in
                             Button(trs(a.name)) { set(list + [a.id]) }
                         }
-                    } label: { Label(tr("加一個"), systemImage: "plus.circle") }
+                    } label: { Label(tr("加一個"), systemImage: "plus.circle") }.tip("加一個")
                 }
             }
         } header: {
-            Text(tr("搜尋結果的順序"))
+            Text(tr("搜尋結果排序"))
         }
     }
 }
@@ -769,9 +776,9 @@ private struct SoundSettings: View {
     var body: some View {
         SettingsPage(title: tr("聲音")) {
             Section {
-                Toggle(tr("新卡片自動播放發音"), isOn: $autoPlay)
+                Toggle(tr("自動播放"), isOn: $autoPlay).tip("自動播放")
                 if autoPlay {
-                    Stepper(tr("播放 \(autoPlayTimes) 次"), value: $autoPlayTimes, in: 1...5)
+                    Stepper(tr("播放 \(autoPlayTimes) 次"), value: $autoPlayTimes, in: 1...5).tip("播放 {0} 次")
                 }
                 HStack {
                     Image(systemName: "speaker.fill").foregroundStyle(T.muted)
@@ -805,7 +812,7 @@ private struct SoundSettings: View {
                     .keyboardType(.URL)
                     .clearButton($audioBase)
                     .ffFont(.footnote)
-                Button(tr("清除已下載的音檔")) { Player.shared.clearCache(); message = "已清除。" }
+                Button(tr("清除音檔快取")) { Player.shared.clearCache(); message = "已清除。" }.tip("清除音檔快取")
             } header: {
                 Text(tr("台語音檔"))
             }
@@ -832,12 +839,12 @@ private struct BackupSettings: View {
                     if let d = store.lastBackup {
                         LabeledContent(trs("上次備份"), value: d.formatted(date: .abbreviated, time: .shortened))
                     }
-                    Toggle(tr("跟其他裝置同步"), isOn: $syncDevices)
-                    Button(tr("立即備份")) { store.syncSoon { message = $0 } }
-                    Button(tr("換資料夾")) { picking = true }
-                    Button(tr("停止自動備份"), role: .destructive) { store.clearBackupFolder() }
+                    Toggle(tr("裝置同步"), isOn: $syncDevices).tip("裝置同步")
+                    Button(tr("立即備份")) { store.syncSoon { message = $0 } }.tip("立即備份")
+                    Button(tr("更換資料夾")) { picking = true }.tip("更換資料夾")
+                    Button(tr("停止自動備份"), role: .destructive) { store.clearBackupFolder() }.tip("停止自動備份")
                 } else {
-                    Button(tr("選擇備份資料夾…")) { picking = true }
+                    Button(tr("選擇備份資料夾…")) { picking = true }.tip("選擇備份資料夾…")
                 }
             }
         }
@@ -863,22 +870,22 @@ private struct ExportSettings: View {
     var body: some View {
         SettingsPage(title: tr("匯出與匯入")) {
             Section {
-                Button(tr("匯出「不熟」CSV")) { share(Data(store.csv(store.unknownCards).utf8), "方方-不熟.csv") }
-                Button(tr("匯出「熟悉」CSV")) { share(Data(store.csv(store.knownCards).utf8), "方方-熟悉.csv") }
+                Button(tr("不熟（CSV）")) { share(Data(store.csv(store.unknownCards).utf8), "方方-不熟.csv") }.tip("不熟（CSV）")
+                Button(tr("熟悉（CSV）")) { share(Data(store.csv(store.knownCards).utf8), "方方-熟悉.csv") }.tip("熟悉（CSV）")
             }
             // Safari 查詞: the words you know, to it (and how to turn it on)
             SafariLookupSection()
             Section {
-                Button(tr("匯出到 Anki（不熟＋熟悉）")) {
+                Button(tr("匯出到 Anki")) {
                     let r = UserDefaults.standard.integer(forKey: "rom"), pl = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
                     share(Data(store.ankiTSV(store.unknownCards + store.knownCards, rom: r, place: pl).utf8), "方方-Anki-\(Lang.names[store.lang]).txt")
-                }
+                }.tip("匯出到 Anki")
             } header: {
                 Text(tr("Anki"))
             }
             Section {
-                Button(tr("備份檔分享／另存")) { share(store.backupData(), "方方詞卡備份.json") }
-                Button(tr("匯入備份／方方收藏")) { importing = true }
+                Button(tr("匯出備份檔")) { share(store.backupData(), "方方詞卡備份.json") }.tip("匯出備份檔")
+                Button(tr("匯入備份檔")) { importing = true }.tip("匯入備份檔")
             }
         }
         .sheet(item: $shareItem) { ShareSheet(url: $0.url) }
@@ -886,7 +893,7 @@ private struct ExportSettings: View {
             guard case .success(let url) = result else { return }
             let ok = url.startAccessingSecurityScopedResource()
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
-            guard let d = try? Data(contentsOf: url) else { message = trs("讀不到這個檔案。"); return }
+            guard let d = try? Data(contentsOf: url) else { message = trs("無法讀取檔案"); return }
             importProgress = 0
             Task {
                 let m = await store.importBackup(d) { v in importProgress = v }
@@ -904,7 +911,7 @@ private struct ExportSettings: View {
                         Text(tr("匯入備份中…")).ffFont(.headline).foregroundStyle(T.glyph)
                         PotionBar(value: v, height: 28, showMarks: false, label: trs("匯入進度"))
                         Text("\(Int((v * 100).rounded()))%").latFont(15).monospacedDigit().foregroundStyle(T.muted)
-                        Text(tr("資料很多的時候要等一下，請不要關掉 App。")).ffFont(.caption).foregroundStyle(T.muted)
+                        Text(tr("處理中，請勿關閉 App")).ffFont(.caption).foregroundStyle(T.muted)
                     }
                     .padding(22)
                     .frame(maxWidth: 360)
@@ -960,7 +967,7 @@ private struct AboutSettings: View {
                     .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.7)))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))
                     .contentShape(RoundedRectangle(cornerRadius: 18))
-                }
+                }.tip("當機紀錄")
                 .buttonStyle(.fangPlain)
                 HStack {
                     Label(tr("版本"), systemImage: "number").ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
@@ -971,7 +978,7 @@ private struct AboutSettings: View {
                 .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))
                 UsageTiles()
-                Text(tr("以下是每個語言的資料從哪裡來、用什麼授權。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("各語言的資料來源與授權")).ffFont(.footnote).foregroundStyle(T.muted)
                     .padding(.top, 6)
                 InfoGrid(title: tr("資料來源・台語"), icon: "t.circle", tint: T.muted) {
                     credit(tr("詞條、讀音、釋義、例句、音檔"), "教育部《臺灣台語常用詞辭典》（CC BY-ND 3.0 臺灣）。釋義、例句原文照錄，音檔未經修改；讀音依規則轉成皓羅、方音、白話字。")
@@ -1025,7 +1032,7 @@ private struct AboutSettings: View {
             .frame(maxWidth: .infinity)
         }
         .appBackground()
-        .navigationTitle(tr("用法及資料來源"))
+        .navigationTitle(tr("說明與資料來源"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -1060,25 +1067,25 @@ private struct SafariLookupSection: View {
             Button {
                 if let p = SafariKnownSync.payload(store) { openURL(p.url) }
             } label: {
-                Label(tr("把認識的詞傳到 Safari 查詞"), systemImage: "arrow.up.forward.app")
-            }
+                Label(tr("傳送熟悉的詞到 Safari"), systemImage: "arrow.up.forward.app")
+            }.tip("傳送熟悉的詞到 Safari")
             // (when Safari 查詞 isn't allowed on example.com: copy, then 貼上 on its settings page)
             Button {
                 if let p = SafariKnownSync.payload(store) { UIPasteboard.general.string = p.text; copiedKnown = p.known + p.unknown }
             } label: {
-                Label(copiedKnown > 0 ? tr("複製了 \(copiedKnown) 個詞：到 Safari 查詞的「所有設定 → 認識的詞」按「貼上」") : tr("複製認識的詞（貼到 Safari 查詞的設定頁）"),
+                Label(copiedKnown > 0 ? tr("已複製 \(copiedKnown) 個詞") : tr("複製熟悉的詞"),
                       systemImage: copiedKnown > 0 ? "checkmark" : "doc.on.doc")
-            }
-            Text(tr("在 Safari 用 Apple Pencil 停在一個中文字上面（不要碰到螢幕），就會跳出那個詞的華語和台語解釋。沒有懸停功能的 iPad 可以用手指選取一個詞，觸控板的游標也可以。卡片右上角的「設定」可以選拼寫、腔口、聲調顏色和要顯示的語言。按「加到不熟」或「收藏」選好詞以後，按「傳到 App」就會打開方方詞卡把詞加進來。"))
+            }.tip("已複製 {0} 個詞")
+            HelpNote(tr("在 Safari 用 Apple Pencil 停在一個中文字上面（不要碰到螢幕），就會跳出那個詞的華語和台語解釋。沒有懸停功能的 iPad 可以用手指選取一個詞，觸控板的游標也可以。卡片右上角的「設定」可以選拼寫、腔口、聲調顏色和要顯示的語言。按「加入不熟」或「收藏」選好詞以後，按「傳到 App」就會打開方方詞卡把詞加進來。"))
                 .ffFont(.footnote).foregroundStyle(T.muted)
             if SafariImport.waitingCount > 0 {
-                Text(tr("有 \(SafariImport.waitingCount) 個從 Safari 傳來的詞在等：切到它們的語言（華語或台語）就會加進不熟。"))
+                Text(tr("\(SafariImport.waitingCount) 個詞待加入（請切換語言）"))
                     .ffFont(.footnote).foregroundStyle(T.oliveInk)
             }
         } header: {
             Text(tr("Safari 查詞"))
         } footer: {
-Text(tr("開啟：設定 → App → Safari → 延伸功能 → 方方詞卡 查詞，打開並允許「所有網站」。查詞的資料在安裝的時候放進延伸功能裡，所以重新執行安裝以後才會有新的詞。「把認識的詞傳到 Safari 查詞」會在 Safari 打開 example.com，詞放在網址的 # 後面，不會傳到網路上；之後影片字幕裡沒學過的詞會有底線，面板上會顯示你懂多少。學了新詞以後可以再傳一次。"))
+HelpNote(tr("開啟：設定 → App → Safari → 延伸功能 → 方方詞卡 查詞，打開並允許「所有網站」。查詞的資料在安裝的時候放進延伸功能裡，所以重新執行安裝以後才會有新的詞。「傳送熟悉的詞到 Safari」會在 Safari 打開 example.com，詞放在網址的 # 後面，不會傳到網路上；之後影片字幕裡沒學過的詞會有底線，面板上會顯示你懂多少。學了新詞以後可以再傳一次。"))
         }
     }
 }
@@ -1097,7 +1104,7 @@ struct MainMeaningPicker: View {
         Picker(tr("解釋"), selection: $english) {
             Text(tr("華語")).tag(false)
             Text(tr("英文")).tag(true)
-        }
+        }.tip("解釋")
     }
 }
 
@@ -1114,20 +1121,20 @@ private struct HongimSettings: View {
         SettingsPage(title: tr("方音")) {
             Section {
                 // (the 方音 line under the romanization everywhere: off for those who don't read it)
-                Toggle(tr("顯示方音"), isOn: $showHongim)
+                Toggle(tr("顯示方音"), isOn: $showHongim).tip("顯示方音")
             }
             Section {
-                Toggle(tr("方音標第一聲（ˉ）"), isOn: $hongimTone1)
+                Toggle(tr("標示第一聲（ˉ）"), isOn: $hongimTone1).tip("標示第一聲（ˉ）")
                     .onChange(of: hongimTone1) { store.objectWillChange.send() }
                 // (only when the mark is left out: a space in its place)
-                Toggle(tr("第一聲的地方空一格"), isOn: $hongimTone1Space)
+                Toggle(tr("第一聲留空格"), isOn: $hongimTone1Space).tip("第一聲留空格")
                     .disabled(hongimTone1)
                     .onChange(of: hongimTone1Space) { store.objectWillChange.send() }
                 // (ㄉㄧㄠˋ ㄧˉ: never two spaces with the one above)
-                Toggle(tr("方音每個音節中間空一格"), isOn: $hongimAll)
+                Toggle(tr("音節間空一格"), isOn: $hongimAll).tip("音節間空一格")
                     .onChange(of: hongimAll) { store.objectWillChange.send() }
                 // (˙ㄐㄧㆵ̇˙ㄍㄨㄚˋ or ˙ㄐㄧㆵ˙ㄍㄨㄚ)
-                Toggle(tr("方音輕聲保留原本的調號"), isOn: $hongimLightKeep)
+                Toggle(tr("輕聲保留調號"), isOn: $hongimLightKeep).tip("輕聲保留調號")
                     .onChange(of: hongimLightKeep) { store.objectWillChange.send() }
             }
             .disabled(!showHongim)

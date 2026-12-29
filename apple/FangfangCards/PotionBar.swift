@@ -317,33 +317,33 @@ struct HSKProgressView: View {
                 // 選擇: tap levels to pick them (instead of opening them), then mark them all 熟悉
                 FitRow {
                     if picking {
-                        Text(picked.isEmpty ? tr("點要標成熟悉的等級") : tr("選了 \(picked.count) 個等級（\(toMark.count) 個詞）"))
+                        Text(picked.isEmpty ? tr("選擇等級") : tr("已選 \(picked.count) 級（\(toMark.count) 詞）"))
                             .ffFont(.subheadline).foregroundStyle(T.glyph)
                     }
                     Spacer()
                     Button(picking ? tr("取消") : tr("選擇")) {
                         picking.toggle(); picked = []; confirming = false; doneNote = nil
-                    }
+                    }.tip("取消")
                     .softButton()
                 }
                 if picking {
                     if confirming {
-                        Text(tr("把 \(toMark.count) 個詞標成「熟悉」？（不熟的也會標成熟悉）")).ffFont(.subheadline).foregroundStyle(T.glyph)
+                        Text(tr("將 \(toMark.count) 個詞標為熟悉？")).ffFont(.subheadline).foregroundStyle(T.glyph)
                         FitRow {
-                            Button(tr("取消")) { confirming = false }.softButton()
-                            Button(tr("標成熟悉")) {
+                            Button(tr("取消")) { confirming = false }.tip("取消").softButton()
+                            Button(tr("標為熟悉")) {
                                 let n = toMark.count
                                 store.markAll(toMark, known: true)
-                                doneNote = tr("標好了：\(n) 個詞。")
+                                doneNote = tr("已標記 \(n) 個詞")
                                 picking = false; picked = []; confirming = false
-                            }
+                            }.tip("標為熟悉")
                             .prominentButton(T.greenEdge)
                         }
                     } else {
                         Button { confirming = true } label: {
-                            Text(picked.isEmpty ? tr("選幾個等級") : tr("把選的 \(picked.count) 個等級標成熟悉（\(toMark.count) 個詞）"))
+                            Text(picked.isEmpty ? tr("選擇等級") : tr("標為熟悉（\(picked.count) 級・\(toMark.count) 詞）"))
                                 .frame(maxWidth: .infinity, minHeight: 30)
-                        }
+                        }.tip("選擇等級")
                         .prominentButton(T.greenEdge)
                         .disabled(toMark.isEmpty)
                     }
@@ -351,19 +351,19 @@ struct HSKProgressView: View {
                 if let doneNote { Text(doneNote).ffFont(.caption).foregroundStyle(T.greenInk) }
                 // every word you know (the whole dictionary's, not only the list's); tap: 詞彙分析
                 if !picking {
-                    NavigationLink(value: LevelRoute.insight) { KnownTotalCard() }
+                    NavigationLink(value: LevelRoute.insight) { KnownTotalCard() }.tip("#熟悉總數")
                         .buttonStyle(.fangPlain)
                 }
                 // 華語: the word list switched right here too (HSK 3.0 ⇄ TOCFL), not only in 新詞
                 if store.lang == 1 || store.isEn {
                     Picker(tr("詞表"), selection: $store.zhList) {
                         ForEach(Lang.listNames.indices, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
-                    }
+                    }.tip("詞表")
                     .fitSegments()
                     .disabled(store.switching)
                 }
                 if store.isZh {
-                    NavigationLink(value: LevelRoute.chars) { charMeter }
+                    NavigationLink(value: LevelRoute.chars) { charMeter }.tip("#認識的字")
                         .buttonStyle(.fangPlain)
                 }
                 // 台語: 常用詞 and 常用字, 500 a group
@@ -397,7 +397,7 @@ struct HSKProgressView: View {
                             Text(tr("不熟 \(pct(u))")).ffFont(.subheadline, .semibold).foregroundStyle(levelColor(t.id).opacity(0.6))
                         }
                         SplitPotionBar(known: k, unknown: u, label: t.name, tint: levelColor(t.id))
-                        Text(tr("熟悉 \(p.known)　不熟 \(p.unknown)　還沒看 \(p.total - p.known - p.unknown)"))
+                        Text(tr("熟悉 \(p.known)　不熟 \(p.unknown)　未看 \(p.total - p.known - p.unknown)"))
                             .ffFont(.caption).foregroundStyle(T.muted)
                     }
                     .padding(12)
@@ -409,18 +409,18 @@ struct HSKProgressView: View {
                         Button {
                             if picked.contains(t.id) { picked.remove(t.id) } else { picked.insert(t.id) }
                             confirming = false
-                        } label: { row }
+                        } label: { row }.tip("#等級")
                         .buttonStyle(.fangPlain)
                     } else {
-                        NavigationLink(value: LevelRoute.level(t.id, t.name)) { row }
+                        NavigationLink(value: LevelRoute.level(t.id, t.name)) { row }.tip("#等級")
                             .buttonStyle(.fangPlain)
                     }
                 }
                 if !store.isZh {
-                    Text(tr("台語的詞照常用的程度分組，每組 \(Lang.freqSize) 個：最常用的在「常用詞 1–\(Lang.freqSize)」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成熟悉。"))
+                    HelpNote(tr("台語的詞照常用的程度分組，每組 \(Lang.freqSize) 個：最常用的在「常用詞 1–\(Lang.freqSize)」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成熟悉。"))
                         .ffFont(.caption).foregroundStyle(T.muted)
                 } else {
-                Text(tr("每個等級一個顏色：從左邊來的濃色 = 熟悉（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成熟悉；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的「漢字」選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：\(store.zhList == 1 ? trs("TOCFL 華語八千詞（2023）") : "HSK 3.0（2021）")。"))
+                HelpNote(tr("每個等級一個顏色：從左邊來的濃色 = 熟悉（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成熟悉；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的「漢字」選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：\(store.zhList == 1 ? trs("TOCFL 華語八千詞（2023）") : "HSK 3.0（2021）")。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
                 }
             }
@@ -453,7 +453,7 @@ struct HSKProgressView: View {
                 Text(tr("不熟 \(p.unknown)")).ffFont(.subheadline, .semibold).foregroundStyle(Color(hex: 0xffa94d))
             }
             SplitPotionBar(known: k, unknown: u, label: trs("認識的漢字"))
-            Text(tr("熟悉的詞裡的字都算認識（就算它也在不熟的詞裡）；只在不熟的詞裡出現的字算不熟。還沒看 \(p.total - p.known - p.unknown) 字（所有詞卡和漢字卡裡的字，每個字只算一次）。"))
+            HelpNote(tr("熟悉的詞裡的字都算認識（就算它也在不熟的詞裡）；只在不熟的詞裡出現的字算不熟。還沒看 \(p.total - p.known - p.unknown) 字（所有詞卡和漢字卡裡的字，每個字只算一次）。"))
                 .ffFont(.caption).foregroundStyle(T.muted)
         }
         .padding(12)

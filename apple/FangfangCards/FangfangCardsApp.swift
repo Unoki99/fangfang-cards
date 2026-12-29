@@ -55,6 +55,8 @@ struct FangfangCardsApp: App {
                     DispatchQueue.main.async { LyricsOverlay.install(store) }
                     // (開發者模式 on: its button over every page)
                     DispatchQueue.main.async { DevOverlay.sync() }
+                    // (問號: its button over every page, unless it's turned off in 設定)
+                    DispatchQueue.main.async { HelpOverlay.sync() }
                     // (a dictionary made by an older version of the app: made again, with what's new)
                     DictInstaller.shared.updateOutdated()
                 }
@@ -220,7 +222,7 @@ struct SettingsButton: View {
         HStack(spacing: 10) {
             // 電台: listen while practising
             RadioButton()
-            Button { Router.shared.settingsOpen = true } label: { Image(systemName: "gearshape").foregroundStyle(T.glyph) }
+            Button { Router.shared.settingsOpen = true } label: { Image(systemName: "gearshape").foregroundStyle(T.glyph) }.tip("設定")
                 .accessibilityLabel(tr("設定"))
         }
     }
@@ -246,7 +248,7 @@ struct SettingsSheet: ViewModifier {
         .sheet(isPresented: $router.settingsOpen) {
             NavigationStack {
                 SettingsView()
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { router.settingsOpen = false } } }
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { router.settingsOpen = false }.barTip("完成") } }
             }
             .environmentObject(Store.shared)
             .macTextSize()
@@ -452,24 +454,24 @@ struct LanguageWelcome: View {
                 case .working(let f, let t):
                     ProgressView(value: f).tint(c.edge).frame(maxWidth: 320)
                     Text(t).ffFont(.footnote).foregroundStyle(T.muted)
-                    Text(tr("要網路，大概一兩分鐘。請讓 App 開著。")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("需要網路，約一兩分鐘")).ffFont(.caption).foregroundStyle(T.muted)
                         .multilineTextAlignment(.center)
                 case .failed(let m):
                     Text(m).ffFont(.footnote).foregroundStyle(ToneColors.red).multilineTextAlignment(.center).frame(maxWidth: 460)
-                    Button { installer.install(p) } label: { Text(tr("再試一次")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30) }
+                    Button { installer.install(p) } label: { Text(tr("再試一次")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30) }.tip("再試一次")
                         .prominentButton(c.edge)
                 case .idle:
                     if DataFiles.has(p.outputs.first ?? "") {
                         ProgressView().onAppear { pick(l) }
                     } else {
-                        Button { installer.install(p) } label: { Text(tr("下載並安裝")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30) }
+                        Button { installer.install(p) } label: { Text(tr("下載並安裝")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30) }.tip("下載並安裝")
                             .prominentButton(c.edge)
                     }
                 }
             }
             FitRow(spacing: 18) {
-                Button { installing = nil } label: { Label(tr("換一種語言"), systemImage: "chevron.left") }
-                Button { pick(l) } label: { Text(tr("先不要，進入 App")) }
+                Button { installing = nil } label: { Label(tr("其他語言"), systemImage: "chevron.left") }.tip("其他語言")
+                Button { pick(l) } label: { Text(tr("略過")) }.tip("略過")
             }
             .ffFont(.subheadline).foregroundStyle(T.muted)
             Spacer(minLength: 0)
@@ -493,7 +495,7 @@ struct LanguageWelcome: View {
             VStack(spacing: 22) {
                 HStack {
                     if step > 0 {
-                        Button { withAnimation(.snappy) { step -= 1 } } label: { Label(tr("上一步"), systemImage: "chevron.left") }
+                        Button { withAnimation(.snappy) { step -= 1 } } label: { Label(tr("上一步"), systemImage: "chevron.left") }.tip("上一步")
                             .foregroundStyle(T.muted)
                     }
                     Spacer()
@@ -515,9 +517,9 @@ struct LanguageWelcome: View {
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(T.fnEdge, lineWidth: 1.5))
                 Button { withAnimation(.snappy) { step += 1 } } label: {
                     Text(tr("下一步")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30)
-                }
+                }.tip("下一步")
                 .prominentButton(T.blueEdge)
-                Text(tr("這些之後都可以在「設定」改。")).ffFont(.caption).foregroundStyle(T.muted)
+                Text(tr("之後可在設定更改")).ffFont(.caption).foregroundStyle(T.muted)
             }
             .id("\(uiLang)\(step)")
             .padding(24)
@@ -538,28 +540,28 @@ struct LanguageWelcome: View {
     }
 
     @ViewBuilder private var stepLanguage: some View {
-        heading(tr("App 的語言"), tr("按鈕、選單和說明的語言。"))
+        heading(tr("介面語言"), tr("按鈕與選單"))
         Picker("", selection: $uiLang) {
             Text("中文").tag(0)
             Text("English").tag(1)
-        }
+        }.tip("介面語言")
         .fitSegments()
-        heading(tr("字形"), tr("華語、粵語和日語的漢字用正體字還是簡體字（台語和客語的詞典是正體字）。"))
+        heading(tr("字形"), tr("華語、粵語、日語的漢字"))
         Picker("", selection: $simplified) {
             Text(tr("正體字")).tag(false)
             Text(tr("簡體字")).tag(true)
-        }
+        }.tip("字形")
         .fitSegments()
     }
 
     @ViewBuilder private var stepSpelling: some View {
-        heading(tr("解釋先用哪一種語言？"), tr("卡片和列表上先顯示的解釋（粵語的解釋是英文）。點進一個詞兩種都看得到。"))
+        heading(tr("解釋語言"), tr("優先顯示的解釋"))
         Picker("", selection: Binding(get: { zhEnglish }, set: { zhEnglish = $0; twEnglish = $0; hakEnglish = $0 })) {
             Text(tr("華語")).tag(false)
             Text(tr("英文")).tag(true)
-        }
+        }.tip("解釋")
         .fitSegments()
-        heading(tr("每個語言用哪一種拼寫？"), tr("台語選「方音」的話只顯示方音；其他的下面會再加一行方音。"))
+        heading(tr("拼寫"), tr("各語言的標音方式"))
         spelling(0, $twRom, ["皓羅", "台羅", "白話字", "方音"])
         spelling(1, $zhRom, ["拼音", "注音"])
         spelling(2, $yueRom, ["粵拼", "耶魯"])
@@ -570,13 +572,13 @@ struct LanguageWelcome: View {
     }
 
     @ViewBuilder private var stepPlaces: some View {
-        heading(tr("每個語言照哪裡的讀音？"), tr("台語的「通行」是教育部辭典的讀音；選一個地方的話，詞典有記錄的地方讀音會換成那裡的。"))
+        heading(tr("讀音地區"), tr("「通行」為教育部辭典讀音"))
         HStack(spacing: 10) {
             Text(trs("台語")).ffFont(.subheadline, .bold).foregroundStyle(T.twInk).frame(width: UILang.english ? 86 : 64, alignment: .leading)
             Picker(trs("台語"), selection: $twPlace) {
                 Text(tr("通行")).tag(-1)
                 ForEach(Array(PLACE_NAMES.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
-            }
+            }.tip("台語")
             Spacer(minLength: 0)
         }
         spelling(1, $zhPlace, Lang.zhPlaceNames)
@@ -584,24 +586,24 @@ struct LanguageWelcome: View {
             Text(trs("客語")).ffFont(.subheadline, .bold).foregroundStyle(T.hakInk).frame(width: UILang.english ? 86 : 64, alignment: .leading)
             Picker(trs("客語"), selection: $hakPlace) {
                 ForEach(Array(Lang.hakAccents.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
-            }
+            }.tip("客語")
             Spacer(minLength: 0)
         }
     }
 
     @ViewBuilder private var stepTones: some View {
-        heading(tr("聲調顏色"), tr("每個字照聲調上顏色。七聲、五聲只差在台語：五聲把台語的聲調合成五種顏色；其他語言打開就是照自己的聲調。"))
+        heading(tr("聲調顏色"), tr("依聲調上色"))
         Picker("", selection: $toneSys) {
             Text(tr("關")).tag(0)
             Text(tr("七聲")).tag(7)
             Text(tr("五聲")).tag(5)
-        }
+        }.tip("聲調顏色")
         .fitSegments()
-        heading(tr("方音（台語的注音）"))
-        Toggle(tr("方音標第一聲（ˉ）"), isOn: $hongimTone1)
-        Toggle(tr("第一聲的地方空一格"), isOn: $hongimTone1Space).disabled(hongimTone1)
-        Toggle(tr("方音每個音節中間空一格"), isOn: $hongimAll)
-        Toggle(tr("方音輕聲保留原本的調號"), isOn: $hongimLightKeep)
+        heading(tr("方音"))
+        Toggle(tr("標示第一聲（ˉ）"), isOn: $hongimTone1).tip("標示第一聲（ˉ）")
+        Toggle(tr("第一聲留空格"), isOn: $hongimTone1Space).tip("第一聲留空格").disabled(hongimTone1)
+        Toggle(tr("音節間空一格"), isOn: $hongimAll).tip("音節間空一格")
+        Toggle(tr("輕聲保留調號"), isOn: $hongimLightKeep).tip("輕聲保留調號")
         // (what it looks like: 食飯, 一寡)
         let sample = HongimTone1.apply("ㄐㄧㄚㆷ˙ㄅㆭ˫") + "　" + HongimTone1.apply("ㄐㄧㆵ˙") + (hongimAll ? " " : "") + HongimTone1.light("ㄍㄨㄚˋ")
         Text(tr("例：") + sample).ffFont(.title3).foregroundStyle(T.purpleInk)
@@ -613,7 +615,7 @@ struct LanguageWelcome: View {
             Text(trs(Lang.names[l])).ffFont(.subheadline, .bold).foregroundStyle(ink).frame(width: UILang.english ? 86 : 64, alignment: .leading)
             Picker(trs(Lang.names[l]), selection: v) {
                 ForEach(names.indices, id: \.self) { Text(trs(names[$0])).tag($0) }
-            }
+            }.tip("拼寫")
             .fitSegments()
         }
     }
@@ -622,14 +624,14 @@ struct LanguageWelcome: View {
         ScrollView {
         VStack(spacing: 24) {
             HStack {
-                Button { withAnimation(.snappy) { step = Self.setupSteps - 1 } } label: { Label(tr("上一步"), systemImage: "chevron.left") }
+                Button { withAnimation(.snappy) { step = Self.setupSteps - 1 } } label: { Label(tr("上一步"), systemImage: "chevron.left") }.tip("上一步")
                     .foregroundStyle(T.muted)
                 Spacer()
             }
             .frame(maxWidth: 520)
             VStack(spacing: 10) {
                 Text(tr("方方詞卡")).ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
-                Text(tr("你想先學哪一種？")).ffFont(.title3).foregroundStyle(T.muted)
+                Text(tr("選擇學習語言")).ffFont(.title3).foregroundStyle(T.muted)
             }
             .id(uiLang)
             VStack(spacing: 16) {
@@ -643,7 +645,7 @@ struct LanguageWelcome: View {
             }
             .id(uiLang)
             .frame(maxWidth: 520)
-            Text(tr("選了以後會下載那個語言的詞典，在這台裝置上整理好（App 裡面沒有內建詞典）。之後可以在「設定 → 語言與讀音」換，其他語言的詞典在「設定 → 詞典資料」安裝。")).id(uiLang)
+            Text(tr("將下載該語言的詞典")).id(uiLang)
                 .multilineTextAlignment(.center)
                 .ffFont(.footnote).foregroundStyle(T.muted)
                 .frame(maxWidth: 520)
@@ -676,7 +678,7 @@ struct LanguageWelcome: View {
             .background(RoundedRectangle(cornerRadius: 22).fill(fill))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(edge, lineWidth: 2))
             .contentShape(RoundedRectangle(cornerRadius: 22))
-        }
+        }.tip("#學這個語言")
         .buttonStyle(SwellButtonStyle())
     }
 }

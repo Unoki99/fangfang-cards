@@ -11,7 +11,7 @@
     users.style.padding = "10px 12px";
     main.appendChild(users);
     if (!(await ffUserBar(users))) return;
-    if (!d.ready) main.appendChild(el("div", ffT("還沒有安裝詞典：按下面的「所有設定」，在「詞典」選一個語言安裝。"), "off"));
+    if (!d.ready) main.appendChild(el("div", ffT("尚未安裝詞典，請到所有設定安裝"), "off"));
 
     // 1. 傳到 App first (no scrolling past the words to reach it)
     const q = d.queue, mins = Object.values(d.watch).reduce((a, x) => a + x, 0);
@@ -49,7 +49,7 @@
         r.append(w, sw);
         box.appendChild(r);
     };
-    row(ffT("網頁查詞"), ffT("停在詞上跳出卡片"), "on", "#6eaaff");
+    row(ffT("網頁查詞"), ffT("停在詞上顯示卡片"), "on", "#6eaaff");
     row(ffT("影片字幕"), ffT("YouTube、Viki、Disney+ 等的字幕面板"), "subs", "#c39bff");
     {   // (介面語言)
         const r = el("div", null, "row");
@@ -67,7 +67,7 @@
     // 3. 資料夾同步's 立刻同步 (Safari only: not in the Firefox version)
     if (await ffIsSafari()) {
         const sc = el("div", null, "card");
-        sc.appendChild(el("div", ffT("資料夾同步：讀所有裝置的備份，再把這裡標的詞存回去。"), "note"));
+        sc.appendChild(el("div", ffT("與所有裝置同步"), "note"));
         const { sb, said } = await ffSyncControls(d, "#ff8cc6", "note");
         sc.append(sb, said);
         main.appendChild(sc);
@@ -82,7 +82,7 @@
         window.close();
     });
     main.appendChild(all);
-    main.appendChild(el("div", ffT("語言、拼寫、卡片、字幕和認識的詞，都在「所有設定」。"), "note"));
+    main.appendChild(el("div", ffT("更多選項在所有設定"), "note"));
 
     // 5. the words chosen, last (a long list doesn't push the buttons away)
     if (q.length) {

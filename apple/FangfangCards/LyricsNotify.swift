@@ -52,7 +52,7 @@ final class LyricsNotify {
 
     /// the 停止 button under each notification (press and hold, or pull it down)
     func categories() {
-        let stop = UNNotificationAction(identifier: Self.stopAction, title: trs("這首歌不要再通知"), options: [])
+        let stop = UNNotificationAction(identifier: Self.stopAction, title: trs("關閉這首歌的通知"), options: [])
         let cat = UNNotificationCategory(identifier: "lyrics", actions: [stop], intentIdentifiers: [], options: [])
         center.getNotificationCategories { have in
             let others = have.filter { $0.identifier != "lyrics" }
@@ -241,22 +241,22 @@ struct LyricsNotifySettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle(tr("歌詞通知"), isOn: $on)
+            Toggle(tr("歌詞通知"), isOn: $on).tip("歌詞通知")
                 .onChange(of: on) { _, v in
                     if v { LyricsNotify.shared.ask() } else { LyricsNotify.shared.clear() }
                 }
             if on {
-                Toggle(tr("通知裡有讀音"), isOn: $reading)
+                Toggle(tr("通知裡有讀音"), isOn: $reading).tip("通知裡有讀音")
                     .onChange(of: reading) { _, _ in LyricsNotify.shared.replan() }
-                Toggle(tr("通知裡有翻譯"), isOn: $trans)
+                Toggle(tr("通知裡有翻譯"), isOn: $trans).tip("通知裡有翻譯")
                     .onChange(of: trans) { _, _ in LyricsNotify.shared.replan() }
                 Stepper(value: $early, in: 0...3, step: 0.1) {
                     Text(tr("比歌詞早 \(String(format: "%.1f", early)) 秒"))
-                }
+                }.tip("比歌詞早 {0}")
                 .onChange(of: early) { _, _ in LyricsNotify.shared.replan() }
             }
         } footer: {
-            Text(tr("用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。為了跟著歌，App 在背景放一個沒有聲音的音檔保持醒著：跳到別的地方、暫停、換歌都會重新排（暫停一分半之後就不再保持醒著）。按住一個通知可以選「這首歌不要再通知」。通知只能是一般的文字，沒有聲調顏色。翻譯如果還沒做，會自動用 AI 翻成在歌詞「譯」那裡選的語言。"))
+            HelpNote(tr("用 Apple Music 聽有對時歌詞的歌，每一行唱到的時候來一個沒有聲音的通知。通知是事先排好交給 iOS 的，所以 App 在背景睡著也會繼續來。為了跟著歌，App 在背景放一個沒有聲音的音檔保持醒著：跳到別的地方、暫停、換歌都會重新排（暫停一分半之後就不再保持醒著）。按住一個通知可以選「關閉這首歌的通知」。通知只能是一般的文字，沒有聲調顏色。翻譯如果還沒做，會自動用 AI 翻成在歌詞「譯」那裡選的語言。"))
         }
     }
 }

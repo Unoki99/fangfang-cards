@@ -24,30 +24,30 @@ struct NoteExportSheet: View {
                     // what goes in: the whole note, or only its 重點 (under their headings)
                     Picker(tr("內容"), selection: $marksOnly) {
                         Text(tr("整篇筆記")).tag(false)
-                        Text(note.placedSaves.isEmpty ? tr("只有重點") : tr("只有重點（\(note.placedSaves.count) 行）", en: "Highlights (\(note.placedSaves.count))")).tag(true)
-                    }
+                        Text(note.placedSaves.isEmpty ? tr("只有重點") : tr("重點（\(note.placedSaves.count) 行）", en: "Highlights (\(note.placedSaves.count))")).tag(true)
+                    }.tip("內容")
                     .fitSegments()
                     .disabled(note.placedSaves.isEmpty)
                 }
                 Section {
                     Picker(tr("顏色"), selection: $look) {
                         Text(tr("深灰")).tag(0)
-                        Text(tr("跟 App 一樣")).tag(1)
-                    }
-                    Toggle(tr("讀音"), isOn: $readings)
+                        Text(tr("App 主題")).tag(1)
+                    }.tip("顏色")
+                    Toggle(tr("讀音"), isOn: $readings).tip("讀音")
                 }
                 Section {
                     if let url {
                         ShareLink(item: url) {
-                            Label(tr("分享或存起來（\(pages) 頁）"), systemImage: "square.and.arrow.up").ffFont(.body, .semibold)
-                        }
+                            Label(tr("分享（\(pages) 頁）"), systemImage: "square.and.arrow.up").ffFont(.body, .semibold)
+                        }.tip("分享（{0} 頁）")
                     } else {
                         Button { make() } label: {
                             HStack {
-                                Label(busy ? tr("做 PDF 中…") : tr("做 PDF"), systemImage: "doc.richtext").ffFont(.body, .semibold)
+                                Label(busy ? tr("製作 PDF 中…") : tr("做 PDF"), systemImage: "doc.richtext").ffFont(.body, .semibold)
                                 if busy { Spacer(); ProgressView() }
                             }
-                        }
+                        }.tip("製作 PDF 中…")
                         .disabled(busy)
                     }
                 }
@@ -56,7 +56,7 @@ struct NoteExportSheet: View {
             .appBackground()
             .navigationTitle(tr("匯出 PDF"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             .onAppear { marksOnly = onlyMarks && !note.placedSaves.isEmpty }
             .onChange(of: look) { url = nil }
             .onChange(of: readings) { url = nil }

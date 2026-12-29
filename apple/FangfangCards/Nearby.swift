@@ -92,13 +92,13 @@ class NearbyLink: NSObject, ObservableObject {
         closeRoom()
         via = .internet
         let s = server.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        if s.isEmpty { status = 3; error = tr("還沒有連線伺服器：設定 → 卡片與練習 → 一起玩 → 連線伺服器。"); return }
-        if RoomCrypto.norm(code).count < 6 { status = 3; error = tr("房間代碼太短了。"); return }
+        if s.isEmpty { status = 3; error = tr("未設定連線伺服器（設定 → 卡片與練習）"); return }
+        if RoomCrypto.norm(code).count < 6 { status = 3; error = tr("房間代碼過短"); return }
         let ws: String
         if s.hasPrefix("https://") { ws = "wss://" + s.dropFirst(8) }
         else if s.hasPrefix("http://") { ws = "ws://" + s.dropFirst(7) }
         else if s.hasPrefix("ws") { ws = s } else { ws = "wss://" + s }
-        guard let url = URL(string: ws + "/room/" + RoomCrypto.roomId(code)) else { status = 3; error = tr("連線伺服器的網址不對。"); return }
+        guard let url = URL(string: ws + "/room/" + RoomCrypto.roomId(code)) else { status = 3; error = tr("連線伺服器網址有誤"); return }
         self.code = code
         key = RoomCrypto.key(code)
         status = 1; error = nil
@@ -167,7 +167,7 @@ class NearbyLink: NSObject, ObservableObject {
                     self.listen(t)
                 case .failure(let e):
                     self.status = 3
-                    self.error = tr("連不上伺服器：") + e.localizedDescription
+                    self.error = tr("無法連線伺服器：") + e.localizedDescription
                     self.pinger?.invalidate(); self.pinger = nil
                     self.task = nil
                     self.dropAll()
@@ -242,9 +242,9 @@ struct RoomBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("", selection: $via) {
-                Text(tr("附近的人")).tag(0)
+                Text(tr("附近玩家")).tag(0)
                 Text(tr("透過網路")).tag(1)
-            }
+            }.tip("#連線方式")
             .fitSegments()
             .disabled(locked)
             if via == 1 {
@@ -253,29 +253,29 @@ struct RoomBar: View {
                         Text(tr("房間")).ffFont(.caption).foregroundStyle(T.muted)
                         Text(link.code).latFont(18).foregroundStyle(T.glyph).textSelection(.enabled)
                         Spacer()
-                        if !locked { Button(tr("離開房間"), role: .destructive) { link.close() } }
+                        if !locked { Button(tr("離開房間"), role: .destructive) { link.close() }.tip("離開房間") }
                     }
-                    Text(tr("請其他人在「一起玩」輸入同一個代碼。訊息在 App 裡就加密了，伺服器看不懂。")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("請其他人輸入相同代碼")).ffFont(.caption).foregroundStyle(T.muted)
                 } else {
-                    Text(tr("用同一個房間代碼和別人連線（透過網路；iPhone、Android、電腦都可以一起玩）。")).ffFont(.footnote).foregroundStyle(T.muted)
-                    TextField(tr("房間代碼，例如 KX7P-2MQA"), text: $code)
+                    Text(tr("用房間代碼連線")).ffFont(.footnote).foregroundStyle(T.muted)
+                    TextField(tr("房間代碼"), text: $code)
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         .latFont(18).textFieldStyle(.roundedBorder)
                         .onSubmit { link.openRoom(server: server, code: code) }
                     FitRow(spacing: 10) {
                         Button { code = RoomCrypto.newCode(); link.openRoom(server: server, code: code) } label: {
-                            Text(tr("開一個新房間")).frame(maxWidth: .infinity, minHeight: 30)
-                        }
+                            Text(tr("建立房間")).frame(maxWidth: .infinity, minHeight: 30)
+                        }.tip("建立房間")
                         .softButton()
                         Button { link.openRoom(server: server, code: code) } label: {
                             Text(link.status == 1 ? tr("連線中…") : tr("進房間")).frame(maxWidth: .infinity, minHeight: 30)
-                        }
+                        }.tip("連線中…")
                         .prominentButton(T.blueEdge)
                         .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty || link.status == 1)
                     }
                     if let e = link.error { Text(e).ffFont(.footnote).foregroundStyle(T.rustInk) }
                     if server.trimmingCharacters(in: .whitespaces).isEmpty {
-                        Text(tr("還沒有連線伺服器：設定 → 卡片與練習 → 一起玩 → 連線伺服器（專案的 relay 資料夾說明怎麼免費放一個）。")).ffFont(.caption).foregroundStyle(T.muted)
+                        Text(tr("未設定連線伺服器（設定 → 卡片與練習）")).ffFont(.caption).foregroundStyle(T.muted)
                     }
                 }
             }
@@ -305,7 +305,7 @@ struct CoopSettingsSection: View {
         } header: {
             Text(tr("一起玩"))
         } footer: {
-            Text(tr("在不同地方的人透過網路一起玩（一起玩、詞龍）：用專案 relay 資料夾裡的說明，免費放一個自己的連線伺服器，再把網址貼在這裡。一起玩的每個人都要填同一個網址。訊息在 App 裡用房間代碼加密，伺服器只轉送、看不懂內容。"))
+            HelpNote(tr("在不同地方的人透過網路一起玩（一起玩、詞龍）：用專案 relay 資料夾裡的說明，免費放一個自己的連線伺服器，再把網址貼在這裡。一起玩的每個人都要填同一個網址。訊息在 App 裡用房間代碼加密，伺服器只轉送、看不懂內容。"))
         }
     }
 }

@@ -735,11 +735,11 @@ struct NotesView: View {
             Section {
                 Button { newTitle = ""; askNew = true } label: {
                     Label(tr("新筆記"), systemImage: "square.and.pencil").ffFont(.body, .semibold)
-                }
+                }.tip("新筆記")
                 .keyboardShortcut("n", modifiers: .command)
                 Button { picking = true } label: {
-                    Label(tr("從 PDF 或簡報做筆記"), systemImage: "doc.text.magnifyingglass").ffFont(.body, .semibold)
-                }
+                    Label(tr("從檔案製作筆記"), systemImage: "doc.text.magnifyingglass").ffFont(.body, .semibold)
+                }.tip("從檔案製作筆記")
             }
             if !themes.isEmpty {
                 Section {
@@ -791,7 +791,7 @@ struct NotesView: View {
             }
             Button(tr("取消"), role: .cancel) {}
         } message: {
-            Text(tr("每篇筆記都要有標題。"))
+            Text(tr("請輸入標題"))
         }
         .alert(tr("主題改名"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(tr("主題"), text: $renameText)
@@ -813,7 +813,7 @@ struct NotesView: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(on ? T.btn.opacity(0.7) : T.fn.opacity(0.6)))
                 .overlay(Capsule().stroke(on ? T.fnEdge : Color.clear, lineWidth: 1))
-        }
+        }.tip("#筆記主題")
         .buttonStyle(.fangPlain)
     }
 
@@ -826,16 +826,16 @@ struct NotesView: View {
             Menu {
                 Button { renameText = t; renaming = t } label: { Label(tr("改名"), systemImage: "pencil") }
                 Button { notes.renameTheme(t, to: "", lang: lang); if theme == t { theme = nil } } label: {
-                    Label(tr("拆開主題（筆記留著）"), systemImage: "folder.badge.minus")
+                    Label(tr("解散主題"), systemImage: "folder.badge.minus")
                 }
-            } label: { Image(systemName: "ellipsis.circle") }
+            } label: { Image(systemName: "ellipsis.circle") }.tip("#主題選單")
         }
         .textCase(nil)
     }
 
     @ViewBuilder private func rows(_ ns: [Note]) -> some View {
         ForEach(ns) { n in
-            NavigationLink { NotePage(id: n.id).environmentObject(store) } label: { row(n) }
+            NavigationLink { NotePage(id: n.id).environmentObject(store) } label: { row(n) }.tip("#筆記")
                 .contextMenu {
                     Menu {
                         Button(tr("沒有主題")) { notes.setTheme(n.id, "") }
@@ -905,7 +905,7 @@ struct NotePage: View {
                     .background(.bar)
                 }
             }
-            .alert(tr("AI 沒辦法做"), isPresented: Binding(get: { aiError != nil }, set: { if !$0 { aiError = nil } })) {
+            .alert(tr("AI 發生錯誤"), isPresented: Binding(get: { aiError != nil }, set: { if !$0 { aiError = nil } })) {
                 Button(tr("好"), role: .cancel) {}
             } message: { Text(aiError ?? "") }
             .sheet(isPresented: $showVersions) { NoteVersionsSheet(noteID: id).environmentObject(store) }
@@ -929,7 +929,7 @@ struct NotePage: View {
                     ToolbarItem(placement: .primaryAction) {
                         Button { withAnimation(.snappy) { picking.toggle(); marking = false; bookmarking = false; picked = [] } } label: {
                             Image(systemName: "wand.and.stars").foregroundStyle(picking ? T.blueInk : T.glyph)
-                        }
+                        }.barTip("AI 說明")
                         .accessibilityLabel(tr("AI 說明"))
                         .disabled(making != nil)
                     }
@@ -938,7 +938,7 @@ struct NotePage: View {
                             Image(systemName: "highlighter")
                                 .symbolVariant(marking ? .fill : .none)
                                 .foregroundStyle(marking ? NoteMarkStyle.base(markColor) : T.glyph)
-                        }
+                        }.barTip("螢光筆")
                         .accessibilityLabel(tr("螢光筆"))
                     }
                 }
@@ -951,7 +951,7 @@ struct NotePage: View {
                         }
                     } label: {
                         Label(edit ? tr("完成") : tr("編輯"), systemImage: edit ? "checkmark" : "square.and.pencil")
-                    }
+                    }.barTip("完成")
                     .disabled(edit && (draft?.title.trimmingCharacters(in: .whitespaces).isEmpty ?? false))
                     .keyboardShortcut("e", modifiers: .command)
                 }
@@ -961,15 +961,15 @@ struct NotePage: View {
                     ToolbarItemGroup(placement: .secondaryAction) {
                             Button { showMarks = true } label: {
                                 Label(n.saves.isEmpty ? tr("重點") : tr("重點（\(n.placedSaves.count)）"), systemImage: "bookmark")
-                            }
-                            Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }
-                            Button { showVersions = true } label: { Label(tr("備份"), systemImage: "clock.arrow.circlepath") }
-                            Toggle(isOn: $readings) { Label(tr("讀音"), systemImage: "textformat.abc.dottedunderline") }
+                            }.barTip("重點")
+                            Button { exporting = true } label: { Label(tr("匯出 PDF"), systemImage: "square.and.arrow.up") }.barTip("匯出 PDF")
+                            Button { showVersions = true } label: { Label(tr("備份"), systemImage: "clock.arrow.circlepath") }.barTip("備份")
+                            Toggle(isOn: $readings) { Label(tr("讀音"), systemImage: "textformat.abc.dottedunderline") }.barTip("讀音")
                             // (字形: its three choices right here, not in a menu of their own)
                             ForEach(NoteScript.names.indices, id: \.self) { i in
                                 Button { script = i } label: {
                                     Label(tr("字形・") + trs(NoteScript.names[i]), systemImage: script == i ? "checkmark" : "character")
-                                }
+                                }.barTip("字形・")
                             }
                     }
                 }
@@ -989,7 +989,7 @@ struct NotePage: View {
             }
             .onDisappear { saving?.cancel(); commit() }
         } else {
-            Text(tr("這篇筆記已經刪掉了。")).foregroundStyle(T.muted)
+            Text(tr("此筆記已刪除")).foregroundStyle(T.muted)
         }
     }
 
@@ -999,13 +999,13 @@ struct NotePage: View {
             if let m = making {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text(tr("Gemini 正在做\(m.title)…")).ffFont(.subheadline, .semibold)
+                    Text(tr("製作\(m.title)中…")).ffFont(.subheadline, .semibold)
                 }
             } else {
-                Text(picked.isEmpty ? tr("先點幾行") : tr("選了 \(picked.count) 行：做成")).ffFont(.caption).foregroundStyle(T.muted)
+                Text(picked.isEmpty ? tr("先點幾行") : tr("已選 \(picked.count) 行：製作")).ffFont(.caption).foregroundStyle(T.muted)
                 HStack(spacing: 10) {
                     ForEach(NoteAI.Make.allCases) { m in
-                        Button { run(m) } label: { Label(m.title, systemImage: m.icon).ffFont(.subheadline, .semibold) }
+                        Button { run(m) } label: { Label(m.title, systemImage: m.icon).ffFont(.subheadline, .semibold) }.tip("#AI製作")
                             .softButton()
                             .disabled(picked.isEmpty)
                     }
@@ -1018,7 +1018,7 @@ struct NotePage: View {
     }
 
     private func run(_ m: NoteAI.Make) {
-        guard !Gemini.key.isEmpty else { aiError = tr("要用 Gemini：在設定 → AI 填上你的 Gemini 金鑰。"); return }
+        guard !Gemini.key.isEmpty else { aiError = tr("需要 Gemini 金鑰（設定 → 詞典）"); return }
         guard let n = notes.note(id) else { return }
         // (a copy kept first: 備份 can bring the note back as it was)
         NoteVersions.shared.keep(n, why: .ai)
@@ -1102,7 +1102,7 @@ struct NoteEntryView: View {
                     if NoteQuiz.canTest(note) && !marking { NoteQuizCard(note: note) { quizzing = true } }
                     if marking {
                         VStack(alignment: .leading, spacing: 10) {
-                            Label(tr("螢光筆：點一行把它塗上顏色、存到重點；同一個顏色再點一次取消，換顏色再點就換掉。"), systemImage: "highlighter")
+                            Label(tr("點選要標示的行"), systemImage: "highlighter")
                                 .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                         }
                         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -1110,14 +1110,14 @@ struct NoteEntryView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     if saving {
-                        Label(tr("書籤：點一行把它存到重點，再點一次取消。"), systemImage: "bookmark")
+                        Label(tr("點選要加入重點的行"), systemImage: "bookmark")
                             .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .background(RoundedRectangle(cornerRadius: 16).fill(T.blueInk.opacity(0.18)))
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     if picking {
-                        Label(tr("點你想讓 AI 說明的那幾行，再在下面選要做什麼。"), systemImage: "wand.and.stars")
+                        Label(tr("選擇要說明的行"), systemImage: "wand.and.stars")
                             .ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .background(RoundedRectangle(cornerRadius: 16).fill(T.blueInk.opacity(0.18)))
@@ -1225,7 +1225,7 @@ struct NoteEntryView: View {
                 if !b.word.isEmpty {
                     Button { tap = NoteTap(key: b.key) } label: {
                         Text(tr("例句，來自「\(b.word)」")).ffFont(.caption).foregroundStyle(T.muted)
-                    }
+                    }.tip("例句，來自「{0}」")
                     .buttonStyle(.fangPlain)
                     .padding(.leading, 18)
                 }
@@ -1312,7 +1312,7 @@ struct NoteEntryView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Button { tap = NoteTap(key: b.key) } label: {
                     Text(headWord(b)).scaledFont(26, weight: .semibold).toneGlow()
-                }
+                }.tip("#詞條")
                 .buttonStyle(.fangPlain)
                 if let r = headReading(b) { Text(r).latFont(16).foregroundStyle(T.readingInk).toneGlow() }
             }
@@ -1389,19 +1389,19 @@ struct NoteChoiceSheet: View {
                             NoteInk.choose(choice, i, store: store)
                             withAnimation(.snappy) { sel = i }
                             onPick()
-                        } label: { option(o, on: i == now) }
+                        } label: { option(o, on: i == now) }.tip("#選讀音")
                         .buttonStyle(.fangPlain)
                     }
                 } header: {
                     Text(tr("選讀音／漢字"))
                 } footer: {
-                    Text(tr("選的讀音只算筆記裡這個地方。"))
+                    Text(tr("僅套用於此處"))
                 }
                 if choice.opts.indices.contains(now), let k = dict.keyOf(choice.opts[now]) {
                     Section {
                         NavigationLink { DictEntryView(dict: dict, key: k) } label: {
                             Label(tr("看詞典：\(Dict.hanOf(k))"), systemImage: "book")
-                        }
+                        }.tip("看詞典：{0}")
                     }
                 }
             }
@@ -1409,7 +1409,7 @@ struct NoteChoiceSheet: View {
             .appBackground()
             .navigationTitle(choice.opts.indices.contains(now) ? (choice.opts[now].han ?? "") : "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
             .dictDestinations(dict)
         }
         .presentationDetents([.medium, .large])
@@ -1482,11 +1482,11 @@ struct NoteEditor: View {
                 Section {
                     NoteOrderPicker(note: draft, order: $order)
                 } header: {
-                    Text(tr("依順序點：1 是要放在哪裡下面，2、3…是要搬過去的，會照順序排在 1 的下面。")).textCase(nil)
+                    Text(tr("先選目的地，再依序選要移動的部分")).textCase(nil)
                 }
             } else {
                 Section {
-                    TextField(tr("標題（一定要有）"), text: $draft.title)
+                    TextField(tr("標題（必填）"), text: $draft.title)
                         .scaledFont(26, weight: .semibold)
                     themeMenu
                 }
@@ -1531,7 +1531,7 @@ struct NoteEditor: View {
             }
             .ffFont(.subheadline)
             .foregroundStyle(T.muted)
-        }
+        }.tip("主題：沒有")
     }
 
     @ViewBuilder private func row(_ b: Binding<NoteBlock>) -> some View {
@@ -1549,7 +1549,7 @@ struct NoteEditor: View {
                              highlights: highlights(v.id))
                     .overlay(alignment: .topLeading) {
                         if v.text.isEmpty {
-                            Text(v.kind == .heading ? tr("小標題") : tr("寫點什麼…"))
+                            Text(v.kind == .heading ? tr("小標題") : tr("輸入內容…"))
                                 .scaledFont(v.kind == .heading ? 24 : 19).foregroundStyle(T.muted.opacity(0.7))
                                 .padding(.top, 6).allowsHitTesting(false)
                         }
@@ -1558,7 +1558,7 @@ struct NoteEditor: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(v.trans).ffFont(.subheadline).foregroundStyle(T.muted)
                         Spacer()
-                        Button { b.wrappedValue.trans = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        Button { b.wrappedValue.trans = "" } label: { Image(systemName: "xmark.circle.fill") }.tip("#清除文字")
                             .buttonStyle(.borderless).foregroundStyle(T.muted)
                     }
                 }
@@ -1587,7 +1587,7 @@ struct NoteEditor: View {
         case .sample:
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("例句")).ffFont(.caption2, .bold).foregroundStyle(T.muted)
-                TextField(tr("例句（用 **…** 標出重點）"), text: b.text, axis: .vertical).scaledFont(17)
+                TextField(tr("例句（**重點**）"), text: b.text, axis: .vertical).scaledFont(17)
                 TextField(tr("翻譯"), text: b.trans, axis: .vertical).ffFont(.subheadline).foregroundStyle(T.muted)
                 TextField(tr("說明"), text: b.word, axis: .vertical).ffFont(.caption).foregroundStyle(T.muted)
             }
@@ -1622,7 +1622,7 @@ struct NoteEditor: View {
         let levels = [tr("第一層"), tr("第二層"), tr("第三層")]
         return Menu {
             Button { b.wrappedValue.key = ""; b.wrappedValue.sense = 0 } label: {
-                if v.key.isEmpty { Label(tr("一般標題（不在內容圖）"), systemImage: "checkmark") } else { Text(tr("一般標題（不在內容圖）")) }
+                if v.key.isEmpty { Label(tr("一般標題"), systemImage: "checkmark") } else { Text(tr("一般標題")) }
             }
             ForEach(0..<3, id: \.self) { l in
                 Button {
@@ -1647,7 +1647,7 @@ struct NoteEditor: View {
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
             }
             .ffFont(.caption2, .bold).foregroundStyle(T.muted)
-        }
+        }.tip("內容圖・")
         .padding(.leading, CGFloat(v.key.isEmpty ? 0 : min(max(v.sense, 0), 2)) * 14)
     }
 
@@ -1692,7 +1692,7 @@ struct NoteEditor: View {
                             .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
                             .frame(width: 28, height: 34)
                             .contentShape(Rectangle())
-                    }
+                    }.tip("螢光筆")
                     .buttonStyle(.fangPlain)
                     .accessibilityLabel(tr("螢光筆") + trs(NoteMarkStyle.names[c]))
                 }
@@ -1701,7 +1701,7 @@ struct NoteEditor: View {
             }
             .background(Capsule().fill(T.fn.opacity(0.6)))
             .clipShape(Capsule())
-            Button { addBlock(.text) } label: { Image(systemName: "text.append").frame(width: 34, height: 34) }
+            Button { addBlock(.text) } label: { Image(systemName: "text.append").frame(width: 34, height: 34) }.tip("新的一段")
                 .accessibilityLabel(tr("新的一段"))
                 .softButton()
             Menu {
@@ -1725,7 +1725,7 @@ struct NoteEditor: View {
                     .disabled(busy)
             } label: {
                 Image(systemName: busy ? "ellipsis" : "plus").frame(width: 34, height: 34)
-            }
+            }.tip("更多")
             .accessibilityLabel(tr("更多"))
             .softButton()
         }
@@ -1736,10 +1736,10 @@ struct NoteEditor: View {
     /// 排順序: how many picked, then move them under 1
     private var orderBar: some View {
         FitRow(spacing: 10) {
-            Button(tr("取消")) { withAnimation(.snappy) { ordering = false; order = [] } }
+            Button(tr("取消")) { withAnimation(.snappy) { ordering = false; order = [] } }.tip("取消")
                 .softButton()
             Spacer(minLength: 0)
-            Text(order.isEmpty ? tr("點 1") : order.count == 1 ? tr("再點要搬的") : tr("\(order.count - 1) 個搬到 1 下面"))
+            Text(order.isEmpty ? tr("點 1") : order.count == 1 ? tr("選擇要移動的部分") : tr("移動 \(order.count - 1) 個到 1"))
                 .ffFont(.subheadline).foregroundStyle(T.muted)
             Spacer(minLength: 0)
             Button {
@@ -1747,7 +1747,7 @@ struct NoteEditor: View {
                     NoteOrder.apply(&draft, order: order)
                     ordering = false; order = []
                 }
-            } label: { Label(tr("搬過去"), systemImage: "arrow.turn.down.right").ffFont(.subheadline, .semibold) }
+            } label: { Label(tr("搬過去"), systemImage: "arrow.turn.down.right").ffFont(.subheadline, .semibold) }.tip("搬過去")
                 .softButton()
                 .disabled(order.count < 2)
         }
@@ -1756,7 +1756,7 @@ struct NoteEditor: View {
     }
 
     private func tool(_ t: String, _ icon: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Label(t, systemImage: icon).ffFont(.subheadline, .semibold) }
+        Button(action: act) { Label(t, systemImage: icon).ffFont(.subheadline, .semibold) }.tip(t)
             .softButton()
     }
 
@@ -2193,7 +2193,7 @@ struct NoteMeaningPicker: View {
                         .textInputAutocapitalization(.never)
                         .clearButton($query)
                 } footer: {
-                    Text(tr("點一個意思選它；它下面的例句也可以選。也可以只選例句。"))
+                    Text(tr("選擇意思或例句"))
                 }
                 if !pick.candidates.isEmpty {
                     Section(tr("這段的詞")) {
@@ -2204,7 +2204,7 @@ struct NoteMeaningPicker: View {
                                         .foregroundStyle(query == c.text ? T.glyph : T.linkInk)
                                         .padding(.horizontal, 10).padding(.vertical, 5)
                                         .background(Capsule().fill(query == c.text ? T.btn.opacity(0.7) : T.fn.opacity(0.6)))
-                                }
+                                }.tip("#選這個詞")
                                 .buttonStyle(.fangPlain)
                             }
                         }
@@ -2214,7 +2214,7 @@ struct NoteMeaningPicker: View {
                 ForEach(hits) { h in
                     Section {
                         ForEach(h.senses, id: \.n) { s in senseRows(h, s) }
-                        if h.senses.isEmpty { Text(tr("這個詞沒有意思可以選。")).foregroundStyle(T.muted) }
+                        if h.senses.isEmpty { Text(tr("沒有可選的意思")).foregroundStyle(T.muted) }
                     } header: {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(h.head).scaledFont(24, weight: .semibold).toneGlow()
@@ -2224,7 +2224,7 @@ struct NoteMeaningPicker: View {
                     }
                 }
                 if hits.isEmpty, !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Text(tr("詞典裡沒有這個詞。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                    Text(tr("查無此詞")).foregroundStyle(T.muted).listRowBackground(Color.clear)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -2232,9 +2232,9 @@ struct NoteMeaningPicker: View {
             .navigationTitle(tr("加意思"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(senses.isEmpty && exs.isEmpty ? tr("加入") : tr("加入（\(senses.count + exs.count)）")) { add() }
+                    Button(senses.isEmpty && exs.isEmpty ? tr("加入") : tr("加入（\(senses.count + exs.count)）")) { add() }.barTip("加入")
                         .disabled(senses.isEmpty && exs.isEmpty)
                         .keyboardShortcut(.return, modifiers: .command)
                 }
@@ -2259,7 +2259,7 @@ struct NoteMeaningPicker: View {
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
-        }
+        }.tip("#選意思")
         .buttonStyle(.fangPlain)
         ForEach(Array(s.ex.enumerated()), id: \.offset) { i, e in
             let ek = "\(sk)|\(i)"
@@ -2275,7 +2275,7 @@ struct NoteMeaningPicker: View {
                 }
                 .padding(.leading, 26)
                 .contentShape(Rectangle())
-            }
+            }.tip("#選例句")
             .buttonStyle(.fangPlain)
         }
     }

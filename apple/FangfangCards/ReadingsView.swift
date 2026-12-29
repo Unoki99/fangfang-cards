@@ -56,7 +56,7 @@ struct ReadingsPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField(tr("漢字（詞或字），例如：學生、食飯、行"), text: $query)
+                TextField(tr("輸入漢字"), text: $query)
                     .scaledFont(18)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -65,7 +65,7 @@ struct ReadingsPane: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
                 let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !q.isEmpty { table(q) }
-                Text(tr("台語照各地的讀音（教育部辭典寫的，或照規則推出來的）；華語分臺灣和大陸；粵語有幾個讀音就列幾個。詞典沒有這個詞的時候，照每個字的讀音排（「逐字」）。"))
+                HelpNote(tr("台語照各地的讀音（教育部辭典寫的，或照規則推出來的）；華語分臺灣和大陸；粵語有幾個讀音就列幾個。詞典沒有這個詞的時候，照每個字的讀音排（「逐字」）。"))
                     .ffFont(.caption2).foregroundStyle(T.muted)
             }
             .padding()
@@ -140,7 +140,7 @@ struct ReadingsPane: View {
             }
         }
         if out.isEmpty {
-            out.append(ReadingRow(lang: 3, label: trs("客語"), main: AttributedString("—"), other: "", note: tr("客語詞典沒有這個詞")))
+            out.append(ReadingRow(lang: 3, label: trs("客語"), main: AttributedString("—"), other: "", note: tr("客語查無此詞")))
         }
         return out
     }
@@ -161,7 +161,7 @@ struct ReadingsPane: View {
                 out.append(ReadingRow(lang: 0, label: trs("台語") + "・" + trs("通行"), main: AttributedString(d.codes(codes, rom, -1)),
                                       other: d.codes(codes, 3, -1), note: tr("逐字")))
             } else {
-                out.append(ReadingRow(lang: 0, label: trs("台語"), main: AttributedString("—"), other: "", note: tr("台語詞典沒有這個詞")))
+                out.append(ReadingRow(lang: 0, label: trs("台語"), main: AttributedString("—"), other: "", note: tr("台語查無此詞")))
             }
             return out
         }
@@ -240,7 +240,7 @@ struct ReadingsPane: View {
                                       other: d.readingPlain(syl, 1 - mode), note: tr("逐字")))
             } else {
                 out.append(ReadingRow(lang: lang, label: kind == 2 ? trs("粵語") : trs("華語"), main: AttributedString("—"), other: "",
-                                      note: kind == 2 ? tr("粵語詞典沒有這個詞") : tr("華語詞典沒有這個詞")))
+                                      note: kind == 2 ? tr("粵語查無此詞") : tr("華語查無此詞")))
             }
         }
         return out

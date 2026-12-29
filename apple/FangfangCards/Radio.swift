@@ -75,9 +75,9 @@ enum RadioFormat {
         case mp3: return "MP3"
         case aac: return "AAC"
         case aacPlus: return "AAC+（HE-AAC）"
-        case hls: return trs("HLS（一段一段送的串流）")
+        case hls: return trs("HLS 串流")
         case other: return trs("其他格式（Ogg、Opus、FLAC）")
-        default: return trs("格式還不知道（播一次就知道）")
+        default: return trs("格式未知")
         }
     }
 }
@@ -401,7 +401,7 @@ final class RadioPlayer: ObservableObject {
         if let u = s.url, await attempt(u, nil) { return }
         guard !Task.isCancelled else { return }
         teardown()
-        state = .failed(tr("連不上這個電台"))
+        state = .failed(tr("無法連線電台"))
         updateNowPlaying()
     }
 
@@ -509,7 +509,7 @@ final class RadioPlayer: ObservableObject {
         retries += 1
         if retries > 3 {
             teardown()
-            state = .failed(tr("電台斷線了"))
+            state = .failed(tr("電台已斷線"))
             updateNowPlaying()
             return
         }
@@ -594,7 +594,7 @@ final class RadioPlayer: ObservableObject {
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
         let content = UNMutableNotificationContent()
         content.title = tr("電台鬧鐘")
-        content.body = tr("\(st.name)：點這裡開始聽")
+        content.body = tr("\(st.name)：點一下播放")
         content.sound = .default
         content.userInfo = ["station": st.id]
         let comps = Calendar.current.dateComponents([.hour, .minute], from: at)
@@ -874,7 +874,7 @@ struct RadioMetaLog: View {
         List {
             Section {
                 if radio.metaLog.isEmpty {
-                    Text(tr("這個電台到現在什麼都沒送：它沒有說在放什麼歌。")).foregroundStyle(T.muted)
+                    Text(tr("此電台沒有提供歌曲資訊")).foregroundStyle(T.muted)
                 }
                 ForEach(Array(radio.metaLog.enumerated()), id: \.offset) { _, e in
                     VStack(alignment: .leading, spacing: 4) {
@@ -885,12 +885,12 @@ struct RadioMetaLog: View {
                     }
                 }
             } footer: {
-                Text(tr("電台和聲音一起送來的文字（例如歌名和歌手）。中文用舊的編碼（Big5、GBK）送的也讀得懂。有些電台只在自己的網站上寫在放什麼歌，聲音裡什麼都沒有。")).ffFont(.footnote)
+                HelpNote(tr("電台和聲音一起送來的文字（例如歌名和歌手）。中文用舊的編碼（Big5、GBK）送的也讀得懂。有些電台只在自己的網站上寫在放什麼歌，聲音裡什麼都沒有。")).ffFont(.footnote)
             }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .navigationTitle(tr("電台送來的資料"))
+        .navigationTitle(tr("電台資訊"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -904,7 +904,7 @@ struct RadioButton: View {
             Image(systemName: "music.note")
                 .foregroundStyle(radio.isOn || songs.playing ? T.btnInk : T.glyph)
                 .symbolEffect(.pulse, isActive: radio.state == .connecting)
-        }
+        }.tip("電台與音樂")
         .accessibilityLabel(tr("電台與音樂"))
     }
 }
@@ -924,7 +924,7 @@ struct RadioSheetModifier: ViewModifier {
         .sheet(isPresented: $radio.sheetOpen) {
             NavigationStack {
                 MediaTabs()
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { radio.sheetOpen = false } } }
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { radio.sheetOpen = false }.barTip("完成") } }
             }
             // (…and from this window: over it)
             .fullScreenCover(isPresented: Binding(get: { lyrics.pageOpen && LyricsBridge.fullPage },
@@ -985,13 +985,13 @@ struct RadioView: View {
             }
             RadioTimersSection()
             Section {
-                Button { finding = true } label: { Label(tr("找電台"), systemImage: "magnifyingglass") }
-                Button { LyricsBridge.showInConvert() } label: { Label(tr("歌詞"), systemImage: "music.note.list") }
-                NavigationLink { SavedSongsView() } label: { Label(tr("我的歌"), systemImage: "bookmark") }
-                Button { adding = true } label: { Label(tr("輸入網址"), systemImage: "link") }
-                Button { radio.restoreStarters() } label: { Label(tr("加回預設電台"), systemImage: "arrow.counterclockwise") }
+                Button { finding = true } label: { Label(tr("找電台"), systemImage: "magnifyingglass") }.tip("找電台")
+                Button { LyricsBridge.showInConvert() } label: { Label(tr("歌詞"), systemImage: "music.note.list") }.tip("歌詞")
+                NavigationLink { SavedSongsView() } label: { Label(tr("我的歌"), systemImage: "bookmark") }.tip("我的歌")
+                Button { adding = true } label: { Label(tr("輸入網址"), systemImage: "link") }.tip("輸入網址")
+                Button { radio.restoreStarters() } label: { Label(tr("加回預設電台"), systemImage: "arrow.counterclockwise") }.tip("加回預設電台")
             } footer: {
-                Text(tr("電台來自 Radio Browser（radio-browser.info）。電台換了網址的時候，App 會自己再找一次。")).ffFont(.footnote)
+                HelpNote(tr("電台來自 Radio Browser（radio-browser.info）。電台換了網址的時候，App 會自己再找一次。")).ffFont(.footnote)
             }
         }
         .scrollContentBackground(.hidden)
@@ -1024,15 +1024,15 @@ struct RadioView: View {
                     if radio.state == .playing { SaveSongButton(size: 24) }
                     Button { radio.toggle(s) } label: {
                         Image(systemName: radio.isOn ? "stop.circle.fill" : "play.circle.fill").font(.system(size: 34))
-                    }
+                    }.tip("#播放電台")
                     .buttonStyle(.fangPlain)
                     .foregroundStyle(T.btnInk)
                 }
                 .padding(.vertical, 4)
                 // what the station sends (to see whether it says the song)
                 NavigationLink { RadioMetaLog() } label: {
-                    Label(tr("電台送來的資料"), systemImage: "info.circle").foregroundStyle(T.muted)
-                }
+                    Label(tr("電台資訊"), systemImage: "info.circle").foregroundStyle(T.muted)
+                }.tip("電台資訊")
                 // the song's lyrics: 轉換 → 歌詞 (漢字 and reading side by side, the whole page)
                 Button { LyricsBridge.showInConvert() } label: {
                     HStack(spacing: 10) {
@@ -1045,7 +1045,7 @@ struct RadioView: View {
                             Text(tr("歌詞")).foregroundStyle(T.muted)
                         }
                     }
-                }
+                }.tip("歌詞：{0}")
             } header: { Text(tr("正在聽")) }
         }
     }
@@ -1065,7 +1065,7 @@ struct RadioView: View {
                 if on && radio.state == .connecting { ProgressView() }
                 else { Image(systemName: on ? "stop.fill" : "play.fill").foregroundStyle(on ? T.btnInk : T.muted) }
             }
-        }
+        }.tip("#電台")
         .swipeActions {
             Button(role: .destructive) { radio.remove(s) } label: { Label(tr("刪除"), systemImage: "trash") }
         }
@@ -1113,19 +1113,19 @@ struct RadioSearchView: View {
                                     .background(Capsule().fill(lang == l ? T.btnEdge.opacity(0.35) : T.fn))
                                     .overlay(Capsule().stroke(lang == l ? T.btnInk : T.fnEdge, lineWidth: 1))
                                     .foregroundStyle(lang == l ? T.btnInk : T.glyph)
-                            }
+                            }.tip("#電台語言")
                             .buttonStyle(.fangPlain)
                         }
                     }
                     .padding(.vertical, 2)
                 }
             } footer: {
-                Text(tr("不打字：這個語言最多人聽的電台。打了字：用電台的名字找。")).ffFont(.footnote)
+                Text(tr("熱門電台")).ffFont(.footnote)
             }
             if busy {
                 HStack { Spacer(); ProgressView(); Spacer() }
             } else if failed {
-                Text(tr("連不上 Radio Browser，等一下再試試看。")).foregroundStyle(T.muted)
+                Text(tr("無法連線 Radio Browser，請稍後再試")).foregroundStyle(T.muted)
             } else if results.isEmpty {
                 Text(tr("找不到電台")).foregroundStyle(T.muted)
             } else {
@@ -1141,7 +1141,7 @@ struct RadioSearchView: View {
         .onChange(of: text) { if text.isEmpty { run() } }
         .navigationTitle(tr("找電台"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         .task { run() }
     }
 
@@ -1157,14 +1157,14 @@ struct RadioSearchView: View {
             Spacer()
             Button { on ? radio.stop() : radio.preview(r, lang: lang) } label: {
                 Image(systemName: on ? "stop.fill" : "play.fill").frame(width: 30, height: 30)
-            }
+            }.tip("#試聽電台")
             .buttonStyle(.borderless)
             Button { radio.add(r, lang: lang) } label: {
                 Image(systemName: added ? "checkmark" : "plus").frame(width: 30, height: 30)
-            }
+            }.tip("加入我的電台")
             .buttonStyle(.borderless)
             .disabled(added)
-            .accessibilityLabel(tr("加到我的電台"))
+            .accessibilityLabel(tr("加入我的電台"))
         }
     }
 
@@ -1233,9 +1233,9 @@ struct RadioAddView: View {
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Picker(tr("語言"), selection: $lang) {
                     ForEach(0..<Lang.count, id: \.self) { Text(trs(Lang.names[$0])).tag($0) }
-                }
+                }.tip("語言")
             } footer: {
-                Text(tr("貼上電台串流的網址（.mp3、.aac、.m3u8 或 .pls）。用網址加的電台，網址換了就要再加一次；用「找電台」加的，App 會自己找新的網址。")).ffFont(.footnote)
+                HelpNote(tr("貼上電台串流的網址（.mp3、.aac、.m3u8 或 .pls）。用網址加的電台，網址換了就要再加一次；用「找電台」加的，App 會自己找新的網址。")).ffFont(.footnote)
             }
         }
         .scrollContentBackground(.hidden)
@@ -1243,14 +1243,14 @@ struct RadioAddView: View {
         .navigationTitle(tr("輸入網址"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() } }
+            ToolbarItem(placement: .topBarLeading) { Button(tr("取消")) { dismiss() }.barTip("取消") }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(tr("加入")) {
                     let u = url.trimmingCharacters(in: .whitespaces)
                     let n = name.trimmingCharacters(in: .whitespaces)
                     radio.add(name: n.isEmpty ? (URL(string: u)?.host ?? u) : n, url: u, lang: lang)
                     dismiss()
-                }
+                }.barTip("加入")
                 .disabled(!valid)
             }
         }
@@ -1417,21 +1417,21 @@ struct RadioTimersSection: View {
                     if radio.sleepAt != nil { Button(tr("關掉"), role: .destructive) { radio.sleep(minutes: nil) } }
                 } label: {
                     Text(radio.sleepAt == nil ? trs("關") : trs("改")).foregroundStyle(T.btnInk)
-                }
+                }.tip("關")
             }
             // 電台鬧鐘
-            Toggle(isOn: $radio.alarmOn) { Label(tr("電台鬧鐘"), systemImage: "alarm") }
+            Toggle(isOn: $radio.alarmOn) { Label(tr("電台鬧鐘"), systemImage: "alarm") }.tip("電台鬧鐘")
             if radio.alarmOn {
-                DatePicker(tr("時間"), selection: $radio.alarmTime, displayedComponents: .hourAndMinute)
+                DatePicker(tr("時間"), selection: $radio.alarmTime, displayedComponents: .hourAndMinute).tip("時間")
                 Picker(tr("電台"), selection: $radio.alarmStation) {
                     ForEach(radio.stations) { st in Text(st.name).tag(st.id) }
-                }
+                }.tip("電台")
                 Text(tr("下次：\(radio.nextAlarm.formatted(date: .abbreviated, time: .shortened))")).ffFont(.footnote).foregroundStyle(T.muted)
             }
         } header: {
             Text(tr("定時"))
         } footer: {
-            Text(tr("睡眠定時：時間到了電台慢慢變小聲，然後停。電台鬧鐘：時間到了電台從很小聲慢慢變大聲。App 要開著放在背景（不要從 App 切換器滑掉），這樣它才能自己開電台；手機最好接著充電。App 被關掉的話，時間到了會跳出通知，點一下就開始聽。"))
+            HelpNote(tr("睡眠定時：時間到了電台慢慢變小聲，然後停。電台鬧鐘：時間到了電台從很小聲慢慢變大聲。App 要開著放在背景（不要從 App 切換器滑掉），這樣它才能自己開電台；手機最好接著充電。App 被關掉的話，時間到了會跳出通知，點一下就開始聽。"))
         }
     }
 }

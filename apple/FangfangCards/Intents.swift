@@ -67,7 +67,7 @@ struct QuickLookUpIntent: AppIntent {
         let r = Lookup.run(d, q)
         var keys: [String] = []
         for k in r.taigi + r.exact + r.pattern + r.contains + r.patternZh + r.gloss + r.defs where !keys.contains(k) { keys.append(k) }
-        if keys.isEmpty { return .result(value: "", dialog: IntentDialog(stringLiteral: "找不到「\(q)」。")) }
+        if keys.isEmpty { return .result(value: "", dialog: IntentDialog(stringLiteral: "找不到「\(q)」")) }
         let lines = keys.prefix(8).map { k -> String in
             var line = Dict.hanOf(k) + "　" + d.word(k, rom, place) + (rom == 3 ? "" : "　" + d.word(k, 3, place))
             if let g = d.gl[k], !g.isEmpty { line += "\n　" + g.prefix(5).map { $0.t }.joined(separator: "、") }

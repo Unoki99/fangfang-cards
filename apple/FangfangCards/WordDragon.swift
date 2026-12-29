@@ -158,8 +158,8 @@ struct WordDragonView: View {
             VStack(spacing: 0) {
                 Picker("", selection: $together) {
                     Text(tr("一個人")).tag(false)
-                    Text(tr("和別人一起")).tag(true)
-                }
+                    Text(tr("多人遊戲")).tag(true)
+                }.tip("#一人或多人")
                 .fitSegments()
                 .padding(.horizontal).padding(.top, 8)
                 .disabled(link.playing)
@@ -184,14 +184,14 @@ struct WordDragonView: View {
             .navigationTitle(tr("詞龍"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() }.barTip("完成") }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Toggle(tr("手寫"), isOn: $hand)
                         Picker(tr("每一輪的時間"), selection: $seconds) {
                             ForEach(Self.times, id: \.self) { t in Text(t == 0 ? tr("不限時間") : tr("\(t) 秒")).tag(t) }
                         }
-                    } label: { Image(systemName: "slider.horizontal.3") }
+                    } label: { Image(systemName: "slider.horizontal.3") }.barTip("設定")
                     .accessibilityLabel(tr("設定"))
                 }
                 if !sv { ToolbarItem(placement: .topBarTrailing) { RomButton() } }
@@ -253,14 +253,14 @@ struct WordDragonView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         if read.isEmpty {
-                            Text(drawings.allSatisfy { $0.strokes.isEmpty } ? tr("一格寫一個字") : tr("看不出來，再寫清楚一點")).ffFont(.caption).foregroundStyle(T.muted)
+                            Text(drawings.allSatisfy { $0.strokes.isEmpty } ? tr("一格寫一個字") : tr("無法辨識，請再寫一次")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                         ForEach(read, id: \.self) { w in
                             Button { typed = w } label: {
                                 Text(w).scaledFont(22, weight: .semibold).foregroundStyle(T.glyph)
                                     .padding(.horizontal, 12).padding(.vertical, 4)
                                     .background(Capsule().fill(T.fn))
-                            }
+                            }.tip("#接這個詞")
                             .buttonStyle(.fangPlain)
                         }
                     }
@@ -268,7 +268,7 @@ struct WordDragonView: View {
             }
             HStack(spacing: 10) {
                 if let need { Text(need).scaledFont(24, weight: .bold).foregroundStyle(T.btnInk).frame(minWidth: 34) }
-                TextField(sv ? tr("打一個瑞典文的詞") : tr("打一個詞"), text: $typed)
+                TextField(sv ? tr("輸入瑞典文") : tr("打一個詞"), text: $typed)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focused)
@@ -278,15 +278,15 @@ struct WordDragonView: View {
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.75)))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
-                Button { submit() } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 34)) }
+                Button { submit() } label: { Image(systemName: "arrow.up.circle.fill").font(.system(size: 34)) }.tip("#送出")
                     .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             FitRow {
                 if left > 0 { Label(tr("\(left) 秒"), systemImage: "timer").ffFont(.caption, .semibold).foregroundStyle(left <= 5 ? T.rustInk : T.muted) }
-                Text(together ? tr("接了 \(mineCount) 個") : tr("接了 \(mineCount) 個・最多 \(best) 個")).ffFont(.caption).foregroundStyle(T.muted)
+                Text(together ? tr("\(mineCount) 連") : tr("\(mineCount) 連・最佳 \(best)")).ffFont(.caption).foregroundStyle(T.muted)
                 Spacer()
-                Button(tr("認輸")) { giveUp() }.ffFont(.caption).foregroundStyle(T.rustInk)
+                Button(tr("認輸")) { giveUp() }.tip("認輸").ffFont(.caption).foregroundStyle(T.rustInk)
             }
         }
         .padding()
@@ -295,8 +295,8 @@ struct WordDragonView: View {
 
     private var lostView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(tr("接了 \(mineCount) 個詞。")).ffFont(.headline).foregroundStyle(T.glyph)
-            Button { startSolo() } label: { Text(tr("再玩一次")).frame(maxWidth: .infinity, minHeight: 30) }
+            Text(tr("共接 \(mineCount) 個詞")).ffFont(.headline).foregroundStyle(T.glyph)
+            Button { startSolo() } label: { Text(tr("再玩一次")).frame(maxWidth: .infinity, minHeight: 30) }.tip("再玩一次")
                 .prominentButton(T.blueEdge)
         }
         .padding(.top, 6)
@@ -313,7 +313,7 @@ struct WordDragonView: View {
                         .strikethrough(link.outs.contains(n))
                     Spacer()
                     if !link.playing {
-                        Text(link.ready.contains(n) ? tr("準備好了") : tr("還沒準備好")).ffFont(.caption)
+                        Text(link.ready.contains(n) ? tr("準備好了") : tr("尚未準備")).ffFont(.caption)
                             .foregroundStyle(link.ready.contains(n) ? T.greenInk : T.muted)
                     }
                 }
@@ -321,8 +321,8 @@ struct WordDragonView: View {
             if link.players.isEmpty && (link.via == .nearby || link.status == 2) {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text(link.via == .nearby ? tr("找附近的人中…請其他人也打開詞龍的「和別人一起」（同一個 Wi-Fi，或打開藍牙）。")
-                         : tr("等其他人進房間…")).ffFont(.footnote).foregroundStyle(T.muted)
+                    Text(link.via == .nearby ? tr("搜尋附近的玩家…")
+                         : tr("等待玩家加入…")).ffFont(.footnote).foregroundStyle(T.muted)
                 }
             }
         }
@@ -332,17 +332,17 @@ struct WordDragonView: View {
 
     @ViewBuilder private var togetherState: some View {
         if let w = link.winner {
-            Text(w == link.myName ? tr("你贏了！") : tr("\(w) 贏了！")).ffFont(.title3, .bold).foregroundStyle(T.blueInk)
+            Text(w == link.myName ? tr("你贏了！") : tr("\(w) 獲勝！")).ffFont(.title3, .bold).foregroundStyle(T.blueInk)
         }
         if !link.playing {
             VStack(alignment: .leading, spacing: 8) {
                 Text(tr("你的名字")).ffFont(.subheadline, .semibold).foregroundStyle(T.muted)
                 TextField(UIDevice.current.name, text: $name).textFieldStyle(.roundedBorder).disabled(link.ready.contains(link.myName))
-                Text(tr("輪流接；時間到或認輸就出局，最後留下來的人贏。每一輪的時間照第一個人（名字排最前面）的設定。")).ffFont(.caption).foregroundStyle(T.muted)
+                HelpNote(tr("輪流接；時間到或認輸就出局，最後留下來的人贏。每一輪的時間照第一個人（名字排最前面）的設定。")).ffFont(.caption).foregroundStyle(T.muted)
                 let on = link.ready.contains(link.myName)
                 Button { link.setReady(!on) } label: {
-                    Text(on ? tr("不要了，先等一下") : tr("準備好了")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 34)
-                }
+                    Text(on ? tr("取消準備") : tr("準備好了")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                }.tip("取消準備")
                 .prominentButton(on ? T.rustEdge : T.blueEdge)
                 .disabled(link.players.isEmpty)
             }
@@ -420,9 +420,9 @@ struct WordDragonView: View {
     private func submit() {
         let w = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !w.isEmpty, myTurn else { return }
-        if let n = need, first(w) != n { said = tr("要用「\(n)」開頭。"); return }
-        if used.contains(norm(w)) { said = tr("這個詞用過了。"); return }
-        if !isWord(w) { said = tr("詞典裡沒有「\(w)」。"); return }
+        if let n = need, first(w) != n { said = tr("須以「\(n)」開頭"); return }
+        if used.contains(norm(w)) { said = tr("已使用過"); return }
+        if !isWord(w) { said = tr("查無「\(w)」"); return }
         said = nil; typed = ""; clearSquares()
         if together { link.send(DragonMsg(kind: .word, name: link.myName, word: w)); return }
         solo.append(Link(word: w, who: link.myName))
@@ -439,7 +439,7 @@ struct WordDragonView: View {
         if let r = (byFirst[l] ?? []).first(where: { !u.contains(norm($0)) }) ?? (anyFirst[l] ?? []).first(where: { !u.contains(norm($0)) }) {
             solo.append(Link(word: r, who: "app"))
         } else if let n = opening(), !u.contains(norm(n)) {
-            note = tr("詞典裡沒有「\(l)」開頭的詞了，換一個詞開始：")
+            note = tr("沒有「\(l)」開頭的詞，換詞繼續：")
             solo.append(Link(word: n, who: "app"))
         }
     }

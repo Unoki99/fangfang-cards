@@ -217,10 +217,10 @@ struct TaigiSpeakButton: View {
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(Capsule().fill(ph == .failed ? T.rust : T.twFill))
             .overlay(Capsule().stroke(ph == .failed ? T.rustEdge : T.twEdge, lineWidth: 1.5))
-        }
+        }.tip("朗讀（鬥拍字）")
         .buttonStyle(.fangPlain)
         .disabled(text.isEmpty)
         .task { TaigiSpeech.dropOldDays() }
-        .accessibilityLabel(tr("用鬥拍字唸出來"))
+        .accessibilityLabel(tr("朗讀（鬥拍字）"))
     }
 }

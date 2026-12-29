@@ -319,7 +319,7 @@ struct ScrollColumn: View {
                                 .foregroundStyle(T.greenInk)
                                 .frame(width: 34, height: 34)
                                 .overlay(Circle().stroke(T.fnEdge, lineWidth: 1))
-                        }
+                        }.tip("詳細")
                         .buttonStyle(.fangPlain)
                         .accessibilityLabel(tr("詳細"))
                     }
@@ -450,7 +450,7 @@ struct ScrollEntryView: View {
             HStack {
                 Button { across = true } label: {
                     Label(tr("橫寫"), systemImage: "text.alignleft").ffFont(.caption, .semibold)
-                }
+                }.tip("橫寫")
                 .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                 Spacer()
                 Text(tr("往左滑繼續讀")).ffFont(.caption2).foregroundStyle(T.muted)

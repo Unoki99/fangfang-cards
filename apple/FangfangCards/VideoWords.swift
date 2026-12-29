@@ -107,15 +107,15 @@ struct VideoWordsView: View {
                 }
                 .frame(maxWidth: .infinity)
                 Picker(tr("顯示"), selection: $show.animation(.snappy)) {
-                    Text(tr("還不熟悉的")).tag(0)
+                    Text(tr("未熟悉")).tag(0)
                     Text(tr("沒標")).tag(1)
                     Text(tr("不熟")).tag(2)
                     Text(tr("熟悉")).tag(3)
                     Text(tr("全部")).tag(4)
-                }
+                }.tip("顯示")
                 .fitSegments()
             } footer: {
-                Text(tr("點一個詞：熟悉（再點一下：不熟）。往右滑：熟悉，往左滑：不熟。看完了按「沒標的加到不熟」。"))
+                HelpNote(tr("點一個詞：熟悉（再點一下：不熟）。往右滑：熟悉，往左滑：不熟。看完了按「其餘加入不熟」。"))
             }
             Section {
                 ForEach(shown, id: \.self) { w in row(w[0], w.count > 1 ? w[1] : "") }
@@ -126,9 +126,9 @@ struct VideoWordsView: View {
             if unmarked > 0 {
                 Section {
                     Button { askRest = true } label: {
-                        Label(tr("沒標的加到不熟（\(unmarked)）"), systemImage: "star")
+                        Label(tr("其餘加入不熟（\(unmarked)）"), systemImage: "star")
                             .ffFont(.body, .semibold).foregroundStyle(T.unknownInk)
-                    }
+                    }.tip("其餘加入不熟（{0}）")
                 }
             }
         }
@@ -139,20 +139,20 @@ struct VideoWordsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button(role: .destructive) { askClear = true } label: { Label(tr("清掉這個影片的詞清單"), systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis.circle") }
+                    Button(role: .destructive) { askClear = true } label: { Label(tr("清除詞清單"), systemImage: "trash") }
+                } label: { Image(systemName: "ellipsis.circle") }.barTip("#詞清單選單")
             }
         }
-        .confirmationDialog(tr("沒標的 \(unmarked) 個詞加到不熟？"), isPresented: $askRest, titleVisibility: .visible) {
-            Button(tr("加到不熟")) {
+        .confirmationDialog(tr("將其餘 \(unmarked) 個詞加入不熟？"), isPresented: $askRest, titleVisibility: .visible) {
+            Button(tr("加入不熟")) {
                 let ks = words.map { $0[0] }.filter { status($0) == 0 }
                 mark(ks, 2)
             }
         }
-        .confirmationDialog(tr("清掉這個影片的詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
+        .confirmationDialog(tr("清除此影片的詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
             Button(tr("清掉"), role: .destructive) { vw.clear(id); dismiss() }
         } message: {
-            Text(tr("只清掉清單。詞是熟悉還是不熟，都不會改。"))
+            Text(tr("不影響熟悉與不熟"))
         }
         .sheet(item: $entry) { e in
             if store.isZh, let z = store.zh { ZhEntrySheet(dict: z, key: e.id).environmentObject(store) }
@@ -188,7 +188,7 @@ struct VideoWordsView: View {
                 badge(s)
             }
             .contentShape(Rectangle())
-        }
+        }.tip("#標記詞")
         .buttonStyle(.fangPlain)
         .swipeActions(edge: .leading) {
             Button { mark([k], 1) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.greenInk)

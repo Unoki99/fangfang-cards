@@ -57,7 +57,7 @@ struct WordEntrySheet: View {
     var body: some View {
         NavigationStack {
             DictEntryView(dict: dict, key: key)
-                .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
                 .dictDestinations(dict)
         }
         .presentationDetents([.medium, .large])
@@ -116,7 +116,7 @@ struct LookupWaiting: View {
                     Text(tr("查詞")).tag(0)
                     Text(tr("收藏")).tag(2)
                     Text(tr("自訂")).tag(4)
-                }
+                }.tip("#詞典分頁")
                 .fitSegments()
                 .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             } else if tabs == 2 {
@@ -124,7 +124,7 @@ struct LookupWaiting: View {
                     Text(tr("查詞")).tag(0)
                     Text(tr("收藏")).tag(1)
                     Text(tr("自訂")).tag(2)
-                }
+                }.tip("#詞典分頁")
                 .fitSegments()
                 .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             }
@@ -145,7 +145,7 @@ struct LookupWaiting: View {
                                 if !v { LookupFocus.lostAt = Date() }
                             }
                         if query.isEmpty {
-                            Button {} label: { HistoryClock() }
+                            Button {} label: { HistoryClock() }.tip("查過的詞")
                                 .softButton().buttonBorderShape(.circle)
                                 .allowsHitTesting(false).accessibilityHidden(true)
                         }
@@ -164,7 +164,7 @@ struct LookupWaiting: View {
                     // (the very first time, nothing kept yet: a line saying it's coming)
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text(tr("\(name)詞典載入中，可以先打要查的詞。")).ffFont(.footnote).foregroundStyle(T.muted)
+                        Text(tr("\(name)詞典載入中…")).ffFont(.footnote).foregroundStyle(T.muted)
                     }
                     .listRowBackground(Color.clear)
                 }
@@ -220,7 +220,7 @@ struct ConverterView: View {
                 Text(tr("讀音")).tag(1)
                 Text(tr("語法")).tag(3)
                 Text(tr("筆記")).tag(5)
-            }
+            }.tip("#詞典分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
@@ -272,7 +272,7 @@ struct DictTabs: View {
                 Text(tr("查詞")).tag(0)
                 Text(tr("收藏")).tag(2)
                 Text(tr("自訂")).tag(4)
-            }
+            }.tip("#詞典分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
@@ -576,7 +576,7 @@ struct ConvertPane: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(tr("完成")) { focused = false }
+                Button(tr("完成")) { focused = false }.barTip("完成")
             }
         }
     }
@@ -610,7 +610,7 @@ struct ConvertPane: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             if hasOutput { panels } else {
-                                Text(tr("轉換的結果會出現在這裡。")).foregroundStyle(T.muted).padding(.top, 40)
+                                Text(tr("轉換結果")).foregroundStyle(T.muted).padding(.top, 40)
                                     .frame(maxWidth: .infinity)
                             }
                         }
@@ -642,12 +642,12 @@ struct ConvertPane: View {
             Button { copy(all: true) } label: {
                 Label(copied == 9 ? trs("已複製") : trs("全部複製"), systemImage: copied == 9 ? "checkmark" : "doc.on.doc")
                     .frame(maxWidth: .infinity)
-            }
+            }.tip("已複製")
             .softButton()
             Button { copySheet = true } label: {
                 Label(tr("選擇複製…"), systemImage: "slider.horizontal.3")
                     .frame(maxWidth: .infinity)
-            }
+            }.tip("選擇複製…")
             .softButton()
         }
         .sheet(isPresented: $copySheet) {
@@ -660,39 +660,39 @@ struct ConvertPane: View {
         if !keys.isEmpty {
             let newOnes = keys.filter { store.cardStatus($0) == 0 }
             Button { withAnimation(.snappy) { store.addUnknown(keys) } } label: {
-                Label(newOnes.isEmpty ? trs("這段的新詞都在卡片裡了") : tr("這段的新詞加到「不熟」（\(newOnes.count)）"),
+                Label(newOnes.isEmpty ? trs("新詞都已加入") : tr("新詞加入不熟（\(newOnes.count)）"),
                       systemImage: newOnes.isEmpty ? "star.fill" : "star")
                     .frame(maxWidth: .infinity)
-            }
+            }.tip("新詞都已加入")
             .softButton()
             .disabled(newOnes.isEmpty)
             let all = keys.allSatisfy { store.isSaved($0) }
             Button { withAnimation(.snappy) { store.saveAll(keys) } } label: {
-                Label(all ? trs("這段的詞都收藏了") : tr("收藏這段所有的詞（\(keys.filter { !store.isSaved($0) }.count)）"),
+                Label(all ? trs("全部已收藏") : tr("全部收藏（\(keys.filter { !store.isSaved($0) }.count)）"),
                       systemImage: all ? "bookmark.fill" : "bookmark")
                     .frame(maxWidth: .infinity)
-            }
+            }.tip("全部已收藏")
             .softButton()
             .disabled(all)
         }
         // 選讀音的時候也選腔口: some say a word another place's way, whatever the place they speak
         Toggle(isOn: $anyPlace) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(tr("選讀音時也選腔口")).ffFont(.subheadline).foregroundStyle(T.glyph)
+                Text(tr("選讀音時選腔口")).ffFont(.subheadline).foregroundStyle(T.glyph)
                 Text(tr("選了讀音以後，再選要用哪個地方的講法（不限設定的腔口）。")).ffFont(.caption).foregroundStyle(T.muted)
             }
-        }
+        }.tip("選讀音時選腔口")
         .tint(T.greenInk)
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.55)))
-        Text(tr("點詞可以看意思、換讀音、收藏、加到「不熟」。詞下面有彩色小星星 = 已收藏或在「不熟」，藍色星星 = 收藏了這個詞的某個意思。橘色 = 字典裡找不到，或讀音不太確定（猜對的機會約 80% 以下），點一下可以確認。"))
+        HelpNote(tr("點詞可以看意思、換讀音、收藏、加到「不熟」。詞下面有彩色小星星 = 已收藏或在「不熟」，藍色星星 = 收藏了這個詞的某個意思。橘色 = 字典裡找不到，或讀音不太確定（猜對的機會約 80% 以下），點一下可以確認。"))
             .ffFont(.caption).foregroundStyle(T.muted)
     }
 
     private var input: some View {
         ZStack(alignment: .topLeading) {
             if model.text.isEmpty {
-                Text(tr("輸入或貼上漢字、皓羅、方音、台羅、白話字…"))
+                Text(tr("輸入或貼上台語…"))
                     .foregroundStyle(T.muted)
                     .padding(.horizontal, 5).padding(.vertical, 8)
                     .allowsHitTesting(false)
@@ -711,13 +711,13 @@ struct ConvertPane: View {
             HStack(spacing: 6) {
                 GlowToggle()
                 // 拍文字: the camera or a photo, its text read into the box
-                Button { scanOpen = true } label: { Image(systemName: "camera.viewfinder") }
+                Button { scanOpen = true } label: { Image(systemName: "camera.viewfinder") }.tip("拍文字")
                     .accessibilityLabel(tr("拍文字"))
                 Button {
                     if let s = UIPasteboard.general.string { model.text = s }
-                } label: { Image(systemName: "doc.on.clipboard") }
+                } label: { Image(systemName: "doc.on.clipboard") }.tip("貼上")
                 if !model.text.isEmpty {
-                    Button { model.text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { model.text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }.tip("#清除文字")
                 }
             }
             .scaledFont(18)
@@ -742,7 +742,7 @@ struct ConvertPane: View {
                 Text(tr("皓羅")).tag(LatinMode.lat)
                 Text(tr("台羅")).tag(LatinMode.tl)
                 Text(tr("白話字")).tag(LatinMode.poj)
-            }
+            }.tip("羅馬字")
             .fitSegments()
         }
     }
@@ -755,7 +755,7 @@ struct ConvertPane: View {
                     Group { if s.first.map({ $0.isASCII }) == true { Text(s).latFont(16) } else { Text(s).ffFont(.body) } }
                         .foregroundStyle(T.glyph)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                }.tip("#例子")
                 .softButton()
             }
         }
@@ -773,7 +773,7 @@ struct ConvertPane: View {
                 TaigiSpeakButton(text: speechText)
                 Button { copy(mode) } label: {
                     Image(systemName: copied == mode ? "checkmark" : "doc.on.doc").ffFont(.footnote)
-                }
+                }.tip("#複製結果")
                 .foregroundStyle(T.muted)
             }
             let sp = swellPieces(pieces, ink: ink, mode: mode)
@@ -983,7 +983,7 @@ struct WordSheet: View {
             NavigationStack {
                 page
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } }
+                        ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") }
                         ToolbarItem(placement: .topBarLeading) { RomButton() }
                     }
                     .dictDestinations(dict)
@@ -1009,12 +1009,12 @@ struct WordSheet: View {
                                     Text(pinText(it, pk))
                                         .ffFont(.footnote).foregroundStyle(T.muted)
                                     Button { placePick = true } label: {
-                                        Label(tr("選腔口的讀音"), systemImage: "mappin.and.ellipse").ffFont(.subheadline, .semibold)
+                                        Label(tr("各腔口讀音"), systemImage: "mappin.and.ellipse").ffFont(.subheadline, .semibold)
                                             .foregroundStyle(T.twInk).padding(.horizontal, 12).padding(.vertical, 6)
                                             .background(Capsule().fill(T.twFill)).overlay(Capsule().stroke(T.twEdge, lineWidth: 1.5))
-                                    }
+                                    }.tip("各腔口讀音")
                                     .buttonStyle(.fangPlain)
-                                    if it.pinned != nil { Button(tr("用設定的腔口")) { withAnimation(.snappy) { model.unpin(index) } } }
+                                    if it.pinned != nil { Button(tr("依設定的腔口")) { withAnimation(.snappy) { model.unpin(index) } }.tip("依設定的腔口") }
                                 }
                                 .sheet(isPresented: $placePick) { placeSheet(pk) }
                             }
@@ -1035,19 +1035,19 @@ struct WordSheet: View {
                                     if let k = dict.keyOf(it.current), dict.isUser(k) {
                                         HStack(spacing: 8) {
                                             OwnChip()
-                                            Text(tr("你自己加的詞（不是教育部辭典的內容）。")).ffFont(.footnote).foregroundStyle(T.muted)
+                                            Text(tr("自訂詞")).ffFont(.footnote).foregroundStyle(T.muted)
                                         }
                                     } else {
-                                        Text(tr("字典裡沒有這個詞。")).ffFont(.footnote).foregroundStyle(T.muted)
+                                        Text(tr("查無此詞")).ffFont(.footnote).foregroundStyle(T.muted)
                                         if let h = it.current.han, !h.isEmpty {
                                             Button { addingOwn = true } label: {
-                                                Label(tr("加到「自訂」"), systemImage: "plus.circle")
+                                                Label(tr("加入自訂"), systemImage: "plus.circle")
                                                     .ffFont(.subheadline, .semibold)
                                                     .foregroundStyle(T.ownInk)
                                                     .padding(.horizontal, 12).padding(.vertical, 6)
                                                     .background(Capsule().fill(T.own))
                                                     .overlay(Capsule().stroke(T.ownEdge, lineWidth: 1.5))
-                                            }
+                                            }.tip("加入自訂")
                                             .buttonStyle(.fangPlain)
                                             .padding(.top, 4)
                                             .sheet(isPresented: $addingOwn) {
@@ -1133,7 +1133,7 @@ struct WordSheet: View {
             }
             .navigationTitle(trs("各地的讀音"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { placePick = false } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { placePick = false }.barTip("完成") } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -1156,7 +1156,7 @@ struct WordSheet: View {
             .frame(minWidth: 78)
             .background(RoundedRectangle(cornerRadius: 10).fill(on ? T.twFill.opacity(0.35) : T.fn.opacity(0.45)))
             .contentShape(Rectangle())
-        }
+        }.tip("#各地唸法")
         .buttonStyle(.fangPlain)
     }
 
@@ -1175,7 +1175,7 @@ struct WordSheet: View {
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Capsule().fill(on ? T.twFill : T.fn.opacity(0.6)))
                 .overlay(Capsule().stroke(on ? T.twEdge : Color.clear, lineWidth: 1.5))
-        }
+        }.tip("#選字")
         .buttonStyle(.fangPlain)
     }
 
@@ -1219,7 +1219,7 @@ struct WordSheet: View {
                                         .lineLimit(2).multilineTextAlignment(.leading)
                                 }
                                 if canSwap && other {
-                                    Text(tr("點一下換成這個講法")).ffFont(.caption2).foregroundStyle(T.muted)
+                                    Text(tr("換成這個講法")).ffFont(.caption2).foregroundStyle(T.muted)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1228,7 +1228,7 @@ struct WordSheet: View {
                                 NavigationLink(value: DictKey(k: w.key)) {
                                     Image(systemName: "chevron.right.circle").ffFont(.title3).foregroundStyle(T.muted)
                                         .padding(6).contentShape(Rectangle())
-                                }
+                                }.tip("#詞條")
                                 .buttonStyle(.fangPlain)
                             }
                         }
@@ -1239,7 +1239,7 @@ struct WordSheet: View {
                             // (the word in the text replaced by this one)
                             row.onTapGesture { withAnimation(.snappy) { _ = model.replaceWord(index, with: Dict.hanOf(w.key)) } }
                         } else {
-                            NavigationLink(value: DictKey(k: w.key)) { row }.buttonStyle(.fangPlain)
+                            NavigationLink(value: DictKey(k: w.key)) { row }.tip("#詞條").buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -1270,7 +1270,7 @@ struct WordSheet: View {
             HStack(spacing: 6) {
                 Text(tr("選讀音／漢字")).ffFont(.caption, .bold).foregroundStyle(T.muted)
                 if let p = it.likely {
-                    Text(tr("目前的讀音：猜對的機會約 \(Int((p * 100).rounded()))%"))
+                    Text(tr("目前讀音：約 \(Int((p * 100).rounded()))% 可信"))
                         .ffFont(.caption).foregroundStyle(it.unsure ? Color.orange : T.muted)
                 }
             }
@@ -1304,7 +1304,7 @@ struct WordSheet: View {
                     }
                     .padding(.vertical, 6).padding(.horizontal, 10)
                     .contentShape(Rectangle())
-                }
+                }.tip("#選讀音")
                 .buttonStyle(.fangPlain)
                 .background(RoundedRectangle(cornerRadius: 12).fill(i == it.sel ? T.btn.opacity(0.6) : T.fn.opacity(0.6)))
             }
@@ -1352,7 +1352,7 @@ struct DictEntryBody: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 if AppTheme.current == .scroll {
-                    Button { across = false } label: { Label(tr("直寫"), systemImage: "text.justify") .ffFont(.caption, .semibold) }
+                    Button { across = false } label: { Label(tr("直寫"), systemImage: "text.justify") .ffFont(.caption, .semibold) }.tip("直寫")
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                 }
                 classicBody
@@ -1499,7 +1499,7 @@ struct DictEntryBody: View {
             ForEach(wordClasses, id: \.self) { p in InfoChip.yellow(p) }
             if han.count == 1, let l = Shuowen.liushu(han) { InfoChip.yellow(tr("六書：") + l) }
             ForEach(categories, id: \.self) { i in
-                NavigationLink(value: CatRef(i: i)) { InfoChip.pink(tr("分類：") + (dict.raw.cats?[i] ?? "")) }
+                NavigationLink(value: CatRef(i: i)) { InfoChip.pink(tr("分類：") + (dict.raw.cats?[i] ?? "")) }.tip("分類：")
                     .buttonStyle(.fangPlain)
             }
             if dict.subst.contains(key) { Chip(text: tr("替"), fill: T.rust, edge: T.rustEdge, ink: T.rustInk) }
@@ -1549,7 +1549,7 @@ struct DictEntryBody: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(on ? T.saveFill : T.fn.opacity(0.8)))
                 .overlay(Capsule().stroke(on ? T.saveEdge : T.fnEdge, lineWidth: 1.5))
-        }
+        }.tip("已收藏")
         .buttonStyle(.fangPlain)
     }
 
@@ -1594,7 +1594,7 @@ struct DictEntryBody: View {
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(T.twFill.opacity(0.6)))
                             if let k, dict.raw.defs.m[k] != nil {
-                                NavigationLink(value: DictKey(k: k)) { label }.buttonStyle(.fangPlain)
+                                NavigationLink(value: DictKey(k: k)) { label }.tip("#詞條").buttonStyle(.fangPlain)
                             } else {
                                 label
                             }
@@ -1616,7 +1616,7 @@ struct DictEntryBody: View {
                             Text(names[i]).ffFont(.subheadline).foregroundStyle(T.pinkInk)
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(Capsule().fill(T.pink.opacity(0.6)))
-                        }
+                        }.tip("#分類")
                         .buttonStyle(.fangPlain)
                     }
                 }
@@ -1711,7 +1711,7 @@ struct DictEntryBody: View {
             // the words with this one in them, read the same way
             TwRelatedWords(dict: dict, key: key)
             // (where each part of the entry comes from: the very bottom)
-            EntrySources(list: TwEnglish.sourceList(key), note: trs("標「推測」的各地讀音是照規則推算的。"))
+            EntrySources(list: TwEnglish.sourceList(key), note: trs("「推測」：依規則推算"))
         }
     }
 
@@ -1753,7 +1753,7 @@ struct DictEntryBody: View {
             // (臺華共同詞 in the dictionary: written the same and meaning the same in 華語, a real 台語 word, not one
             // that came over from the 華語 side)
             if dict.raw.typ[key] == 1 {
-                Text(tr("華語也這樣寫、這個意思（臺華共同詞）")).ffFont(.caption).foregroundStyle(T.oliveInk)
+                Text(tr("臺華共同詞")).ffFont(.caption).foregroundStyle(T.oliveInk)
             }
         }
         let enCol = VStack(alignment: .leading, spacing: 3) {
@@ -1796,9 +1796,9 @@ struct DictEntryBody: View {
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(T.muted)
                         }
                         if let compareOpen {
-                            Button { compareOpen(b.key) } label: { head }.buttonStyle(.fangPlain)
+                            Button { compareOpen(b.key) } label: { head }.tip("#詞條").buttonStyle(.fangPlain)
                         } else {
-                            NavigationLink(value: DictKey(k: b.key)) { head }.buttonStyle(.fangPlain)
+                            NavigationLink(value: DictKey(k: b.key)) { head }.tip("#詞條").buttonStyle(.fangPlain)
                         }
                         if let s {
                             Text((b.syn ? "" : trs("（反義）")) + s.text).ffFont(.body).foregroundStyle(T.glyph.opacity(0.9))
@@ -1831,9 +1831,9 @@ struct DictEntryBody: View {
                         .background(Capsule().fill(fill.opacity(0.5)))
                         // (單詞比較: opens in the second window, beside this one)
                         if let compareOpen {
-                            Button { compareOpen(k) } label: { chip }.buttonStyle(.fangPlain)
+                            Button { compareOpen(k) } label: { chip }.tip("#詞條").buttonStyle(.fangPlain)
                         } else {
-                            NavigationLink(value: DictKey(k: k)) { chip }.buttonStyle(.fangPlain)
+                            NavigationLink(value: DictKey(k: k)) { chip }.tip("#詞條").buttonStyle(.fangPlain)
                         }
                     }
                 }
@@ -2011,7 +2011,7 @@ struct SwellWords: View {
                                         Circle().fill(p.mark == 4 ? Color.orange : T.muted).frame(width: 4, height: 4).offset(y: 1)
                                     }
                                 }
-                        }
+                        }.tip("#句中的詞")
                         .buttonStyle(SwellButtonStyle())
                         // (no iPad pointer highlight: scrolling with a trackpad ran it on every word passing under the pointer)
                         .hoverEffectDisabled()
@@ -2541,7 +2541,7 @@ struct LookupPane: View {
     }
 
     /// 部首查字, 依詞類列出, 單詞比較, 日語借詞, (a 腔口 chosen: its own words,) 依常用度列出
-    private var placeholder: String { tr("華語、台語漢字、羅馬字或方音，例如：醫院、食飯、tsiah png") }
+    private var placeholder: String { tr("台語、華語或羅馬字") }
     private var help: String { tr("可以查華語、台語漢字、皓羅／台羅／白話字（聲調可以不打，例如 tsiah png）、方音或英文（eat）。\n往右滑一個詞加到「不熟」，往左滑收藏。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*仔 → 仔結尾　*水* → 水在中間　?仔 → 兩個字、仔結尾\n打聲調數字找聲調組合：4-5、2 2、817…") }
     /// (the page as it looks, kept for LookupWaiting)
     private var look: LookupLook {
@@ -2558,22 +2558,22 @@ struct LookupPane: View {
         var t: [AnyView] = [
             AnyView(NavigationLink {
                 RadicalPage(isChar: { dict.hanMap[$0] != nil }) { query += $0 }
-            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.buttonStyle(.fangPlain)),
-            AnyView(NavigationLink(value: MoreRoute.classes) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)),
-            AnyView(NavigationLink(value: MoreRoute.compare) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)),
-            AnyView(NavigationLink(value: MoreRoute.japanese) { TileLabel(icon: "globe.asia.australia", title: trs("日語借詞")) }.buttonStyle(.fangPlain)),
+            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.tip("部首查字").buttonStyle(.fangPlain)),
+            AnyView(NavigationLink(value: MoreRoute.classes) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.tip("依詞類列出").buttonStyle(.fangPlain)),
+            AnyView(NavigationLink(value: MoreRoute.compare) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.tip("單詞比較").buttonStyle(.fangPlain)),
+            AnyView(NavigationLink(value: MoreRoute.japanese) { TileLabel(icon: "globe.asia.australia", title: trs("日語借詞")) }.tip("日語借詞").buttonStyle(.fangPlain)),
         ]
         // (with a 腔口 chosen: the words that place uses and (almost) no other does: 鹿港偏好用詞)
         if place >= 0, place < dict.raw.places.count {
             t.append(AnyView(NavigationLink(value: MoreRoute.placeWords(place)) {
                 TileLabel(icon: "mappin.and.ellipse", title: PlaceWordsPage.title(dict, place),
                           count: PlaceWordsPage.words(dict, place).count, cap: 1_000_000)
-            }.buttonStyle(.fangPlain)))
+            }.tip("#在地詞").buttonStyle(.fangPlain)))
         }
         // 依常用度列出: the words by how common they are (the 台語 cards' order)
         t.append(AnyView(NavigationLink(value: TwFreqRef()) {
             TileLabel(icon: FrequencyRing.icon, title: trs("依常用度列出"))
-        }.buttonStyle(.fangPlain)))
+        }.tip("依常用度列出").buttonStyle(.fangPlain)))
         return t
     }
 
@@ -2590,7 +2590,7 @@ struct LookupPane: View {
                     if query.isEmpty {
                         LookupHistoryButton(lang: 0, has: { dict.gl[$0] != nil || dict.defText($0) != nil || dict.isUser($0) },
                                             pages: TwHistoryPages(dict: dict)) { k in
-                            NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }
+                            NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }.tip("#詞條")
                         }
                     }
                 }
@@ -2606,7 +2606,7 @@ struct LookupPane: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
             if !query.isEmpty && result.empty && searched == query {
-                Text(tr("找不到「\(query)」。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                Text(tr("找不到「\(query)」")).foregroundStyle(T.muted).listRowBackground(Color.clear)
             }
             if result.isPattern {
                 group(tr("台語詞「\(query)」（\(result.pattern.count == 300 ? "300+" : String(result.pattern.count))）"), result.pattern)
@@ -2638,7 +2638,7 @@ struct LookupPane: View {
                 Section {
                 } header: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(tr("點一個詞，看那個詞的更多")).ffFont(.footnote).foregroundStyle(T.muted).padding(.leading, 16)
+                        Text(tr("相關的詞")).ffFont(.footnote).foregroundStyle(T.muted).padding(.leading, 16)
                         WordPickRow(words: result.parts, picked: $picked)
                     }
                     .textCase(nil)
@@ -2705,13 +2705,13 @@ struct LookupPane: View {
                         if !r.sentences.isEmpty {
                             NavigationLink(value: MoreRoute.sentences(title: tr("台語句子裡有「\(words)」"), hits: r.sentences)) {
                                 TileLabel(icon: "text.quote", title: tr("句子裡有「\(words)」"), count: r.sentences.count, cap: 300)
-                            }
+                            }.tip("台語句子裡有「{0}」")
                             .buttonStyle(.fangPlain)
                         }
                         if !r.contains.isEmpty {
                             NavigationLink(value: MoreRoute.keys(title: tr("台語詞裡有「\(query)」"), keys: r.contains)) {
                                 TileLabel(icon: "character.textbox", title: tr("詞裡有「\(query)」"), count: r.contains.count, cap: 80)
-                            }
+                            }.tip("台語詞裡有「{0}」")
                             .buttonStyle(.fangPlain)
                         }
                         if !r.places.isEmpty {
@@ -2719,19 +2719,19 @@ struct LookupPane: View {
                                 PlaceGroup(zh: e.zh, rows: e.rows.map { PlaceRow(han: $0.han, codes: $0.codes, places: $0.places) })
                             })) {
                                 TileLabel(icon: "map", title: trs("各地講法"), count: r.places.count, cap: 6)
-                            }
+                            }.tip("各地講法")
                             .buttonStyle(.fangPlain)
                         }
                         if !r.gloss.isEmpty {
                             NavigationLink(value: MoreRoute.keys(title: tr("華語意思有「\(query)」"), keys: r.gloss)) {
                                 TileLabel(icon: "text.magnifyingglass", title: tr("華語意思有「\(query)」"), count: r.gloss.count, cap: 60)
-                            }
+                            }.tip("華語意思有「{0}」")
                             .buttonStyle(.fangPlain)
                         }
                         if !r.defs.isEmpty {
                             NavigationLink(value: MoreRoute.keys(title: tr("解釋裡有「\(query)」"), keys: r.defs)) {
                                 TileLabel(icon: "book", title: tr("解釋裡有「\(query)」"), count: r.defs.count, cap: 60)
-                            }
+                            }.tip("解釋裡有「{0}」")
                             .buttonStyle(.fangPlain)
                         }
                     }
@@ -2849,7 +2849,7 @@ struct KeyListSection: View {
                         EntryLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k, englishQuery: englishQuery) }
                             .swipeActions(edge: .leading) {
                                 if store.cardStatus(k) == 0 {
-                                    Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
+                                    Button { store.toggleUnknown(k) } label: { Label(tr("加入不熟"), systemImage: "star") }
                                         .tint(T.rustEdge)
                                 }
                             }
@@ -2891,7 +2891,7 @@ struct PlacesBlockView: View {
                         .ffFont(.caption).foregroundStyle(row.places.contains(place) ? T.oliveInk : T.muted)
                 }
                 if let key, dict.raw.defs.m[key] != nil {
-                    NavigationLink(value: DictKey(k: key)) { content }
+                    NavigationLink(value: DictKey(k: key)) { content }.tip("#詞條")
                 } else {
                     content
                 }
@@ -2919,7 +2919,7 @@ struct PlaceWordRow: View {
                 .ffFont(.caption).foregroundStyle(row.places.contains(place) ? T.oliveInk : T.muted)
         }
         if let key, dict.raw.defs.m[key] != nil {
-            NavigationLink(value: DictKey(k: key)) { content }
+            NavigationLink(value: DictKey(k: key)) { content }.tip("#詞條")
         } else {
             content
         }
@@ -3014,7 +3014,7 @@ struct ExampleBlock: View {
             VStack(alignment: .trailing, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(tr("在地詞")).ffFont(.caption, .bold).foregroundStyle(on ? T.pinkInk : T.muted)
-                    Toggle(tr("在地詞"), isOn: Binding(get: { on }, set: { setSwapOn(k, $0) }))
+                    Toggle(tr("在地詞"), isOn: Binding(get: { on }, set: { setSwapOn(k, $0) })).tip("在地詞")
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .tint(T.swapInk)
@@ -3047,7 +3047,7 @@ struct ExampleBlock: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Capsule().fill(T.pink))
                         .overlay(Capsule().stroke(T.pinkEdge, lineWidth: 1.5))
-                    }
+                    }.tip("選詞")
                     .menuStyle(.button)
                     .buttonStyle(.fangPlain)
                     .fixedSize()
@@ -3120,7 +3120,7 @@ struct ExampleBlock: View {
                 if let orig = p.swapOf {
                     Button { if !sw.scrubbing { swapWord = orig; swapZh = zh } } label: {
                         wordLabel(colored(i, p.swapped ? T.swapInk : T.glyph), line: T.swapInk.opacity(0.8))
-                    }
+                    }.tip("#換講法")
                     .buttonStyle(SwellButtonStyle())
                         // (no iPad pointer highlight: scrolling with a trackpad ran it on every word passing under the pointer)
                         .hoverEffectDisabled()
@@ -3129,7 +3129,7 @@ struct ExampleBlock: View {
                 } else if let k = p.key, k != own {
                     Button { if !sw.scrubbing { onWord(k) } } label: {
                         wordLabel(colored(i, T.blueInk), line: T.blueInk.opacity(0.45))
-                    }
+                    }.tip("#句中的詞")
                     .buttonStyle(SwellButtonStyle())
                         // (no iPad pointer highlight: scrolling with a trackpad ran it on every word passing under the pointer)
                         .hoverEffectDisabled()
@@ -3204,7 +3204,7 @@ struct SentencesPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                Text(tr("\(hits.count) 句，短的在前面")).ffFont(.caption).foregroundStyle(T.muted)
+                Text(tr("\(hits.count) 句")).ffFont(.caption).foregroundStyle(T.muted)
                 ForEach(Array(hits.enumerated()), id: \.offset) { _, h in card(h) }
             }
             .padding()
@@ -3230,7 +3230,7 @@ struct SentencesPage: View {
                     Image(systemName: "chevron.right").ffFont(.caption2, .bold).foregroundStyle(T.muted)
                 }
                 .ffFont(.caption)
-            }
+            }.tip("出自")
             .buttonStyle(.fangPlain)
             .padding(.top, 2)
         }
@@ -3259,7 +3259,7 @@ struct SavedPane: View {
             if keys.isEmpty && senses.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(tr("還沒有收藏"), systemImage: "bookmark").ffFont(.headline).foregroundStyle(T.glyph)
-                    Text(tr("在「轉換」點一個詞，或在「查詞」打開一個詞，按「收藏」就會存在這裡。詞的每個意思旁邊也有書籤，可以只收藏那個意思（連同它的讀音、例句、音檔）。"))
+                    Text(tr("還沒有收藏"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 .listRowBackground(Color.clear)
@@ -3274,12 +3274,12 @@ struct SavedPane: View {
                     }
                 } label: {
                     Label(tr("匯出收藏"), systemImage: "square.and.arrow.up").foregroundStyle(T.oliveInk)
-                }
+                }.tip("匯出收藏")
                 .listRowBackground(T.fn.opacity(0.7))
                 if !keys.isEmpty {
                 Section {
                     ForEach(keys, id: \.self) { k in
-                        NavigationLink(value: DictKey(k: k)) { row(k) }
+                        NavigationLink(value: DictKey(k: k)) { row(k) }.tip("#詞條")
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) { withAnimation { store.unsave([k]) } } label: {
                                     Label(tr("刪除"), systemImage: "trash")
@@ -3287,20 +3287,20 @@ struct SavedPane: View {
                             }
                             .swipeActions(edge: .leading) {
                                 if let st = store.cardStatus(k), st != 2 {
-                                    Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
+                                    Button { store.toggleUnknown(k) } label: { Label(tr("加入不熟"), systemImage: "star") }
                                         .tint(T.rustEdge)
                                 }
                             }
                     }
                 } header: {
-                    Text(tr("\(keys.count) 個詞（往左滑刪除，往右滑加到「不熟」）"))
+                    Text(tr("\(keys.count) 個詞"))
                 }
                 .listRowBackground(T.fn.opacity(0.7))
                 }
                 if !senses.isEmpty {
                     Section {
                         ForEach(senses, id: \.id) { s in
-                            NavigationLink(value: DictKey(k: s.key)) { senseRow(s) }
+                            NavigationLink(value: DictKey(k: s.key)) { senseRow(s) }.tip("#詞條")
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) { withAnimation { store.unsave(s) } } label: {
                                         Label(tr("刪除"), systemImage: "trash")
@@ -3308,7 +3308,7 @@ struct SavedPane: View {
                                 }
                         }
                     } header: {
-                        Text(tr("\(senses.count) 個意思（往左滑刪除）"))
+                        Text(tr("\(senses.count) 個意思"))
                     }
                     .listRowBackground(T.fn.opacity(0.7))
                 }
@@ -3410,7 +3410,7 @@ struct CategoryPane: View {
         let shown = names.indices.filter { filter.isEmpty || names[$0].contains(filter) }
         List {
             Section {
-                TextField(tr("找分類，例如：食物、稱謂、時間"), text: $filter).autocorrectionDisabled().clearButton($filter)
+                TextField(tr("搜尋分類"), text: $filter).autocorrectionDisabled().clearButton($filter)
             }
             .listRowBackground(T.fn.opacity(0.7))
             Section(tr("\(shown.count) 個分類（教育部辭典）")) {
@@ -3421,7 +3421,7 @@ struct CategoryPane: View {
                             Spacer()
                             Text("\(counts[i, default: 0])").ffFont(.footnote).foregroundStyle(T.muted)
                         }
-                    }
+                    }.tip("#分類")
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -3446,9 +3446,9 @@ struct CategoryWordsView: View {
         List {
             Section {
                 Button { withAnimation(.snappy) { store.addUnknown(keys) } } label: {
-                    Label(newOnes.isEmpty ? trs("這個分類的新詞都在卡片裡了") : tr("新詞全部加到「不熟」（\(newOnes.count)）"),
+                    Label(newOnes.isEmpty ? trs("新詞都已加入") : tr("新詞加入不熟（\(newOnes.count)）"),
                           systemImage: newOnes.isEmpty ? "star.fill" : "star")
-                }
+                }.tip("新詞都已加入")
                 .disabled(newOnes.isEmpty)
             } footer: {
                 Text(tr("最常用的在前面。往右滑一個詞加到「不熟」，往左滑收藏。"))
@@ -3459,10 +3459,10 @@ struct CategoryWordsView: View {
                     DictRow(dict: dict, key: k)
                 } rows: {
                     LongRows(keys, id: \.self) { k in
-                        NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }
+                        NavigationLink(value: DictKey(k: k)) { DictRow(dict: dict, key: k) }.tip("#詞條")
                             .swipeActions(edge: .leading) {
                                 if store.cardStatus(k) == 0 {
-                                    Button { store.toggleUnknown(k) } label: { Label(tr("加到不熟"), systemImage: "star") }
+                                    Button { store.toggleUnknown(k) } label: { Label(tr("加入不熟"), systemImage: "star") }
                                         .tint(T.rustEdge)
                                 }
                             }
@@ -3610,7 +3610,7 @@ struct PlaceChip: View {
 /// shown under examples when some readings in them are guessed
 struct GuessNote: View {
     var body: some View {
-        Text(tr("紅色 = 推測的讀音（辭典沒有寫這個地方怎麼唸這個詞，照規則推出來的）"))
+        Text(tr("紅色：推測的讀音"))
             .ffFont(.caption2).foregroundStyle(T.muted)
     }
 }
@@ -3721,8 +3721,8 @@ struct PlacesTable: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.55)))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(g.places.contains(place) ? T.twEdge : .clear, lineWidth: 1.5))
                 }
-                Text(colours ? trs("推測 = 辭典沒有寫這個地方的讀音，是照規則推出來的。顏色是在詞尾以外的字照各地的變調（泉腔：2→5、5→3；漳腔：2→1、5→7；各地：8→4，h 結尾的 8→3）。")
-                             : trs("紅色／推測 = 辭典沒有寫這個地方的讀音，是照規則推出來的。")).ffFont(.caption2).foregroundStyle(T.muted)
+                HelpNote(colours ? trs("推測 = 辭典沒有寫這個地方的讀音，是照規則推出來的。顏色是在詞尾以外的字照各地的變調（泉腔：2→5、5→3；漳腔：2→1、5→7；各地：8→4，h 結尾的 8→3）。")
+                             : trs("紅色：推測的讀音")).ffFont(.caption2).foregroundStyle(T.muted)
             }
         }
     }
@@ -3740,7 +3740,7 @@ struct PronunciationPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField(tr("台語漢字、羅馬字或方音，例如：做伙、四界、tsiah"), text: $query)
+                TextField(tr("台語或羅馬字"), text: $query)
                     .scaledFont(18)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -3748,10 +3748,10 @@ struct PronunciationPane: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
                 if query.isEmpty {
-                    Text(tr("查一個詞，看它在鹿港、三峽、臺北、宜蘭、臺南、高雄、金門、馬公、新竹、臺中各地的讀音。紅色／推測 = 辭典沒有寫，照規則推出來的。"))
+                    HelpNote(tr("查一個詞，看它在鹿港、三峽、臺北、宜蘭、臺南、高雄、金門、馬公、新竹、臺中各地的讀音。紅色／推測 = 辭典沒有寫，照規則推出來的。"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 } else if keys.isEmpty {
-                    Text(tr("找不到「\(query)」。")).foregroundStyle(T.muted)
+                    Text(tr("找不到「\(query)」")).foregroundStyle(T.muted)
                 }
                 ForEach(keys, id: \.self) { k in
                     // the whole block opens the word's dictionary entry
@@ -3771,7 +3771,7 @@ struct PronunciationPane: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.35)))
                         .contentShape(RoundedRectangle(cornerRadius: 16))
-                    }
+                    }.tip("通行")
                     .buttonStyle(.fangPlain)
                 }
             }
@@ -4091,7 +4091,7 @@ struct ComparePane: View {
             .padding(10)
             if !query.isEmpty {
                 List(found, id: \.self) { k in
-                    Button { key = k; query = "" } label: { DictRow(dict: dict, key: k) }
+                    Button { key = k; query = "" } label: { DictRow(dict: dict, key: k) }.tip("#選這個詞")
                         .listRowBackground(T.fn.opacity(0.7))
                 }
                 .scrollContentBackground(.hidden)
@@ -4100,7 +4100,7 @@ struct ComparePane: View {
                     // (a 近義 / 反義 word tapped: opened in the second window)
                     .environment(\.compareOpen, { k in UserDefaults.standard.set(k, forKey: "compareB") })
             } else {
-                Text(tr("查一個詞，選它。")).foregroundStyle(T.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(tr("請先選一個詞")).foregroundStyle(T.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -4142,7 +4142,7 @@ struct SenseSaveButton: View {
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(on ? T.blue : T.fn.opacity(0.8)))
                 .overlay(Circle().stroke(on ? T.blueEdge : T.fnEdge, lineWidth: 1.5))
-        }
+        }.tip("取消收藏這個意思")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(on ? trs("取消收藏這個意思") : trs("收藏這個意思"))
     }
@@ -4202,13 +4202,13 @@ struct WordClassListPage: View {
                         Spacer()
                         Text("\(dict.wordClassCount(c))").ffFont(.footnote, mono: true).foregroundStyle(T.muted)
                     }
-                }
+                }.tip("#詞類")
             }
             .listRowBackground(T.fn.opacity(0.7))
             // (not a word class: four-character expressions built of words woven together, 生龍活虎, 憑心藉筆)
             Section {
                 ForEach(Interleave.lists, id: \.self) { k in
-                    NavigationLink(value: MoreRoute.interleave(k)) { Text(Interleave.title(k)).foregroundStyle(T.pinkInk) }
+                    NavigationLink(value: MoreRoute.interleave(k)) { Text(Interleave.title(k)).foregroundStyle(T.pinkInk) }.tip("#疊字")
                 }
             }
             .listRowBackground(T.fn.opacity(0.7))
@@ -4291,13 +4291,13 @@ struct CopyOptionsSheet: View {
                 typeSection(1, $useRom, $styleRom, $preRom)
                 typeSection(2, $useZy, $styleZy, $preZy)
                 Section {
-                    Toggle(tr("段跟段中間空一行"), isOn: $gap)
+                    Toggle(tr("段落間空一行"), isOn: $gap).tip("段落間空一行")
                 } footer: {
-                    Text(tr("這些是 Discord 的格式：文字本身會被包起來，例如 **粗體**、||暗藏||、> 引用。"))
+                    HelpNote(tr("這些是 Discord 的格式：文字本身會被包起來，例如 **粗體**、||暗藏||、> 引用。"))
                 }
                 .listRowBackground(T.fn.opacity(0.7))
                 Section(tr("預覽")) {
-                    Text(output.isEmpty ? trs("（沒有選任何一段）") : output)
+                    Text(output.isEmpty ? trs("未選擇段落") : output)
                         .ffFont(.footnote, mono: true)
                         .foregroundStyle(output.isEmpty ? T.muted : T.glyph)
                         .textSelection(.enabled)
@@ -4312,7 +4312,7 @@ struct CopyOptionsSheet: View {
                     } label: {
                         Label(done ? trs("已複製") : trs("複製"), systemImage: done ? "checkmark" : "doc.on.doc")
                             .frame(maxWidth: .infinity)
-                    }
+                    }.tip("已複製")
                     .softButton()
                     .disabled(output.isEmpty)
                 }
@@ -4323,17 +4323,17 @@ struct CopyOptionsSheet: View {
             .appBackground()
             .navigationTitle(tr("選擇複製"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") } }
         }
     }
 
     private func typeSection(_ i: Int, _ on: Binding<Bool>, _ style: Binding<Int>, _ pre: Binding<String>) -> some View {
         Section {
-            Toggle(tr("複製\(names[i])"), isOn: on)
+            Toggle(tr("複製\(names[i])"), isOn: on).tip("複製{0}")
             if on.wrappedValue {
                 Picker(tr("格式"), selection: style) {
                     ForEach(0..<Self.styles.count, id: \.self) { Text(trs(Self.styles[$0].name)).tag($0) }
-                }
+                }.tip("格式")
                 .pickerStyle(.menu)
                 HStack {
                     Text(tr("前面加")).foregroundStyle(T.muted)
@@ -4429,17 +4429,17 @@ struct PlaceWordsPage: View {
             Section {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(tr("台語漢字或拼音（這裡的或一般的講法）或華語"), text: $query)
+                    TextField(tr("台語或華語"), text: $query)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .clearButton($query)
                 }
-                Text(tr("教育部辭典的「詞彙比較」（各地講法）裡，只記在這個地方，或這裡和另外一個地方的詞。只比較這 10 個地方，而且只有調查過的意思。"))
+                HelpNote(tr("教育部辭典的「詞彙比較」（各地講法）裡，只記在這個地方，或這裡和另外一個地方的詞。只比較這 10 個地方，而且只有調查過的意思。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
             .listRowBackground(T.fn.opacity(0.7))
             if !only.isEmpty {
-                Section(tr("只有\(name)（\(only.count)）")) { ForEach(only, id: \.self) { row($0) } }
+                Section(tr("僅\(name)（\(only.count)）")) { ForEach(only, id: \.self) { row($0) } }
                     .listRowBackground(T.fn.opacity(0.7))
             }
             if !shared.isEmpty {
@@ -4494,7 +4494,7 @@ struct PlaceWordsPage: View {
             }
         }
         if let key, dict.raw.defs.m[key] != nil {
-            NavigationLink(value: DictKey(k: key)) { content }
+            NavigationLink(value: DictKey(k: key)) { content }.tip("#詞條")
         } else {
             content
         }
@@ -4615,7 +4615,7 @@ struct TwPlaceRows: View {
                 v.padding(6).background(RoundedRectangle(cornerRadius: 10).fill(lit.map { $0.opacity(hot ? 0.34 : 0.16) } ?? (mine ? T.twFill.opacity(hot ? 0.6 : 0.35) : (hot ? glow.opacity(0.22) : T.fn.opacity(0.45)))))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(glow.opacity(hot ? 0.9 : 0), lineWidth: 1.5))
                     .shadow(color: glow.opacity(hot ? 0.55 : 0), radius: hot ? 8 : 0)
-            }
+            }.tip("#各地唸法")
             .buttonStyle(.plain)
             .onHover { h in if p >= 0 { TwMapHover.shared.point(h ? p : nil, from: p) } }
             .animation(.easeInOut(duration: 0.25), value: hot)
@@ -4697,7 +4697,7 @@ struct SwipePages<A: View, B: View>: View {
         Task { try? await Task.sleep(nanoseconds: 900_000_000); moving = false }
     }
     private func tab(_ i: Int, _ t: String) -> some View {
-        Button { go(i) } label: { Text(t).ffFont(.subheadline, .semibold).padding(.horizontal, 6) }
+        Button { go(i) } label: { Text(t).ffFont(.subheadline, .semibold).padding(.horizontal, 6) }.tip(t)
     }
 }
 
@@ -4796,7 +4796,7 @@ struct PlaceSources: View {
         if !shownSyl.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Text(tr("讀音推測來源")).ffFont(.headline).foregroundStyle(T.glyph)
-                Text(tr("只列出辭典沒有記錄、照規則推測的讀音（「推測」）或照那個字自己的讀音（「照字」）。數字是辭典裡有幾個詞，這個字在那個地方也這樣講；點數字看那些詞。"))
+                HelpNote(tr("只列出辭典沒有記錄、照規則推測的讀音（「推測」）或照那個字自己的讀音（「照字」）。數字是辭典裡有幾個詞，這個字在那個地方也這樣講；點數字看那些詞。"))
                     .ffFont(.caption).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 ForEach(Array(shownSyl.enumerated()), id: \.element) { idx, j in
                     let ch: String? = han.count == n ? han[j] : nil
@@ -4862,7 +4862,7 @@ struct PlaceSources: View {
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(on ? T.btn : T.fn))
                     .overlay(Capsule().stroke(on ? T.btnInk.opacity(0.5) : T.fnEdge, lineWidth: 1))
-                }
+                }.tip("{0} 個詞")
                 .buttonStyle(.borderless)
                 .padding(.top, 2)
             }
@@ -4892,11 +4892,11 @@ struct PlaceSources: View {
                     }
                     .padding(.vertical, 7)
                     .contentShape(Rectangle())
-                }
+                }.tip("#詞條")
                 .buttonStyle(.borderless)
                 Divider()
             }
-            if ws.count > 200 { Text(tr("（只列最常用的 200 個）")).ffFont(.caption).foregroundStyle(T.muted).padding(.top, 4) }
+            if ws.count > 200 { Text(tr("前 200 個")).ffFont(.caption).foregroundStyle(T.muted).padding(.top, 4) }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.6)))

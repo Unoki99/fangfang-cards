@@ -13,7 +13,7 @@ private struct SearchSection: View {
         Section {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                TextField(tr("漢字、羅馬字或意思"), text: $query)
+                TextField(tr("搜尋"), text: $query)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .submitLabel(.search)
@@ -83,7 +83,7 @@ struct UnknownView: View {
                         Spacer()
                         Button { helping = true } label: {
                             Image(systemName: "questionmark").font(.system(size: 14, weight: .bold)).frame(width: 26, height: 26)
-                        }
+                        }.tip("怎麼練習")
                         .softButton().buttonBorderShape(.circle)
                         .accessibilityLabel(tr("怎麼練習"))
                     }
@@ -98,7 +98,7 @@ struct UnknownView: View {
             Section(store.practiceName == trs("全部不熟的詞") ? tr("不熟的詞（\(store.unknownCount)）")
                     : tr("\(store.practiceName)・不熟的詞（\(list.count)／\(store.unknownCount)）")) {
                 if list.isEmpty {
-                    Text(query.isEmpty ? trs("在「新詞」往左滑的詞會出現在這裡。") : trs("找不到。"))
+                    Text(query.isEmpty ? trs("還沒有不熟的詞") : trs("找不到。"))
                         .foregroundStyle(T.muted)
                 }
                 LongRows(list) { c in
@@ -109,7 +109,7 @@ struct UnknownView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())          // the whole row, not only the word
-                    }
+                    }.tip("#詞條")
                         .buttonStyle(.fangPlain)
                         .swipeActions(edge: .leading) {
                             Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
@@ -203,14 +203,14 @@ struct KnownView: View {
                 Text(tr("熟悉")).tag(0)
                 Text(tr("練習中")).tag(1)
                 if store.isZh ? !store.topics.isEmpty : !store.freqTopics.isEmpty { Text(tr("學習進度")).tag(2) }
-            }
+            }.tip("#熟悉分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 8)
             if mode == 0 {
                 Picker("", selection: $knownSub) {
                     Text(tr("列表")).tag(0)
                     Text(tr("卡片複習")).tag(1)
-                }
+                }.tip("#列表或複習")
                 .fitSegments()
                 .padding(.horizontal).padding(.top, 6)
                 .frame(maxWidth: 420)
@@ -241,10 +241,10 @@ struct KnownView: View {
                 .ffFont(.footnote).foregroundStyle(T.muted)
             if cards.isEmpty {
                 Spacer()
-                Text(store.knownCount == 0 ? trs("在「新詞」往右滑的詞會出現在這裡。") : trs("這一輪複習完了！"))
+                Text(store.knownCount == 0 ? trs("還沒有熟悉的詞") : trs("複習完成！"))
                     .foregroundStyle(T.muted)
                 if store.knownCount > 0 {
-                    Button(tr("再複習一輪")) { shuffle() }.prominentButton(T.btnEdge)
+                    Button(tr("再複習一次")) { shuffle() }.tip("再複習一次").prominentButton(T.btnEdge)
                 }
                 Spacer()
             } else {
@@ -272,7 +272,7 @@ struct KnownView: View {
                 LongRows(cards) { c in
                     Button { detail = c } label: {
                         WordRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }
+                    }.tip("#詞條")
                         .buttonStyle(.fangPlain)
                         .swipeActions(edge: .trailing) {
                             Button { store.mark(c, known: false, undoable: false) } label: { Label(tr("不熟"), systemImage: "xmark") }
@@ -300,7 +300,7 @@ struct KnownView: View {
             SearchSection(query: $query)
             Section {
                 if all.isEmpty {
-                    Text(tr("在「不熟」練習學會的詞會先放在這裡，複習幾次、記熟了，就會到「熟悉」。")).foregroundStyle(T.muted)
+                    Text(tr("還沒有複習中的詞")).foregroundStyle(T.muted)
                 }
                 LongRows(cards) { c in
                     Button { detail = c } label: {
@@ -313,7 +313,7 @@ struct KnownView: View {
                                 .ffFont(.caption).foregroundStyle(days <= 0 ? T.rustInk : T.muted)
                         }
                         .contentShape(Rectangle())
-                    }
+                    }.tip("今天複習")
                     .buttonStyle(.fangPlain)
                     .swipeActions(edge: .trailing) {
                         Button { store.mark(c, known: false, undoable: false) } label: { Label(tr("不熟"), systemImage: "xmark") }
@@ -323,7 +323,7 @@ struct KnownView: View {
             } header: {
                 Text(tr("練習中的詞（\(all.count)）"))
             } footer: {
-                Text(tr("在「不熟」練習學會的詞：會再回來複習，隔三個星期以上才回來的話，就算記熟了，移到「熟悉」。"))
+                Text(tr("學會後會定期複習"))
             }
         }
         .scrollContentBackground(.hidden)
@@ -347,34 +347,34 @@ extension UnknownView {
         if store.lang == 5 {
             let any = !pool.isEmpty || !due.isEmpty
             let l: [(PracticeGame, String, String, String, Bool)] = [
-                (.gender, "arrow.left.arrow.right", "en / ett", trs("名詞掉下來，落地以前選 en 或 ett。"), true),
-                (.build, "puzzlepiece", trs("拼複合詞"), trs("用短的詞拼出長的詞。"), true),
-                (.blanks, "text.badge.checkmark", trs("例句填空"), trs("看例句，把空著的詞選回去。"), true),
-                (.scramble, "rectangle.3.group", trs("排句子"), trs("照意思把詞排回去。"), !pool.isEmpty),
-                (.memory, "square.grid.2x2", trs("翻牌配對"), trs("把詞和它的意思配起來。"), pool.count > 1),
-                (.falling, "arrow.down.circle", trs("掉下來的詞"), trs("在它掉到底以前點對的那一個，越來越快。"), pool.count > 3),
-                (.swipe, "hand.draw", trs("滑卡練習"), trs("像「新詞」一樣滑卡片：往右是會，往左是不會。"), any),
-                (.dragon, "link", trs("詞龍"), trs("用上一個詞最後一個字母開頭接下去。"), true),
-                (.coop, "person.2.fill", trs("一起玩"), trs("兩個人以上輪流答題（同一個 Wi-Fi 或藍牙）。"), any),
+                (.gender, "arrow.left.arrow.right", "en / ett", trs("落地前選 en 或 ett"), true),
+                (.build, "puzzlepiece", trs("拼複合詞"), trs("拼出複合詞"), true),
+                (.blanks, "text.badge.checkmark", trs("例句填空"), trs("選出空格的詞"), true),
+                (.scramble, "rectangle.3.group", trs("排句子"), trs("依意思排列"), !pool.isEmpty),
+                (.memory, "square.grid.2x2", trs("翻牌配對"), trs("配對詞與意思"), pool.count > 1),
+                (.falling, "arrow.down.circle", trs("掉下來的詞"), trs("落地前點對的答案"), pool.count > 3),
+                (.swipe, "hand.draw", trs("滑卡練習"), trs("右滑會・左滑不會"), any),
+                (.dragon, "link", trs("詞龍"), trs("用最後一個字母接龍"), true),
+                (.coop, "person.2.fill", trs("一起玩"), trs("多人輪流答題"), any),
             ]
             return l.map { (game: $0.0, icon: $0.1, title: $0.2, text: $0.3, enabled: $0.4) }
         }
         var a: [(PracticeGame, String, String, String, Bool)] = [
-            (.swipe, "hand.draw", trs("滑卡練習"), trs("像「新詞」一樣滑卡片：往右是會，往左是不會。"), !pool.isEmpty || !due.isEmpty),
-            (.blanks, "text.badge.checkmark", trs("例句填空"), trs("看例句，把空著的詞選回去。"), (pool + due).contains { !store.blanks($0).isEmpty }),
-            (.scramble, "rectangle.3.group", trs("排句子"), trs("例句被打亂了，照意思把詞排回去。"), !pool.isEmpty),
-            (.readingOrder, "character.book.closed", trs("看字排讀音"), trs("只看漢字，把讀音照順序排。"), !pool.isEmpty && !store.isSv),
+            (.swipe, "hand.draw", trs("滑卡練習"), trs("右滑會・左滑不會"), !pool.isEmpty || !due.isEmpty),
+            (.blanks, "text.badge.checkmark", trs("例句填空"), trs("選出空格的詞"), (pool + due).contains { !store.blanks($0).isEmpty }),
+            (.scramble, "rectangle.3.group", trs("排句子"), trs("依意思排列例句"), !pool.isEmpty),
+            (.readingOrder, "character.book.closed", trs("看字排讀音"), trs("依漢字排列讀音"), !pool.isEmpty && !store.isSv),
         ]
         if store.isJa {
-            a.append((.particles, "puzzlepiece", trs("助詞練習"), trs("選句子裡缺的助詞。"), true))
+            a.append((.particles, "puzzlepiece", trs("助詞練習"), trs("選出缺少的助詞"), true))
         } else {
-            a.append((.tones, "waveform", trs("聲調練習"), trs("聽發音，選聲調對的拼法。"), !store.isHak && !store.isSv))
-            a.append((.toneBalls, "circle.hexagongrid.fill", trs("聲調色球"), trs("聽一個詞，照每個字的聲調點顏色球。"), !store.isSv))
+            a.append((.tones, "waveform", trs("聲調練習"), trs("聽音選聲調"), !store.isHak && !store.isSv))
+            a.append((.toneBalls, "circle.hexagongrid.fill", trs("聲調色球"), trs("聽音點聲調球"), !store.isSv))
         }
-        a.append((.memory, "square.grid.2x2", trs("翻牌配對"), trs("一次翻兩張牌，把漢字和它的讀音配起來。"), pool.count > 1))
-        a.append((.falling, "arrow.down.circle", trs("掉下來的字"), trs("詞從上面掉下來：在它掉到底以前點對的那一個，越來越快。"), pool.count > 3))
-        a.append((.dragon, "link", trs("詞龍"), store.isSv ? trs("接龍：用上一個詞最後一個字母開頭接下去，一直玩到你接不下去；也可以和附近的人一起玩。") : trs("接龍：用上一個詞最後一個字開頭接下去，一直玩到你接不下去；也可以和附近的人一起玩。"), true))
-        a.append((.coop, "person.2.fill", trs("一起玩"), trs("兩個人以上輪流答題（同一個 Wi-Fi 或藍牙）：輪到你的時候，詞只出現在別人的畫面上，他們給你提示、看你答得對不對。"), !pool.isEmpty || !due.isEmpty))
+        a.append((.memory, "square.grid.2x2", trs("翻牌配對"), trs("配對漢字與讀音"), pool.count > 1))
+        a.append((.falling, "arrow.down.circle", trs("掉下來的字"), trs("落地前點對的答案"), pool.count > 3))
+        a.append((.dragon, "link", trs("詞龍"), store.isSv ? trs("用最後一個字母接龍") : trs("用最後一個字接龍"), true))
+        a.append((.coop, "person.2.fill", trs("一起玩"), trs("多人輪流答題"), !pool.isEmpty || !due.isEmpty))
         return a.map { (game: $0.0, icon: $0.1, title: $0.2, text: $0.3, enabled: $0.4) }
     }
 
@@ -423,7 +423,7 @@ struct GamePicker: View {
                             .background(RoundedRectangle(cornerRadius: 16).fill(g.enabled ? T.btn : T.fn.opacity(0.6)))
                             .overlay(RoundedRectangle(cornerRadius: 16).stroke(g.enabled ? T.btnEdge : T.fnEdge, lineWidth: 1.5))
                             .contentShape(RoundedRectangle(cornerRadius: 16))
-                        }
+                        }.tip(g.title)
                         .buttonStyle(.fangPlain)
                         .disabled(!g.enabled)
                     }
@@ -435,7 +435,7 @@ struct GamePicker: View {
             .appBackground()
             .navigationTitle(tr("遊戲"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -461,7 +461,7 @@ struct PracticeTile: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(quiet ? T.fn.opacity(0.8) : (enabled ? T.btn : T.fn.opacity(0.6))))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(quiet ? T.fnEdge : (enabled ? T.btnEdge : T.fnEdge), lineWidth: 1.5))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
+        }.tip(title)
         .buttonStyle(.fangPlain)
         .disabled(!enabled)
     }
@@ -529,7 +529,7 @@ struct PracticeScopeMenu: View {
                     Menu(trs("影片詞組")) {
                         ForEach(groups, id: \.self) { g in groupButton(g, unknown) }
                         Divider()
-                        Button { groupsOpen = true } label: { Label(tr("看全部影片詞組"), systemImage: "list.bullet.rectangle") }
+                        Button { groupsOpen = true } label: { Label(tr("所有影片詞組"), systemImage: "list.bullet.rectangle") }
                     }
                 }
                 if !words.isEmpty {
@@ -550,7 +550,7 @@ struct PracticeScopeMenu: View {
                 }
                 // the range's words as a file (for Anki and the like)
                 Divider()
-                Button { exportCSV() } label: { Label(tr("匯出這個範圍（CSV）"), systemImage: "square.and.arrow.up") }
+                Button { exportCSV() } label: { Label(tr("匯出 CSV"), systemImage: "square.and.arrow.up") }
                 if !groups.isEmpty {
                     Divider()
                     Button { scopeSheet = ScopeSheet(name: nil) } label: { Label(tr("創作範圍"), systemImage: "plus") }
@@ -575,7 +575,7 @@ struct PracticeScopeMenu: View {
                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
-            }
+            }.tip("練習範圍")
             .buttonStyle(.fangPlain)
             .sheet(isPresented: $groupsOpen) { VideoGroupsView().environmentObject(store) }
             .sheet(item: $csvFile) { f in ShareSheet(url: f.url) }
@@ -663,7 +663,7 @@ struct PracticeHelp: View {
             .appBackground()
             .navigationTitle(tr("怎麼練習"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

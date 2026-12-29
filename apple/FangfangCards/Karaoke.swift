@@ -402,7 +402,7 @@ struct KaraokeView: View {
     }
 
     private var closeButton: some View {
-        Button { dismiss() } label: { Image(systemName: "xmark").karaokeTool() }
+        Button { dismiss() } label: { Image(systemName: "xmark").karaokeTool() }.tip("關閉")
             .softButton().buttonBorderShape(.circle)
             .accessibilityLabel(tr("關閉"))
     }
@@ -429,9 +429,9 @@ struct KaraokeView: View {
         }
         if !micMode {
         // 找別的歌詞
-        Button { picking = true; show() } label: { Image(systemName: "text.magnifyingglass").karaokeTool() }
+        Button { picking = true; show() } label: { Image(systemName: "text.magnifyingglass").karaokeTool() }.tip("其他歌詞")
             .softButton().buttonBorderShape(.circle)
-            .accessibilityLabel(tr("找別的歌詞"))
+            .accessibilityLabel(tr("其他歌詞"))
         // 麥克風: other iPhones and iPads sing into this one
         Button { micSheet = true; show() } label: {
             Image(systemName: micHost.on ? "music.mic.circle.fill" : "music.mic").karaokeTool()
@@ -441,26 +441,26 @@ struct KaraokeView: View {
                             .padding(2).background(Circle().fill(T.greenInk)).offset(x: 6, y: -6)
                     }
                 }
-        }
+        }.tip("麥克風")
         .softButton().buttonBorderShape(.circle)
         .accessibilityLabel(tr("麥克風"))
         }
         // (文 / Aa: the system's symbol showed 大小 on a phone set to Chinese)
-        Button { settings = true; show() } label: { Text(UILang.english ? "Aa" : "文").karaokeTool() }
+        Button { settings = true; show() } label: { Text(UILang.english ? "Aa" : "文").karaokeTool() }.tip("文字樣式")
             .softButton().buttonBorderShape(.circle)
-            .accessibilityLabel(tr("字的大小、字體"))
+            .accessibilityLabel(tr("文字樣式"))
     }
 
     @ViewBuilder private var playButton: some View {
         if micMode {
             // (the karaoke device's song is played and paused from its microphone too)
         } else if songs.active {
-            Button { songs.togglePause(); show() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill").karaokeTool() }
+            Button { songs.togglePause(); show() } label: { Image(systemName: songs.playing ? "pause.fill" : "play.fill").karaokeTool() }.tip("暫停")
                 .softButton().buttonBorderShape(.circle)
                 .accessibilityLabel(songs.playing ? tr("暫停") : tr("播放"))
         } else if yt.following {
             // (YouTube in the app)
-            Button { yt.togglePause(); show() } label: { Image(systemName: yt.playing ? "pause.fill" : "play.fill").karaokeTool() }
+            Button { yt.togglePause(); show() } label: { Image(systemName: yt.playing ? "pause.fill" : "play.fill").karaokeTool() }.tip("暫停")
                 .softButton().buttonBorderShape(.circle)
                 .accessibilityLabel(yt.playing ? tr("暫停") : tr("播放"))
         }
@@ -560,7 +560,7 @@ private struct KaraokeSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(tr("字的大小")) {
+                Section(tr("字體大小")) {
                     HStack(spacing: 12) {
                         Image(systemName: "textformat.size.smaller").foregroundStyle(T.muted)
                         Slider(value: $size, in: 0.6...1.8, step: 0.05)
@@ -573,35 +573,35 @@ private struct KaraokeSettingsView: View {
                         ForEach(DictFont.names.indices, id: \.self) { i in
                             Text(trs(DictFont.names[i])).tag(i)
                         }
-                    }
+                    }.tip("字體")
                     .fitSegments()
                 }
                 Section {
                     // (the word being sung: as it is, bigger, or lit up)
-                    Picker(tr("正在唱的字"), selection: Binding(get: { glow ? 2 : (swell ? 1 : 0) },
+                    Picker(tr("目前的字"), selection: Binding(get: { glow ? 2 : (swell ? 1 : 0) },
                                                           set: { swell = $0 == 1; glow = $0 == 2 })) {
                         Text(tr("不變")).tag(0)
                         Text(tr("變大")).tag(1)
                         Text(tr("亮起來")).tag(2)
-                    }
+                    }.tip("目前的字")
                     .fitSegments()
                 }
                 Section {
-                    Toggle(tr("跳跳球"), isOn: $ball)
+                    Toggle(tr("跳跳球"), isOn: $ball).tip("跳跳球")
                     if ball {
                         Stepper(value: $ballLead, in: 0...3, step: 0.05) {
                             Text(tr("提早 \(String(format: "%.2f", ballLead)) 秒"))
-                        }
+                        }.tip("提早 {0}")
                     }
                 }
                 Section {
-                    Toggle(tr("聲調顏色"), isOn: $colours)
-                    if !store.isSv { Toggle(tr("讀音（在每一句下面）"), isOn: $readings) }
+                    Toggle(tr("聲調顏色"), isOn: $colours).tip("聲調顏色")
+                    if !store.isSv { Toggle(tr("讀音"), isOn: $readings).tip("讀音") }
                     if !store.isSv && readings {
                         Picker(tr("讀音"), selection: $spaced) {
                             Text(tr("每個詞下面")).tag(true)
                             Text(tr("整句下面")).tag(false)
-                        }
+                        }.tip("讀音")
                         .fitSegments()
                     }
                 }
@@ -612,7 +612,7 @@ private struct KaraokeSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Text(tr("完成")).ffFont(.headline) }
+                    Button { dismiss() } label: { Text(tr("完成")).ffFont(.headline) }.barTip("完成")
                 }
             }
         }

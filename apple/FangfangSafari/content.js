@@ -2006,7 +2006,7 @@
             const qu = queued(key, "unknown"), qs = queued(key, "saved"), qk = queued(key, "known");
             kn.textContent = qk ? ffT("已選：認識") : ffT("認識");
             kn.classList.toggle("on", qk);
-            u.textContent = qu ? ffT("已選：加到不熟") : ffT("加到不熟");
+            u.textContent = qu ? ffT("已選：加入不熟") : ffT("加到不熟");
             u.classList.toggle("on", qu);
             sv.textContent = qs ? ffT("已選：收藏") : ffT("收藏");
             sv.classList.toggle("on", qs);
@@ -2134,11 +2134,11 @@
         row(ffT("英語：英文解釋"), "engEn", yesNo);
         row(ffT("英語：中文解釋"), "engZh", yesNo);
         row(ffT("英語：瑞典文"), "engSv", yesNo);
-        row(ffT("瑞典語：由英文推測中文"), "svGuess", [[true, ffT("顯示")], [false, ffT("不顯示")]]);
+        row(ffT("瑞典語：推測中文"), "svGuess", [[true, ffT("顯示")], [false, ffT("不顯示")]]);
         row(ffT("聲調顏色"), "colours", [[true, ffT("開")], [false, ffT("關")]]);
         row(ffT("字的大小"), "font", [[0.85, ffT("小")], [1, ffT("中")], [1.15, ffT("大")], [1.3, ffT("更大")], [1.5, ffT("很大")], [1.8, ffT("特大")], [2.2, ffT("超大")], [2.7, ffT("最大")]]);
-        row(ffT("網頁上收藏的詞"), "ring", [[false, ffT("不標")], [true, ffT("彩虹框")]]);
-        row(ffT("網頁上的聲調顏色"), "tint", [[false, ffT("不上色")], ["saved", ffT("收藏的詞")], ["all", ffT("全部（華語）")]]);
+        row(ffT("網頁收藏標示"), "ring", [[false, ffT("不標")], [true, ffT("彩虹框")]]);
+        row(ffT("網頁聲調顏色"), "tint", [[false, ffT("不上色")], ["saved", ffT("收藏的詞")], ["all", ffT("全部（華語）")]]);
         row(ffT("英文解釋"), "en", [[false, ffT("不顯示")], [true, ffT("顯示")]]);
         row(ffT("位置"), "pos", POSITIONS.map(([v, t]) => [v, ffT(t)]));
         const size = el("button", "small", ffT("大小還原"));
@@ -3164,7 +3164,7 @@
         if (!list.length) {
             const n = document.createElement("div");
             n.className = "none";
-            n.textContent = cue && cue.unk ? ffT("這句沒有不認識的詞") : "";
+            n.textContent = cue && cue.unk ? ffT("這句沒有生詞") : "";
             box.appendChild(n);
             return;
         }
@@ -3759,7 +3759,7 @@
         // 橫排: the line in the middle of its top edge dragged up or down makes the row taller or lower (the width stays the screen's,
         // centred); a double click (or double tap) back to the height its words need
         const vgrip = document.createElement("div"); vgrip.className = "vgrip";
-        vgrip.title = ffT("拖拉改高度（點兩下還原）");
+        vgrip.title = ffT("拖曳調整高度");
         let hDrag = null, hRaf = 0;
         vgrip.addEventListener("pointerdown", e => {
             e.preventDefault(); e.stopPropagation();
@@ -3790,7 +3790,7 @@
         // a double click (or double tap) on the handle puts it back at the bottom
         const mover = document.createElement("div"); mover.className = "hgrip";
         mover.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3.5v17M7.5 8 12 3.5 16.5 8M7.5 16l4.5 4.5 4.5-4.5"/></svg>';
-        mover.title = ffT("拖拉上下移動（點兩下還原）");
+        mover.title = ffT("拖曳移動");
         let mDrag = null, mRaf = 0, mTap = 0, movedAt = 0;
         const mStart = (el, slack) => {
             el.addEventListener("pointerdown", e => {
@@ -3832,7 +3832,7 @@
         // (or double tap) on the arrows, or let go near the subtitles' top edge, puts it back over them
         const grip = document.createElement("div"); grip.className = "bgrip";
         grip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>';
-        grip.title = ffT("拖拉移動（點兩下還原）");
+        grip.title = ffT("拖曳移動");
         let bDrag = null, bTap = 0, bMoved = 0;
         const barBack = () => { bTap = 0; prefs[subsBarKey()] = ""; savePrefs(); subsLayout(); };
         const bStart = (el, slack) => {
@@ -4010,7 +4010,7 @@
         st.bar.classList.toggle("wide", !flow && wide && !air);
         st.bar.style.width = !flow && wide && !air ? st.panel.offsetWidth ? st.panel.offsetWidth + "px" : "min(380px, 34vw)" : "";
         if (st.gear) st.gear.title = ffT("字幕設定");
-        if (st.wordsBtn) { st.wordsBtn.title = ffT("生詞：這部影片裡還不認識的詞"); st.wordsBtn.setAttribute("aria-label", ffT("生詞")); }
+        if (st.wordsBtn) { st.wordsBtn.title = ffT("生詞"); st.wordsBtn.setAttribute("aria-label", ffT("生詞")); }
         st.panel.classList.toggle("clear", subsBgMode() === "clear");
         // (the row at the bottom: tall enough for the letters)
         // (one line on top; the readings and meanings over and under the words need room too)
@@ -4117,9 +4117,9 @@
             });
             return b;
         }));
-        row(ffT("字幕直的還是橫的") + (fsTarget() === document.documentElement || st.air ? "" : ffT("（全螢幕時都是橫的）")),
-            choice("subsFlow", [[false, ffT("直的（旁邊，往上捲）")], [true, ffT("橫的（下面一行）")]], () => subsLayout()));
-        row(ffT("橫的字幕怎麼動"), choice("subsFlowStyle", [["scroll", ffT("一直往旁邊移")], ["swap", ffT("一句一句往上換")]], () => subsLayout()));
+        row(ffT("字幕方向") + (fsTarget() === document.documentElement || st.air ? "" : ffT("（全螢幕時都是橫的）")),
+            choice("subsFlow", [[false, ffT("直式（側邊）")], [true, ffT("橫式（下方）")]], () => subsLayout()));
+        row(ffT("橫式字幕動態"), choice("subsFlowStyle", [["scroll", ffT("一直往旁邊移")], ["swap", ffT("逐句切換")]], () => subsLayout()));
         const SIZES = [0.85, 1, 1.15, 1.3, 1.5, 1.8, 2.2, 2.7];
         const size = d => {
             const b = document.createElement("button"); b.textContent = d < 0 ? "A−" : "A+";
@@ -4145,29 +4145,29 @@
         };
         const offShow = document.createElement("span"); offShow.textContent = offLabel;
         offShow.style.cssText = "align-self:center;min-width:6.5em;text-align:center;font-weight:600";
-        row(ffT("字幕時間（每部影片都一樣）"), [offBtn(ffT("延後"), -0.1), offShow, offBtn(ffT("提早"), 0.1), offBtn(ffT("歸零"), 0)]);
+        row(ffT("字幕時間"), [offBtn(ffT("延後"), -0.1), offShow, offBtn(ffT("提早"), 0.1), offBtn(ffT("歸零"), 0)]);
         sec(ffT("字幕的語言"));
-        row(ffT("主要的字幕"), choice("subsLang", [["auto", ffT("自動（跟查詞的語言）")], ["zh", ffT("華語")], ["tw", ffT("台語")], ["yue", ffT("粵語")], ["hak", ffT("客語")], ["eng", ffT("英語")]], () => { relay(); subsRepick(); }));
+        row(ffT("主要的字幕"), choice("subsLang", [["auto", ffT("自動")], ["zh", ffT("華語")], ["tw", ffT("台語")], ["yue", ffT("粵語")], ["hak", ffT("客語")], ["eng", ffT("英語")]], () => { relay(); subsRepick(); }));
         const s2 = subs2Select();
-        if (s2) row(ffT("第二種字幕（每一句下面）"), [s2]);
-        row(ffT("英文字幕下面標中文"), choice("subsEnZh", onOff, relay));
+        if (s2) row(ffT("第二字幕"), [s2]);
+        row(ffT("英文字幕附中文"), choice("subsEnZh", onOff, relay));
         sec(ffT("其他"));
-        row(ffT("下一句（一句一句往上換）"), choice("subsSwapNext", [[true, ffT("小小的顯示在下面")], [false, ffT("不顯示（字更大）")]], () => subsLayout()));
-        row(ffT("詞跟著時間發光（英語、瑞典語…）"), choice("subsLight", onOff, () => subsLayout()));
-        row(ffT("字跟著時間變大"), choice("subsSwell", [[false, ffT("關")], [true, ffT("開")]], () => subsLayout()));
-        row(ffT("標哪些詞（加讀音和意思）"), choice("subsMark", [["new", ffT("不認識的詞")], ["rare", ffT("不常用的詞")], ["both", ffT("不認識又不常用的詞")]], relay));
+        row(ffT("下一句"), choice("subsSwapNext", [[true, ffT("小字顯示")], [false, ffT("不顯示")]], () => subsLayout()));
+        row(ffT("詞隨時間發光"), choice("subsLight", onOff, () => subsLayout()));
+        row(ffT("字隨時間放大"), choice("subsSwell", [[false, ffT("關")], [true, ffT("開")]], () => subsLayout()));
+        row(ffT("標示的詞"), choice("subsMark", [["new", ffT("不認識的詞")], ["rare", ffT("不常用的詞")], ["both", ffT("不認識且不常用")]], relay));
         row(ffT("多不常用才標"), choice("subsRare", [[1000, ffT("第 1001 個以後的詞")], [3000, ffT("第 3001 個以後的詞")], [8000, ffT("第 8001 個以後的詞")], [20000, ffT("第 20001 個以後的詞")]], relay));
-        row(ffT("詞上的讀音、詞下的意思"), [
+        row(ffT("讀音與意思"), [
             ...choice("subsRd", [[true, ffT("讀音：開")], [false, ffT("讀音：關")]], relay),
             ...choice("subsGl", [[true, ffT("意思：開")], [false, ffT("意思：關")]], relay),
         ]);
         row(ffT("讀音的大小"), choice("subsRdSize", [[0.32, ffT("很小")], [0.45, ffT("小")], [0.56, ffT("中")], [0.7, ffT("大")], [1, ffT("和字一樣")]], relay));
         row(ffT("意思的大小"), choice("subsGlSize", [[0.32, ffT("很小")], [0.4, ffT("小一點")], [0.5, ffT("中")], [0.6, ffT("大")], [0.75, ffT("更大")]], relay));
-        row(ffT("面板的底"), choice("subsBg", [["dark", ffT("黑色")], ["tint", ffT("跟著底下的畫面")], ["clear", ffT("沒有底")]], () => { subsTint(); subsLayout(); }));
+        row(ffT("面板的底"), choice("subsBg", [["dark", ffT("黑色")], ["tint", ffT("跟隨畫面")], ["clear", ffT("沒有底")]], () => { subsTint(); subsLayout(); }));
         row(ffT("面板上的按鈕"), choice("subsBar", [[true, ffT("顯示")], [false, ffT("隱藏")]], () => subsLayout()));
-        row(ffT("影片上原本的字幕"), choice("subsHideVideo", [[false, ffT("顯示")], [true, ffT("隱藏")]], () => { subsHeader(); subsTick(); }));
+        row(ffT("影片原字幕"), choice("subsHideVideo", [[false, ffT("顯示")], [true, ffT("隱藏")]], () => { subsHeader(); subsTick(); }));
         row(ffT("查詞時影片暫停"), choice("subsPause", onOff));
-        row(ffT("橫的字幕：畫面上面的詞卡"), choice("subsDefs", [[true, ffT("顯示")], [false, ffT("不顯示")]], () => subsDefs(true)));
+        row(ffT("橫式字幕詞卡"), choice("subsDefs", [[true, ffT("顯示")], [false, ffT("不顯示")]], () => subsDefs(true)));
         const done = document.createElement("button"); done.className = "done"; done.textContent = ffT("完成");
         done.addEventListener("click", () => sh.remove());
         card.appendChild(done);
@@ -4214,7 +4214,7 @@
         // (full screen: always the row at the bottom)
         const lay = document.createElement("span"); lay.className = "btn";
         lay.textContent = st.flow ? ffT("直排") : ffT("橫排");
-        lay.title = st.flow ? ffT("字幕在旁邊，往上捲") : ffT("字幕在下面，往旁邊流");
+        lay.title = st.flow ? ffT("側邊直式字幕") : ffT("下方橫式字幕");
         if (fsTarget() !== document.documentElement && !st.air) lay.style.display = "none";
         lay.addEventListener("click", e => { e.stopPropagation(); prefs.subsFlow = !prefs.subsFlow; savePrefs(); subsLayout(); });
         const min = document.createElement("span"); min.className = "btn"; min.textContent = st.collapsed ? ffT("展開") : ffT("收起");
@@ -4360,7 +4360,7 @@
         if (!opts2.length && !prefs.subs2) return null;
         {
             const sel2 = document.createElement("select");
-            sel2.title = ffT("第二種語言：小小的灰色字，在每一行下面");
+            sel2.title = ffT("第二種語言");
             const o0 = document.createElement("option"); o0.value = ""; o0.textContent = ffT("第二語言：無");
             sel2.appendChild(o0);
             const seen = new Set();
@@ -5444,7 +5444,7 @@
         };
         // (the language the subtitles are read in: 自動 follows the subtitles' own language)
         const ls = document.createElement("select");
-        ls.className = "lang"; ls.title = ffT("字幕的讀音和意思用哪個語言");
+        ls.className = "lang"; ls.title = ffT("字幕讀音與意思的語言");
         const LN = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語"), sv: ffT("瑞典語"), eng: ffT("英語") };
         const auto = document.createElement("option"); auto.value = "auto";
         auto.textContent = ffT("自動") + (st.lang ? ffT("（") + LN[st.lang] + ffT("）") : "");
@@ -5457,23 +5457,23 @@
         const sel2 = subs2Select();
         if (sel2) st.study.appendChild(sel2);
         b(ffT("上一句"), false, ffT("回到上一句"), () => go(-1));
-        b(ffT("重複"), st.loop >= 0, ffT("一直重複這一句"), () => { st.loop = st.loop >= 0 ? -1 : Math.max(0, st.now); });
-        b(ffT("慢速"), !!st.slow, ffT("放慢到 0.75 倍"), () => { st.slow = !st.slow; const vv = v(); if (vv) vv.playbackRate = st.slow ? 0.75 : 1; });
+        b(ffT("重複"), st.loop >= 0, ffT("重複這一句"), () => { st.loop = st.loop >= 0 ? -1 : Math.max(0, st.now); });
+        b(ffT("慢速"), !!st.slow, ffT("0.75 倍速"), () => { st.slow = !st.slow; const vv = v(); if (vv) vv.playbackRate = st.slow ? 0.75 : 1; });
         // (一句一停 → 有生詞才停 → off)
         b(st.pauseEach === "new" ? ffT("有生詞才停") : ffT("一句一停"), !!st.pauseEach,
-          ffT("按一下：每一句說完都停；再按：只在有不認識的詞的句子停；再按：關掉"),
+          ffT("暫停方式：每句／有生詞／關"),
           () => { st.pauseEach = !st.pauseEach ? true : (st.pauseEach === true ? "new" : false); st.stopped = Math.max(-1, st.now - 1); });
         b(ffT("下一句"), false, ffT("跳到下一句"), () => go(1));
         // (over and under the words you don't know yet)
         // (the cards at the top: only with the row at the bottom)
-        if (st.flow) b(ffT("詞卡"), !!prefs.subsDefs, ffT("畫面最上面顯示這句不認識的詞的詞卡"), () => { prefs.subsDefs = !prefs.subsDefs; savePrefs(); subsDefs(true); });
-        b(ffT("讀音"), !!prefs.subsRd, ffT("不認識的詞上面標讀音"), () => { prefs.subsRd = !prefs.subsRd; savePrefs(); subsRedraw(); });
-        b(ffT("意思"), !!prefs.subsGl, ffT("不認識的詞下面標意思（英文或中文，跟著「英文」的設定）"), () => { prefs.subsGl = !prefs.subsGl; savePrefs(); subsRedraw(); });
+        if (st.flow) b(ffT("詞卡"), !!prefs.subsDefs, ffT("顯示這句生詞的詞卡"), () => { prefs.subsDefs = !prefs.subsDefs; savePrefs(); subsDefs(true); });
+        b(ffT("讀音"), !!prefs.subsRd, ffT("標示生詞讀音"), () => { prefs.subsRd = !prefs.subsRd; savePrefs(); subsRedraw(); });
+        b(ffT("意思"), !!prefs.subsGl, ffT("標示生詞意思"), () => { prefs.subsGl = !prefs.subsGl; savePrefs(); subsRedraw(); });
         // (生詞: the button next to the gear)
         // (how much of the video's words you know: 懂 87%)
         const m = document.createElement("span"); m.className = "meter";
         m.textContent = st.known != null ? ffT("懂 ") + st.known + "%" : "";
-        m.title = ffT("這部影片的字幕裡，你認識的詞佔多少");
+        m.title = ffT("字幕理解度");
         st.study.appendChild(m);
         // (its buttons wider or on more rows now: put in its place again)
         subsPlaceY();
@@ -5588,7 +5588,7 @@
 
         const hd = el("div", "hd");
         const LN = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語"), sv: ffT("瑞典語"), eng: ffT("英語") };
-        hd.appendChild(el("h2", null, ffT("這部影片的生詞") + (list[0] ? ffT("（") + LN[list[0].L] + ffT("）") : "")));
+        hd.appendChild(el("h2", null, ffT("影片生詞") + (list[0] ? ffT("（") + LN[list[0].L] + ffT("）") : "")));
         const sub = el("div", "sub");
         hd.appendChild(sub);
         const seg = el("div", "seg");
@@ -5607,7 +5607,7 @@
         const fresh = () => list.filter(o => !o.learn);
         const paint = () => {
             const k = known.size, r = fresh().filter(o => !known.has(o.w)).length;
-            sub.textContent = list.length ? ffT("點你已經認識的詞（綠色）。上面是還沒標過的詞，下面是已經標成不熟的詞。") : "";
+            sub.textContent = list.length ? ffT("點選已認識的詞") : "";
             count.textContent = list.length ? ffT("認識 ") + k + ffT(" 個・其他 ") + r + ffT(" 個") : "";
             go.textContent = ffT("確定（") + k + ffT(" 個認識）");
             rest.textContent = ffT("確定，其他 ") + r + ffT(" 個加到不熟");
@@ -5617,14 +5617,14 @@
         };
         const draw = () => {
             grid.replaceChildren();
-            if (!list.length) { grid.appendChild(el("div", "empty", ffT("這部影片裡沒有還不認識的詞了。"))); paint(); return; }
+            if (!list.length) { grid.appendChild(el("div", "empty", ffT("沒有生詞了"))); paint(); return; }
             const sorted = [...list].sort(order === "n" ? (a, b) => b.n - a.n || a.at - b.at : (a, b) => a.at - b.at);
             // (two sections: the words not marked yet, then the ones already in 不熟)
-            const groups = [[sorted.filter(o => !o.learn), ffT("還沒標過的詞"), "new"], [sorted.filter(o => o.learn), ffT("已經標成不熟的詞"), "learn"]];
+            const groups = [[sorted.filter(o => !o.learn), ffT("還沒標過的詞"), "new"], [sorted.filter(o => o.learn), ffT("不熟的詞"), "learn"]];
             for (const [items, title, cls] of groups) {
             if (!items.length) continue;
             const sec = el("div", "sec " + cls);
-            sec.append(el("span", null, title), el("small", null, items.length + ffT(" 個") + (cls === "learn" ? ffT("・點認識的，其他的照舊留在不熟") : "")));
+            sec.append(el("span", null, title), el("small", null, items.length + ffT(" 個") + (cls === "learn" ? ffT("・點選已認識的") : "")));
             grid.appendChild(sec);
             for (const o of items) {
                 const t = el("div", "t" + (o.learn ? " learn" : "") + (known.has(o.w) ? " on" : ""));

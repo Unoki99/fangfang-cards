@@ -127,15 +127,15 @@ struct FreqBandsPage: View {
                         let ks = bands.words[l] ?? []
                         if !ks.isEmpty {
                             if link == 1 {
-                                NavigationLink(value: TwFreqRef(level: l)) { label(l, ks.count, bands) }
+                                NavigationLink(value: TwFreqRef(level: l)) { label(l, ks.count, bands) }.tip("#常用度")
                             } else if link == 2 {
-                                NavigationLink(value: ZhFreqRef(level: l)) { label(l, ks.count, bands) }
+                                NavigationLink(value: ZhFreqRef(level: l)) { label(l, ks.count, bands) }.tip("#常用度")
                             } else {
                                 NavigationLink {
                                     FreqBandPage(id: id, keys: keys, level: l, kind: kind, row: row, value: value, face: face)
                                 } label: {
                                     label(l, ks.count, bands)
-                                }
+                                }.tip("#常用度")
                             }
                         }
                     }
@@ -143,7 +143,7 @@ struct FreqBandsPage: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
                 }
             } footer: {
-                Text(tr("照每個詞旁邊常用度圓圈有多滿分五級。綠色是熟悉的詞，紅色是不熟的詞。"))
+                HelpNote(tr("照每個詞旁邊常用度圓圈有多滿分五級。綠色是熟悉的詞，紅色是不熟的詞。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
         }
@@ -207,7 +207,7 @@ struct FreqBandPage: View {
                     Text(tr("新詞", en: "New")).tag(0)
                     Text(tr("不熟")).tag(2)
                     Text(tr("熟悉")).tag(1)
-                }
+                }.tip("顯示")
                 .fitSegments()
             }
             .listRowBackground(Color.clear)
@@ -274,7 +274,7 @@ struct ZhFreqDestination: View {
         let kind = dict.lang
         let row: (String) -> AnyView = { k in
             AnyView(Group {
-                if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) } }
+                if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) }.tip("#詞條") }
             })
         }
         let value: (String) -> AnyHashable = { AnyHashable(ZhKey(k: $0)) }

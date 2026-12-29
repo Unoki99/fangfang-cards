@@ -61,7 +61,7 @@ struct MemoryView: View {
         NavigationStack {
             Group {
                 if tiles.isEmpty {
-                    Text(tr("「不熟」裡至少要有兩個詞才能玩。")).foregroundStyle(T.muted)
+                    Text(tr("至少需要兩個不熟的詞")).foregroundStyle(T.muted)
                 } else if done {
                     summary
                 } else {
@@ -74,7 +74,7 @@ struct MemoryView: View {
             .appBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     if !tiles.isEmpty && !done && (moves > 0 || !matched.isEmpty) { RestartPracticeButton { build() } }
@@ -90,7 +90,7 @@ struct MemoryView: View {
                         Picker(tr("幾對"), selection: $pairCount) {
                             ForEach([4, 6, 8, 10], id: \.self) { Text(tr("\($0) 對")).tag($0) }
                         }
-                    } label: { Image(systemName: "square.grid.3x3") }
+                    } label: { Image(systemName: "square.grid.3x3") }.barTip("幾對")
                     .accessibilityLabel(tr("幾對"))
                 }
             }
@@ -218,9 +218,9 @@ struct MemoryView: View {
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.7)))
             HStack(spacing: 12) {
-                Button { build() } label: { Label(tr("再玩一次"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }
+                Button { build() } label: { Label(tr("再玩一次"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.tip("再玩一次")
                     .softButton()
-                Button { dismiss() } label: { Label(tr("結束"), systemImage: "checkmark").frame(maxWidth: .infinity) }
+                Button { dismiss() } label: { Label(tr("結束"), systemImage: "checkmark").frame(maxWidth: .infinity) }.tip("結束")
                     .softButton()
             }
         }

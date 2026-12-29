@@ -263,7 +263,7 @@ struct CoopView: View {
             .navigationTitle(tr("一起玩"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { link.close(); dismiss() }.barTip("完成") }
                 ToolbarItem(placement: .topBarTrailing) { RomButton() }
             }
         }
@@ -295,7 +295,7 @@ struct CoopView: View {
                             Label(tr("準備好了") + "・" + trs(Self.modes[min(max(r.mode, 0), 2)]) + "・" + tr("\(r.rounds) 題"), systemImage: "checkmark.circle.fill")
                                 .ffFont(.caption).foregroundStyle(T.greenInk)
                         } else {
-                            Text(tr("還沒準備好")).ffFont(.caption).foregroundStyle(T.muted)
+                            Text(tr("尚未準備")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                     }
                     if link.playing { Text("\(link.scores[n] ?? 0)").scaledFont(22, weight: .bold).foregroundStyle(T.blueInk) }
@@ -304,8 +304,8 @@ struct CoopView: View {
             if link.players.isEmpty && (link.via == .nearby || link.status == 2) {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text(link.via == .nearby ? tr("找附近的人中…請其他人也打開「一起玩」（同一個 Wi-Fi，或打開藍牙）。")
-                         : tr("等其他人進房間…")).ffFont(.footnote).foregroundStyle(T.muted)
+                    Text(link.via == .nearby ? tr("搜尋附近的玩家…")
+                         : tr("等待玩家加入…")).ffFont(.footnote).foregroundStyle(T.muted)
                 }
             }
         }
@@ -317,22 +317,22 @@ struct CoopView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tr("你的名字")).ffFont(.subheadline, .semibold).foregroundStyle(T.muted)
             TextField(UIDevice.current.name, text: $name).textFieldStyle(.roundedBorder)
-            Text(tr("（改名字要重新打開「一起玩」才會用上）")).ffFont(.caption2).foregroundStyle(T.muted)
-            Picker(tr("你怎麼答"), selection: $mode) {
+            Text(tr("重新開啟後生效")).ffFont(.caption2).foregroundStyle(T.muted)
+            Picker(tr("作答方式"), selection: $mode) {
                 ForEach(modeChoices, id: \.self) { Text(modeName($0)).tag($0) }
-            }
+            }.tip("作答方式")
             .fitSegments()
             .disabled(iAmReady)
             .onAppear { if store.isSv && mode == 0 { mode = 2 } }
-            Stepper(tr("你答 \(rounds) 題"), value: $rounds, in: 1...20).disabled(iAmReady)
-            Text(tr("輪流答題，每個人用自己選的方式答。輪到你的時候，詞只會出現在別人的畫面上：他們一次給你一個提示（先是讀音，要的話再給意思、部首），你在自己的畫面上答，按「完成」，他們再按對或錯。每個人的詞都從自己的練習範圍（\(store.practiceName)）出，用自己的語言。答對 10 分，每多要一個提示少 3 分。"))
+            Stepper(tr("每人 \(rounds) 題"), value: $rounds, in: 1...20).tip("每人 {0} 題").disabled(iAmReady)
+            HelpNote(tr("輪流答題，每個人用自己選的方式答。輪到你的時候，詞只會出現在別人的畫面上：他們一次給你一個提示（先是讀音，要的話再給意思、部首），你在自己的畫面上答，按「完成」，他們再按對或錯。每個人的詞都從自己的練習範圍（\(store.practiceName)）出，用自己的語言。答對 10 分，每多要一個提示少 3 分。"))
                 .ffFont(.footnote).foregroundStyle(T.muted)
             Button { toggleReady() } label: {
-                Text(iAmReady ? tr("不要了，先等一下") : tr("準備好了")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 34)
-            }
+                Text(iAmReady ? tr("取消準備") : tr("準備好了")).ffFont(.headline).frame(maxWidth: .infinity, minHeight: 34)
+            }.tip("取消準備")
             .prominentButton(iAmReady ? T.rustEdge : T.blueEdge)
             .disabled(link.players.isEmpty)
-            Text(iAmReady ? tr("等其他人也按「準備好了」，大家都準備好就開始。") : tr("每個人選自己怎麼答，大家都按「準備好了」才會開始。"))
+            Text(iAmReady ? tr("等待其他玩家準備…") : tr("全員準備好後開始"))
                 .ffFont(.caption).foregroundStyle(T.muted)
         }
     }
@@ -342,12 +342,12 @@ struct CoopView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tr("輪到你了")).ffFont(.title3, .bold).foregroundStyle(T.blueInk)
             if mine == nil {
-                Text(tr("你的練習範圍沒有詞可以問了。")).foregroundStyle(T.muted)
-                Button(tr("跳過")) { skip() }
+                Text(tr("練習範圍沒有可用的詞")).foregroundStyle(T.muted)
+                Button(tr("跳過")) { skip() }.tip("跳過")
             } else if sent {
-                HStack(spacing: 8) { ProgressView(); Text(tr("等對方看你的答案…")).foregroundStyle(T.muted) }
+                HStack(spacing: 8) { ProgressView(); Text(tr("等待對方判定…")).foregroundStyle(T.muted) }
             } else {
-                Text(tr("請對方唸提示給你聽（第 \(hints) 個提示）。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("提示 \(hints)：請對方唸給你聽")).ffFont(.footnote).foregroundStyle(T.muted)
                 switch myMode {
                 case 0:
                     // (one square a character: add one with 加一個格子; the pen as chosen with 筆 / 顏色 at the top)
@@ -360,20 +360,20 @@ struct CoopView: View {
                                     .frame(maxWidth: .infinity, minHeight: 50)
                                     .background(RoundedRectangle(cornerRadius: 12).fill(picked == o.h ? T.blue : T.fn))
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(picked == o.h ? T.blueEdge : .clear, lineWidth: 2))
-                            }
+                            }.tip("#答案")
                             .buttonStyle(.fangPlain)
                         }
                     }
                 default:
-                    TextField(store.isEn ? tr("拼出這個英文詞") : store.isSv ? tr("打這個詞") : tr("打這個詞的字"), text: $typed)
+                    TextField(store.isEn ? tr("拼出這個英文詞") : store.isSv ? tr("輸入這個詞") : tr("輸入漢字"), text: $typed)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focused).scaledFont(22).textFieldStyle(.roundedBorder)
                 }
                 HStack {
-                    Button(tr("再給一個提示")) { moreHint() }
+                    Button(tr("下一個提示")) { moreHint() }.tip("下一個提示")
                         .disabled(hints >= (link.question?.clues.count ?? 1))
                     Spacer()
-                    Button { submit() } label: { Text(tr("完成")).ffFont(.headline).frame(minWidth: 90, minHeight: 30) }
+                    Button { submit() } label: { Text(tr("完成")).ffFont(.headline).frame(minWidth: 90, minHeight: 30) }.tip("完成")
                         .prominentButton(T.blueEdge)
                         .disabled(!canSubmit)
                 }
@@ -395,7 +395,7 @@ struct CoopView: View {
     private var theirTurnView: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let q = link.question {
-                Text(tr("輪到 \(q.from)：唸提示給他聽")).ffFont(.title3, .bold).foregroundStyle(T.blueInk)
+                Text(tr("輪到 \(q.from)：請唸提示")).ffFont(.title3, .bold).foregroundStyle(T.blueInk)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(q.clues.prefix(q.shown).enumerated()), id: \.offset) { i, _ in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -404,11 +404,11 @@ struct CoopView: View {
                         }
                     }
                     if q.shown < q.clues.count {
-                        Text(tr("（還有 \(q.clues.count - q.shown) 個提示，他要的時候才會出現）")).ffFont(.caption).foregroundStyle(T.muted)
+                        Text(tr("剩 \(q.clues.count - q.shown) 個提示")).ffFont(.caption).foregroundStyle(T.muted)
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("答案（不要給 \(q.from) 看）")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("答案（別讓 \(q.from) 看到）")).ffFont(.caption).foregroundStyle(T.muted)
                     Text(q.word).scaledFont(36, weight: .bold).foregroundStyle(T.glyph)
                     if !q.reading.isEmpty { Text(q.reading).latFont(18).foregroundStyle(T.readingInk) }
                 }
@@ -423,9 +423,9 @@ struct CoopView: View {
                         Text(q.text).scaledFont(32, weight: .semibold).foregroundStyle(T.glyph)
                     }
                     HStack(spacing: 12) {
-                        Button { judge(true) } label: { Label(tr("對"), systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 34) }
+                        Button { judge(true) } label: { Label(tr("對"), systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 34) }.tip("對")
                             .prominentButton(T.greenEdge)
-                        Button { judge(false) } label: { Label(tr("錯"), systemImage: "xmark").frame(maxWidth: .infinity, minHeight: 34) }
+                        Button { judge(false) } label: { Label(tr("錯"), systemImage: "xmark").frame(maxWidth: .infinity, minHeight: 34) }.tip("錯")
                             .prominentButton(T.rustEdge)
                     }
                 } else {
@@ -460,7 +460,7 @@ struct CoopView: View {
         VStack(alignment: .leading, spacing: 10) {
             let best = link.scores.values.max() ?? 0
             let winners = link.order.filter { (link.scores[$0] ?? 0) == best }
-            Text(winners.count == 1 ? tr("\(winners[0]) 贏了！") : tr("平手！")).ffFont(.title2, .bold).foregroundStyle(T.blueInk)
+            Text(winners.count == 1 ? tr("\(winners[0]) 獲勝！") : tr("平手！")).ffFont(.title2, .bold).foregroundStyle(T.blueInk)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))

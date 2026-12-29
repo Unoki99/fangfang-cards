@@ -181,7 +181,7 @@ struct PracticeStatsCard: View {
                 Spacer()
                 Button(action: openStats) {
                     Image(systemName: "chart.bar.xaxis").font(.system(size: 15, weight: .semibold)).frame(width: 28, height: 28)
-                }
+                }.tip("練習統計")
                 .softButton().buttonBorderShape(.circle)
                 .accessibilityLabel(tr("練習統計"))
             }
@@ -209,10 +209,10 @@ struct PracticeStatsCard: View {
                     }
                     .ffFont(.headline)
                     .frame(maxWidth: .infinity, minHeight: 34)
-                }
+                }.tip("開始複習")
                 .prominentButton()
                 .buttonBorderShape(.capsule)
-                .accessibilityLabel(tr("練習要複習的詞"))
+                .accessibilityLabel(tr("開始複習"))
             }
         }
     }
@@ -287,7 +287,7 @@ struct ShineTile: View {
             }
             .frame(maxWidth: .infinity, minHeight: 92)
             .contentShape(Rectangle())
-        }
+        }.tip(title)
         .softButton()
         .buttonBorderShape(.roundedRectangle(radius: 22))
         .disabled(!enabled)
@@ -307,7 +307,7 @@ struct RoundAction: View {
                 Image(systemName: icon).font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(enabled ? T.btnInk : T.muted)
                     .frame(width: 34, height: 34)
-            }
+            }.tip(title)
             .softButton()
             .buttonBorderShape(.circle)
             .disabled(!enabled)

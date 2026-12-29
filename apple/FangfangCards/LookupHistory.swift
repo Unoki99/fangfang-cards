@@ -88,7 +88,7 @@ struct LookupHistoryButton<Row: View, Pages: ViewModifier>: View {
     @State private var open = false
 
     var body: some View {
-        Button { open = true } label: { HistoryClock() }
+        Button { open = true } label: { HistoryClock() }.tip("查過的詞")
             .softButton()
             .buttonBorderShape(.circle)
             .accessibilityLabel(tr("查過的詞"))
@@ -153,10 +153,10 @@ private struct LookupHistoryPage<Row: View>: View {
         .navigationTitle(tr("查過的詞"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } }
+            ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") }
             if !days.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { asking = true } label: { Image(systemName: "trash") }
+                    Button { asking = true } label: { Image(systemName: "trash") }.barTip("全部刪除")
                         .accessibilityLabel(tr("全部刪除"))
                         .confirmationDialog(tr("全部刪除"), isPresented: $asking, titleVisibility: .visible) {
                             Button(tr("刪除"), role: .destructive) { history.clear(lang) }

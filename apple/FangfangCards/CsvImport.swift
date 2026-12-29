@@ -59,7 +59,7 @@ enum OwnWordCheck {
         let h = hanIn.trimmingCharacters(in: .whitespaces)
         let chars = h.unicodeScalars.filter { ConvertEngine.isHan($0.value) }
         if h.isEmpty { return .problem(trs("先寫漢字。")) }
-        if chars.count != h.unicodeScalars.count { return .problem(trs("漢字欄只能寫漢字。")) }
+        if chars.count != h.unicodeScalars.count { return .problem(trs("漢字欄只能有漢字")) }
         if reading.trimmingCharacters(in: .whitespaces).isEmpty { return .problem(trs("再寫讀音。")) }
         var codes: [String] = []
         if system >= 0 {
@@ -67,23 +67,23 @@ enum OwnWordCheck {
             engine.onlyMode = system < 3
             let us = reading.unicodeScalars
             if us.contains(where: { system == 3 ? ConvertEngine.isLatinLetter($0.value) : (0x3100...0x31BF).contains($0.value) }) {
-                return .problem(trs("看不懂這個讀音。"))
+                return .problem(trs("讀音格式不符"))
             }
         }
         for it in engine.convert(reading).items {
             if it.space || it.newline { continue }
             if let raw = it.raw {
                 if raw.trimmingCharacters(in: CharacterSet(charactersIn: " -‑–")).isEmpty { continue }
-                return .problem(tr("看不懂「\(raw)」這個讀音。"))
+                return .problem(tr("讀音格式不符：「\(raw)」"))
             }
-            guard let c = it.current.codes else { return .problem(trs("看不懂這個讀音。")) }
+            guard let c = it.current.codes else { return .problem(trs("讀音格式不符")) }
             codes += c
         }
-        if codes.isEmpty { return .problem(trs("看不懂這個讀音。")) }
-        if codes.count != chars.count { return .problem(tr("讀音有 \(codes.count) 個音節，漢字有 \(chars.count) 個字，要一樣多。")) }
+        if codes.isEmpty { return .problem(trs("讀音格式不符")) }
+        if codes.count != chars.count { return .problem(tr("音節（\(codes.count)）與字數（\(chars.count)）不符")) }
         let key = h + "\t" + codes.joined(separator: " ")
-        if dict.baseKeys.contains(key) || (dict.altParent[key] != nil) { return .problem(trs("辭典裡已經有這個詞了。")) }
-        if store.isOwn(key) { return .problem(trs("這個詞已經在「自訂」裡了。")) }
+        if dict.baseKeys.contains(key) || (dict.altParent[key] != nil) { return .problem(trs("詞典已有此詞")) }
+        if store.isOwn(key) { return .problem(trs("自訂詞已有此詞")) }
         return .ok(codes)
     }
 
@@ -144,34 +144,34 @@ struct CsvImportSheet: View {
                 Section {
                     LabeledContent(tr("檔案"), value: file.name)
                     LabeledContent(tr("行數"), value: "\(dataRows.count)")
-                    Toggle(tr("第一行是標題"), isOn: $header)
+                    Toggle(tr("第一行是標題"), isOn: $header).tip("第一行是標題")
                 }
                 Section {
                     columnPicker(tr("漢字"), $colHan, optional: false)
                     columnPicker(tr("讀音"), $colReading, optional: false)
                     Picker(tr("讀音的寫法"), selection: $system) {
-                        Text(tr("自動（每個讀音照它的寫法讀）")).tag(-1)
+                        Text(tr("自動")).tag(-1)
                         Text(tr("皓羅")).tag(0)
                         Text(tr("台羅")).tag(1)
                         Text(tr("白話字")).tag(2)
                         Text(tr("方音")).tag(3)
-                    }
+                    }.tip("讀音的寫法")
                     columnPicker(tr("意思"), $colMeaning, optional: true)
                     columnPicker(tr("例句"), $colExample, optional: true)
                 } header: {
-                    Text(tr("哪一欄是什麼"))
+                    Text(tr("欄位對應"))
                 } footer: {
-                    Text(tr("漢字和讀音一定要有；意思和例句可以沒有。讀音用皓羅、台羅、白話字或方音都可以，聲調寫符號或數字都可以。選了寫法的話，不像那種寫法的讀音會標出來，請看一下對不對。"))
+                    HelpNote(tr("漢字和讀音一定要有；意思和例句可以沒有。讀音用皓羅、台羅、白話字或方音都可以，聲調寫符號或數字都可以。選了寫法的話，不像那種寫法的讀音會標出來，請看一下對不對。"))
                 }
                 Section {
                     if !ready {
                         ProgressView()
                     } else {
-                        Text(tr("可以加入 \(good.count) 個詞") + (results.count > good.count ? tr("；\(results.count - good.count) 行沒辦法加入") : ""))
+                        Text(tr("可加入 \(good.count) 個詞") + (results.count > good.count ? tr("；\(results.count - good.count) 行無法加入") : ""))
                             .ffFont(.headline)
                         ForEach(results.prefix(60)) { r in resultRow(r) }
                         if results.count > 60 {
-                            Text(tr("（只列出前 60 行）")).ffFont(.footnote).foregroundStyle(T.muted)
+                            Text(tr("前 60 行")).ffFont(.footnote).foregroundStyle(T.muted)
                         }
                     }
                 } header: {
@@ -180,16 +180,16 @@ struct CsvImportSheet: View {
             }
             .scrollContentBackground(.hidden)
             .appBackground()
-            .navigationTitle(tr("從 CSV 檔加入"))
+            .navigationTitle(tr("匯入 CSV"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(tr("加入 \(good.count) 個")) {
                         store.addOwn(good.map { (key: $0.han + "\t" + ($0.codes ?? []).joined(separator: " "), meaning: $0.meaning, example: $0.example) })
                         onDone(good.count)
                         dismiss()
-                    }
+                    }.barTip("加入 {0} 個")
                     .disabled(!ready || good.isEmpty)
                 }
             }
@@ -212,7 +212,7 @@ struct CsvImportSheet: View {
             ForEach(0..<columns, id: \.self) { c in
                 Text(tr("第 \(c + 1) 欄") + sample(c)).tag(c)
             }
-        }
+        }.tip("欄位對應")
     }
 
     /// what the column has in its first line (the title, or the first word)
@@ -232,7 +232,7 @@ struct CsvImportSheet: View {
                 }
                 if !r.meaning.isEmpty { Text(r.meaning).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.8)).lineLimit(2) }
                 if !r.example.isEmpty { Text(trs("例：") + r.example).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
-                if r.unlike { Text(tr("第 \(r.id) 行：讀音不像選的寫法，請看一下對不對。")).ffFont(.caption).foregroundStyle(T.rustInk) }
+                if r.unlike { Text(tr("第 \(r.id) 行：請檢查讀音")).ffFont(.caption).foregroundStyle(T.rustInk) }
             }
         } else {
             Text(tr("第 \(r.id) 行") + (r.han.isEmpty ? "" : "「\(r.han)」") + "：" + r.problem)
@@ -280,7 +280,7 @@ struct CsvImportSheet: View {
             case .ok(let codes):
                 let key = han + "\t" + codes.joined(separator: " ")
                 if !seen.insert(key).inserted {
-                    out.append(Row(id: i + offset, han: han, codes: nil, problem: trs("檔案裡已經有這個詞了。"), meaning: "", example: "", unlike: false))
+                    out.append(Row(id: i + offset, han: han, codes: nil, problem: trs("檔案中重複"), meaning: "", example: "", unlike: false))
                     continue
                 }
                 let unlike = system >= 0 && !OwnWordCheck.looksLike(reading, codes: codes, system: system, dict: dict)

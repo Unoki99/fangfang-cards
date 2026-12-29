@@ -290,8 +290,8 @@ enum NoteMakerError: LocalizedError {
     case empty
     var errorDescription: String? {
         switch self {
-        case .nothingToRead: tr("檔案裡讀不到文字。掃描的 PDF 請先用「文字辨識」，Keynote 請先輸出成 PDF。")
-        case .empty: tr("AI 沒有做出東西，再試一次。")
+        case .nothingToRead: tr("檔案沒有可讀的文字")
+        case .empty: tr("AI 沒有結果，請重試")
         }
     }
 }
@@ -329,35 +329,35 @@ struct NoteImportSheet: View {
                         }
                     }
                 } header: { Text(tr("檔案")) } footer: {
-                    Text(tr("Gemini 讀這些檔案，整理成乾淨的筆記，再畫一張各部分怎麼連起來的圖；筆記的標題就是圖上的各部分。"))
+                    HelpNote(tr("Gemini 讀這些檔案，整理成乾淨的筆記，再畫一張各部分怎麼連起來的圖；筆記的標題就是圖上的各部分。"))
                 }
                 Section(tr("筆記")) {
-                    TextField(tr("標題（空著：讓 AI 取）"), text: $title)
-                    Picker(tr("用什麼語言寫"), selection: $language) {
+                    TextField(tr("標題（留空由 AI 命名）"), text: $title)
+                    Picker(tr("筆記語言"), selection: $language) {
                         ForEach(NoteMaker.languages.indices, id: \.self) { i in Text(trs(NoteMaker.languages[i].name)).tag(i) }
-                    }
+                    }.tip("筆記語言")
                     let themes = notes.themes(lang)
                     if !themes.isEmpty {
                         Picker(tr("主題"), selection: $chosenTheme) {
                             Text(tr("沒有主題")).tag("")
                             ForEach(themes, id: \.self) { Text($0).tag($0) }
-                        }
+                        }.tip("主題")
                     }
                 }
                 Section {
-                    TextField(tr("例如：每個語法點多三個例句、和英文比較、補上課本沒講的…"), text: $request, axis: .vertical)
+                    TextField(tr("其他要求（選填）"), text: $request, axis: .vertical)
                         .lineLimit(3...8)
                 } header: { Text(tr("額外要求")) }
                 Section {
                     if !ready {
-                        Text(tr("要用 Gemini：在設定 → AI 填上你的 Gemini 金鑰。")).foregroundStyle(T.muted)
+                        Text(tr("需要 Gemini 金鑰（設定 → 詞典）")).foregroundStyle(T.muted)
                     } else if busy {
                         progress
                     } else {
                         Button { Task { await make() } } label: {
                             Label(tr("做筆記"), systemImage: "wand.and.stars").ffFont(.body, .semibold)
                                 .frame(maxWidth: .infinity)
-                        }
+                        }.tip("做筆記")
                     }
                     if let failed {
                         Text(failed).ffFont(.footnote).foregroundStyle(T.rustInk)
@@ -368,7 +368,7 @@ struct NoteImportSheet: View {
             .appBackground()
             .navigationTitle(tr("從檔案做筆記"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.disabled(busy) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消").disabled(busy) } }
             .onAppear { chosenTheme = theme }
             .interactiveDismissDisabled(busy)
         }
@@ -376,7 +376,7 @@ struct NoteImportSheet: View {
 
     /// what's happening, step by step (reading takes a while: a minute or two for a long file)
     private var progress: some View {
-        let steps = [trs("讀檔案"), trs("找出各部分和它們的關係"), trs("寫筆記")]
+        let steps = [trs("讀檔案"), trs("分析結構"), trs("寫筆記")]
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(steps.indices, id: \.self) { i in
                 HStack(spacing: 10) {
@@ -390,7 +390,7 @@ struct NoteImportSheet: View {
                 }
                 .transition(.opacity)
             }
-            Text(tr("長的檔案要一兩分鐘。")).ffFont(.caption).foregroundStyle(T.muted)
+            Text(tr("較長的檔案約需一兩分鐘")).ffFont(.caption).foregroundStyle(T.muted)
         }
         .animation(.snappy, value: step)
     }

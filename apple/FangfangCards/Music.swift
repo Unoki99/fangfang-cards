@@ -186,7 +186,7 @@ struct LyricsFullPage: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { LyricsBridge.shared.pageOpen = false } label: { Image(systemName: "chevron.left") }
+                        Button { LyricsBridge.shared.pageOpen = false } label: { Image(systemName: "chevron.left") }.barTip("返回")
                             .keyboardShortcut(.cancelAction)
                             .accessibilityLabel(tr("返回"))
                     }
@@ -210,12 +210,12 @@ struct MediaSources: View {
         Section {
             Button { YtPlayer.shared.show() } label: {
                 sourceRow("play.rectangle.fill", "YouTube", yt.open ? yt.now?.title : nil, Color(hex: 0xff6b6b))
-            }
+            }.tip("YouTube")
             .buttonStyle(.fangPlain)
             if showAppleMusic {
                 NavigationLink { MusicView().appBackground().navigationTitle("Apple Music").navigationBarTitleDisplayMode(.inline) } label: {
                     sourceRow("music.note", "Apple Music", songs.song?.trackName, Color(hex: 0xff8cc6))
-                }
+                }.tip("Apple Music")
             }
         }
     }
@@ -249,9 +249,9 @@ struct MusicView: View {
             nowSection
             // (YouTube has its own button on the page before: not repeated here)
             Section {
-                Button { searching = true } label: { Label(tr("找歌"), systemImage: "magnifyingglass") }
+                Button { searching = true } label: { Label(tr("找歌"), systemImage: "magnifyingglass") }.tip("找歌")
             } footer: {
-                Text(tr("有 Apple Music 的話整首歌都可以聽，歌詞會自己跟著歌走。沒有的話可以聽 30 秒的試聽。歌來自 Apple 的音樂目錄，歌詞來自 LRCLIB。"))
+                HelpNote(tr("有 Apple Music 的話整首歌都可以聽，歌詞會自己跟著歌走。沒有的話可以聽 30 秒的試聽。歌來自 Apple 的音樂目錄，歌詞來自 LRCLIB。"))
                     .ffFont(.footnote)
             }
             Section {
@@ -261,7 +261,7 @@ struct MusicView: View {
                         Spacer()
                         Text("\(library.saved.count)").foregroundStyle(T.muted).monospacedDigit()
                     }
-                }
+                }.tip("收藏的歌")
             }
             Section {
                 ForEach(library.playlists) { p in
@@ -271,18 +271,18 @@ struct MusicView: View {
                             Spacer()
                             Text("\(p.songs.count)").foregroundStyle(T.muted).monospacedDigit()
                         }
-                    }
+                    }.tip("#歌單")
                 }
                 .onDelete { library.deletePlaylists(at: $0) }
                 .onMove { library.movePlaylists(from: $0, to: $1) }
-                Button { namingSong = nil; naming = true } label: { Label(tr("新歌單"), systemImage: "plus") }
+                Button { namingSong = nil; naming = true } label: { Label(tr("新歌單"), systemImage: "plus") }.tip("新歌單")
                 #if !targetEnvironment(macCatalyst)
-                Button { importing = true } label: { Label(tr("從 Apple Music 匯入歌單"), systemImage: "square.and.arrow.down") }
+                Button { importing = true } label: { Label(tr("匯入 Apple Music 歌單"), systemImage: "square.and.arrow.down") }.tip("匯入 Apple Music 歌單")
                 #endif
             } header: {
                 Text(tr("歌單"))
             } footer: {
-                Text(tr("一首歌放完會接著放下一首。")).ffFont(.footnote)
+                Text(tr("自動播放下一首")).ffFont(.footnote)
             }
         }
         .scrollContentBackground(.hidden)
@@ -316,13 +316,13 @@ struct MusicView: View {
                         Text(player.mode == .preview ? s.artistName + " · " + trs("試聽") : s.artistName)
                             .ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(1)
                         if player.queue.count > 1 {
-                            Text(tr("第 \(player.index + 1) 首，共 \(player.queue.count) 首")).ffFont(.caption).foregroundStyle(T.muted)
+                            Text(tr("\(player.index + 1)／\(player.queue.count)")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                     }
                     Spacer(minLength: 4)
                     Button { library.toggleSave(s) } label: {
                         Image(systemName: library.isSaved(s) ? "bookmark.fill" : "bookmark").font(.system(size: 22))
-                    }
+                    }.tip("取消收藏")
                     .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                     .accessibilityLabel(library.isSaved(s) ? tr("取消收藏") : trSaveVerb())
                 }
@@ -330,13 +330,13 @@ struct MusicView: View {
                 // 上一首 · 播放 / 暫停 · 下一首
                 HStack(spacing: 28) {
                     Spacer()
-                    Button { player.previous() } label: { Image(systemName: "backward.fill").font(.system(size: 22)) }
+                    Button { player.previous() } label: { Image(systemName: "backward.fill").font(.system(size: 22)) }.tip("上一首")
                         .accessibilityLabel(tr("上一首"))
                     Button { player.togglePause() } label: {
                         Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 44))
-                    }
+                    }.tip("暫停")
                     .accessibilityLabel(player.playing ? tr("暫停") : tr("播放"))
-                    Button { player.next() } label: { Image(systemName: "forward.fill").font(.system(size: 22)) }
+                    Button { player.next() } label: { Image(systemName: "forward.fill").font(.system(size: 22)) }.tip("下一首")
                         .disabled(!player.hasNext)
                         .opacity(player.hasNext ? 1 : 0.35)
                         .accessibilityLabel(tr("下一首"))
@@ -359,14 +359,14 @@ struct MusicView: View {
                             Text(tr("歌詞")).foregroundStyle(T.muted)
                         }
                     }
-                }
+                }.tip("歌詞：{0}")
                 LyricsEditButton(label: true)
                 Menu {
                     SongMenuItems(song: s, showSave: false) { namingSong = s; naming = true }
                 } label: {
-                    Label(tr("加到歌單"), systemImage: "text.badge.plus")
-                }
-                Button(role: .destructive) { player.stop() } label: { Label(tr("停止播放"), systemImage: "stop.fill") }
+                    Label(tr("加入歌單"), systemImage: "text.badge.plus")
+                }.tip("加入歌單")
+                Button(role: .destructive) { player.stop() } label: { Label(tr("停止播放"), systemImage: "stop.fill") }.tip("停止播放")
             } header: { Text(tr("正在聽")) }
         }
     }
@@ -401,22 +401,22 @@ struct SongListView: View {
         List {
             if songs.isEmpty {
                 Text(source == .saved
-                     ? tr("還沒有收藏的歌。找歌的時候往右滑，或在正在聽的歌按書籤。")
-                     : tr("這個歌單還沒有歌。找歌的時候長按一首歌，選「加到歌單」。"))
+                     ? tr("還沒有收藏的歌")
+                     : tr("歌單是空的"))
                     .foregroundStyle(T.muted)
             } else {
                 Section {
                     Button {
                         if let f = songs.first { player.play(f, in: songs); LyricsBridge.showInConvert() }
-                    } label: { Label(tr("全部播放"), systemImage: "play.fill") }
+                    } label: { Label(tr("全部播放"), systemImage: "play.fill") }.tip("全部播放")
                     Button {
                         let mixed = songs.shuffled()
                         if let f = mixed.first { player.play(f, in: mixed); LyricsBridge.showInConvert() }
-                    } label: { Label(tr("隨機播放"), systemImage: "shuffle") }
+                    } label: { Label(tr("隨機播放"), systemImage: "shuffle") }.tip("隨機播放")
                 }
                 Section {
                     ForEach(songs) { h in
-                        Button { player.play(h, in: songs); LyricsBridge.showInConvert() } label: { SongRow(song: h) }
+                        Button { player.play(h, in: songs); LyricsBridge.showInConvert() } label: { SongRow(song: h) }.tip("#播這首")
                             .contextMenu { SongMenuItems(song: h) { namingSong = h; naming = true } }
                     }
                     .onDelete { offs in
@@ -441,14 +441,14 @@ struct SongListView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if case .playlist(let id) = source {
-                    Button { newName = library.playlist(id)?.name ?? ""; renaming = true } label: { Image(systemName: "pencil") }
-                        .accessibilityLabel(tr("改歌單名稱"))
+                    Button { newName = library.playlist(id)?.name ?? ""; renaming = true } label: { Image(systemName: "pencil") }.barTip("重新命名歌單")
+                        .accessibilityLabel(tr("重新命名歌單"))
                 }
                 if !songs.isEmpty { EditButton() }
             }
         }
         .modifier(PlaylistNaming(open: $naming, song: namingSong))
-        .alert(tr("改歌單名稱"), isPresented: $renaming) {
+        .alert(tr("重新命名歌單"), isPresented: $renaming) {
             TextField(tr("歌單名稱"), text: $newName)
             Button(tr("好")) { if case .playlist(let id) = source { library.rename(id, to: newName) } }
             Button(tr("取消"), role: .cancel) {}
@@ -503,7 +503,7 @@ struct SongMenuItems: View {
             Divider()
             Button { onNew() } label: { Label(tr("新歌單…"), systemImage: "plus") }
         } label: {
-            Label(tr("加到歌單"), systemImage: "text.badge.plus")
+            Label(tr("加入歌單"), systemImage: "text.badge.plus")
         }
     }
 }
@@ -519,7 +519,7 @@ struct PlaylistNaming: ViewModifier {
             Button(tr("建立")) { MusicLibrary.shared.newPlaylist(name, with: song); name = "" }
             Button(tr("取消"), role: .cancel) { name = "" }
         } message: {
-            if let s = song { Text(tr("「\(s.trackName)」會放進去。")) }
+            if let s = song { Text(tr("將加入「\(s.trackName)」")) }
         }
     }
 }
@@ -540,12 +540,12 @@ struct PlaylistImportView: View {
     var body: some View {
         List {
             if allowed == false {
-                Text(tr("方方詞卡還沒被允許用 Apple Music。到 設定 → 方方詞卡 → 媒體與 Apple Music 打開。")).foregroundStyle(T.muted)
+                Text(tr("請允許 Apple Music：設定 → 方方詞卡 → 媒體與 Apple Music")).foregroundStyle(T.muted)
                 if let u = URL(string: UIApplication.openSettingsURLString) {
-                    Button(tr("打開設定")) { UIApplication.shared.open(u) }
+                    Button(tr("打開設定")) { UIApplication.shared.open(u) }.tip("打開設定")
                 }
             } else if allowed == true && lists.isEmpty {
-                Text(tr("資料庫裡沒有歌單。在「音樂」App 把歌單加到資料庫，就會出現在這裡。")).foregroundStyle(T.muted)
+                Text(tr("音樂資料庫沒有歌單")).foregroundStyle(T.muted)
             }
             if working {
                 Section { HStack(spacing: 10) { ProgressView(); Text(progress).foregroundStyle(T.muted) } }
@@ -566,33 +566,33 @@ struct PlaylistImportView: View {
                                 }
                                 Spacer()
                             }
-                        }
+                        }.tip("歌單")
                         .disabled(working)
                     }
                 } header: {
                     FitRow {
-                        Text(tr("勾選要匯入的歌單"))
+                        Text(tr("選擇歌單"))
                         Spacer()
                         Button(picked.count == lists.count ? tr("全部不選") : tr("全選")) {
                             picked = picked.count == lists.count ? [] : Set(lists.map(\.persistentID))
-                        }
+                        }.tip("全部不選")
                         .textCase(nil)
                         .disabled(working)
                     }
                 } footer: {
-                    Text(tr("勾好按「匯入」，每個歌單都會變成這裡的歌單（之後在「音樂」改了，不會跟著變，可以再匯入一次）。只有 Apple Music 裡有的歌會帶過來，自己放進去的音樂檔不會。"))
+                    HelpNote(tr("勾好按「匯入」，每個歌單都會變成這裡的歌單（之後在「音樂」改了，不會跟著變，可以再匯入一次）。只有 Apple Music 裡有的歌會帶過來，自己放進去的音樂檔不會。"))
                         .ffFont(.footnote)
                 }
             }
         }
         .scrollContentBackground(.hidden)
         .appBackground()
-        .navigationTitle(tr("從 Apple Music 匯入歌單", en: "Import a playlist"))
+        .navigationTitle(tr("匯入 Apple Music 歌單", en: "Import a playlist"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } }
+            ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") }
             ToolbarItem(placement: .topBarTrailing) {
-                Button(picked.isEmpty ? tr("匯入") : tr("匯入（\(picked.count)）")) { bring() }
+                Button(picked.isEmpty ? tr("匯入") : tr("匯入（\(picked.count)）")) { bring() }.barTip("匯入")
                     .fontWeight(.semibold)
                     .disabled(picked.isEmpty || working)
             }
@@ -632,17 +632,17 @@ struct PlaylistImportView: View {
                 let ids = p.items.map(\.playbackStoreID).filter { $0 != "0" && !$0.isEmpty }
                 let total = p.items.count
                 guard let songs = try? await SongSource.lookup(ids, country: cc) else {
-                    out.append(tr("「\(name)」：連不上，等一下再試試看。"))
+                    out.append(tr("「\(name)」：無法連線，請稍後再試"))
                     continue
                 }
                 if songs.isEmpty {
-                    out.append(tr("「\(name)」裡沒有 Apple Music 的歌可以帶過來。"))
+                    out.append(tr("「\(name)」：沒有可匯入的歌"))
                     continue
                 }
                 MusicLibrary.shared.newPlaylist(name, songs: songs)
                 out.append(songs.count == total
-                    ? tr("「\(name)」匯入了 \(songs.count) 首歌。")
-                    : tr("「\(name)」匯入了 \(songs.count) 首歌（\(total - songs.count) 首不在 Apple Music 裡，沒有帶過來）。"))
+                    ? tr("「\(name)」：已匯入 \(songs.count) 首")
+                    : tr("「\(name)」：已匯入 \(songs.count) 首（略過 \(total - songs.count) 首）"))
             }
             done = out
             picked = []

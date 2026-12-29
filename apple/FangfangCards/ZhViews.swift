@@ -64,7 +64,7 @@ struct ZhDictTabs: View {
                 Text(tr("查詞")).tag(0)
                 Text(tr("收藏")).tag(1)
                 Text(tr("自訂")).tag(2)
-            }
+            }.tip("#詞典分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
             Group {
@@ -120,7 +120,7 @@ struct ZhLookupPane: View {
 
     /// 部首查字 (not 日語 / 瑞典語: the radicals are the 華語 data's), 依詞類列出, 單詞比較, the language's own (華語:
     /// 國語用詞 / 普通話用詞 / 四川話的詞; 日語: 助詞, 實驗室), 依常用度列出
-    private var placeholder: String { Lang.isEn ? tr("英文、中文或瑞典文，例如：run、ran、跑步、springa") : Lang.isSv ? tr("瑞典文、英文或中文，例如：läsa、bilarna、read、汽車") : Lang.isJa ? tr("漢字、假名、羅馬字或英文，例如：食べる、たべる、taberu、eat、食べなかった") : Lang.isHak ? tr("漢字、客語拼音、華語意思、英文或聲調，例如：食飯、*仔、siid fan、吃飯、eat、8-3") : Lang.isYue ? tr("漢字、粵拼、英文或聲調，例如：食飯、唔*、sikfaan、sik6 faan6、eat、6-6") : tr("漢字、拼音、注音、英文或聲調，例如：吃飯、人*、chifan、ㄔㄈㄢ、eat、1-4") }
+    private var placeholder: String { Lang.isEn ? tr("英文、中文或瑞典文") : Lang.isSv ? tr("瑞典文、英文或中文") : Lang.isJa ? tr("日語、羅馬字或英文") : Lang.isHak ? tr("客語、華語、英文或聲調") : Lang.isYue ? tr("粵語、粵拼、英文或聲調") : tr("華語、拼音、英文或聲調") }
     private var help: String {
         Lang.isEn ? tr("可以查英文（變化過的形也可以：ran → run）、中文的意思（跑步）或瑞典文（springa）。英文的解釋找得到的詞也會列出來。\n讀音用 IPA：英式和美式（設定 → 語言與讀音 → 英語）。解釋要顯示英文、中文或瑞典文，也在那裡選。\n* 代表一個以上的字母，? 代表剛好一個：*ness → ness 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
                      : Lang.isSv ? tr("可以查瑞典文（變化過的形也可以：bilarna → bil）、英文（read）或中文的意思（汽車）。\n每個詞分成詞素：詞根、前綴、後綴、連接音和詞尾各用一種顏色。點進一個詞，再點它的一個部分，看那個部分的意思和作用。\n* 代表一個以上的字母，? 代表剛好一個：*het → het 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
@@ -154,13 +154,13 @@ struct ZhLookupPane: View {
         if !dict.isJa && !dict.isSv {
             t.append(AnyView(NavigationLink {
                 RadicalPage(isChar: { dict.byHan[$0] != nil }) { query += $0 }
-            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.buttonStyle(.fangPlain)))
+            } label: { TileLabel(icon: "square.grid.3x3", title: trs("部首查字")) }.tip("部首查字").buttonStyle(.fangPlain)))
         }
-        t.append(AnyView(NavigationLink(value: ZhClassRef()) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.buttonStyle(.fangPlain)))
-        t.append(AnyView(NavigationLink(value: ZhCompareRef()) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.buttonStyle(.fangPlain)))
+        t.append(AnyView(NavigationLink(value: ZhClassRef()) { TileLabel(icon: "list.bullet.indent", title: trs("依詞類列出")) }.tip("依詞類列出").buttonStyle(.fangPlain)))
+        t.append(AnyView(NavigationLink(value: ZhCompareRef()) { TileLabel(icon: "rectangle.split.2x1", title: trs("單詞比較")) }.tip("單詞比較").buttonStyle(.fangPlain)))
         if dict.isJa {
-            t.append(AnyView(NavigationLink { JaParticlesPage() } label: { TileLabel(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")) }.buttonStyle(.fangPlain)))
-            t.append(AnyView(NavigationLink(value: JaLabRef()) { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.buttonStyle(.fangPlain)))
+            t.append(AnyView(NavigationLink { JaParticlesPage() } label: { TileLabel(icon: "point.3.connected.trianglepath.dotted", title: trs("助詞")) }.tip("助詞").buttonStyle(.fangPlain)))
+            t.append(AnyView(NavigationLink(value: JaLabRef()) { TileLabel(icon: "slider.horizontal.3", title: trs("實驗室")) }.tip("實驗室").buttonStyle(.fangPlain)))
         }
         // 華語: the words of the 讀音 chosen: 國語用詞 (only 臺灣 uses them), 普通話用詞 (only 大陸), 四川話的詞
         let spec = [1, 2, ZhDict.sichuanSpec][min(max(store.zhPlace, 0), 2)]
@@ -169,12 +169,12 @@ struct ZhLookupPane: View {
                 TileLabel(icon: spec == ZhDict.sichuanSpec ? "mountain.2" : "character.book.closed",
                           title: spec == 1 ? trs("國語用詞") : spec == 2 ? trs("普通話用詞") : trs("四川話的詞"),
                           count: dict.specWords(spec).count, cap: 1_000_000)
-            }.buttonStyle(.fangPlain)))
+            }.tip("國語用詞").buttonStyle(.fangPlain)))
         }
         // 依常用度列出: the words by how common they are (the dictionary's order)
         t.append(AnyView(NavigationLink(value: ZhFreqRef()) {
             TileLabel(icon: FrequencyRing.icon, title: trs("依常用度列出"))
-        }.buttonStyle(.fangPlain)))
+        }.tip("依常用度列出").buttonStyle(.fangPlain)))
         return t
     }
 
@@ -191,7 +191,7 @@ struct ZhLookupPane: View {
                         .clearButton($query)
                     if query.isEmpty {
                         LookupHistoryButton(lang: dict.lang, has: { dict.index[$0] != nil }, pages: ZhHistoryPages(dict: dict)) { k in
-                            if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) } }
+                            if let e = dict.entry(k) { NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) }.tip("#詞條") }
                         }
                     }
                 }
@@ -207,7 +207,7 @@ struct ZhLookupPane: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
             if !query.isEmpty && found.empty && searched == query {
-                Text(tr("找不到「\(query)」。")).foregroundStyle(T.muted).listRowBackground(Color.clear)
+                Text(tr("找不到「\(query)」")).foregroundStyle(T.muted).listRowBackground(Color.clear)
             }
             group(tr("聲調「\(found.toneLabel)」（\(found.tones.count >= 500 ? "500+" : String(found.tones.count))）"), found.tones)
             group(dict.isYue ? tr("華語「\(query)」的粵語講法") : (dict.isHak ? tr("華語「\(query)」的客語講法") : tr("「\(query)」的四川話講法")), found.mandarin)
@@ -248,7 +248,7 @@ struct ZhLookupPane: View {
                 } header: {
                     Text(tr("經由英文推測：「\(query)」→ \(found.svViaEnglish)")).textCase(nil)
                 } footer: {
-                    Text(tr("這些詞是照「\(query)」在 CC-CEDICT 裡的英文意思，再用英文找瑞典文，不一定是同一個意思。"))
+                    Text(tr("由「\(query)」經英文推測，僅供參考"))
                 }
                 .listRowBackground(T.fn.opacity(0.7))
             }
@@ -460,7 +460,7 @@ struct ZhEntryView: View {
                     .frame(maxWidth: 760)
                     .frame(maxWidth: .infinity)
             } else {
-                Text(tr("找不到這個詞。")).foregroundStyle(T.muted).padding()
+                Text(tr("查無此詞")).foregroundStyle(T.muted).padding()
             }
         }
         .appBackground()
@@ -480,7 +480,7 @@ struct ZhEntrySheet: View {
     var body: some View {
         NavigationStack {
             ZhEntryView(dict: dict, key: key)
-                .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
                 .zhEntryPages(dict)
         }
         .presentationDetents([.medium, .large])
@@ -531,7 +531,7 @@ struct ZhEntryBody: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 if AppTheme.current == .scroll && !dict.isSv {
-                    Button { across = false } label: { Label(tr("直寫"), systemImage: "text.justify").ffFont(.caption, .semibold) }
+                    Button { across = false } label: { Label(tr("直寫"), systemImage: "text.justify").ffFont(.caption, .semibold) }.tip("直寫")
                         .buttonStyle(.fangPlain).foregroundStyle(T.muted)
                 }
                 classicBody
@@ -543,7 +543,7 @@ struct ZhEntryBody: View {
     private var shown: [(no: Int, s: ZhSense)] { ZhPos.shown(dict, entry) }
 
     /// (華語, at the bottom: the classes worked out)
-    private var guessNote: String { dict.lang == 1 && !entry.pos.isEmpty ? trs("有些解釋的詞類是推測的。") : "" }
+    private var guessNote: String { dict.lang == 1 && !entry.pos.isEmpty ? trs("部分詞類為推測") : "" }
 
     /// the word's classes: the lists', then any other its meanings have
     private var classTags: [String] {
@@ -586,7 +586,7 @@ struct ZhEntryBody: View {
             if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
             if entry.own { OwnChip() }
             ForEach(classTags, id: \.self) { p in
-                NavigationLink(value: ZhClassRef(cls: p)) { InfoChip.yellow(p) }
+                NavigationLink(value: ZhClassRef(cls: p)) { InfoChip.yellow(p) }.tip("#詞類")
                     .buttonStyle(.fangPlain)
             }
             if entry.h.count == 1, let l = Shuowen.liushu(entry.h) { InfoChip.yellow(tr("六書：") + l) }
@@ -636,7 +636,7 @@ struct ZhEntryBody: View {
                     if let v = SvVia.found[entry.k] {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             InfoChip.grey(tr("推測"))
-                            Text(tr("由「\(v.zh)」經英文（\(v.en)）推測的詞，不一定是同一個意思。")).ffFont(.caption).foregroundStyle(T.muted)
+                            Text(tr("由「\(v.zh)」經英文（\(v.en)）推測，僅供參考")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                     }
                 } else {
@@ -874,7 +874,7 @@ struct ZhEntryBody: View {
         let svs = dict.isEn ? entry.enSv : []
         if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
             let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
-            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（由英文推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [], links: to,
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, more: dict.isSv ? entry.svZhMore : [], links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
         }
     }
@@ -894,7 +894,7 @@ struct ZhEntryBody: View {
                                 Text(dict.reading(o.syl(store.zhPlace), store.zhRom)).latFont(15).foregroundStyle(T.readingInk)
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(Capsule().fill(T.fn.opacity(0.8)))
-                            }
+                            }.tip("#詞條")
                             .buttonStyle(.fangPlain)
                         }
                     }
@@ -1026,7 +1026,7 @@ struct ZhEntryBody: View {
                             .ffFont(.subheadline)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(fill.opacity(0.5)))
-                        }
+                        }.tip("#詞條")
                         .buttonStyle(.fangPlain)
                     }
                 }
@@ -1043,7 +1043,7 @@ struct ZhEntryBody: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(on ? T.saveFill : T.fn.opacity(0.8)))
                 .overlay(Capsule().stroke(on ? T.saveEdge : T.fnEdge, lineWidth: 1.5))
-        }
+        }.tip("已收藏")
         .buttonStyle(.fangPlain)
     }
 
@@ -1130,7 +1130,7 @@ struct ZhSavedPane: View {
         let senses = store.savedSenses
         List {
             if keys.isEmpty && senses.isEmpty {
-                Text(tr("在詞典裡按「收藏」或意思旁邊的書籤，詞和意思會出現在這裡。"))
+                Text(tr("還沒有收藏"))
                     .ffFont(.footnote).foregroundStyle(T.muted).listRowBackground(Color.clear)
             } else {
                 Button {
@@ -1138,14 +1138,14 @@ struct ZhSavedPane: View {
                     if (try? Data(csv(keys, senses).utf8).write(to: url, options: .atomic)) != nil { shareItem = ShareItem(url: url) }
                 } label: {
                     Label(tr("匯出 CSV"), systemImage: "square.and.arrow.up").foregroundStyle(T.oliveInk)
-                }
+                }.tip("匯出 CSV")
                 .listRowBackground(T.fn.opacity(0.7))
             }
             if !keys.isEmpty {
                 Section(tr("\(keys.count) 個詞（往左滑刪除）")) {
                     ForEach(keys, id: \.self) { k in
                         if let e = dict.entry(k) {
-                            NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) }
+                            NavigationLink(value: ZhKey(k: k)) { ZhWordRow(dict: dict, entry: e) }.tip("#詞條")
                                 .swipeActions { Button(role: .destructive) { store.toggleSaved(k) } label: { Label(tr("刪除"), systemImage: "trash") } }
                         }
                     }
@@ -1153,10 +1153,10 @@ struct ZhSavedPane: View {
                 .listRowBackground(T.fn.opacity(0.7))
             }
             if !senses.isEmpty {
-                Section(tr("\(senses.count) 個意思（往左滑刪除）")) {
+                Section(tr("\(senses.count) 個意思")) {
                     ForEach(senses, id: \.id) { s in
                         if let e = dict.entry(s.key), s.sense < e.senses.count {
-                            NavigationLink(value: ZhKey(k: s.key)) { senseRow(e, e.senses[s.sense]) }
+                            NavigationLink(value: ZhKey(k: s.key)) { senseRow(e, e.senses[s.sense]) }.tip("#詞條")
                                 .swipeActions { Button(role: .destructive) { store.unsave(s) } label: { Label(tr("刪除"), systemImage: "trash") } }
                                 .contextMenu {
                                     Button {
@@ -1292,7 +1292,7 @@ struct ZhConvertPane: View {
                         let ks = embedded ? [] : words.compactMap(\.key).compactMap { store.cardStatus($0) }
                         if !ks.isEmpty {
                             let n = Int((100 * Double(ks.filter { $0 == 1 }.count) / Double(ks.count)).rounded())
-                            Text(tr("懂 \(n)%（虛線：還沒學的詞，黃線：不熟）")).ffFont(.footnote).foregroundStyle(T.muted)
+                            Text(tr("懂 \(n)%")).ffFont(.footnote).foregroundStyle(T.muted)
                         }
                         // (the readings right under each word, smaller, when they're on)
                         LyricsColumns {
@@ -1302,7 +1302,7 @@ struct ZhConvertPane: View {
                 } else {
                 ZStack(alignment: .topLeading) {
                     if text.isEmpty {
-                        Text(Lang.isHak ? tr("輸入或貼上客語…") : Lang.isYue ? tr("輸入或貼上粵語（正體或簡體都可以）…") : tr("輸入或貼上華語（正體或簡體都可以）…")).foregroundStyle(T.muted).padding(.horizontal, 5).padding(.vertical, 8)
+                        Text(Lang.isHak ? tr("輸入或貼上客語…") : Lang.isYue ? tr("輸入或貼上粵語…") : tr("輸入或貼上華語…")).foregroundStyle(T.muted).padding(.horizontal, 5).padding(.vertical, 8)
                     }
                     TextEditor(text: $text)
                         .scaledFont(18)
@@ -1318,9 +1318,9 @@ struct ZhConvertPane: View {
                         GlowToggle()
                         Button {
                             if let s = UIPasteboard.general.string { text = s }
-                        } label: { Image(systemName: "doc.on.clipboard") }
+                        } label: { Image(systemName: "doc.on.clipboard") }.tip("貼上")
                         if !text.isEmpty {
-                            Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }
+                            Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }.tip("清除")
                                 .accessibilityLabel(tr("清除"))
                         }
                     }
@@ -1335,11 +1335,11 @@ struct ZhConvertPane: View {
                     FitRow(spacing: 10) {
                         Button { copy(all: true) } label: {
                             Label(copied == 9 ? trs("已複製") : trs("全部複製"), systemImage: copied == 9 ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity)
-                        }
+                        }.tip("已複製")
                         .softButton()
                         Button { copySheet = true } label: {
                             Label(tr("選擇複製…"), systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
-                        }
+                        }.tip("選擇複製…")
                         .softButton()
                     }
                     Text(tr("讀音照詞典裡最常見的唸法，一字多音的地方可能會錯。上面可以切換國語／普通話／四川話的讀音。"))
@@ -1363,7 +1363,7 @@ struct ZhConvertPane: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(tr("完成")) { focused = false }
+                Button(tr("完成")) { focused = false }.barTip("完成")
             }
         }
     }
@@ -1376,7 +1376,7 @@ struct ZhConvertPane: View {
                 if i == 0 { PlayButton(path: "tts:" + text, size: 28) }
                 Button { copy(i) } label: {
                     Image(systemName: copied == i ? "checkmark" : "doc.on.doc").foregroundStyle(T.muted)
-                }
+                }.tip("#複製結果")
                 .buttonStyle(.fangPlain)
             }
             if i == 0 {
@@ -1579,14 +1579,14 @@ struct ZhComparePane: View {
             .padding(10)
             if !query.isEmpty {
                 List(found, id: \.self) { i in
-                    Button { key = dict.entries[i].k; query = "" } label: { ZhWordRow(dict: dict, entry: dict.entries[i]) }
+                    Button { key = dict.entries[i].k; query = "" } label: { ZhWordRow(dict: dict, entry: dict.entries[i]) }.tip("#選這個詞")
                         .listRowBackground(T.fn.opacity(0.7))
                 }
                 .scrollContentBackground(.hidden)
             } else if !key.isEmpty, let e = dict.entry(key) {
                 ScrollView { ZhEntryBody(dict: dict, entry: e).dictFontArea().padding(.horizontal).padding(.bottom) }
             } else {
-                Text(tr("查一個詞，選它。")).foregroundStyle(T.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(tr("請先選一個詞")).foregroundStyle(T.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1687,7 +1687,7 @@ struct ZhSpecWordsPage: View {
             Section {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(T.muted)
-                    TextField(spec == ZhDict.sichuanSpec ? tr("漢字、華語的詞或英文") : tr("漢字、意思或英文"), text: $query)
+                    TextField(spec == ZhDict.sichuanSpec ? tr("搜尋") : tr("搜尋"), text: $query)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .clearButton($query)
@@ -1699,7 +1699,7 @@ struct ZhSpecWordsPage: View {
                     ZhWordRow(dict: dict, entry: dict.entries[i])
                 } rows: {
                     LongRows(list, id: \.self) { i in
-                        NavigationLink(value: ZhKey(k: dict.entries[i].k)) { ZhWordRow(dict: dict, entry: dict.entries[i]) }
+                        NavigationLink(value: ZhKey(k: dict.entries[i].k)) { ZhWordRow(dict: dict, entry: dict.entries[i]) }.tip("#詞條")
                     }
                 }
             }
@@ -1814,7 +1814,7 @@ struct MultiReadingBox: View {
                                         .multilineTextAlignment(.leading)
                                     if on { Text(tr("這個詞")).ffFont(.caption2, .semibold).foregroundStyle(T.rustInk) }
                                 }
-                            }
+                            }.tip("這個詞")
                             .buttonStyle(.fangPlain)
                         }
                     }

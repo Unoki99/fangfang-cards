@@ -602,7 +602,7 @@ struct LyricsEditor: View {
                     Text(tr("歌詞")).tag(0)
                     Text(tr("對時間")).tag(1)
                     Text(tr("語言")).tag(2)
-                }
+                }.tip("#歌詞編輯分頁")
                 .fitSegments()
                 .frame(maxWidth: 480)
                 .padding(.horizontal)
@@ -619,7 +619,7 @@ struct LyricsEditor: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .appBackground()
             .modifier(LRCOpener(open: $importing, song: song, m: m))
-        .confirmationDialog(tr("刪除自己的歌詞？之後會用 LRCLIB 的歌詞。"), isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog(tr("刪除自己的歌詞？將改用 LRCLIB"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(tr("刪除"), role: .destructive) {
                 own.remove(song.id)
                 if EditPlayer.songId == song.id { EditPlayer.reload() }
@@ -640,11 +640,11 @@ struct LyricsEditor: View {
         ZStack {
             Text(tr("自己的歌詞")).ffFont(.headline)
             HStack(spacing: 12) {
-                Button(tr("取消")) { dismiss() }
+                Button(tr("取消")) { dismiss() }.tip("取消")
                 Spacer()
                 if page == 1 {
                     // 復原: the last change in the timing taken back
-                    Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").font(.system(size: 18, weight: .semibold)) }
+                    Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").font(.system(size: 18, weight: .semibold)) }.tip("復原")
                         .disabled(!m.canUndo)
                         .accessibilityLabel(tr("復原"))
                 }
@@ -654,7 +654,7 @@ struct LyricsEditor: View {
                     if page == 0 { toLines() }
                     m.save(song)
                     dismiss()
-                }
+                }.tip("儲存")
                 .fontWeight(.semibold)
                 .disabled(page == 0 ? m.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : m.lines.isEmpty)
             }
@@ -667,12 +667,12 @@ struct LyricsEditor: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 8) {
             FitRow {
-                Text(tr("一行一句。空一行是間奏（可以不對時間）。寫好到「對時間」，一邊放歌，一邊在每一句開始唱的時候按一下。"))
+                HelpNote(tr("一行一句。空一行是間奏（可以不對時間）。寫好到「對時間」，一邊放歌，一邊在每一句開始唱的時候按一下。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
                 Spacer(minLength: 8)
                 Button {
                     if let s = UIPasteboard.general.string { m.text = s }
-                } label: { Label(tr("貼上"), systemImage: "doc.on.clipboard") }
+                } label: { Label(tr("貼上"), systemImage: "doc.on.clipboard") }.tip("貼上")
                 .softButton()
             }
             TextEditor(text: $m.text)
@@ -741,9 +741,9 @@ private struct EditorMenu: View {
                 }
             }
             if own.get(song.id) != nil {
-                Button(role: .destructive) { delete() } label: { Label(tr("刪除自己的歌詞"), systemImage: "trash") }
+                Button(role: .destructive) { delete() } label: { Label(tr("刪除自訂歌詞"), systemImage: "trash") }
             }
-        } label: { Image(systemName: "ellipsis.circle").font(.system(size: 20)) }
+        } label: { Image(systemName: "ellipsis.circle").font(.system(size: 20)) }.tip("更多")
         .sheet(item: $share) { ShareSheet(url: $0.url) }
     }
 
@@ -793,23 +793,23 @@ private struct EditorPlayer: View {
                     Text(song.artistName).ffFont(.caption).foregroundStyle(T.muted).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Button { EditPlayer.seek(max(0, (EditPlayer.position ?? 0) - 5)) } label: { Text("−5 s").monospacedDigit() }
+                Button { EditPlayer.seek(max(0, (EditPlayer.position ?? 0) - 5)) } label: { Text("−5 s").monospacedDigit() }.tip("倒退五秒")
                     .softButton().accessibilityLabel(tr("倒退五秒"))
                 Button { EditPlayer.togglePause() } label: {
                     Image(systemName: EditPlayer.playing ? "pause.fill" : "play.fill").frame(width: 30, height: 26)
-                }
+                }.tip("暫停")
                 .softButton()
                 .disabled(!here)
                 .accessibilityLabel(EditPlayer.playing ? tr("暫停") : tr("播放"))
             }
             if !here {
-                Text(tr("這首歌沒有在放。到「音樂」放這首歌再來對時間。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("請先播放這首歌")).ffFont(.footnote).foregroundStyle(T.muted)
             } else if EditPlayer.youtube {
                 YtEditProgress()
             } else {
                 SongProgress(precise: true)
                 if songs.mode == .preview {
-                    Text(tr("只有 30 秒的試聽：整首歌要有 Apple Music 才能對時間。")).ffFont(.caption).foregroundStyle(T.muted)
+                    Text(tr("試聽無法對時，需要 Apple Music")).ffFont(.caption).foregroundStyle(T.muted)
                 }
             }
         }
@@ -874,7 +874,7 @@ private struct LyricsTimingPage: View {
                             .id(i)
                             .listRowBackground(i == m.cursor ? T.btnEdge.opacity(0.28) : (i == m.focus ? T.fn.opacity(0.9) : Color.clear))
                             .swipeActions {
-                                Button { m.remember(); m.lines[i].t = nil; m.lines[i].words = nil; if i < m.cursor { m.cursor = i } } label: { Label(tr("清掉時間"), systemImage: "clock.badge.xmark") }
+                                Button { m.remember(); m.lines[i].t = nil; m.lines[i].words = nil; if i < m.cursor { m.cursor = i } } label: { Label(tr("清除時間"), systemImage: "clock.badge.xmark") }
                                 if m.lines[i].text.isEmpty {
                                     Button(role: .destructive) { removeLine(i) } label: { Label(tr("刪除"), systemImage: "trash") }
                                 }
@@ -956,12 +956,12 @@ private struct LyricsTimingPage: View {
             if i == m.cursor { Image(systemName: "hand.tap").foregroundStyle(T.btnInk).ffFont(.caption) }
             // −¼ / +¼: this line a quarter of a second earlier or later (the song goes back to just before it)
             if l.t != nil {
-                Button { move(i, -0.25) } label: { Text("−¼").monospacedDigit().frame(minWidth: 34, minHeight: 30) }
+                Button { move(i, -0.25) } label: { Text("−¼").monospacedDigit().frame(minWidth: 34, minHeight: 30) }.tip("這一行提早 ¼ 秒")
                     .softButton()
-                    .accessibilityLabel(tr("這一行早四分之一秒"))
-                Button { move(i, 0.25) } label: { Text("+¼").monospacedDigit().frame(minWidth: 34, minHeight: 30) }
+                    .accessibilityLabel(tr("這一行提早 ¼ 秒"))
+                Button { move(i, 0.25) } label: { Text("+¼").monospacedDigit().frame(minWidth: 34, minHeight: 30) }.tip("這一行延後 ¼ 秒")
                     .softButton()
-                    .accessibilityLabel(tr("這一行晚四分之一秒"))
+                    .accessibilityLabel(tr("這一行延後 ¼ 秒"))
             }
         }
         .padding(.vertical, 2)
@@ -1012,11 +1012,11 @@ private struct LyricsTimingPage: View {
             } else {
                 HStack(spacing: 10) { backButton; mainButton; breakButton; charButton; loopButton; skipButton }
             }
-            Text(byChar ? tr("逐字：每個字開始唱的時候按一下（第一個字就是這一句開始的時候）；一句的字按完就到下一句。還沒按的字平均分到這一句結束。上面的 ↶ 復原。")
+            HelpNote(byChar ? tr("逐字：每個字開始唱的時候按一下（第一個字就是這一句開始的時候）；一句的字按完就到下一句。還沒按的字平均分到這一句結束。上面的 ↶ 復原。")
                  : tr("每一句開始唱的時候按「這一句開始」。放歌的時候按「空行」：唱著的那一行在這裡結束。點一下一行：改那一行（空行加在它下面）；點兩下：歌跳到那裡。−¼／+¼ 微調那一行；上面的 ↶ 復原。"))
                 .ffFont(.caption2).foregroundStyle(T.muted)
             if hSize == .regular {
-                Text(tr("鍵盤：空白鍵 = 這一句（這個字）開始，Enter = 空行，↑ ↓ = 上一行、下一行，← → = 歌退後、往前 2 秒（Shift：5 秒），Backspace 或 ⌘Z = 復原，P = 播放／暫停。"))
+                HelpNote(tr("鍵盤：空白鍵 = 這一句（這個字）開始，Enter = 空行，↑ ↓ = 上一行、下一行，← → = 歌退後、往前 2 秒（Shift：5 秒），Backspace 或 ⌘Z = 復原，P = 播放／暫停。"))
                     .ffFont(.caption2).foregroundStyle(T.muted)
             }
         }
@@ -1029,7 +1029,7 @@ private struct LyricsTimingPage: View {
     private var backButton: some View {
         Button { undo() } label: {
             Image(systemName: "backward.end").frame(width: 44, height: 52)
-        }
+        }.tip("退一行")
         .softButton()
         .disabled(m.cursor == 0 && ci == 0)
         .accessibilityLabel(tr("退一行"))
@@ -1050,7 +1050,7 @@ private struct LyricsTimingPage: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 52)
-        }
+        }.tip("這個字開始")
         .softButton()
         .disabled(m.cursor >= m.lines.count || player.songId != song.id)
     }
@@ -1062,10 +1062,10 @@ private struct LyricsTimingPage: View {
                 Text(tr("空行")).ffFont(.caption2)
             }
             .frame(minWidth: 48, maxWidth: hSize == .compact ? .infinity : 48, minHeight: 52)
-        }
+        }.tip("在下方加空行")
         .softButton()
         .disabled(m.lines.isEmpty)
-        .accessibilityLabel(tr("在這一行下面加一個空行"))
+        .accessibilityLabel(tr("在下方加空行"))
     }
 
     /// 逐字: the button times each 字 as it's sung (the first one is the line's start)
@@ -1077,9 +1077,9 @@ private struct LyricsTimingPage: View {
             }
             .frame(minWidth: 44, maxWidth: hSize == .compact ? .infinity : 44, minHeight: 52)
             .foregroundStyle(byChar ? T.btnInk : T.glyph)
-        }
+        }.tip("逐句對時")
         .softButton()
-        .accessibilityLabel(byChar ? tr("一句一句對") : tr("一個字一個字對"))
+        .accessibilityLabel(byChar ? tr("逐句對時") : tr("逐字對時"))
         .accessibilityAddTraits(byChar ? .isSelected : [])
     }
 
@@ -1092,9 +1092,9 @@ private struct LyricsTimingPage: View {
             }
             .frame(minWidth: 44, maxWidth: hSize == .compact ? .infinity : 44, minHeight: 52)
             .foregroundStyle(m.loopLine != nil ? T.btnInk : T.glyph)
-        }
+        }.tip("不重複")
         .softButton()
-        .accessibilityLabel(m.loopLine != nil ? tr("不要重複") : tr("重複這一句"))
+        .accessibilityLabel(m.loopLine != nil ? tr("不重複") : tr("重複這一句"))
     }
 
     private func toggleLoop() {
@@ -1105,7 +1105,7 @@ private struct LyricsTimingPage: View {
     private var skipButton: some View {
         Button { skip() } label: {
             Image(systemName: "forward.end").frame(width: 44, height: 52)
-        }
+        }.tip("跳過這一行")
         .softButton()
         .disabled(m.cursor >= m.lines.count)
         .accessibilityLabel(tr("跳過這一行"))
@@ -1300,17 +1300,17 @@ struct LyricsEditButton: View {
             Group {
                 if label {
                     Button { open = true } label: {
-                        Label(own.get(s.id) != nil ? tr("改自己的歌詞") : tr("自己打歌詞、對時間"), systemImage: "pencil.and.list.clipboard")
-                    }
+                        Label(own.get(s.id) != nil ? tr("編輯歌詞") : tr("編輯歌詞與對時"), systemImage: "pencil.and.list.clipboard")
+                    }.tip("編輯歌詞")
                 } else if plain {
-                    Button { if let onOpen { onOpen(s) } else { open = true } } label: { Image(systemName: "pencil.and.list.clipboard").toolCircle() }
+                    Button { if let onOpen { onOpen(s) } else { open = true } } label: { Image(systemName: "pencil.and.list.clipboard").toolCircle() }.tip("編輯歌詞")
                         .buttonStyle(.fangPlain)
                 } else {
-                    Button { open = true } label: { Image(systemName: "pencil.and.list.clipboard") }
+                    Button { open = true } label: { Image(systemName: "pencil.and.list.clipboard") }.tip("編輯歌詞")
                         .softButton()
                 }
             }
-            .accessibilityLabel(tr("自己打歌詞、對時間"))
+            .accessibilityLabel(tr("編輯歌詞與對時"))
             // (a page of its own over the whole app: nothing else is drawn or moving behind it)
             .fullScreenCover(isPresented: $open) {
                 LyricsEditor(song: s)
@@ -1386,7 +1386,7 @@ private struct LyricsLangMarks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(tr("唱別的語言的那幾行：點第一行，再點最後一行，然後選語言。沒標的行用整首歌的語言（\(name(base))）；換整首歌的語言，標好的這幾行也不會變。"))
+            HelpNote(tr("唱別的語言的那幾行：點第一行，再點最後一行，然後選語言。沒標的行用整首歌的語言（\(name(base))）；換整首歌的語言，標好的這幾行也不會變。"))
                 .ffFont(.footnote).foregroundStyle(T.muted)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
@@ -1400,22 +1400,22 @@ private struct LyricsLangMarks: View {
                 FitRow(spacing: 10) {
                     Text(tr("第 \(lo + 1)–\(hi + 1) 行")).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
                     Spacer()
-                    Button(tr("取消")) { self.a = nil; self.b = nil }.softButton()
+                    Button(tr("取消")) { self.a = nil; self.b = nil }.tip("取消").softButton()
                     Menu {
                         ForEach(available, id: \.self) { l in
                             Button(name(l)) { apply(lo, hi, l) }
                         }
                         Divider()
-                        Button(tr("用整首歌的語言")) { apply(lo, hi, nil) }
+                        Button(tr("跟隨整首歌")) { apply(lo, hi, nil) }
                     } label: {
                         Label(tr("這幾行的語言"), systemImage: "character.bubble")
-                    }
+                    }.tip("這幾行的語言")
                     .prominentButton()
                 }
             } else if !marks.isEmpty {
                 FitRow {
                     Spacer()
-                    Button(tr("全部用整首歌的語言")) { for k in keys { tags.setMarks(key: k, []) }; refresh() }.softButton()
+                    Button(tr("全部跟隨整首歌")) { for k in keys { tags.setMarks(key: k, []) }; refresh() }.tip("全部跟隨整首歌").softButton()
                 }
             }
         }
@@ -1445,7 +1445,7 @@ private struct LyricsLangMarks: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(on ? T.btn.opacity(0.35) : Color.clear))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? T.btnEdge : Color.clear, lineWidth: 1))
             .contentShape(Rectangle())
-        }
+        }.tip("#選幾行")
         .buttonStyle(.fangPlain)
     }
 

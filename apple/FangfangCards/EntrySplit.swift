@@ -31,11 +31,11 @@ struct EntryLink<V: Hashable, Label: View>: View {
                 label()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-            }
+            }.tip("#詞條")
             .buttonStyle(.fangPlain)
             .listRowBackground(on ? T.btn.opacity(0.55) : nil)
         } else {
-            NavigationLink(value: value) { label() }
+            NavigationLink(value: value) { label() }.tip("#詞條")
         }
     }
 }
@@ -71,7 +71,7 @@ struct EntrySplit<ListPane: View, Detail: View>: View {
                         } else {
                             VStack(spacing: 10) {
                                 Image(systemName: "character.book.closed").font(.system(size: 40)).foregroundStyle(T.muted.opacity(0.6))
-                                Text(tr("點左邊的詞，在這裡看它的解釋。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                                Text(tr("選一個詞")).ffFont(.subheadline).foregroundStyle(T.muted)
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }

@@ -31,20 +31,20 @@ struct CardMarkButtons: View {
             Group {
                 // 不熟
                 Button { withAnimation(.snappy) { store.toggleUnknownWord(key) } } label: {
-                    Label(st == 2 ? (charCard ? tr("漢字卡在「不熟」", en: "Learning this character") : tr("在「不熟」", en: "Learning"))
-                                  : (charCard ? tr("漢字卡加到「不熟」", en: "Learn this character") : tr("加到「不熟」", en: "Learn")),
+                    Label(st == 2 ? (charCard ? tr("漢字學習中", en: "Learning this character") : tr("學習中", en: "Learning"))
+                                  : (charCard ? tr("加入漢字卡", en: "Learn this character") : tr("加入不熟", en: "Learn")),
                           systemImage: st == 2 ? "star.fill" : "star")
                         .modifier(MarkCapsule(on: st == 2, fill: T.rust, edge: T.rustEdge, ink: T.rustInk))
-                }
+                }.tip("漢字學習中")
                 .buttonStyle(.fangPlain)
                 // 認識
                 Button { withAnimation(.snappy) { store.toggleKnown(key) } } label: {
                     Label(st == 1 ? (charCard ? trs("漢字卡：熟悉") : trs("熟悉")) : trs("認識"),
                           systemImage: st == 1 ? "checkmark.circle.fill" : "checkmark.circle")
                         .modifier(MarkCapsule(on: st == 1, fill: T.green, edge: T.greenEdge, ink: T.greenInk))
-                }
+                }.tip("漢字卡：熟悉")
                 .buttonStyle(.fangPlain)
-                .accessibilityHint(st == 1 ? tr("再按一下拿回新詞") : tr("把這個詞標成熟悉"))
+                .accessibilityHint(st == 1 ? tr("移回新詞") : tr("標為熟悉"))
             }
         }
         .background {

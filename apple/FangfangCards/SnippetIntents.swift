@@ -172,12 +172,12 @@ struct LookUpSnippetView: View {
             languageButtons
             if lang >= 0 {
                 if rows.isEmpty {
-                    Text(tr("找不到「\(word)」。")).ffFont(.subheadline).foregroundStyle(.secondary)
+                    Text(tr("找不到「\(word)」")).ffFont(.subheadline).foregroundStyle(.secondary)
                 }
                 ForEach(rows) { row in entry(row) }
                 if more {
                     Button(intent: OpenLookUpIntent(word: word)) {
-                        Label(tr("在 App 裡看全部"), systemImage: "arrow.up.forward.app")
+                        Label(tr("在 App 查看"), systemImage: "arrow.up.forward.app")
                             .ffFont(.subheadline, .semibold)
                             .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
@@ -220,7 +220,7 @@ struct LookUpSnippetView: View {
     private var languageButtons: some View {
         VStack(alignment: .leading, spacing: 8) {
             if lang < 0 {
-                Text(tr("用哪一種語言查「\(word)」？")).ffFont(.headline).foregroundStyle(.primary)
+                Text(tr("查詢「\(word)」的語言")).ffFont(.headline).foregroundStyle(.primary)
             }
             let all = Array(0..<Lang.names.count)
             ForEach(Array(stride(from: 0, to: all.count, by: 4)), id: \.self) { s in
@@ -279,7 +279,7 @@ struct LookUpSnippetView: View {
                     Label(tr("熟悉"), systemImage: "checkmark").foregroundStyle(.secondary)
                 } else {
                     Button(intent: ToggleUnknownIntent(key: row.key)) {
-                        Label(st == 2 ? tr("在不熟", en: "Learning") : tr("加到不熟", en: "Learn"), systemImage: st == 2 ? "star.fill" : "star")
+                        Label(st == 2 ? tr("學習中", en: "Learning") : tr("加入不熟", en: "Learn"), systemImage: st == 2 ? "star.fill" : "star")
                             .foregroundStyle(.primary).glassPill(tint)
                     }
                     .buttonStyle(.plain)
@@ -379,7 +379,7 @@ struct ToggleSavedIntent: AppIntent {
 
 @available(iOS 26.0, *)
 struct ToggleUnknownIntent: AppIntent {
-    static let title: LocalizedStringResource = "加到不熟"
+    static let title: LocalizedStringResource = "加入不熟"
     static let isDiscoverable = false
     @Parameter var key: String
     init() {}

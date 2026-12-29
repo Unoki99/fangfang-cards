@@ -77,7 +77,7 @@ struct ScrambleView: View {
                 if loading {
                     ProgressView()
                 } else if puzzles.isEmpty {
-                    Text(tr("不熟的詞裡沒有可以排的例句。")).foregroundStyle(T.muted)
+                    Text(tr("沒有可排列的例句")).foregroundStyle(T.muted)
                 } else if idx >= puzzles.count {
                     summary
                 } else {
@@ -92,7 +92,7 @@ struct ScrambleView: View {
             .appBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .principal) {
                     if !puzzles.isEmpty && idx < puzzles.count {
@@ -288,11 +288,11 @@ struct ScrambleView: View {
                     }
                 }
                 // how close: the blue potion
-                PotionBar(value: closeness(p), height: 22, showMarks: false, label: trs("排得多接近"), palette: .blue)
+                PotionBar(value: closeness(p), height: 22, showMarks: false, label: trs("接近程度"), palette: .blue)
 
                 // the sentence being built
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(done ? (revealed ? trs("答案（點詞看意思）") : trs("排對了！點詞看意思")) : (readingMode ? trs("照上面的字，把讀音照順序排") : trs("點下面的詞，照順序排")))
+                    Text(done ? (revealed ? trs("答案") : trs("正確！")) : (readingMode ? trs("依序排列讀音") : trs("依序點選")))
                         .ffFont(.caption, .bold).foregroundStyle(done ? T.greenInk : T.muted)
                     FlowLayout(spacing: 8, lineSpacing: 10) {
                         ForEach(Array(placed.enumerated()), id: \.element.id) { i, t in
@@ -302,7 +302,7 @@ struct ScrambleView: View {
                                     if let k = t.key { opened = PracticeWord(id: k) }
                                     else if !store.isZh, let k = key(of: t, in: p) { tapped = DictKey(k: k) }
                                 } else { take(t) }
-                            } label: { tileView(t, wrong: wrongAt(p, i), right: done) }
+                            } label: { tileView(t, wrong: wrongAt(p, i), right: done) }.tip("#排好的詞")
                                 .buttonStyle(.fangPlain)
                                 .matchedGeometryEffect(id: t.id, in: ns)
                         }
@@ -321,7 +321,7 @@ struct ScrambleView: View {
                 if !pool.isEmpty {
                     FlowLayout(spacing: 8, lineSpacing: 10) {
                         ForEach(pool) { t in
-                            Button { put(t) } label: { tileView(t, wrong: false, right: false) }
+                            Button { put(t) } label: { tileView(t, wrong: false, right: false) }.tip("#排詞")
                                 .buttonStyle(.fangPlain)
                                 .matchedGeometryEffect(id: t.id, in: ns)
                         }
@@ -330,25 +330,25 @@ struct ScrambleView: View {
                 }
 
                 if pool.isEmpty && !done {
-                    Text(tr("紅框的詞位置不對，點一下拿回來再排。")).ffFont(.footnote).foregroundStyle(T.rustInk)
+                    Text(tr("紅框：位置錯誤")).ffFont(.footnote).foregroundStyle(T.rustInk)
                 }
 
                 FitRow(spacing: 10) {
                     if !done {
                         Button { withAnimation(.snappy) { pool = (pool + placed).shuffled(); placed = [] } } label: {
                             Label(tr("重來"), systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity, minHeight: 40)
-                        }
+                        }.tip("重來")
                         .softButton()
                         .disabled(placed.isEmpty)
                         Button { withAnimation(.snappy) { revealed = true; placed = p.tiles; pool = [] } } label: {
                             Label(tr("看答案"), systemImage: "eye").frame(maxWidth: .infinity, minHeight: 40)
-                        }
+                        }.tip("看答案")
                         .softButton()
                     } else {
                         Button { next() } label: {
                             Label(idx + 1 < puzzles.count ? trs("下一句") : trs("完成"), systemImage: "arrow.right")
                                 .ffFont(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                        }
+                        }.tip("下一句")
                         .prominentButton(T.btnEdge)
                     }
                 }
@@ -448,12 +448,12 @@ struct ScrambleView: View {
     private var summary: some View {
         VStack(spacing: 14) {
             Image(systemName: "sparkles").font(.system(size: 44)).foregroundStyle(ToneColors.yellow)
-            Text(tr("排好了 \(solved)／\(puzzles.count) 句")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
+            Text(tr("完成 \(solved)／\(puzzles.count) 句")).ffFont(.title2, .bold).foregroundStyle(T.glyph)
             Button { build() } label: {
                 Label(tr("再來一輪"), systemImage: "arrow.clockwise").ffFont(.headline).frame(maxWidth: 260, minHeight: 44)
-            }
+            }.tip("再來一輪")
             .prominentButton(T.btnEdge)
-            Button(tr("結束")) { dismiss() }.foregroundStyle(T.muted)
+            Button(tr("結束")) { dismiss() }.tip("結束").foregroundStyle(T.muted)
         }
     }
 }

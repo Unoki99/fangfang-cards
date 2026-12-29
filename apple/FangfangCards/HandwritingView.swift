@@ -226,13 +226,13 @@ struct HandwritingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 if list != nil && only == nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { PracticeSave.clear("handwriting", zh: store.isZh); list = nil } label: {
                             Label(tr("選字"), systemImage: "square.grid.3x3")
-                        }
+                        }.barTip("選字")
                     }
                 }
             }
@@ -282,7 +282,7 @@ private struct HandwritingSetup: View {
                        Source(id: "known", name: trs("熟悉的詞的字"), chars: sets.known)]
             var seen = Set<String>()
             let mine = own.unicodeScalars.filter { Zhuyin.isHan($0) }.map { String($0) }.filter { seen.insert($0).inserted }
-            out.append(Source(id: "own", name: trs("自己選的字"), chars: mine))
+            out.append(Source(id: "own", name: trs("自選漢字"), chars: mine))
             return out
         }
         let sets = store.zhCharSets()
@@ -293,7 +293,7 @@ private struct HandwritingSetup: View {
         out.append(Source(id: "known", name: trs("認識的漢字"), chars: sets.all.filter { sets.known.contains($0) }))
         var seen = Set<String>()
         let mine = own.unicodeScalars.filter { Zhuyin.isHan($0) }.map { String($0) }.filter { seen.insert($0).inserted }
-        out.append(Source(id: "own", name: trs("自己選的字"), chars: mine))
+        out.append(Source(id: "own", name: trs("自選漢字"), chars: mine))
         return out
     }
 
@@ -308,13 +308,13 @@ private struct HandwritingSetup: View {
                     start(shuffle ? picked.shuffled() : picked)
                 } label: {
                     Label(tr("開始寫（\(picked.count) 個字）"), systemImage: "pencil.and.scribble").frame(maxWidth: .infinity, minHeight: 44)
-                }
+                }.tip("開始寫（{0} 個字）")
                 .prominentButton(T.btnEdge)
                 .disabled(picked.isEmpty)
-                Toggle(tr("打亂順序"), isOn: $shuffle)
+                Toggle(tr("打亂順序"), isOn: $shuffle).tip("打亂順序")
                 Picker(tr("要寫的字"), selection: $listID) {
                     ForEach(all) { s in Text(s.id == "own" ? s.name : "\(s.name)（\(s.chars.count)）").tag(s.id) }
-                }
+                }.tip("要寫的字")
                 .pickerStyle(.menu)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 6)
@@ -322,7 +322,7 @@ private struct HandwritingSetup: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 .onChange(of: listID) { off = [] }
                 if src.id == "own" {
-                    TextField(tr("打你要寫的字，例如：龍鳳書寫"), text: $own)
+                    TextField(tr("輸入要寫的字"), text: $own)
                         .scaledFont(20)
                         .autocorrectionDisabled()
                         .clearButton($own)
@@ -331,14 +331,14 @@ private struct HandwritingSetup: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
                 }
                 if src.chars.isEmpty {
-                    Text(src.id == "unknown" ? trs("還沒有不熟的漢字。") : (src.id == "own" ? trs("在上面打字。") : trs("這裡沒有字。")))
+                    Text(src.id == "unknown" ? trs("沒有不熟的漢字") : (src.id == "own" ? trs("請輸入文字") : trs("沒有漢字")))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 } else {
                     FitRow(spacing: 10) {
-                        Text(tr("點字可以不選它。選了 \(picked.count)／\(src.chars.count) 個")).ffFont(.footnote).foregroundStyle(T.muted)
+                        Text(tr("已選 \(picked.count)／\(src.chars.count)")).ffFont(.footnote).foregroundStyle(T.muted)
                         Spacer()
-                        Button(tr("全選")) { off = [] }.ffFont(.footnote, .semibold)
-                        Button(tr("全不選")) { off = Set(src.chars) }.ffFont(.footnote, .semibold)
+                        Button(tr("全選")) { off = [] }.tip("全選").ffFont(.footnote, .semibold)
+                        Button(tr("全不選")) { off = Set(src.chars) }.tip("全不選").ffFont(.footnote, .semibold)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 6)], spacing: 6) {
                         ForEach(src.chars, id: \.self) { ch in
@@ -349,7 +349,7 @@ private struct HandwritingSetup: View {
                                     .frame(width: 46, height: 46)
                                     .background(RoundedRectangle(cornerRadius: 10).fill(on ? T.blue.opacity(0.6) : T.fn.opacity(0.4)))
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? T.blueEdge : T.fnEdge, lineWidth: 1))
-                            }
+                            }.tip("#選字寫")
                             .buttonStyle(.fangPlain)
                             .accessibilityLabel(ch)
                             .accessibilityAddTraits(on ? .isSelected : [])
@@ -475,9 +475,9 @@ private struct HandwritingPad: View {
             }
         }
         if downloading && Kaiti.styles[Kaiti.style].file == nil {
-            Text(tr("下載楷體中…（第一次要網路）")).ffFont(.caption).foregroundStyle(T.muted)
+            Text(tr("楷體下載中…")).ffFont(.caption).foregroundStyle(T.muted)
         } else if !kaiti && trace && Kaiti.styles[Kaiti.style].file == nil {
-            Text(tr("楷體下載不了，先用系統的字。")).ffFont(.caption).foregroundStyle(T.muted)
+            Text(tr("無法下載楷體，改用系統字體")).ffFont(.caption).foregroundStyle(T.muted)
         }
     }
     /// 格子大小: the writing square, bigger or smaller (the shadow follows)
@@ -536,7 +536,7 @@ private struct HandwritingPad: View {
                             .foregroundStyle(trace ? T.btnInk : T.muted)
                             .shadow(color: trace ? T.btnEdge.opacity(0.95) : .clear, radius: 3)
                             .shadow(color: trace ? T.btnEdge.opacity(0.7) : .clear, radius: 9)
-                    }
+                    }.barTip("描字")
                     .accessibilityLabel(tr("描字"))
                     .accessibilityValue(trace ? trs("開") : trs("關"))
                     .accessibilityAddTraits(trace ? .isSelected : [])
@@ -597,7 +597,7 @@ private struct HandwritingPad: View {
                         Label(tr("看詞"), systemImage: "text.magnifyingglass").ffFont(.caption2, .semibold).foregroundStyle(T.muted)
                     }
                     .contentShape(Rectangle())
-                }
+                }.tip("看有「{0}」的詞")
                 .buttonStyle(SwellButtonStyle())
                 .accessibilityLabel(tr("看有「\(ch)」的詞"))
             }
@@ -656,7 +656,7 @@ private struct HandwritingPad: View {
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .frame(width: padSide, height: padSide)
-        .accessibilityLabel(tr("寫字的地方"))
+        .accessibilityLabel(tr("書寫區"))
     }
 
     private func makeTarget(_ ch: String) {
@@ -667,16 +667,16 @@ private struct HandwritingPad: View {
 
     private var controls: some View {
         HStack(spacing: 12) {
-            Button { go(-1) } label: { Label(tr("上一個"), systemImage: "chevron.left").frame(maxWidth: .infinity, minHeight: 40) }
+            Button { go(-1) } label: { Label(tr("上一個"), systemImage: "chevron.left").frame(maxWidth: .infinity, minHeight: 40) }.tip("上一個")
                 .softButton()
                 .disabled(idx == 0)
             Button { clearCount += 1; score = 0; drawn = false } label: {
                 Label(tr("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
-            }
+            }.tip("清掉")
             .softButton()
             Button { go(1) } label: {
                 Label(idx + 1 >= chars.count ? trs("完成") : trs("下一個"), systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 40)
-            }
+            }.tip("完成")
             .prominentButton(T.btnEdge)
         }
     }
@@ -769,7 +769,7 @@ struct PenSettings: View {
                                     .foregroundStyle(T.glyph)
                                     .frame(maxWidth: .infinity, minHeight: 36)
                                     .contentShape(Capsule())
-                            }
+                            }.tip("#筆")
                             .buttonStyle(.fangPlain)
                             .glassChip(selected: on)
                             .accessibilityAddTraits(on ? .isSelected : [])
@@ -780,18 +780,18 @@ struct PenSettings: View {
                 sizeRow
                 preview
                 delayRow
-                Toggle(tr("筆畫編號"), isOn: $numbers).ffFont(.subheadline)
+                Toggle(tr("筆畫編號"), isOn: $numbers).tip("筆畫編號").ffFont(.subheadline)
             }
             .padding(18)
             .frame(width: 330)
         } else {
             Picker(tr("筆"), selection: $pen) {
                 ForEach(HandInk.pens.indices, id: \.self) { Text(trs(HandInk.pens[$0].name)).tag($0) }
-            }
+            }.tip("筆")
             sizeRow
             preview
             delayRow
-            Toggle(tr("筆畫編號"), isOn: $numbers)
+            Toggle(tr("筆畫編號"), isOn: $numbers).tip("筆畫編號")
         }
     }
 
@@ -801,7 +801,7 @@ struct PenSettings: View {
             HStack {
                 Text(tr("筆跡延遲")).ffFont(.subheadline).foregroundStyle(T.glyph)
                 Spacer()
-                Text(delay < 0.025 ? trs("馬上出現") : String(format: trs("%.1f 秒"), delay)).latFont(14).monospacedDigit().foregroundStyle(T.muted)
+                Text(delay < 0.025 ? trs("立即顯示") : String(format: trs("%.1f 秒"), delay)).latFont(14).monospacedDigit().foregroundStyle(T.muted)
             }
             Slider(value: $delay, in: 0...1.5, step: 0.05).tint(T.btnEdge).accessibilityLabel(tr("筆跡延遲"))
         }
@@ -1176,17 +1176,17 @@ struct CharWordsList: View {
                     Section {
                         Button { openChar = WordsRefID(id: ch) } label: {
                             Label(tr("「\(ch)」這個字"), systemImage: "character.book.closed").foregroundStyle(T.glyph)
-                        }
+                        }.tip("「{0}」這個字")
                     }
                     .listRowBackground(T.fn.opacity(0.7))
                 }
                 if let zhList {
-                    Section(zhList.isEmpty ? trs("沒有找到有這個字的詞") : tr("有「\(ch)」的詞（\(zhList.count)）")) {
+                    Section(zhList.isEmpty ? trs("沒有相關的詞") : tr("有「\(ch)」的詞（\(zhList.count)）")) {
                         ForEach(zhList, id: \.self) { i in
                             let k = dict.entries[i].k
                             Button { openZh = ZhKey(k: k) } label: {
                                 ZhWordRow(dict: dict, entry: dict.entries[i], meanings: 2).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                            }
+                            }.tip("#詞條")
                             .buttonStyle(.fangPlain)
                             .overlay(alignment: .leading) { statusBar(k) }
                             .swipeActions(edge: .leading, allowsFullSwipe: true) { knowButton(k) }
@@ -1199,9 +1199,9 @@ struct CharWordsList: View {
                 }
             } else {
                 let ws = store.cards.filter { Lang.charOf($0.k) == nil && $0.h.count > 1 && $0.h.contains(ch) }
-                Section(ws.isEmpty ? trs("沒有找到有這個字的詞") : tr("有「\(ch)」的詞（\(ws.count)）")) {
+                Section(ws.isEmpty ? trs("沒有相關的詞") : tr("有「\(ch)」的詞（\(ws.count)）")) {
                     ForEach(ws, id: \.k) { c in
-                        Button { openCard = c } label: { CharWordCardRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                        Button { openCard = c } label: { CharWordCardRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.tip("#詞條")
                             .buttonStyle(.fangPlain)
                             .overlay(alignment: .leading) { statusBar(c.k) }
                             .swipeActions(edge: .leading, allowsFullSwipe: true) { knowButton(c.k) }
@@ -1213,7 +1213,7 @@ struct CharWordsList: View {
         }
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Text(tr("往右滑：熟悉　往左滑：不熟"))
+            Text(tr("右滑熟悉・左滑不熟"))
                 .ffFont(.caption).foregroundStyle(T.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 4)
         }
@@ -1306,7 +1306,7 @@ struct CharWordsSheet: View {
                 .navigationTitle(tr("有「\(ch)」的詞"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } }
+                    ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") }
                     ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 6) {
                         if store.isZh { MeaningSwitch(vertical: false) }
@@ -1342,7 +1342,7 @@ struct MeaningSwitch: View {
             .background(Capsule().fill(T.fn))
             .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1.5))
             .contentShape(Capsule())
-        }
+        }.tip("解釋：英文")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(english ? trs("解釋：英文") : trs("解釋：華語"))
     }
@@ -1391,9 +1391,9 @@ struct KnowCharButton: View {
             .frame(width: 58, height: 58)
             .scaleEffect(pop ? 1.12 : 1)
             .contentShape(Circle())
-        }
+        }.tip("標為熟悉")
         .buttonStyle(.fangPlain)
-        .accessibilityLabel(known ? trs("我會了（再點一下：不熟）") : trs("我會這個字"))
+        .accessibilityLabel(known ? trs("標為熟悉") : trs("標為熟悉"))
         .accessibilityAddTraits(known ? .isSelected : [])
     }
 }
@@ -1443,7 +1443,7 @@ struct InkColorPicker: View {
                 Section {
                     grid.frame(maxWidth: .infinity).padding(.vertical, 6)
                 } header: {
-                    Text(tr("自己選一個顏色"))
+                    Text(tr("自選顏色"))
                 } footer: {
                     Text(tr("中間那一排是原本的顏色，往上越淺，往下越深。"))
                 }
@@ -1478,7 +1478,7 @@ struct InkColorPicker: View {
             }
             .frame(maxWidth: .infinity, minHeight: 36)
             .contentShape(Capsule())
-        }
+        }.tip("筆的顏色")
         .buttonStyle(.fangPlain)
         .glassChip(selected: on)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -1506,7 +1506,7 @@ struct InkColorPicker: View {
                 .overlay(Circle().stroke(picked ? T.glyph : Color.clear, lineWidth: 2.5).padding(-3))
                 .frame(width: 31, height: 31)
                 .contentShape(Circle())
-        }
+        }.tip("筆的顏色")
         .buttonStyle(.fangPlain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(picked ? .isSelected : [])
@@ -1598,8 +1598,8 @@ struct WordWriteArea: View {
                 allPads
                 FitRow(spacing: 12) {
                     Button { for i in chars.indices { clear(i) } } label: {
-                        Label(chars.count > 1 ? trs("全部清掉") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
-                    }
+                        Label(chars.count > 1 ? trs("全部清除") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
+                    }.tip("全部清除")
                     .softButton()
                     if !showAnswer, let dontKnow { dontKnowButton(dontKnow) }
                     if !showAnswer { checkButton }
@@ -1617,20 +1617,20 @@ struct WordWriteArea: View {
                 FitRow(spacing: 12) {
                     Button { clear(cur) } label: {
                         Label(tr("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
-                    }
+                    }.tip("清掉")
                     .softButton()
                     if !showAnswer, cur + 1 >= chars.count || chars.count == 1, let dontKnow { dontKnowButton(dontKnow) }
                     if cur + 1 < chars.count {
                         Button { cur += 1 } label: {
                             Label(tr("下一個字"), systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 40)
-                        }
+                        }.tip("下一個字")
                         .prominentButton(T.btnEdge)
                     } else if !showAnswer {
                         checkButton
                     } else if chars.count > 1 {
                         Button { cur = 0 } label: {
                             Label(tr("第一個字"), systemImage: "arrow.uturn.left").frame(maxWidth: .infinity, minHeight: 40)
-                        }
+                        }.tip("第一個字")
                         .softButton()
                     }
                 }
@@ -1638,17 +1638,17 @@ struct WordWriteArea: View {
             }
             if showAnswer && !answered {
                 // (the squares stay: write the character a few more times, over the faint one, before going on)
-                Text(tr("淡淡的字是正確的寫法，和你寫的比一比；也可以在格子裡照著多寫幾次。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("對照淡字的寫法")).ffFont(.footnote).foregroundStyle(T.muted)
                     .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
                 FitRow(spacing: 12) {
                     Button { grade(false) } label: {
                         Label(practiceOnly ? trs("再寫一次") : trs("寫錯了"), systemImage: practiceOnly ? "arrow.counterclockwise" : "xmark")
                             .frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                    }.tip("再寫一次")
                     .softButton()
                     Button { grade(true) } label: {
                         Label(practiceOnly ? trs("完成") : trs("寫對了"), systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                    }.tip("完成")
                     .prominentButton(T.btnEdge)
                 }
                 .frame(maxWidth: wide ? 560 : .infinity)
@@ -1680,7 +1680,7 @@ struct WordWriteArea: View {
     private func dontKnowButton(_ action: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { checked = true }; action() } label: {
             Label(tr("不會寫"), systemImage: "questionmark").frame(maxWidth: .infinity, minHeight: 40)
-        }
+        }.tip("不會寫")
         .softButton()
     }
 
@@ -1697,7 +1697,7 @@ struct WordWriteArea: View {
     private var checkButton: some View {
         Button { withAnimation(.snappy) { checked = true } } label: {
             Label(tr("確認答案"), systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 40)
-        }
+        }.tip("確認答案")
         .prominentButton(T.btnEdge)
     }
 
@@ -1712,7 +1712,7 @@ struct WordWriteArea: View {
                         HStack(spacing: 8) {
                             Text(tr("第 \(i + 1) 個字")).ffFont(.caption).foregroundStyle(T.muted)
                             if !drawings[i].strokes.isEmpty {
-                                Button { clear(i) } label: { Image(systemName: "eraser").ffFont(.caption) }
+                                Button { clear(i) } label: { Image(systemName: "eraser").ffFont(.caption) }.tip("清掉")
                                     .buttonStyle(.fangPlain).foregroundStyle(T.btnInk)
                                     .accessibilityLabel(tr("清掉"))
                             }
@@ -1778,7 +1778,7 @@ struct WordWriteArea: View {
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .noStarBursts()
-        .accessibilityLabel(tr("寫字的地方"))
+        .accessibilityLabel(tr("書寫區"))
     }
 
     private func clear(_ i: Int) {
@@ -1843,13 +1843,13 @@ struct WordWriteSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // 藏字: write it from memory
                     Button { withAnimation(.snappy) { hidden.toggle() } } label: {
                         Label(hidden ? trs("顯示字") : trs("藏字"), systemImage: hidden ? "eye" : "eye.slash").labelStyle(.titleAndIcon)
-                    }
+                    }.barTip("顯示字")
                 }
             }
             .onAppear { if !Kaiti.ready { Kaiti.prepare { ok in kaiti = ok } } }
@@ -1869,7 +1869,7 @@ struct PenTools: View {
     @Environment(\.horizontalSizeClass) private var hSize
     var body: some View {
         if hSize == .compact {
-            Button { allOpen = true } label: { Label(tr("筆"), systemImage: "pencil.tip") }
+            Button { allOpen = true } label: { Label(tr("筆"), systemImage: "pencil.tip") }.tip("筆")
                 .sheet(isPresented: $allOpen) { PenSheet() }
         } else {
             row
@@ -1885,15 +1885,15 @@ struct PenTools: View {
                 .pickerStyle(.inline)
             } label: {
                 Label(tr("字體"), systemImage: "textformat")
-            }
+            }.tip("字體：")
             .accessibilityLabel(tr("字體：") + trs(Kaiti.styles[Kaiti.style].name))
-            Button { penOpen = true } label: { Label(tr("筆"), systemImage: "pencil.tip") }
+            Button { penOpen = true } label: { Label(tr("筆"), systemImage: "pencil.tip") }.tip("筆")
                 .popover(isPresented: $penOpen) {
                     PenSettings(compact: true).presentationCompactAdaptation(.popover)
                 }
             Button { colorOpen = true } label: {
                 Label { Text(tr("顏色")) } icon: { InkSwatch(size: 20) }
-            }
+            }.tip("筆的顏色")
             .popover(isPresented: $colorOpen) {
                 InkColorPicker(compact: true).presentationCompactAdaptation(.popover)
             }
@@ -1908,7 +1908,7 @@ struct PenButton: View {
     var body: some View {
         Button { open = true } label: {
             Image(systemName: "pencil.tip").font(.system(size: 16, weight: .semibold)).frame(width: 28, height: 28)
-        }
+        }.tip("筆")
         .softButton()
         .buttonBorderShape(.circle)
         .accessibilityLabel(tr("筆"))
@@ -1931,7 +1931,7 @@ private struct PenSheet: View {
                         Text(tr("字體")).ffFont(.caption, .bold).foregroundStyle(T.muted)
                         Picker(tr("字體"), selection: $fontStyle) {
                             ForEach(Kaiti.styles.indices, id: \.self) { Text(trs(Kaiti.styles[$0].name)).tag($0) }
-                        }
+                        }.tip("字體")
                         .fitSegments()
                     }
                     .padding(18)
@@ -1942,7 +1942,7 @@ private struct PenSheet: View {
             .appBackground()
             .navigationTitle(tr("筆"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .presentationDetents([.medium, .large])
         .presentationContentInteraction(.scrolls)
@@ -2044,11 +2044,11 @@ struct FreeWritingView: View {
                 }
                 .padding(.horizontal)
                 HStack(spacing: 8) {
-                    TextField(tr("打一句話，字會出現在格子裡（可以照著寫）"), text: $text)
+                    TextField(tr("輸入要描的句子"), text: $text)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: text) { page = 0 }
                     if !text.isEmpty {
-                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.muted) }
+                        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.muted) }.tip("#清除文字")
                             .buttonStyle(.fangPlain)
                     }
                 }
@@ -2102,10 +2102,10 @@ struct FreeWritingView: View {
                     .overlay(alignment: .bottom) {
                         if pages > 1 {
                             HStack(spacing: 14) {
-                                Button { page = max(0, page - 1); clearPage() } label: { Image(systemName: "chevron.left") }
+                                Button { page = max(0, page - 1); clearPage() } label: { Image(systemName: "chevron.left") }.tip("#上一頁")
                                     .disabled(page == 0)
                                 Text("\(page + 1)／\(pages)").latFont(14).monospacedDigit()
-                                Button { page = min(pages - 1, page + 1); clearPage() } label: { Image(systemName: "chevron.right") }
+                                Button { page = min(pages - 1, page + 1); clearPage() } label: { Image(systemName: "chevron.right") }.tip("#下一頁")
                                     .disabled(page >= pages - 1)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 6)
@@ -2123,18 +2123,18 @@ struct FreeWritingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // 上一筆: only in 自由寫字
-                    Button { undo() } label: { Label(tr("上一筆"), systemImage: "arrow.uturn.backward") }
+                    Button { undo() } label: { Label(tr("上一筆"), systemImage: "arrow.uturn.backward") }.barTip("上一筆")
                         .disabled(drawing.strokes.isEmpty)
-                    Button { clearPage() } label: { Label(tr("清掉"), systemImage: "eraser") }
+                    Button { clearPage() } label: { Label(tr("清掉"), systemImage: "eraser") }.barTip("清掉")
                         .disabled(drawing.strokes.isEmpty)
                     PenTools()
                     Button { withAnimation(.easeInOut(duration: 0.25)) { trace.toggle() } } label: {
                         Label(tr("描字"), systemImage: "character.cursor.ibeam").foregroundStyle(trace ? T.btnInk : T.muted)
-                    }
+                    }.barTip("描字")
                     .accessibilityValue(trace ? trs("開") : trs("關"))
                 }
             }
@@ -2209,7 +2209,7 @@ struct IdiomWriteView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
             }
         }
@@ -2219,32 +2219,32 @@ struct IdiomWriteView: View {
     private var setup: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(tr("看意思（和讀音）寫出整個四字格，一個字一個字寫，寫完對答案。寫錯的會在這一輪最後再出現一次。"))
+                HelpNote(tr("看意思（和讀音）寫出整個四字格，一個字一個字寫，寫完對答案。寫錯的會在這一輪最後再出現一次。"))
                     .ffFont(.subheadline).foregroundStyle(T.muted)
                 Picker(tr("要寫的四字格"), selection: $source) {
                     // (the 不熟 page's chosen words: an 影片詞組 of words marked in a show's subtitles, say)
                     Text(tr("不熟：\(store.practiceName)（\(mine.count)）")).tag("mine")
                     Text(tr("常見的成語（\(commonKeys.count)）")).tag("common")
                     Text(tr("所有成語（\(allKeys.count)）")).tag("all")
-                }
+                }.tip("要寫的四字格")
                 .pickerStyle(.menu)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 6)
                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1))
-                Text(tr("一輪幾個")).ffFont(.footnote).foregroundStyle(T.muted)
-                Picker(tr("一輪幾個"), selection: $count) {
+                Text(tr("每輪數量")).ffFont(.footnote).foregroundStyle(T.muted)
+                Picker(tr("每輪數量"), selection: $count) {
                     ForEach([5, 10, 20, 30], id: \.self) { Text("\($0)").tag($0) }
-                }
+                }.tip("每輪數量")
                 .fitSegments()
-                Toggle(tr("顯示讀音"), isOn: $showReading)
+                Toggle(tr("顯示讀音"), isOn: $showReading).tip("顯示讀音")
                 Button { start() } label: {
                     Label(tr("開始寫"), systemImage: "pencil.and.scribble").frame(maxWidth: .infinity, minHeight: 44)
-                }
+                }.tip("開始寫")
                 .prominentButton(T.btnEdge)
                 .disabled(pool().isEmpty)
                 if pool().isEmpty {
-                    Text(source == "mine" ? tr("「\(store.practiceName)」裡還沒有四個字的詞（在「不熟」頁換範圍）。") : trs("華語詞典還沒有安裝，或沒有成語。"))
+                    Text(source == "mine" ? tr("「\(store.practiceName)」沒有四字詞") : trs("未安裝華語詞典或沒有成語"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
             }
@@ -2325,13 +2325,13 @@ struct IdiomWriteView: View {
                     FitRow(spacing: 12) {
                         if !wasRight, store.status(c) == nil || store.status(c) == 0 {
                             Button { store.addUnknown([c.k]) } label: {
-                                Label(tr("加到不熟"), systemImage: "star").frame(maxWidth: .infinity, minHeight: 44)
-                            }
+                                Label(tr("加入不熟"), systemImage: "star").frame(maxWidth: .infinity, minHeight: 44)
+                            }.tip("加入不熟")
                             .softButton()
                         }
                         Button { next() } label: {
                             Label(tr("下一個"), systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 44)
-                        }
+                        }.tip("下一個")
                         .prominentButton(T.btnEdge)
                     }
                     .frame(maxWidth: 560)
@@ -2369,7 +2369,7 @@ struct IdiomWriteView: View {
                 Text(tr("寫對 \(right)／\(q.count)")).ffFont(.title3).foregroundStyle(T.greenInk)
                 if !missed.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(tr("寫錯或不會寫的")).ffFont(.headline).foregroundStyle(T.glyph)
+                        Text(tr("寫錯的字")).ffFont(.headline).foregroundStyle(T.glyph)
                         ForEach(missed, id: \.k) { c in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 KaitiText(text: c.h, size: 26, color: T.blueInk)
@@ -2378,9 +2378,9 @@ struct IdiomWriteView: View {
                             }
                         }
                         Button { store.addUnknown(missed.map(\.k)); added = true } label: {
-                            Label(added ? trs("加好了") : trs("全部加到不熟"), systemImage: added ? "checkmark" : "star")
+                            Label(added ? trs("加好了") : trs("全部加入不熟"), systemImage: added ? "checkmark" : "star")
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                        }
+                        }.tip("加好了")
                         .softButton()
                         .disabled(added)
                     }
@@ -2390,11 +2390,11 @@ struct IdiomWriteView: View {
                 FitRow(spacing: 12) {
                     Button { queue = nil } label: {
                         Label(tr("換一組"), systemImage: "square.grid.3x3").frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                    }.tip("換一組")
                     .softButton()
                     Button { start() } label: {
                         Label(tr("再寫一輪"), systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                    }.tip("再寫一輪")
                     .prominentButton(T.btnEdge)
                 }
             }
@@ -2462,12 +2462,12 @@ struct GameWriteSquares: View {
             }
             FitRow(spacing: 10) {
                 Button { clear(wide ? nil : cur) } label: {
-                    Label(wide && drawings.count > 1 ? trs("全部清掉") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 38)
-                }
+                    Label(wide && drawings.count > 1 ? trs("全部清除") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 38)
+                }.tip("全部清除")
                 .softButton()
-                Button { removeLast() } label: { Label(tr("少一格"), systemImage: "minus.square").frame(maxWidth: .infinity, minHeight: 38) }
+                Button { removeLast() } label: { Label(tr("少一格"), systemImage: "minus.square").frame(maxWidth: .infinity, minHeight: 38) }.tip("少一格")
                     .softButton().disabled(drawings.count < 2)
-                Button { add() } label: { Label(tr("加一個格子"), systemImage: "plus.square").frame(maxWidth: .infinity, minHeight: 38) }
+                Button { add() } label: { Label(tr("加一個格子"), systemImage: "plus.square").frame(maxWidth: .infinity, minHeight: 38) }.tip("加一個格子")
                     .softButton().disabled(drawings.count >= 8)
             }
             HStack(spacing: 10) {

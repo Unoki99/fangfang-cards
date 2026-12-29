@@ -99,17 +99,17 @@ struct InputCodesSettings: View {
     @AppStorage("imeLiu") private var liu = false
     var body: some View {
         Section {
-            Toggle(tr("在詞典顯示輸入法拆碼"), isOn: $on)
+            Toggle(tr("顯示輸入法拆碼"), isOn: $on).tip("顯示輸入法拆碼")
             if on {
-                Toggle(tr("倉頡"), isOn: $cj)
-                Toggle(tr("五筆（86 版）"), isOn: $wb)
-                Toggle(tr("無蝦米"), isOn: $liu)
+                Toggle(tr("倉頡"), isOn: $cj).tip("倉頡")
+                Toggle(tr("五筆（86 版）"), isOn: $wb).tip("五筆（86 版）")
+                Toggle(tr("無蝦米"), isOn: $liu).tip("無蝦米")
                     .disabled(!InputCodes.shared.has(2))
             }
         } header: {
             Text(tr("輸入法拆碼"))
         } footer: {
-            Text(InputCodes.shared.has(2) ? tr("顯示在詞典每個詞的上面。")
+            Text(InputCodes.shared.has(2) ? tr("顯示於詞條上方")
                  : tr("顯示在詞典每個詞的上面。無蝦米要用自己的碼表：把 .cin 檔放到 tools 資料夾，執行 build-data.sh ime。"))
         }
     }
@@ -153,7 +153,7 @@ struct TappableHeadword: View {
                 let t = Text(ch).scaledFont(size, weight: .semibold)
                 if chars.count > 1, i < targets.count, let k = targets[i] {
                     // the whole character is the button
-                    Button { onTap(k) } label: { t.contentShape(Rectangle()) }
+                    Button { onTap(k) } label: { t.contentShape(Rectangle()) }.tip("#拆碼")
                     .buttonStyle(.fangPlain)
                     .accessibilityHint("看這個字")
                 } else {

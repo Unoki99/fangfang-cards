@@ -133,7 +133,7 @@ struct NoteQuizCard: View {
                         Text(tr("上次 \(Int((s * 100).rounded()))%・\(t.formatted(.relative(presentation: .named)))"))
                             .ffFont(.caption).foregroundStyle(T.muted)
                     } else {
-                        Text(tr("看你記得多少：AI 從這篇筆記出題，一題一題回答。")).ffFont(.caption).foregroundStyle(T.muted)
+                        Text(tr("AI 依筆記出題")).ffFont(.caption).foregroundStyle(T.muted)
                     }
                 }
                 Spacer(minLength: 0)
@@ -143,7 +143,7 @@ struct NoteQuizCard: View {
             .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.55)))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge.opacity(0.6), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 18))
-        }
+        }.tip("考考你")
         .buttonStyle(.fangPlain)
     }
 
@@ -196,7 +196,7 @@ struct NoteQuizView: View {
             .appBackground()
             .navigationTitle(tr("考考你"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(done ? tr("完成") : tr("結束")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(done ? tr("完成") : tr("結束")) { dismiss() }.barTip("完成") } }
         }
         .onAppear { if chosen.isEmpty, let n = note { chosen = Set(NoteQuiz.parts(n).map(\.key)) } }
     }
@@ -204,7 +204,7 @@ struct NoteQuizView: View {
     private func load() async {
         guard let n = note else { return }
         if !Gemini.on {
-            failed = tr("要先在設定 → AI 打開 Gemini 或 Apple 智慧。")
+            failed = tr("請先開啟 AI 功能（設定 → 詞典）")
             return
         }
         withAnimation { loading = true; failed = nil; done = false; i = 0; picked = [:] }
@@ -247,8 +247,8 @@ struct NoteQuizView: View {
         let weak = Set((note?.scores ?? [:]).filter { $0.value < 0.8 }.map { $0.key }).intersection(all)
         return VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(tr("要考哪些部分？")).ffFont(.title3, .bold).foregroundStyle(T.glyph)
-                Text(tr("點一個部分選它（和它下面的部分）。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                Text(tr("選擇範圍")).ffFont(.title3, .bold).foregroundStyle(T.glyph)
+                Text(tr("包含下層的部分")).ffFont(.subheadline).foregroundStyle(T.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             FitRow(spacing: 8) {
@@ -268,9 +268,9 @@ struct NoteQuizView: View {
                 withAnimation { choosing = false }
                 Task { await load() }
             } label: {
-                Text(chosen.isEmpty ? tr("先選一個部分") : (chosen == all ? tr("考全部") : tr("考選的部分")))
+                Text(chosen.isEmpty ? tr("請選擇部分") : (chosen == all ? tr("考全部") : tr("開始測驗")))
                     .ffFont(.body, .semibold).frame(maxWidth: .infinity)
-            }
+            }.tip("請選擇部分")
             .prominentButton()
             .disabled(chosen.isEmpty)
         }
@@ -305,12 +305,12 @@ struct NoteQuizView: View {
             .background(RoundedRectangle(cornerRadius: 12).fill(on ? tint.opacity(0.12) : T.fn.opacity(0.55)))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(on ? tint.opacity(0.5) : T.fnEdge.opacity(0.5), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
+        }.tip("#考試範圍")
         .buttonStyle(.fangPlain)
     }
 
     private func quick(_ t: String, _ act: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { act() } } label: { Text(t).ffFont(.caption, .semibold) }
+        Button { withAnimation(.snappy) { act() } } label: { Text(t).ffFont(.caption, .semibold) }.tip(t)
             .softButton()
     }
 
@@ -318,7 +318,7 @@ struct NoteQuizView: View {
         VStack(spacing: 16) {
             ProgressView().controlSize(.large)
             Text(tr("出題中…")).ffFont(.headline).foregroundStyle(T.glyph)
-            Text(tr("AI 正在讀這篇筆記，為每個部分出幾題。")).ffFont(.subheadline).foregroundStyle(T.muted)
+            Text(tr("出題中…")).ffFont(.subheadline).foregroundStyle(T.muted)
                 .multilineTextAlignment(.center)
         }
         .transition(.opacity)
@@ -328,7 +328,7 @@ struct NoteQuizView: View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.bubble").font(.system(size: 34)).foregroundStyle(T.muted)
             Text(m).ffFont(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.center)
-            Button(tr("再試一次")) { Task { await load() } }.softButton()
+            Button(tr("再試一次")) { Task { await load() } }.tip("再試一次").softButton()
         }
         .transition(.opacity)
     }
@@ -343,7 +343,7 @@ struct NoteQuizView: View {
                 // where you are
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(tr("第 \(i + 1) 題，共 \(questions.count) 題")).ffFont(.caption, .semibold).foregroundStyle(T.muted)
+                        Text(tr("第 \(i + 1)／\(questions.count) 題")).ffFont(.caption, .semibold).foregroundStyle(T.muted)
                         Spacer()
                         let right = questions.prefix(i + (chosen == nil ? 0 : 1)).filter { picked[$0.id] == $0.answer }.count
                         Text(tr("答對 \(right)")).ffFont(.caption, .semibold).foregroundStyle(T.greenInk)
@@ -383,7 +383,7 @@ struct NoteQuizView: View {
                         if i + 1 < questions.count { i += 1 } else { finish() }
                     } label: {
                         Text(i + 1 < questions.count ? tr("下一題") : tr("看結果")).ffFont(.body, .semibold).frame(maxWidth: .infinity)
-                    }
+                    }.tip("下一題")
                     .prominentButton()
                     .keyboardShortcut(.defaultAction)
                     .transition(.opacity)
@@ -426,7 +426,7 @@ struct NoteQuizView: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(edge, lineWidth: answered && (isRight || isMine) ? 1.6 : 1))
             .scaleEffect(answered && isMine && !isRight ? 0.98 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 14))
-        }
+        }.tip("#答案")
         .buttonStyle(.fangPlain)
         .disabled(answered)
     }
@@ -464,7 +464,7 @@ struct NoteQuizView: View {
                 }
                 .frame(width: 150, height: 150)
                 .padding(.top, 8)
-                Text(frac >= 0.8 ? tr("記得很清楚！") : (frac >= 0.5 ? tr("記得一半，再看看標紅和黃的部分。") : tr("要再讀一次，特別是標紅的部分。")))
+                Text(frac >= 0.8 ? tr("記得很清楚！") : (frac >= 0.5 ? tr("請複習紅色與黃色部分") : tr("請重讀紅色部分")))
                     .ffFont(.headline).foregroundStyle(T.glyph).multilineTextAlignment(.center)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(tr("各部分")).ffFont(.caption, .bold).foregroundStyle(T.muted)
@@ -494,12 +494,12 @@ struct NoteQuizView: View {
                         Button {
                             only = weak
                             Task { await load() }
-                        } label: { Label(tr("再考不熟的部分"), systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity) }
+                        } label: { Label(tr("重考較弱的部分"), systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity) }.tip("重考較弱的部分")
                         .prominentButton()
                     }
                     Button {
                         withAnimation { done = false; choosing = true }
-                    } label: { Label(tr("選部分再考"), systemImage: "checklist").frame(maxWidth: .infinity) }
+                    } label: { Label(tr("選部分再考"), systemImage: "checklist").frame(maxWidth: .infinity) }.tip("選部分再考")
                     .softButton()
                 }
             }

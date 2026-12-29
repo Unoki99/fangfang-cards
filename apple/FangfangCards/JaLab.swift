@@ -15,16 +15,16 @@ struct JaColorSettings: View {
                     ColorPicker(trs(JaColors.names[i]), selection: Binding(
                         get: { JaColors.color(i) },
                         set: { c in UserDefaults.standard.set(Self.hex(c), forKey: JaColors.keys[i]); version += 1 }),
-                                supportsOpacity: false)
+                                supportsOpacity: false).tip("日語顏色")
                 }
             } footer: {
                 Text(JaInk.attributed(JaInk.marked("猫[が]ミルク[を]飲み{ます}。"))).scaledFont(28).padding(.top, 10).id(version)
             }
             Section {
-                Button(tr("恢復原本的顏色")) {
+                Button(tr("恢復預設顏色")) {
                     for k in JaColors.keys { UserDefaults.standard.removeObject(forKey: k) }
                     version += 1
-                }
+                }.tip("恢復預設顏色")
             }
         }
     }
@@ -73,8 +73,8 @@ struct JaWordExtras: View {
             if case let (c, t)? = JaGrammar.classOf(entry) {
                 JaConjugationBlock(entry: entry, cls: c, text: t)
                 NavigationLink(value: JaLabRef(k: entry.k)) {
-                    TileLabel(icon: "slider.horizontal.3", title: trs("在實驗室組合這個詞"))
-                }
+                    TileLabel(icon: "slider.horizontal.3", title: trs("在實驗室組合"))
+                }.tip("在實驗室組合")
                 .buttonStyle(.fangPlain)
             }
         }
@@ -111,7 +111,7 @@ struct JaKanjiRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
-            }
+            }.tip("{0} 畫")
             .buttonStyle(.fangPlain)
             .sheet(isPresented: $open) { ZhCharSheet(dict: dict, ch: ch).environmentObject(store) }
         }
@@ -210,7 +210,7 @@ struct JaParticlesPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Button { quiz = true } label: { TileLabel(icon: "puzzlepiece", title: trs("助詞練習")) }
+                Button { quiz = true } label: { TileLabel(icon: "puzzlepiece", title: trs("助詞練習")) }.tip("助詞練習")
                     .buttonStyle(.fangPlain)
                 map
                 ForEach(JaParticles.groups, id: \.0) { g in
@@ -225,7 +225,7 @@ struct JaParticlesPage: View {
                         }
                     }
                 }
-                Text(tr("說明和例句是方方詞卡自己寫的。")).ffFont(.caption2).foregroundStyle(T.muted)
+                Text(tr("說明與例句：方方詞卡")).ffFont(.caption2).foregroundStyle(T.muted)
             }
             .padding()
             .frame(maxWidth: 760)
@@ -253,7 +253,7 @@ struct JaParticlesPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
             .contentShape(RoundedRectangle(cornerRadius: 14))
-        }
+        }.tip("#助詞")
         .buttonStyle(.fangPlain)
     }
 
@@ -272,7 +272,7 @@ struct JaParticlesPage: View {
                                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(JaColors.particle.opacity(0.7), lineWidth: 1.5))
                                 Text(trs(Self.role(p.p))).ffFont(.caption2).foregroundStyle(T.muted)
                             }
-                        }
+                        }.tip("#助詞")
                         .buttonStyle(.fangPlain)
                     } else {
                         VStack(spacing: 2) {
@@ -293,7 +293,7 @@ struct JaParticlesPage: View {
                                     .padding(.horizontal, 8).padding(.vertical, 2)
                                     .background(Capsule().fill(T.fn))
                                     .overlay(Capsule().stroke(T.fnEdge, lineWidth: 1))
-                            }
+                            }.tip("#助詞")
                             .buttonStyle(.fangPlain)
                         }
                         Spacer(minLength: 0)
@@ -301,7 +301,7 @@ struct JaParticlesPage: View {
                 }
                 HStack(spacing: 8) {
                     Text(tr("動詞")).ffFont(.caption, .bold).foregroundStyle(T.glyph).frame(width: 92, alignment: .leading)
-                    Text(tr("最後：動詞或形容詞，再加語尾")).ffFont(.caption).foregroundStyle(JaColors.suffix)
+                    Text(tr("動詞或形容詞＋語尾")).ffFont(.caption).foregroundStyle(JaColors.suffix)
                 }
             }
         }
@@ -364,7 +364,7 @@ struct JaParticleSheet: View {
             .appBackground()
             .navigationTitle(tr("助詞"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -402,7 +402,7 @@ struct JaParticleQuiz: View {
                                         .background(RoundedRectangle(cornerRadius: 16).fill(fill(c)))
                                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(edge(c), lineWidth: 1.5))
                                         .contentShape(RoundedRectangle(cornerRadius: 16))
-                                }
+                                }.tip("#答案")
                                 .buttonStyle(SwellButtonStyle())
                                 .disabled(picked != nil)
                             }
@@ -410,7 +410,7 @@ struct JaParticleQuiz: View {
                         .frame(maxWidth: 480)
                         if picked != nil {
                             Text(trs(q.p.zh)).ffFont(.subheadline).foregroundStyle(T.glyph).multilineTextAlignment(.center)
-                            Button { next() } label: { Text(tr("下一題")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30) }
+                            Button { next() } label: { Text(tr("下一題")).ffFont(.headline).frame(maxWidth: 260, minHeight: 30) }.tip("下一題")
                                 .prominentButton(T.btnEdge)
                         }
                     }
@@ -422,7 +422,7 @@ struct JaParticleQuiz: View {
             .navigationTitle(tr("助詞練習"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束")) }
+                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束")) }
                 ToolbarItem(placement: .topBarTrailing) { Text("\(right) / \(done)").ffFont(.subheadline, mono: true).foregroundStyle(T.muted) }
             }
         }
@@ -549,7 +549,7 @@ struct JaLabPage: View {
 
     private var search: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField(tr("查動詞或形容詞（日語、羅馬字或英文），例如：taberu、書く、eat"), text: $query)
+            TextField(tr("搜尋動詞或形容詞"), text: $query)
                 .scaledFont(17)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -567,13 +567,13 @@ struct JaLabPage: View {
                                     .padding(.horizontal, 10).padding(.vertical, 5)
                                     .background(Capsule().fill(word == w ? T.btn : T.fn.opacity(0.8)))
                                     .overlay(Capsule().stroke(word == w ? T.btnEdge : T.fnEdge, lineWidth: 1.5))
-                            }
+                            }.tip("#實驗室選詞")
                             .buttonStyle(.fangPlain)
                         }
                     }
                 }
             } else if found.isEmpty {
-                Text(tr("沒有找到會變化的詞（動詞、形容詞）。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("沒有符合的動詞或形容詞")).ffFont(.footnote).foregroundStyle(T.muted)
             } else {
                 VStack(spacing: 6) {
                     ForEach(found.prefix(12), id: \.k) { e in
@@ -586,7 +586,7 @@ struct JaLabPage: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.7)))
                                 .contentShape(RoundedRectangle(cornerRadius: 12))
-                        }
+                        }.tip("#實驗室選詞")
                         .buttonStyle(.fangPlain)
                     }
                 }
@@ -773,7 +773,7 @@ struct JaLabPage: View {
                     }
                 }
             }
-            Text(tr("一個滾輪接一個部分，每一部分一個顏色。最後一個音節會變的話，它跟著下一個部分出現（書 ＋ かな ＋ い）。"))
+            HelpNote(tr("一個滾輪接一個部分，每一部分一個顏色。最後一個音節會變的話，它跟著下一個部分出現（書 ＋ かな ＋ い）。"))
                 .ffFont(.caption).foregroundStyle(T.muted).multilineTextAlignment(.center)
         }
         .padding(10)
@@ -804,7 +804,7 @@ struct JaLabPage: View {
                     Chip(text: tr("英"), fill: T.fn, edge: T.fnEdge, ink: T.muted)
                     Text(JaEnglish.compose(en, c.ops)).ffFont(.body, .semibold).foregroundStyle(T.glyph)
                 }
-                Text(tr("（英文是依規則組合出來的大意）")).ffFont(.caption2).foregroundStyle(T.muted)
+                Text(tr("英文為依規則組合的大意")).ffFont(.caption2).foregroundStyle(T.muted)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -833,7 +833,7 @@ struct JaLabPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
             if let k = w.key, let e = dict.entry(k) {
-                NavigationLink(value: ZhKey(k: e.k)) { TileLabel(icon: "character.book.closed", title: tr("在詞典看「\(e.h)」")) }
+                NavigationLink(value: ZhKey(k: e.k)) { TileLabel(icon: "character.book.closed", title: tr("查詢「\(e.h)」")) }.tip("查詢「{0}」")
                     .buttonStyle(.fangPlain)
             }
         }

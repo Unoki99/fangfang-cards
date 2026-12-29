@@ -22,7 +22,7 @@ struct RadicalPage: View {
                     Picker("", selection: $mode) {
                         Text(tr("一個部首")).tag(0)
                         Text(tr("組合部首")).tag(1)
-                    }
+                    }.tip("#部首方式")
                     .fitSegments()
                     .padding(.horizontal).padding(.top, 6).padding(.bottom, 4)
                     if mode == 1 {
@@ -32,7 +32,7 @@ struct RadicalPage: View {
                     } else {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 14) {
-                                Text(tr("點一個部首，再點你要的字。字會放進搜尋框。")).ffFont(.footnote).foregroundStyle(T.muted)
+                                Text(tr("選擇部首")).ffFont(.footnote).foregroundStyle(T.muted)
                                 RadicalMap(radicals: d.radicals) { r in withAnimation(.snappy) { radical = r } }
                             }
                             .padding()
@@ -55,12 +55,12 @@ struct RadicalPage: View {
         .toolbar {
             if mode == 0 && radical != nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { withAnimation(.snappy) { radical = nil } } label: { Label(tr("換部首"), systemImage: "square.grid.3x3") }
+                    Button { withAnimation(.snappy) { radical = nil } } label: { Label(tr("換部首"), systemImage: "square.grid.3x3") }.barTip("換部首")
                 }
             }
             if mode == 1 && !picked.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(tr("清除")) { withAnimation(.snappy) { picked = [] } }
+                    Button(tr("清除")) { withAnimation(.snappy) { picked = [] } }.barTip("清除")
                 }
             }
         }
@@ -103,7 +103,7 @@ private struct RadicalMap: View {
                                     .background(RoundedRectangle(cornerRadius: 10).fill(i.map { Rainbow.fill($0) } ?? T.fn.opacity(off ? 0.35 : 0.8)))
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(i.map { Rainbow.edge($0) } ?? T.fnEdge, lineWidth: i == nil ? 1 : 2))
                                     .contentShape(RoundedRectangle(cornerRadius: 10))
-                            }
+                            }.tip("部首 {0}")
                             .buttonStyle(.fangPlain)
                             .disabled(off)
                             .accessibilityLabel(tr("部首 \(r.radical)"))
@@ -155,7 +155,7 @@ private struct RadicalCombine: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if dict.radicalInside.isEmpty {
-                    Text(tr("這份華語資料沒有字的組成。重新執行一次 build-data.sh（或 install.sh）就有了。"))
+                    Text(tr("缺少字形資料，請重新執行 install.sh"))
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 RadicalMap(radicals: dict.radicals, picked: picked, enabled: enabled) { r in
@@ -174,7 +174,7 @@ private struct RadicalCombine: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 if picked.isEmpty {
-                    Text(tr("還沒選部首")).ffFont(.subheadline).foregroundStyle(T.muted)
+                    Text(tr("未選擇部首")).ffFont(.subheadline).foregroundStyle(T.muted)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -188,9 +188,9 @@ private struct RadicalCombine: View {
                                 .background(Capsule().fill(Rainbow.fill(i)))
                                 .overlay(Capsule().stroke(Rainbow.edge(i), lineWidth: 2))
                                 .foregroundStyle(Rainbow.ink(i))
-                            }
+                            }.tip("移除 {0}")
                             .buttonStyle(.fangPlain)
-                            .accessibilityLabel(tr("拿掉 \(r)"))
+                            .accessibilityLabel(tr("移除 \(r)"))
                         }
                     }
                     .padding(.vertical, 2)
@@ -205,7 +205,7 @@ private struct RadicalCombine: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if picked.isEmpty {
-                        Text(tr("點好幾個部首（例如 氵 和 毋），這裡會出現裡面都有這些部首的字。偏旁也算：氵 = 水、亻 = 人、扌 = 手、艹 = 艸、⻌ = 辵、阝 = 阜／邑…不可能再組合的部首會變淡。"))
+                        HelpNote(tr("點好幾個部首（例如 氵 和 毋），這裡會出現裡面都有這些部首的字。偏旁也算：氵 = 水、亻 = 人、扌 = 手、艹 = 艸、⻌ = 辵、阝 = 阜／邑…不可能再組合的部首會變淡。"))
                             .ffFont(.footnote).foregroundStyle(T.muted)
                     } else {
                         results
@@ -220,7 +220,7 @@ private struct RadicalCombine: View {
 
     @ViewBuilder private var results: some View {
         if found.isEmpty {
-            Text(tr("沒有字同時有這些部首。")).ffFont(.footnote).foregroundStyle(T.muted)
+            Text(tr("沒有符合的字")).ffFont(.footnote).foregroundStyle(T.muted)
         } else {
             let shown = Array(found.prefix(shownMax))
             let groups = Dictionary(grouping: shown, by: { dict.strokesOf[$0] ?? 0 })
@@ -237,14 +237,14 @@ private struct RadicalCombine: View {
                                     .background(RoundedRectangle(cornerRadius: 10).fill(T.fn.opacity(0.8)))
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(T.fnEdge, lineWidth: 1))
                                     .contentShape(RoundedRectangle(cornerRadius: 10))
-                            }
+                            }.tip("#部首字")
                             .buttonStyle(.fangPlain)
                         }
                     }
                 }
             }
             if found.count > shownMax {
-                Text(tr("只列出筆畫最少的 \(shownMax) 個字。再點一個部首可以縮小範圍。")).ffFont(.caption).foregroundStyle(T.muted)
+                Text(tr("僅列前 \(shownMax) 個字")).ffFont(.caption).foregroundStyle(T.muted)
             }
         }
     }
@@ -277,7 +277,7 @@ private struct RadicalChars: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 if chars.isEmpty {
-                    Text(tr("這個詞典沒有這個部首的字。")).ffFont(.footnote).foregroundStyle(T.muted)
+                    Text(tr("沒有此部首的字")).ffFont(.footnote).foregroundStyle(T.muted)
                 }
                 ForEach(groups.keys.sorted(), id: \.self) { n in
                     VStack(alignment: .leading, spacing: 6) {
@@ -292,7 +292,7 @@ private struct RadicalChars: View {
                                         .background(RoundedRectangle(cornerRadius: 10).fill(T.fn.opacity(0.8)))
                                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(T.fnEdge, lineWidth: 1))
                                         .contentShape(RoundedRectangle(cornerRadius: 10))
-                                }
+                                }.tip("#部首字")
                                 .buttonStyle(.fangPlain)
                             }
                         }

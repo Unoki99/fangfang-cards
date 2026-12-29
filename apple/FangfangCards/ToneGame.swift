@@ -32,7 +32,7 @@ struct ToneGameView: View {
                 if queue.isEmpty {
                     VStack(spacing: 12) {
                         ProgressView()
-                        Text(tr("找可以聽的詞…")).ffFont(.footnote).foregroundStyle(T.muted)
+                        Text(tr("載入中…")).ffFont(.footnote).foregroundStyle(T.muted)
                     }
                 } else if idx >= queue.count {
                     summary
@@ -47,7 +47,7 @@ struct ToneGameView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(tr("結束"))
+                    Button { dismiss() } label: { Image(systemName: "xmark") }.barTip("結束").accessibilityLabel(tr("結束"))
                 }
             }
         }
@@ -125,7 +125,7 @@ struct ToneGameView: View {
             }
             Panel {
                 VStack(spacing: 14) {
-                    Text(done ? trs("答案") : trs("聽聽看，每個字是第幾聲？")).ffFont(.subheadline, .bold).foregroundStyle(T.oliveInk)
+                    Text(done ? trs("答案") : trs("選出每個字的聲調")).ffFont(.subheadline, .bold).foregroundStyle(T.oliveInk)
                     PlayButton(path: q.audio, size: 72)
                     // one ball per syllable: empty until picked
                     HStack(spacing: 14) {
@@ -143,7 +143,7 @@ struct ToneGameView: View {
             if done {
                 Button { next() } label: {
                     Text(idx + 1 < queue.count ? trs("下一個") : trs("看結果")).ffFont(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
+                }.tip("下一個")
                 .softButton()
             } else {
                 // the tones to pick from, in their colours
@@ -156,12 +156,12 @@ struct ToneGameView: View {
                                     .shadow(color: color(t).opacity(0.6), radius: 8)
                                 Text(name(t)).ffFont(.caption2).foregroundStyle(T.muted)
                             }
-                        }
+                        }.tip("#聲調球")
                         .buttonStyle(.fangPlain)
                     }
                 }
                 if !picked.isEmpty {
-                    Button { picked.removeLast() } label: { Label(tr("退一格"), systemImage: "delete.left") }
+                    Button { picked.removeLast() } label: { Label(tr("退一格"), systemImage: "delete.left") }.tip("退一格")
                         .ffFont(.footnote).foregroundStyle(T.muted)
                 }
             }
@@ -225,7 +225,7 @@ struct ToneGameView: View {
         VStack(spacing: 16) {
             Text(tr("\(score) 分")).scaledFont(44, weight: .bold).foregroundStyle(T.greenInk)
             Text(tr("全對 \(allRight) / \(queue.count)・最多連對 \(best)")).ffFont(.subheadline).foregroundStyle(T.muted)
-            Button { start() } label: { Text(tr("再玩一次")).ffFont(.headline).padding(.horizontal, 24).padding(.vertical, 6) }
+            Button { start() } label: { Text(tr("再玩一次")).ffFont(.headline).padding(.horizontal, 24).padding(.vertical, 6) }.tip("再玩一次")
                 .softButton()
         }
     }

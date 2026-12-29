@@ -152,7 +152,7 @@ struct FallingGameView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { if mode != nil && !game.over { mode = nil } else { dismiss() } } label: { Image(systemName: "xmark") }
+                    Button { if mode != nil && !game.over { mode = nil } else { dismiss() } } label: { Image(systemName: "xmark") }.barTip("結束")
                         .accessibilityLabel(tr("結束"))
                 }
             }
@@ -163,7 +163,7 @@ struct FallingGameView: View {
         VStack(spacing: 18) {
             Spacer()
             if !sv {
-                Text(tr("字從上面掉下來，在它掉到底以前點對的那一個。越玩越快。")).ffFont(.subheadline).foregroundStyle(T.muted)
+                Text(tr("落地前點對的答案")).ffFont(.subheadline).foregroundStyle(T.muted)
                     .multilineTextAlignment(.center).padding(.horizontal)
             }
             ForEach(0..<2, id: \.self) { m in
@@ -173,15 +173,15 @@ struct FallingGameView: View {
                 } label: {
                     VStack(spacing: 6) {
                         Text(sv ? (m == 0 ? trs("看意思找詞") : trs("看詞找意思")) : m == 0 ? trs("看讀音找字") : trs("看字找讀音")).ffFont(.title3, .bold)
-                        if !sv { Text(m == 0 ? trs("下面是讀音，點掉下來的字") : trs("下面是字，點掉下來的讀音")).ffFont(.caption).foregroundStyle(T.muted) }
+                        if !sv { Text(m == 0 ? trs("點掉落的字") : trs("點掉落的讀音")).ffFont(.caption).foregroundStyle(T.muted) }
                     }
                     .frame(maxWidth: 360, minHeight: 70)
-                }
+                }.tip("看意思找詞")
                 .prominentButton(T.btnEdge)
                 .disabled(cards.count < 4)
             }
             if cards.count < 4 {
-                Text(tr("先在「新詞」往左滑幾個詞（不熟），才有字可以玩。")).ffFont(.footnote).foregroundStyle(T.muted)
+                Text(tr("還沒有不熟的詞")).ffFont(.footnote).foregroundStyle(T.muted)
             }
             if best > 0 { Text(tr("最高分：\(best)")).ffFont(.footnote).foregroundStyle(T.muted) }
             Spacer()
@@ -214,7 +214,7 @@ struct FallingGameView: View {
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.85)))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.fnEdge, lineWidth: 1.5))
-                    }
+                    }.tip("#答案")
                     .buttonStyle(.fangPlain)
                     .position(x: d.x, y: d.y)
                 }
@@ -280,10 +280,10 @@ struct FallingGameView: View {
         VStack(spacing: 14) {
             Text(tr("遊戲結束")).ffFont(.title, .bold).foregroundStyle(T.glyph)
             Text(tr("分數 \(game.score)")).ffFont(.title2).foregroundStyle(T.btnInk)
-            if game.score >= best && game.score > 0 { Text(tr("新的最高分！")).foregroundStyle(T.oliveInk) }
-            Button { game.start(cards.shuffled()) } label: { Text(tr("再玩一次")).frame(minWidth: 180, minHeight: 36) }
+            if game.score >= best && game.score > 0 { Text(tr("新紀錄！")).foregroundStyle(T.oliveInk) }
+            Button { game.start(cards.shuffled()) } label: { Text(tr("再玩一次")).frame(minWidth: 180, minHeight: 36) }.tip("再玩一次")
                 .prominentButton(T.btnEdge)
-            Button(tr("換一種玩法")) { mode = nil }.foregroundStyle(T.muted)
+            Button(tr("其他玩法")) { mode = nil }.tip("其他玩法").foregroundStyle(T.muted)
         }
         .padding(28)
         .background(RoundedRectangle(cornerRadius: 22).fill(T.fn.opacity(0.97)))
