@@ -34,7 +34,9 @@ struct GlassSurface<S: Shape>: ViewModifier {
     private func plain(_ content: Content) -> some View {
         content
             .background(shape.fill(fallback))
-            .overlay(shape.stroke(edge, lineWidth: 2))
+            // (the whole line inside the shape: half of it outside was cut off along a scrolling page's sides and top,
+            // so the edge was thinner there than round the corners)
+            .overlay(shape.stroke(edge, lineWidth: 2).padding(1))
     }
 }
 

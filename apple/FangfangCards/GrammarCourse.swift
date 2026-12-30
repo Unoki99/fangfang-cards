@@ -54,10 +54,13 @@ struct CoursePoint: Identifiable, Hashable {
     /// between the words of its sentences
     var space: String { lang == 5 ? " " : "" }
     /// where it is in a sentence (nil: it isn't, or it's a word that only looks like it)
-    func find(_ s: String) -> [Range<String.Index>]? {
+    /// (readings: 華語, each character's reading there, when it's known: 將 read ㄑㄧㄤ isn't the 將 of the course)
+    func find(_ s: String, _ readings: [String]? = nil) -> [Range<String.Index>]? {
         guard !pattern.isEmpty, !not.contains(where: { s.contains($0) }) else { return nil }
-        return pattern.match(s)
+        return pattern.match(s, readings)
     }
+    /// in one of the dictionary's sentences
+    func find(_ x: ZhEx) -> [Range<String.Index>]? { find(x.h) == nil ? nil : find(x.h, lang == 1 ? CourseReading.of(x) : nil) }
     static func == (a: CoursePoint, b: CoursePoint) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 
@@ -178,7 +181,7 @@ enum GrammarCourse {
             if left.isEmpty { break }
             for s in zh.entries[(start + i) % n].senses {
                 for x in s.ex where sizes.contains(x.h.count) && !x.isQuote && !x.h.contains("∥") && !x.h.contains("《") {
-                    for p in left where p.find(x.h) != nil {
+                    for p in left where p.find(x) != nil {
                         if seen[p.id, default: []].insert(x.h).inserted { out[p.id, default: []].append(x) }
                     }
                 }
@@ -207,7 +210,7 @@ struct CoursePattern {
     var isEmpty: Bool { parts.isEmpty }
 
     /// where each part is, one after the other (nil: not all there)
-    func match(_ text: String) -> [Range<String.Index>]? {
+    func match(_ text: String, _ readings: [String]? = nil) -> [Range<String.Index>]? {
         guard !parts.isEmpty else { return nil }
         // (in Swedish: small letters, and a space for whatever isn't a letter, one for one, so the places stay the same)
         let t = words ? " " + String(text.map { c -> Character in
@@ -220,7 +223,14 @@ struct CoursePattern {
         for alts in parts {
             var best: Range<String.Index>?
             for a in alts {
-                guard let r = t.range(of: a, range: from..<t.endIndex) else { continue }
+                var here = t.range(of: a, range: from..<t.endIndex)
+                if let readings, !words {
+                    // (read another way there: the next place)
+                    while let h = here, !CourseReading.fits(a, t.distance(from: t.startIndex, to: h.lowerBound), readings) {
+                        here = t.range(of: a, range: t.index(after: h.lowerBound)..<t.endIndex)
+                    }
+                }
+                guard let r = here else { continue }
                 if let b = best, b.lowerBound < r.lowerBound || (b.lowerBound == r.lowerBound && b.upperBound >= r.upperBound) { continue }
                 best = r
             }
@@ -240,6 +250,39 @@ struct CoursePattern {
     }
 }
 
+/// 華語: how a structure's characters are read when they are that structure (將 ㄐㄧㄤ, not ㄐㄧㄤˋ or ㄑㄧㄤ; 得 ˙ㄉㄜ, not
+/// ㄉㄜˊ or ㄉㄟˇ). Only the characters with more than one reading; 一 and 不 change their tones by the next one
+enum CourseReading {
+    private static let one: [Character: Set<String>] = [
+        "將": ["ㄐㄧㄤ"], "更": ["ㄍㄥˋ"], "了": ["˙ㄌㄜ"], "都": ["ㄉㄡ"], "還": ["ㄏㄞˊ"], "比": ["ㄅㄧˇ"], "使": ["ㄕˇ"],
+        "於": ["ㄩˊ"], "其": ["ㄑㄧˊ"], "當": ["ㄉㄤ"], "差": ["ㄔㄚ", "ㄔㄚˋ"], "相": ["ㄒㄧㄤ"], "禁": ["ㄐㄧㄣ"],
+        "便": ["ㄅㄧㄢˋ"], "只": ["ㄓˇ"], "難": ["ㄋㄢˊ"], "與": ["ㄩˇ"], "好": ["ㄏㄠˇ"], "地": ["˙ㄉㄜ"], "嗎": ["˙ㄇㄚ"],
+        "幾": ["ㄐㄧ"], "否": ["ㄈㄡˇ"], "著": ["˙ㄓㄜ"], "為": ["ㄨㄟˋ", "ㄨㄟˊ"], "要": ["ㄧㄠˋ"], "說": ["ㄕㄨㄛ"],
+        "看": ["ㄎㄢˋ"], "從": ["ㄘㄨㄥˊ"], "的": ["˙ㄉㄜ"], "過": ["ㄍㄨㄛˋ"], "會": ["ㄏㄨㄟˋ"], "乾": ["ㄍㄢ"],
+        "論": ["ㄌㄨㄣˋ"], "既": ["ㄐㄧˋ"],
+    ]
+    /// 得: by the word it's in
+    private static let de = ["得": "˙ㄉㄜ", "免得": "˙ㄉㄜ", "得以": "ㄉㄜˊ", "不得不": "ㄉㄜˊ", "難得": "ㄉㄜˊ"]
+
+    /// a sentence's readings, one for each character ("": none known); nil when it has none
+    static func of(_ x: ZhEx) -> [String]? {
+        guard !x.code.isEmpty else { return nil }
+        var out: [String] = []
+        for p in ZhDict.pieces(x) { for i in p.text.indices { out.append(p.tw.flatMap { i < $0.count ? $0[i] : nil } ?? "") } }
+        return out.count == x.h.count ? out : nil
+    }
+
+    static func fits(_ part: String, _ at: Int, _ readings: [String]) -> Bool {
+        for (i, c) in part.enumerated() where at + i < readings.count {
+            let r = readings[at + i]
+            guard !r.isEmpty, r != "_", r != "-" else { continue }
+            if c == "得" { if let want = de[part], want != r { return false } }
+            else if let want = one[c], !want.contains(r) { return false }
+        }
+        return true
+    }
+}
+
 /// the course's points in the dictionary's sentences that you don't know yet
 enum CourseMarks {
     static let key = "courseMarks"
@@ -248,13 +291,13 @@ enum CourseMarks {
 
     /// (what's in a sentence is looked for once; which of them you don't know, each time)
     @MainActor
-    static func unknown(_ text: String, _ store: Store) -> [CoursePoint] {
-        let l = store.lang
+    static func unknown(_ x: ZhEx, _ store: Store) -> [CoursePoint] {
+        let l = store.lang, text = x.h
         guard GrammarCourse.has(l), text.count <= 200 else { return [] }
-        let k = "\(l)|" + text
+        let k = "\(l)|" + text + "|" + x.code
         let ids: [String]
         if let had = kept[k] { ids = had } else {
-            let found = GrammarCourse.points(l).filter { $0.find(text) != nil }
+            let found = GrammarCourse.points(l).filter { $0.find(x) != nil }
             for p in found { byId[p.id] = p }
             ids = found.map(\.id)
             if kept.count > 3000 { kept = [:] }
@@ -262,10 +305,10 @@ enum CourseMarks {
         }
         return ids.compactMap { store.courseState($0).known ? nil : byId[$0] }
     }
-    /// a word that is a grammar point's (雖然, 把, trots): the points you don't know
+    /// a word that is a grammar point's (雖然, 把, trots), read as the point is: the points you don't know
     @MainActor
-    static func ofWord(_ word: String, _ store: Store) -> [CoursePoint] {
-        guard GrammarCourse.has(store.lang), !word.isEmpty else { return [] }
+    static func ofWord(_ word: String, _ reading: [String], _ store: Store) -> [CoursePoint] {
+        guard GrammarCourse.has(store.lang), !word.isEmpty, store.lang != 1 || CourseReading.fits(word, 0, reading) else { return [] }
         let w = store.lang == 5 ? word.lowercased() : word
         return GrammarCourse.points(store.lang).filter { p in
             !store.courseState(p.id).known
@@ -273,9 +316,10 @@ enum CourseMarks {
         }
     }
     /// how many characters into the text each marked part is
-    static func places(_ text: String, _ points: [CoursePoint]) -> [Range<Int>] {
-        points.flatMap { p in
-            (p.find(text) ?? []).map { r in
+    static func places(_ x: ZhEx, _ points: [CoursePoint]) -> [Range<Int>] {
+        let text = x.h
+        return points.flatMap { p in
+            (p.find(x) ?? []).map { r in
                 text.distance(from: text.startIndex, to: r.lowerBound)..<text.distance(from: text.startIndex, to: r.upperBound)
             }
         }

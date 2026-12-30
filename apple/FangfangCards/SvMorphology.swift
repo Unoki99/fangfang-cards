@@ -1018,11 +1018,11 @@ struct SvExampleBody: View {
     @State private var compound: SvWordRef?
     @Environment(\.courseMarks) private var marksHere
     @AppStorage(CourseMarks.key) private var marksOn = true
-    private var marks: [CoursePoint] { marksHere && marksOn && dict.lang == 5 ? CourseMarks.unknown(ex.h, store) : [] }
+    private var marks: [CoursePoint] { marksHere && marksOn && dict.lang == 5 ? CourseMarks.unknown(ex, store) : [] }
     /// which of its words are part of one
     private func marked(_ found: [CoursePoint]) -> Set<Int> {
         guard !found.isEmpty else { return [] }
-        let places = CourseMarks.places(ex.h, found)
+        let places = CourseMarks.places(ex, found)
         var out: Set<Int> = [], from = 0, n = 0
         for w in ex.h.split(separator: " ", omittingEmptySubsequences: false) {
             let to = from + w.count

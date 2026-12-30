@@ -772,7 +772,7 @@ struct ZhEntryBody: View {
                     }
                 }
                 // (the word itself is a grammar point you don't know yet)
-                CourseMarkTags(points: marksOn && dict.lang == store.lang ? CourseMarks.ofWord(entry.h, store) : [])
+                CourseMarkTags(points: marksOn && dict.lang == store.lang ? CourseMarks.ofWord(entry.h, entry.tw, store) : [])
             }
             // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
             // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
@@ -1069,11 +1069,11 @@ struct ZhExampleBlock: View {
     @AppStorage(CourseMarks.key) private var marksOn = true
 
     /// the course's points in it you don't know, and each piece with their places underlined
-    private var marks: [CoursePoint] { marksHere && marksOn ? CourseMarks.unknown(ex.h, store) : [] }
+    private var marks: [CoursePoint] { marksHere && marksOn ? CourseMarks.unknown(ex, store) : [] }
     private func inked(_ ps: [ZhPiece], _ found: [CoursePoint]) -> [AttributedString] {
         let a = ps.map { dict.sentenceHan([$0], store.zhPlace, base: T.linkInk) }
         guard !found.isEmpty, a.map({ String($0.characters) }).joined() == ex.h else { return a }
-        let places = CourseMarks.places(ex.h, found)
+        let places = CourseMarks.places(ex, found)
         var from = 0
         return a.map { p in
             defer { from += p.characters.count }

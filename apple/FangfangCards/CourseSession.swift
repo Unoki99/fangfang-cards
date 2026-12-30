@@ -52,7 +52,7 @@ struct CourseQuestion: Identifiable {
     /// a dictionary sentence with the structure's parts taken out. (Only a structure of two parts or more: its wrong
     /// choices are wrong in any sentence; one word's might fit another sentence as well.)
     static func dictionary(_ p: CoursePoint, _ x: ZhEx) -> CourseQuestion? {
-        guard p.pattern.parts.count > 1, let rs = p.find(x.h) else { return nil }
+        guard p.pattern.parts.count > 1, let rs = p.find(x) else { return nil }
         let blanks = rs.map { String(x.h[$0]) }
         var around: [String] = [], from = x.h.startIndex
         for r in rs { around.append(String(x.h[from..<r.lowerBound])); from = r.upperBound }
@@ -350,9 +350,12 @@ struct CourseSessionView: View {
 
     private func piece(_ s: String, ink: Color, _ act: @escaping () -> Void) -> some View {
         Button { if result == nil { act() } } label: {
-            Text(s).scaledFont(20).foregroundStyle(ink).padding(.horizontal, 6).padding(.vertical, 3)
+            Text(s).scaledFont(20).foregroundStyle(ink).padding(.horizontal, 14).padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.fn))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.fnEdge, lineWidth: 1.5))
+                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }.tip("#句子的一塊")
-        .softButton()
+        .buttonStyle(.fangPlain)
     }
 
     // ── a sentence of your own ──

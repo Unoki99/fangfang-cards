@@ -48,12 +48,13 @@ extension View {
     /// a choice of a question: shining green when it's the right one, red when it's the one picked and wrong
     func answerOption(done: Bool, good: Bool, bad: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        let c = good || bad ? AnswerShine.colour(good) : T.btnInk
+        let shines = good || bad, c = AnswerShine.colour(good)
         return padding(14)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(shape.fill(c.opacity(good || bad ? 0.22 : 0.1)))
+            .background(shape.fill(shines ? c.opacity(0.22) : .clear))
             .background(shape.fill(T.fn))
-            .overlay(shape.stroke(c.opacity(good || bad ? 0.9 : 0.4), lineWidth: 1.5))
+            // (not picked yet: the same edge as the app's other boxes)
+            .overlay(shape.strokeBorder(shines ? c.opacity(0.9) : T.fnEdge, lineWidth: 1.5))
             .shadow(color: good || bad ? c.opacity(0.45) : .clear, radius: 9)
             .opacity(done && !good && !bad ? 0.5 : 1)
             .contentShape(shape)

@@ -1459,7 +1459,27 @@ final class ZhDict: @unchecked Sendable {
             i += n
         }
         while i < chars.count { out.append(ZhPiece(text: [chars[i]], tw: nil, lu: nil)); i += 1 }
-        return out
+        return out.indices.map { reread(out, $0) }
+    }
+
+    /// characters the dictionary data reads wrongly on their own in a sentence: 地 after a doubled word (慢慢地) is
+    /// ˙ㄉㄜ, 更 (更好) is ㄍㄥˋ unless it's a watch of the night (三更), 都會 before a verb is ㄉㄡ ㄏㄨㄟˋ
+    private static func reread(_ ps: [ZhPiece], _ i: Int) -> ZhPiece {
+        let p = ps[i]
+        guard let first = p.text.first, first == "地" || first == "更" || first == "都", let tw = p.tw else { return p }
+        let before = i > 0 ? ps[i - 1].text : [], next = i + 1 < ps.count ? ps[i + 1].text.first ?? "" : ""
+        if p.text == ["地"], tw == ["ㄉㄧˋ"] {
+            let last = Array((i > 1 ? ps[i - 2].text : []) + before).suffix(2)
+            if last.count == 2, last.first == last.last { return ZhPiece(text: p.text, tw: ["˙ㄉㄜ"], lu: nil) }
+        } else if p.text == ["更"], tw == ["ㄍㄥ"] {
+            if !"一二兩三四五初幾殘深打坐絕移夜司巡".contains(before.last ?? "　"), !"鼓漏籌夫".contains(next.isEmpty ? "　" : next) {
+                return ZhPiece(text: p.text, tw: ["ㄍㄥˋ"], lu: nil)
+            }
+        } else if p.text == ["都", "會"], tw.first == "ㄉㄨ", let b = before.last, b != "大", let u = next.unicodeScalars.first,
+                  Zhuyin.isHan(u), !"區的裡中女生地化型人是之與和".contains(next) {
+            return ZhPiece(text: p.text, tw: ["ㄉㄡ", "ㄏㄨㄟˋ"], lu: nil)
+        }
+        return p
     }
 
     private static let pinyinPunct: [String: String] = [
@@ -2066,7 +2086,7 @@ final class ZhDict: @unchecked Sendable {
         "呢": "˙ㄋㄜ", "吧": "˙ㄅㄚ", "啊": "˙ㄚ", "都": "ㄉㄡ", "還": "ㄏㄞˊ", "個": "ㄍㄜˋ", "沒": "ㄇㄟˊ",
         "給": "ㄍㄟˇ", "那": "ㄋㄚˋ", "哪": "ㄋㄚˇ", "誰": "ㄕㄟˊ", "會": "ㄏㄨㄟˋ", "要": "ㄧㄠˋ", "說": "ㄕㄨㄛ",
         "為": "ㄨㄟˋ", "中": "ㄓㄨㄥ", "好": "ㄏㄠˇ", "看": "ㄎㄢˋ", "只": "ㄓˇ", "長": "ㄔㄤˊ", "重": "ㄓㄨㄥˋ",
-        "地": "ㄉㄧˋ", "大": "ㄉㄚˋ", "和": "ㄏㄜˊ", "把": "ㄅㄚˇ", "少": "ㄕㄠˇ", "種": "ㄓㄨㄥˇ", "行": "ㄒㄧㄥˊ"]
+        "地": "ㄉㄧˋ", "大": "ㄉㄚˋ", "和": "ㄏㄜˊ", "把": "ㄅㄚˇ", "少": "ㄕㄠˇ", "種": "ㄓㄨㄥˇ", "行": "ㄒㄧㄥˊ", "更": "ㄍㄥˋ"]
 
     /// the usual entry for a word
     /// a word's 近義詞 and 反義詞 for this reading. The dictionary file gives them by the written word, so every
@@ -2208,7 +2228,7 @@ final class ZhDict: @unchecked Sendable {
             else if t == 4 { new = "ㄧˊ" } else if (1...3).contains(t) { new = "ㄧˋ" }
             if let new { ps[i] = ZhPiece(text: ps[i].text, tw: [new], lu: nil) }
         }
-        return ps
+        return ps.indices.map { Self.reread(ps, $0) }
     }
 }
 
