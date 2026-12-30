@@ -2713,6 +2713,9 @@
         }, 1500);
         // (another video on the same page, as YouTube does; subtitle tracks Safari reads itself)
         setInterval(subsTick, 1000);
+        // (the question about the video's language: on its own, and soon, whatever the subtitles are doing)
+        const askNow = () => { try { if (subsMine()) vidAskTick(); } catch (e) {} };
+        askNow(); setInterval(askNow, 250);
         if (SUBS_LIVE) setInterval(() => { try { subsLive(); } catch (e) {} }, 200);
     }
 
@@ -2826,7 +2829,6 @@
         if (subsAir() !== !!st.air) subsLayout();
         subsPageVid();
         subsClock();
-        vidAskTick();
         // tracks the browser itself loads (<track>, Safari's own HLS subtitles): only the one the site is showing
         // (the language chosen in its player); other languages are never turned on. (Not on YouTube: its own way.)
         const v = subsVideo();
@@ -5329,15 +5331,30 @@
 
     // ── the video's language: asked before it starts, once for each video (設定 → 開始前問影片語言) ──
     const VID_LANGS = [["zh", "華語"], ["tw", "台語"], ["yue", "粵語"], ["hak", "客語"], ["ja", "日語"], ["sv", "瑞典語"], ["eng", "英語"], ["other", "其他"]];
-    let vidAsk = null, vidSkipped = new Set();
+    let vidAsk = null, vidSkipped = new Set(), vidCame = { id: "", at: 0 };
     function vidId() {
         const yt = ytVideoId();
         if (yt) return "yt:" + yt;
-        return subs && subs.cues && subs.cues.length ? (/viki\./.test(location.hostname) ? "viki:" : location.hostname + ":") + location.pathname : "";
+        return (subs && subs.cues && subs.cues.length) || vidWatching() ? (/viki\./.test(location.hostname) ? "viki:" : location.hostname + ":") + location.pathname : "";
+    }
+    /// one of the video sites' own player, before any subtitle has come: a page for watching (/watch/…, /play/…, /video/…);
+    /// elsewhere (Prime Video plays over the title's page) a long video with its sound on, across most of the window. Not
+    /// the trailers that play by themselves while you choose
+    const VID_PAGE = /\/(watch|play|player|video|videos|episode|episodes|kanaler)(\/|$)/i;
+    function vidWatching() {
+        if (!SUBS_SITE) return false;
+        const v = subsVideo();
+        if (!v) return false;
+        if (VID_PAGE.test(location.pathname)) return !v.loop;
+        const r = v.getBoundingClientRect();
+        return !v.muted && !v.loop && v.duration > 300 && r.width * r.height > innerWidth * innerHeight * 0.4;
     }
     /// YouTube's channel, for 這個頻道都一樣
     function vidChannel() {
         const a = /youtube\.com$/.test(location.hostname) && document.querySelector("ytd-watch-metadata:not([hidden]) #owner #channel-name a, ytm-slim-owner-renderer a");
+        // (from one video to the next the page keeps the old channel a moment)
+        const box = a && a.closest("ytd-watch-metadata"), of = box && box.getAttribute("video-id");
+        if (of && of !== ytVideoId()) return "";
         try { return a ? "ch:" + new URL(a.href, location.href).pathname : ""; } catch (e) { return ""; }
     }
     /// the language told; else the one its subtitles are in ("": not known)
@@ -5358,16 +5375,22 @@
         if (vidAsk) {
             if (vidAsk.id !== id || !v) return vidAskClose();
             if (!v.paused) { v.pause(); vidAsk.play = true; }
+            vidAsk.chRow.style.display = vidChannel() ? "" : "none";
             // (full screen begun or left: where it can be seen)
             const at = fsTarget();
             if (vidAsk.host.parentNode !== at) at.appendChild(vidAsk.host);
             return;
         }
-        if (!prefs.subs || prefs.askLang === false || !store || !vidLangRead || !id || !v || !(v.duration > 60) || v.ended) return;
+        if (!prefs.subs || prefs.askLang === false || !store || !vidLangRead || !id || !v || v.ended) return;
+        // (a clip of under a minute; how long it is may not be known yet, and that isn't waited for)
+        if (v.duration > 0 && v.duration < 60 && !document.querySelector(".html5-video-player.ad-showing")) return;
         if (vidSkipped.has(id) || vidLang[id] || vidLang[vidChannel()]) return;
-        // (YouTube: a video's own page, not Shorts, YouTube Music or an ad)
+        // (YouTube: a video's own page, not Shorts or YouTube Music; an ad before it doesn't put the question off)
         if (/youtube\.com$/.test(location.hostname) && (location.hostname === "music.youtube.com" || location.pathname !== "/watch")) return;
-        if (document.querySelector(".html5-video-player.ad-showing")) return;
+        // (channels told before: its channel is waited for a moment, so it isn't asked again)
+        if (vidCame.id !== id) vidCame = { id, at: Date.now() };
+        if (/youtube\.com$/.test(location.hostname) && !vidChannel() && Date.now() - vidCame.at < 2500 &&
+            Object.keys(vidLang).some(k => k.startsWith("ch:"))) return;
         vidAskShow(id, v);
     }
     function vidAskShow(id, v) {
@@ -5396,16 +5419,16 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
         const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", ffT("關閉"));
         top.append(h, x);
         const grid = document.createElement("div"); grid.className = "grid";
-        const ch = vidChannel();
         const same = document.createElement("input"); same.type = "checkbox";
         const done = code => {
             const play = vidAsk && vidAsk.play;
+            const ch = vidChannel();
             if (code) {
                 if (same.checked && ch) setVidLang(ch, code);
                 setVidLang(id, code);
             } else vidSkipped.add(id);
             vidAskClose();
-            if (play) v.play().catch(() => {});
+            if (play) (subsVideo() || v).play().catch(() => {});
         };
         for (const [code, name] of VID_LANGS) {
             const b = document.createElement("button");
@@ -5416,17 +5439,17 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
         }
         x.addEventListener("click", e => { e.stopPropagation(); done(""); });
         card.append(top, grid);
-        if (ch) {
-            const l = document.createElement("label");
-            l.append(same, document.createTextNode(ffT("這個頻道都一樣")));
-            card.appendChild(l);
-        }
+        // (there once the page knows the channel, a moment after the video)
+        const chRow = document.createElement("label");
+        chRow.append(same, document.createTextNode(ffT("這個頻道都一樣")));
+        chRow.style.display = vidChannel() ? "" : "none";
+        card.appendChild(chRow);
         back.appendChild(card); r.append(css, back);
         // (nothing of it reaches the player: a tap would play the video, a key would do the player's shortcut)
         for (const t of ["click", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "dblclick", "keydown", "keyup"])
             host.addEventListener(t, e => { e.stopPropagation(); if (t === "keydown" && e.key === "Escape") done(""); });
         // (it plays on by itself once answered, if it was playing or about to)
-        vidAsk = { id, host, play: !v.paused || v.currentTime < 1 };
+        vidAsk = { id, host, chRow, play: !v.paused || v.currentTime < 1 };
         v.pause();
         fsTarget().appendChild(host);
     }
