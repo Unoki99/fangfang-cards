@@ -53,6 +53,7 @@ computer program), so each item is ported to both at once.
 | 語法課程 tests: "pz" (a sentence to put together: [pieces, English, other right orders]) in place of a sentence of your own when the AI fails, for the rest of the test and ten minutes; own sentences checked by the chosen model and, after 4 s, Flash-Lite too (2.39) | done | todo | todo | — |
 | 華語 grammar marks only where the characters are read as the structure (CourseReading: 將 ㄐㄧㄤ, 得 ˙ㄉㄜ …), also for the word's own entry and the exercises' sentences; sentences read 慢慢地 ˙ㄉㄜ, 更 ㄍㄥˋ, 都會 ㄉㄡ ㄏㄨㄟˋ (ZhDict.reread); practice options in the boxes' own colours, sentence pieces not glass; box edges drawn inside (2.40) | done | todo (readings, options) | todo | — |
 | 彩色 handwriting keeps up with fast writing; multi-line boxes that keep the keyboard's unfinished characters on Enter (ComposeField); grammar answers in one animation (2.41–2.42) | done | check (own ink) | check | — |
+| App icon: clean black with the app's own glow (2.44) | done | todo | todo | icon-*.png: todo |
 | An entry's 加入不熟 button says just 不熟; its lit boxes don't light while scrolling, no shadow of their content; pages turn with a trackpad (2.43) | done | label: todo | todo | — |
 | Add-on 2.9–2.10: asks a video's language before it starts ("ffVidLang"), the time from the video's own clock, each day's whole sent as "wt"; the app's 聽的時間 and 影片理解度 by language | done (addWatched) | todo ("wt") | todo ("wt") | todo (Firefox build: rebuild) |
 
