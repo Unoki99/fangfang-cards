@@ -49,6 +49,7 @@ computer program), so each item is ported to both at once.
 | 程度 (華語, 2.30): the A1–C2 estimate in 我的進度, its history in Progress.levels | done (Proficiency.swift) | todo | todo | — |
 | 語法課程 for 日語 (grammar_ja.json, 170 points) and 瑞典語 (grammar_sv.json, 154); with the AI on, a test's sentence of your own; 終極測驗 (華語, ultimate_zh.json); grammar you don't know marked in the dictionary (CourseMarks) (2.33) | done | todo | todo | — |
 | 語法課程, every point of the three courses: an English title ("te") and an explanation in labelled parts ("d": [w what / h how / n when / r where / y why / c contrast / e watch out, 中文 rows, English rows], a row = [head, body, [examples]], the language's own words in ⟦ ⟧; "wt": what to write in a test, [中文, English]; a card a part, a line between rows, examples under their rule behind a thin bar) (2.36) | done (CourseExplanation) | todo | todo | — |
+| English interface: the week chart's days (Sun, Mon …; 日 was "Wubi"), 日 as a label is "JA", 學習中 is "Started" beside 不熟 "Learning" (2.38) | done | todo (PracticeHome.kt weekday, assets/ui_en.json) | todo | — |
 | Add-on 2.9–2.10: asks a video's language before it starts ("ffVidLang"), the time from the video's own clock, each day's whole sent as "wt"; the app's 聽的時間 and 影片理解度 by language | done (addWatched) | todo ("wt") | todo ("wt") | todo (Firefox build: rebuild) |
 
 ## Asked for, not done yet (any platform)

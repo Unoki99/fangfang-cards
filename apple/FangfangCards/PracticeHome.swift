@@ -71,8 +71,9 @@ enum PracticeNumbers {
     /// "一", "二"… the weekday's short name, `offset` days from today
     static func weekday(_ offset: Int) -> String {
         let d = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
-        let names = ["日", "一", "二", "三", "四", "五", "六"]
-        return trs(names[(Calendar.current.component(.weekday, from: d) - 1) % 7])
+        // (not through the table of English texts: a single 日 there is "Japanese")
+        let names = UILang.english ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"]
+        return names[(Calendar.current.component(.weekday, from: d) - 1) % 7]
     }
 }
 
