@@ -170,8 +170,8 @@ struct AddOwnWordSheet: View {
                         .clearButton($reading)
                 }
                 Section {
-                    TextField(tr("意思（選填）"), text: $meaning, axis: .vertical)
-                    TextField(tr("例句（選填）"), text: $example, axis: .vertical)
+                    ComposeField(tr("意思（選填）"), text: $meaning)
+                    ComposeField(tr("例句（選填）"), text: $example)
                 } header: {
                     Text(tr("意思和例句"))
                 }

@@ -546,7 +546,7 @@ struct UsagePracticeView: View {
     @State private var result: Gemini.Correction?
     @State private var failed: String?
     @State private var asking = false
-    @FocusState private var focused: Bool
+    @State private var focused = false
 
     private var card: Card? { words.isEmpty ? nil : words[i % words.count] }
 
@@ -573,9 +573,7 @@ struct UsagePracticeView: View {
                         .padding(.vertical, 4)
                     } header: { Text(tr("造句（\(i % max(words.count, 1) + 1)／\(words.count)）")) }
                     Section {
-                        TextField(tr("你的句子"), text: $sentence, axis: .vertical)
-                            .focused($focused)
-                            .lineLimit(2...5)
+                        ComposeField(tr("你的句子"), text: $sentence, lines: 2, focus: $focused)
                         Button(asking ? tr("批改中…") : tr("批改")) { check(c) }.tip("批改中…")
                             .disabled(asking || sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !Gemini.on)
                     }

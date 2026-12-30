@@ -737,9 +737,13 @@ enum DictFont {
 
     /// the same with a font of its own choosing (卡拉 OK's): 0 = the system font (nil), then Kaiti.styles
     static func font(_ size: CGFloat, weight: Font.Weight = .regular, style c: Int) -> Font? {
+        uiFont(size, weight: weight, style: c).map { Font($0 as CTFont) }
+    }
+
+    static func uiFont(_ size: CGFloat, weight: Font.Weight = .regular, style c: Int) -> UIFont? {
         guard c > 0 else { return nil }
         let key = "\(c)|\(size)|\(weight.hashValue)" as NSString
-        if let hit = cache.object(forKey: key) { return Font(hit as CTFont) }
+        if let hit = cache.object(forKey: key) { return hit }
         Kaiti.register()
         let chosenName = Kaiti.styles[min(c - 1, Kaiti.styles.count - 1)].ps
         // (粉圓 is round: what it doesn't have (簡體) comes from the system's own, not from a brush font, and the letters and
@@ -752,7 +756,7 @@ enum DictFont {
         let desc = (round ? base.withDesign(.rounded) ?? base : base).addingAttributes([.cascadeList: have.map { UIFontDescriptor(name: $0, size: size) }])
         let f = UIFont(descriptor: desc, size: size)
         cache.setObject(f, forKey: key)
-        return Font(f as CTFont)
+        return f
     }
     private static let cache: NSCache<NSString, UIFont> = { let c = NSCache<NSString, UIFont>(); c.countLimit = 200; return c }()
 

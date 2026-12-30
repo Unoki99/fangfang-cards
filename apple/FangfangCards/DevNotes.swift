@@ -396,7 +396,7 @@ private struct DevHost: View {
 private struct DevNoteEditor: View {
     @State var note: DevNote
     let picture: UIImage?
-    @FocusState private var typing: Bool
+    @State private var typing = false
     @Environment(\.dismiss) private var dismiss
 
     private var empty: Bool { note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && note.markX == nil }
@@ -404,9 +404,7 @@ private struct DevNoteEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField(tr("記一則筆記"), text: $note.text, axis: .vertical)
-                    .lineLimit(3...12)
-                    .focused($typing)
+                ComposeField(tr("記一則筆記"), text: $note.text, lines: 3, focus: $typing)
                     .padding(14)
                     .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.7)))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1.5))

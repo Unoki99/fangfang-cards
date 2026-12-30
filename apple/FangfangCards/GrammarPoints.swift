@@ -860,6 +860,8 @@ struct GrammarPracticeView: View {
     @State private var error: String?
     @State private var right = 0
     @FocusState private var focus: Int?
+    /// the box for a sentence of your own has the keyboard
+    @State private var writing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -910,7 +912,9 @@ struct GrammarPracticeView: View {
     private func reset() {
         result = nil; check = nil; error = nil; written = ""
         inputs = Array(repeating: "", count: at < rounds.count ? rounds[at].answers.count : 0)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { focus = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            if at < rounds.count, rounds[at].kind == .write { writing = true } else { focus = 0 }
+        }
     }
 
     @ViewBuilder private func round(_ p: GrammarPoint, _ r: Round) -> some View {
@@ -944,12 +948,10 @@ struct GrammarPracticeView: View {
             }
         case .write:
             Text(tr("用「\(p.title)」造一個句子")).ffFont(.subheadline).foregroundStyle(T.muted)
-            TextField(tr("你的句子"), text: $written, axis: .vertical)
-                .scaledFont(20)
-                .textFieldStyle(.roundedBorder)
-                .focused($focus, equals: 0)
-                .submitLabel(.done)
-                .onSubmit { if check == nil { answerWrite(p) } }
+            ComposeField(tr("你的句子"), text: $written, size: 20, corrects: false, focus: $writing)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(T.fn))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(T.fnEdge, lineWidth: 1.5))
                 .disabled(check != nil || busy)
             if let error {
                 Text(error).ffFont(.footnote).foregroundStyle(T.rustInk)
@@ -1012,6 +1014,7 @@ struct GrammarPracticeView: View {
         if ok { right += 1 }
         gp.practised(p.id, right: ok, kind: 0)
         focus = nil
+        writing = false
     }
 
     private func answerWrite(_ p: GrammarPoint) {

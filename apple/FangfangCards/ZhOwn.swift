@@ -319,8 +319,8 @@ struct AddZhOwnSheet: View {
                         }
                     } header: { Text(tr("讀音")) }
                 }
-                Section(tr("意思（選填）")) { TextField(tr("意思"), text: $meaning, axis: .vertical) }
-                Section(tr("例句（選填）")) { TextField(tr("例句"), text: $example, axis: .vertical) }
+                Section(tr("意思（選填）")) { ComposeField(tr("意思"), text: $meaning) }
+                Section(tr("例句（選填）")) { ComposeField(tr("例句"), text: $example) }
                 if let problem { Text(problem).foregroundStyle(T.rustInk) }
             }
             .scrollContentBackground(.hidden)

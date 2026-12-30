@@ -867,6 +867,7 @@ private struct WritingPad: UIViewRepresentable {
         let c = context.coordinator
         v.delegate = c
         c.host = host
+        c.start(initial?.strokes.count ?? 0)
         c.cleared = clearCount
         c.level = level; c.size = size; c.rainbow = rainbow; c.delay = delay; c.ink = inkColor
         host.later.delay = delay
@@ -880,7 +881,7 @@ private struct WritingPad: UIViewRepresentable {
         follow.delegate = c
         follow.began = { [weak c] p in c?.began(p.at, p.time); c?.host?.later.add(p) }
         follow.moved = { [weak c] p in c?.host?.later.add(p) }
-        follow.ended = { [weak c] t in c?.host?.later.end(t) }
+        follow.ended = { [weak c] t in c?.host?.later.end(t); c?.lifted() }
         v.addGestureRecognizer(follow)
         return host
     }
@@ -892,6 +893,7 @@ private struct WritingPad: UIViewRepresentable {
         if c.cleared != clearCount {
             c.cleared = clearCount
             let d = initial ?? PKDrawing()
+            c.start(d.strokes.count)
             v.drawing = c.delay > 0 ? c.hidden(d) : d
             host.later.reset()
             if c.delay > 0 && !d.strokes.isEmpty { host.later.show(c.shown(d), upTo: d.strokes.count) }
@@ -945,7 +947,57 @@ private struct WritingPad: UIViewRepresentable {
             })
         }
 
+        /// 彩色: the strokes written (more than the canvas has yet, when writing fast), how many it had last, and how many
+        /// there were when their colours were last put right (once for each number of them)
+        private var begun = 0, taken = 0, put = -1
+        private var down = false
+        private var work: DispatchWorkItem?
+
+        /// the pad emptied or filled from outside
+        func start(_ n: Int) { begun = n; taken = n; put = -1 }
+
+        /// the pen up: the next stroke's colour now, not when PencilKit has made a stroke of this one
+        func lifted() {
+            down = false
+            guard rainbow, delay == 0 else { return }
+            begun = max(begun, (host?.canvas.drawing.strokes.count ?? 0)) + 1
+            let n = begun
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let v = self.host?.canvas, self.begun == n, !self.down else { return }
+                v.tool = self.tool(stroke: n)
+            }
+            // (a touch PencilKit didn't make a stroke of isn't counted)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                guard let self, let v = self.host?.canvas, self.begun == n, !self.down else { return }
+                let have = v.drawing.strokes.count
+                if have != self.begun { self.begun = have; v.tool = self.tool(stroke: have) }
+            }
+            tidy()
+        }
+
+        /// strokes on the pad in another's colour put right, a moment after the last one (never under a moving pen)
+        private func tidy() {
+            work?.cancel()
+            let w = DispatchWorkItem { [weak self] in
+                guard let self, !self.down, self.rainbow, self.delay == 0, let v = self.host?.canvas else { return }
+                let d = v.drawing
+                let wrong = d.strokes.enumerated().contains { i, s in
+                    !Self.same(s.ink.color, HandInk.rainbow[i % HandInk.rainbow.count])
+                }
+                if wrong && self.put != d.strokes.count { self.put = d.strokes.count; v.drawing = self.shown(d) }
+            }
+            work = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
+        }
+        /// (PencilKit gives a colour back a little different)
+        private static func same(_ a: UIColor, _ b: UIColor) -> Bool {
+            var x: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0), y = x
+            a.getRed(&x.0, green: &x.1, blue: &x.2, alpha: &x.3); b.getRed(&y.0, green: &y.1, blue: &y.2, alpha: &y.3)
+            return abs(x.0 - y.0) < 0.06 && abs(x.1 - y.1) < 0.06 && abs(x.2 - y.2) < 0.06
+        }
+
         func began(_ p: CGPoint, _ t: TimeInterval) {
+            down = true
             guard delay > 0, let host else { return }
             let n = host.canvas.drawing.strokes.count + host.later.unfinished
             let tl = HandInk.tool(stroke: n, rainbow: rainbow, pen: level, size: size)
@@ -955,9 +1007,15 @@ private struct WritingPad: UIViewRepresentable {
         func canvasViewDrawingDidChange(_ v: PKCanvasView) {
             let d = v.drawing
             // the next stroke's pen (彩色: the next colour; after 清掉 or undo: back to that stroke's colour)
-            let want = tool(stroke: d.strokes.count)
+            let want = tool(stroke: d.strokes.count < taken ? d.strokes.count : max(d.strokes.count, begun))
             if let now = v.tool as? PKInkingTool, now.color != want.color || now.inkType != want.inkType || now.width != want.width { v.tool = want }
-            let seen = delay > 0 ? shown(d) : d
+            // (written faster than PencilKit takes the strokes in: one is in the last one's colour. What's kept is right
+            // at once, and what's on the pad as soon as the pen is up)
+            if d.strokes.count >= begun || d.strokes.count < taken { begun = d.strokes.count }
+            if d.strokes.count < taken { put = -1 }
+            taken = d.strokes.count
+            let seen = delay > 0 || rainbow ? shown(d) : d
+            if delay == 0 && rainbow { tidy() }
             if delay > 0 { host?.later.strokes(seen) }
             DispatchQueue.main.async { self.changed(seen) }       // (not while SwiftUI is updating the view)
         }

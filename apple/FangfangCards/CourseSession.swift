@@ -114,6 +114,8 @@ struct CourseSessionView: View {
     @State private var shown: CoursePoint?
     @State private var retry: CourseRun?
     @FocusState private var focus: Bool
+    /// the box for a sentence of your own has the keyboard
+    @State private var writing = false
 
     private var done: Bool { !questions.isEmpty && at >= questions.count }
 
@@ -375,11 +377,7 @@ struct CourseSessionView: View {
         Panel {
             VStack(alignment: .leading, spacing: 12) {
                 Text(q.point.task).ffFont(.body).foregroundStyle(T.glyph).fixedSize(horizontal: false, vertical: true)
-                TextField(tr("你的句子"), text: $typed, axis: .vertical)
-                    .scaledFont(22)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(q.point.lang == 5 ? .sentences : .never)
-                    .focused($focus)
+                ComposeField(tr("你的句子"), text: $typed, size: 22, capitals: q.point.lang == 5 ? .sentences : .none, corrects: false, focus: $writing)
                     .disabled(result != nil || checking)
             }
         }
@@ -390,6 +388,7 @@ struct CourseSessionView: View {
                     HStack { if checking { ProgressView() }; Text(checking ? tr("AI 檢查中…") : tr("檢查")) }
                 }.tip("AI 檢查中…")
                 .prominentButton()
+                .keyboardShortcut(.return, modifiers: .command)
                 .disabled(checking || typed.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
             }
         }
@@ -412,7 +411,7 @@ struct CourseSessionView: View {
     private func check(_ q: CourseQuestion) async {
         let mine = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !checking, result == nil, !mine.isEmpty else { return }
-        focus = false
+        writing = false
         checking = true; failed = nil
         let id = q.id
         do {
