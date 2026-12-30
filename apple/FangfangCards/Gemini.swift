@@ -43,7 +43,8 @@ enum Gemini {
 
     /// one question; the answer is JSON (an object). think: let the model think it through (checking grammar,
     /// 造句); otherwise it answers with as little thinking as it can. fast: a quick question (Flash-Lite)
-    static func ask(_ prompt: String, think: Bool = false, fast: Bool = false) async throws -> [String: Any] {
+    /// limit: how many seconds to wait at most, when somebody is waiting in the middle of a practice
+    static func ask(_ prompt: String, think: Bool = false, fast: Bool = false, limit: Double? = nil) async throws -> [String: Any] {
         // (Apple 智慧: the same question on the device; its answer read the same way)
         if useApple {
             let text = try await AppleAI.ask(prompt)
@@ -59,7 +60,7 @@ enum Gemini {
                 fastFailed = true
             }
         }
-        return try await patiently(prompt, think: think)
+        return try await patiently(prompt, think: think, limit: limit)
     }
 
     /// Google's servers busy (503 "high demand", 500, 502, 504, an overloaded 429) or the answer too slow: asked
@@ -72,7 +73,7 @@ enum Gemini {
         return try await patiently(prompt, think: think, files: files, long: true)
     }
 
-    private static func patiently(_ prompt: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false) async throws -> [String: Any] {
+    private static func patiently(_ prompt: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false, limit: Double? = nil) async throws -> [String: Any] {
         let other = models.map(\.0).first { $0 != model } ?? model
         var plan: [(m: String, think: Bool, wait: Double)] = [(model, think, 0), (model, think, 2), (other, think, 3)]
         if think { plan.append((other, false, 1)) }
@@ -82,7 +83,7 @@ enum Gemini {
             let p = plan[i]
             if p.wait > 0 { try await Task.sleep(nanoseconds: UInt64(p.wait * 1_000_000_000)) }
             do {
-                return try await post(prompt, model: p.m, think: p.think, files: files, long: long)
+                return try await post(prompt, model: p.m, think: p.think, files: files, long: long, limit: limit)
             } catch {
                 last = error
                 // (written down: 設定 → 用法及資料來源 → 當機紀錄 shows what went wrong)
@@ -124,14 +125,14 @@ enum Gemini {
         return c == 429 && (l.contains("overload") || l.contains("demand") || l.contains("per minute") || l.contains("unavailable"))
     }
 
-    private static func post(_ prompt: String, model m: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false) async throws -> [String: Any] {
+    private static func post(_ prompt: String, model m: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false, limit: Double? = nil) async throws -> [String: Any] {
         let name = m.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? defaultModel
         guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/" + name + ":generateContent") else { throw Failure.empty }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
         // (an answer thought through, as a grammar point's explanation in parts, can take over a minute)
         // (files to read: longer still)
-        r.timeoutInterval = long ? 300 : (think ? 150 : 45)
+        r.timeoutInterval = limit ?? (long ? 300 : (think ? 150 : 45))
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         // (room for a long answer: the thinking counts too, and an answer cut off is JSON that can't be read)

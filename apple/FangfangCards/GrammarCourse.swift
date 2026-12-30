@@ -29,6 +29,9 @@ struct CoursePoint: Identifiable, Hashable {
     let id: String
     let titleZh: String
     let titleEn: String
+    /// what to write when it's a sentence of your own (中文, English)
+    let taskZh: String
+    let taskEn: String
     let pattern: CoursePattern
     /// Lang: 1 華語, 4 日語, 5 瑞典語
     let lang: Int
@@ -45,6 +48,7 @@ struct CoursePoint: Identifiable, Hashable {
 
     var title: String { UILang.english && !titleEn.isEmpty ? titleEn : titleZh }
     var why: String { UILang.english ? en : zh }
+    var task: String { UILang.english ? taskEn : taskZh }
     /// between the words of its sentences
     var space: String { lang == 5 ? " " : "" }
     /// where it is in a sentence (nil: it isn't, or it's a word that only looks like it)
@@ -108,7 +112,8 @@ enum GrammarCourse {
                 func text(_ k: String) -> String { p[k] as? String ?? "" }
                 func rows(_ k: String) -> [[Any]] { p[k] as? [[Any]] ?? [] }
                 return CoursePoint(
-                    id: text("id"), titleZh: text("t"), titleEn: text("te"), pattern: CoursePattern(text("p"), words: lang == 5), lang: lang,
+                    id: text("id"), titleZh: text("t"), titleEn: text("te"),
+                    taskZh: (p["wt"] as? [String])?.first ?? "", taskEn: (p["wt"] as? [String])?.last ?? "", pattern: CoursePattern(text("p"), words: lang == 5), lang: lang,
                     not: text("n").split(separator: "／").map(String.init), zh: text("zh"), en: text("en"),
                     fills: rows("s").compactMap { r in
                         guard r.count >= 3, let t = r[0] as? String, let e = r[1] as? String, let w = r[2] as? [String] else { return nil }

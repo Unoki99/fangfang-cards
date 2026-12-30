@@ -440,9 +440,9 @@ enum GrammarFind {
         Sentence: \(sentence)
         \(keepHan)
         Judge: does it use this grammar point (all its parts, working together as the structure), correctly and naturally? Also note other grammar mistakes.
-        Answer JSON only: {"uses":true,"right":true,"corrected":"the sentence corrected (same as given if nothing to change)","explain":"in \(answerLang), short: what's right or wrong about the use of the grammar point, and any other mistake"}
+        Answer JSON only: {"corrected":"the sentence corrected (same as given if nothing to change)","explain":"in \(answerLang), one or two short sentences: what's right or wrong about the use of the grammar point, and any other mistake","uses":true,"right":true}
         """
-        let j = try await Gemini.ask(prompt, think: true)
+        let j = try await Gemini.ask(prompt, limit: 20)
         let uses = j["uses"] as? Bool ?? false, right = j["right"] as? Bool ?? false
         return Check(right: uses && right, corrected: j["corrected"] as? String ?? sentence, explain: j["explain"] as? String ?? "")
     }
