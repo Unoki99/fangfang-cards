@@ -232,7 +232,7 @@ struct CoursePointView: View {
                     if s.tried { CourseDots(state: s) }
                 }
                 Text(point.title).scaledFont(28, weight: .bold).foregroundStyle(T.glyph)
-                Text(point.why).ffFont(.body).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
+                CourseExplanation(point: point)
                 section(tr("例句")) {
                     ForEach(point.fills.indices, id: \.self) { i in
                         sentence(ZhEx(h: CoursePoint.plain(point.fills[i].text), src: "", code: ""), point.fills[i].en)
@@ -309,6 +309,55 @@ struct CoursePointView: View {
             Text(UILang.english ? x.en : x.zh).ffFont(.footnote).foregroundStyle(T.muted)
         }
         .ffFont(.body)
+    }
+}
+
+/// what a point is, how, when and why it's used, and what it contrasts with
+struct CourseExplanation: View {
+    let point: CoursePoint
+
+    var body: some View {
+        let kinds = CoursePoint.Detail.Kind.allCases.filter { k in point.details.contains { $0.kind == k } }
+        VStack(alignment: .leading, spacing: 18) {
+            // (a point whose first line is the short explanation)
+            if !kinds.contains(.what) { part(.what, [point.why]) }
+            ForEach(kinds, id: \.self) { k in part(k, point.details.filter { $0.kind == k }.map(\.text)) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func part(_ k: CoursePoint.Detail.Kind, _ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label(k)).ffFont(.headline).foregroundStyle(T.btnInk).accessibilityAddTraits(.isHeader)
+            ForEach(lines.indices, id: \.self) { i in
+                Text(Self.inked(lines[i])).ffFont(.body).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func label(_ k: CoursePoint.Detail.Kind) -> String {
+        switch k {
+        case .what: tr("是什麼")
+        case .how: tr("怎麼用")
+        case .when: tr("什麼時候用")
+        case .place: tr("放在哪裡")
+        case .why: tr("為什麼")
+        case .contrast: tr("比較")
+        case .careful: tr("小心")
+        }
+    }
+
+    /// the words in ⟦ ⟧ in their own colour
+    static func inked(_ s: String) -> AttributedString {
+        var out = AttributedString()
+        for (n, piece) in s.components(separatedBy: "⟦").enumerated() {
+            guard n > 0, let end = piece.range(of: "⟧") else { out += AttributedString(piece); continue }
+            var word = AttributedString(String(piece[..<end.lowerBound]))
+            word.foregroundColor = T.correctInk
+            out += word + AttributedString(String(piece[end.upperBound...]))
+        }
+        return out
     }
 }
 

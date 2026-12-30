@@ -16,9 +16,17 @@ struct CoursePoint: Identifiable, Hashable {
     struct Order { let pieces: [String]; let en: String; let also: [String] }
     /// a wrong sentence, the right one, and why
     struct Pair { let wrong: String; let right: String; let zh: String; let en: String }
+    /// a part of the explanation: what it is, how it's formed, when it's used, where it goes, why it's so, what it
+    /// contrasts with, and what to watch out for. The language's own words are in ⟦ ⟧.
+    struct Detail {
+        enum Kind: String, CaseIterable { case what = "w", how = "h", when = "n", place = "r", why = "y", contrast = "c", careful = "e" }
+        let kind: Kind; let zh: String; let en: String
+        var text: String { UILang.english ? en : zh }
+    }
 
     let id: String
-    let title: String
+    let titleZh: String
+    let titleEn: String
     let pattern: CoursePattern
     /// Lang: 1 華語, 4 日語, 5 瑞典語
     let lang: Int
@@ -29,9 +37,11 @@ struct CoursePoint: Identifiable, Hashable {
     let fills: [Fill]
     let orders: [Order]
     let pairs: [Pair]
+    let details: [Detail]
     let level: Int
     let unit: Int
 
+    var title: String { UILang.english && !titleEn.isEmpty ? titleEn : titleZh }
     var why: String { UILang.english ? en : zh }
     /// between the words of its sentences
     var space: String { lang == 5 ? " " : "" }
@@ -96,7 +106,7 @@ enum GrammarCourse {
                 func text(_ k: String) -> String { p[k] as? String ?? "" }
                 func rows(_ k: String) -> [[Any]] { p[k] as? [[Any]] ?? [] }
                 return CoursePoint(
-                    id: text("id"), title: text("t"), pattern: CoursePattern(text("p"), words: lang == 5), lang: lang,
+                    id: text("id"), titleZh: text("t"), titleEn: text("te"), pattern: CoursePattern(text("p"), words: lang == 5), lang: lang,
                     not: text("n").split(separator: "／").map(String.init), zh: text("zh"), en: text("en"),
                     fills: rows("s").compactMap { r in
                         guard r.count >= 3, let t = r[0] as? String, let e = r[1] as? String, let w = r[2] as? [String] else { return nil }
@@ -109,6 +119,10 @@ enum GrammarCourse {
                     pairs: rows("x").compactMap { r in
                         guard let t = r as? [String], t.count >= 4 else { return nil }
                         return .init(wrong: t[0], right: t[1], zh: t[2], en: t[3])
+                    },
+                    details: rows("d").compactMap { r in
+                        guard let t = r as? [String], t.count >= 3, let k = CoursePoint.Detail.Kind(rawValue: t[0]) else { return nil }
+                        return .init(kind: k, zh: t[1], en: t[2])
                     },
                     level: lv, unit: n)
             }
