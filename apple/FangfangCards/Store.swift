@@ -592,6 +592,7 @@ final class Store: ObservableObject {
     }
     /// 語法課程: where a point is now; 程度: today's estimate
     func keepCourse(_ key: String, _ v: [Double]) { progress.course[key] = v; save() }
+    func keepCourses(_ all: [String: [Double]]) { progress.course.merge(all) { _, new in new }; save() }
     func keepLevels(_ key: String, _ v: [Double]) {
         guard progress.levels[key] != v else { return }
         progress.levels[key] = v

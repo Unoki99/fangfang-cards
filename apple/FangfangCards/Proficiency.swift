@@ -65,7 +65,8 @@ struct Proficiency {
             points[q.level].all += 1
             if s.tried { points[q.level].tried += 1 }
             if s.tried && s.level == 0 { points[q.level].failed += 1 }
-            points[q.level].known += s.known ? 1 : s.level > 0 ? 0.5 : 0
+            // (marked by hand and never answered: a little less, so a level isn't passed on that alone)
+            points[q.level].known += s.known ? (s.unproven ? 0.75 : 1) : s.level > 0 ? 0.5 : 0
         }
         // the videos in 華語, the newest 20
         let videos = p.seen.filter { $0.value.count >= 2 && store.seenLang($0.key) == "zh" }.values

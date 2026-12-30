@@ -153,11 +153,14 @@ struct CourseState {
     var wrong = 0
 
     var tried: Bool { last > 0 }
+    /// marked by hand, never answered
+    var unproven: Bool { right == 0 }
     var known: Bool { level >= GrammarCourse.knownLevel }
     var isDue: Bool { tried && due <= Date().timeIntervalSince1970 }
 
     init(_ v: [Double]? = nil) {
-        guard let v, v.count >= 5 else { return }
+        // (a level under 0: marked and taken back, the same as never begun; kept so that the other devices take it back too)
+        guard let v, v.count >= 5, v[0] >= 0 else { return }
         level = Int(v[0]); due = v[1]; last = v[2]; right = Int(v[3]); wrong = Int(v[4])
     }
     var kept: [Double] { [Double(level), due, last, Double(right), Double(wrong)] }
@@ -200,6 +203,32 @@ extension Store {
         s.due = known ? now + GrammarCourse.steps[s.level] * 86_400 : now
         s.last = now
         keepCourse(Store.courseKey + id, s.kept)
+    }
+
+    /// a whole unit marked 熟悉, or back to 不熟; what they were before, for 復原
+    @discardableResult
+    func setCourse(_ points: [CoursePoint], known: Bool) -> [String: [Double]] {
+        let now = Date().timeIntervalSince1970
+        var before: [String: [Double]] = [:], after: [String: [Double]] = [:]
+        let change = points.filter { courseState($0.id).known != known }
+        for (i, p) in change.enumerated() {
+            var s = courseState(p.id)
+            before[p.id] = s.tried ? s.kept : [-1, 0, 0, 0, 0]
+            s.level = known ? GrammarCourse.knownLevel : min(s.level, 1)
+            // (their reviews spread over the two weeks after the first, not all on one day)
+            s.due = known ? now + (GrammarCourse.steps[s.level] + Double(i) * 14 / Double(change.count)) * 86_400 : now
+            s.last = now
+            after[Store.courseKey + p.id] = s.kept
+        }
+        if !after.isEmpty { keepCourses(after) }
+        return before
+    }
+    /// 復原 (as of now, so it's the newest on every device)
+    func restoreCourse(_ before: [String: [Double]]) {
+        let now = Date().timeIntervalSince1970
+        keepCourses(Dictionary(uniqueKeysWithValues: before.map { id, v in
+            (Store.courseKey + id, v.enumerated().map { $0.offset == 2 ? now : $0.element })
+        }))
     }
 
     var courseKnown: [CoursePoint] { GrammarCourse.points.filter { courseState($0.id).known } }

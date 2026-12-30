@@ -2682,5 +2682,15 @@
    "e": "Opens the explanation, sentences and practice. The dots show how far you've got.",
    "n": "語法點",
    "m": "Grammar point"
+ },
+ "全部移回不熟": {
+   "t": "把這個單元的語法點都移回「不熟」。",
+   "e": "Moves this unit's points back to Learning."
+ },
+ "#單元標為熟悉": {
+   "t": "這個單元都會了：全部放到「熟悉」，之後還是會分開來複習。",
+   "e": "You know this whole unit: moves every point to Known. They still come back for review, a few at a time.",
+   "n": "全部標為熟悉",
+   "m": "Mark all known"
  }
 }

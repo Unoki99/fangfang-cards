@@ -24,6 +24,8 @@ struct CourseView: View {
     /// the units folded open (the one you're at, to begin with)
     @State private var open: Set<Int> = []
     @State private var placed = false
+    /// the unit just marked, and what its points were: 復原
+    @State private var undo: (unit: Int, before: [String: [Double]])?
 
     var body: some View {
         NavigationStack {
@@ -124,18 +126,43 @@ struct CourseView: View {
                 VStack(spacing: 0) {
                     ForEach(u.points) { p in row(p, last: p == u.points.last) }
                 }
-                if known < u.points.count {
-                    Button { run = CourseRun(kind: .test, points: u.points.filter { !store.courseState($0.id).known }) } label: {
-                        Label(tr("測驗"), systemImage: "checklist").frame(maxWidth: .infinity)
-                    }.tip("#單元測驗")
-                    .softButton()
-                    .padding(.vertical, 12)
-                }
+                marking(u, all: known == u.points.count).padding(.vertical, 12)
             }
         }
         .padding(.horizontal, 16)
         .background(RoundedRectangle(cornerRadius: 22).fill(T.fn.opacity(0.6)))
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(isOpen ? cefrColour(u.level).opacity(0.7) : T.fnEdge, lineWidth: isOpen ? 1.5 : 1))
+    }
+
+    /// under a unit's points: all of them 熟悉 at once (and taken back), or its test
+    private func marking(_ u: CourseUnit, all: Bool) -> some View {
+        HStack(spacing: 12) {
+            if let undo, undo.unit == u.id {
+                Button {
+                    withAnimation { store.restoreCourse(undo.before); self.undo = nil }
+                } label: {
+                    Label(tr("復原"), systemImage: "arrow.uturn.backward").frame(maxWidth: .infinity)
+                }.tip("復原")
+                .softButton()
+            } else {
+                Button {
+                    withAnimation { undo = (u.id, store.setCourse(u.points, known: !all)) }
+                } label: {
+                    Label(all ? tr("全部移回不熟") : tr("全部標為熟悉"), systemImage: all ? "xmark" : "checkmark")
+                        .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                }.tip(all ? "全部移回不熟" : "#單元標為熟悉")
+                .softButton()
+            }
+            if !all {
+                Button {
+                    undo = nil
+                    run = CourseRun(kind: .test, points: u.points.filter { !store.courseState($0.id).known })
+                } label: {
+                    Label(tr("測驗"), systemImage: "checklist").frame(maxWidth: .infinity)
+                }.tip("#單元測驗")
+                .softButton()
+            }
+        }
     }
 
     /// a point on the track: its place on the line, its name, its dots
