@@ -20,8 +20,10 @@ struct CoursePoint: Identifiable, Hashable {
     /// contrasts with, and what to watch out for. The language's own words are in ⟦ ⟧.
     struct Detail {
         enum Kind: String, CaseIterable { case what = "w", how = "h", when = "n", place = "r", why = "y", contrast = "c", careful = "e" }
-        let kind: Kind; let zh: String; let en: String
-        var text: String { UILang.english ? en : zh }
+        /// one rule: the form or the case, what it says, and its examples (any of them can be empty)
+        struct Row { let head: String; let body: String; let examples: [String] }
+        let kind: Kind; let zh: [Row]; let en: [Row]
+        var rows: [Row] { UILang.english ? en : zh }
     }
 
     let id: String
@@ -121,8 +123,14 @@ enum GrammarCourse {
                         return .init(wrong: t[0], right: t[1], zh: t[2], en: t[3])
                     },
                     details: rows("d").compactMap { r in
-                        guard let t = r as? [String], t.count >= 3, let k = CoursePoint.Detail.Kind(rawValue: t[0]) else { return nil }
-                        return .init(kind: k, zh: t[1], en: t[2])
+                        guard r.count >= 3, let t = r[0] as? String, let k = CoursePoint.Detail.Kind(rawValue: t) else { return nil }
+                        func lines(_ x: Any) -> [CoursePoint.Detail.Row] {
+                            (x as? [[Any]] ?? []).compactMap { l in
+                                guard l.count >= 3, let h = l[0] as? String, let b = l[1] as? String, let e = l[2] as? [String] else { return nil }
+                                return .init(head: h, body: b, examples: e)
+                            }
+                        }
+                        return .init(kind: k, zh: lines(r[1]), en: lines(r[2]))
                     },
                     level: lv, unit: n)
             }

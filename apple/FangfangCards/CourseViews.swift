@@ -312,28 +312,56 @@ struct CoursePointView: View {
     }
 }
 
-/// what a point is, how, when and why it's used, and what it contrasts with
+/// what a point is, how, when and why it's used, and what it contrasts with: a rule a line, its examples under it
 struct CourseExplanation: View {
     let point: CoursePoint
 
     var body: some View {
-        let kinds = CoursePoint.Detail.Kind.allCases.filter { k in point.details.contains { $0.kind == k } }
-        VStack(alignment: .leading, spacing: 18) {
-            // (a point whose first line is the short explanation)
-            if !kinds.contains(.what) { part(.what, [point.why]) }
-            ForEach(kinds, id: \.self) { k in part(k, point.details.filter { $0.kind == k }.map(\.text)) }
+        VStack(alignment: .leading, spacing: 22) {
+            if point.details.isEmpty { Text(point.why).ffFont(.body).foregroundStyle(T.glyph).lineSpacing(4) }
+            ForEach(point.details.indices, id: \.self) { i in part(point.details[i]) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func part(_ k: CoursePoint.Detail.Kind, _ lines: [String]) -> some View {
+    private func part(_ d: CoursePoint.Detail) -> some View {
+        let rows = d.rows
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(label(d.kind)).ffFont(.headline).foregroundStyle(T.btnInk).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows.indices, id: \.self) { i in
+                    if i > 0 { Rectangle().fill(T.fnEdge.opacity(0.7)).frame(height: 1) }
+                    rule(rows[i]).padding(.vertical, 12)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 18).fill(T.fn.opacity(0.6)))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(T.fnEdge, lineWidth: 1))
+        }
+    }
+
+    private func rule(_ r: CoursePoint.Detail.Row) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label(k)).ffFont(.headline).foregroundStyle(T.btnInk).accessibilityAddTraits(.isHeader)
-            ForEach(lines.indices, id: \.self) { i in
-                Text(Self.inked(lines[i])).ffFont(.body).foregroundStyle(T.glyph).lineSpacing(4).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+            if !r.head.isEmpty || !r.body.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !r.head.isEmpty { line(r.head, .semibold) }
+                    if !r.body.isEmpty { line(r.body, nil) }
+                }
+            }
+            if !r.examples.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(r.examples.indices, id: \.self) { i in line(r.examples[i], nil) }
+                }
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) { Capsule().fill(T.correctInk.opacity(0.55)).frame(width: 3) }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(_ s: String, _ weight: Font.Weight?) -> some View {
+        Text(Self.inked(s)).ffFont(.body, weight).foregroundStyle(T.glyph).lineSpacing(3).textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func label(_ k: CoursePoint.Detail.Kind) -> String {
