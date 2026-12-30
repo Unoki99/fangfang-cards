@@ -163,6 +163,10 @@ struct Progress: Codable {
     /// apart, so they add up when they're synced), and the songs listened to ("瑞典語|<song>" → when)
     var heard: [String: [Double]] = [:]
     var heardSongs: [String: Double] = [:]
+    /// 語法課程: "華語|<point>" → [level, due, last answered, right, wrong] (CourseState)
+    var course: [String: [Double]] = [:]
+    /// 程度: the estimate each day, "華語|2026-12-30" → [the whole, words, characters, grammar] (0–6: A1 is 1)
+    var levels: [String: [Double]] = [:]
     /// 影片詞組: the words chosen from one video / episode in Safari 查詞, kept together. A group's id (the video's
     /// address, e.g. "yt:abc123") → when it was made (negative = deleted, so synced devices delete it too);
     /// its name and address; and its words ("id\u{1}key" → when added, negative = taken out)
@@ -191,6 +195,8 @@ struct Progress: Codable {
         clips = try c.decodeIfPresent([String: String].self, forKey: .clips) ?? [:]
         listen = try c.decodeIfPresent([String: [Double]].self, forKey: .listen) ?? [:]
         heard = try c.decodeIfPresent([String: [Double]].self, forKey: .heard) ?? [:]
+        course = try c.decodeIfPresent([String: [Double]].self, forKey: .course) ?? [:]
+        levels = try c.decodeIfPresent([String: [Double]].self, forKey: .levels) ?? [:]
         heardSongs = try c.decodeIfPresent([String: Double].self, forKey: .heardSongs) ?? [:]
         groupTime = try c.decodeIfPresent([String: Double].self, forKey: .groupTime) ?? [:]
         groupInfo = try c.decodeIfPresent([String: [String]].self, forKey: .groupInfo) ?? [:]

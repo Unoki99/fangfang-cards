@@ -2618,5 +2618,69 @@
    "e": "Shows every step of this achievement and what's left.",
    "n": "獎章",
    "m": "Medal"
+ },
+ "語法課程": {
+   "t": "華語語法從 A1 到 C2 的課程：說明、例句和練習。",
+   "e": "A Mandarin grammar course from A1 to C2, with explanations, sentences and exercises."
+ },
+ "看說明": {
+   "t": "打開這個語法點的說明和例句。",
+   "e": "Opens this point's explanation and sentences."
+ },
+ "再練錯的": {
+   "t": "只練這次答錯的語法點。",
+   "e": "Practises only the points you got wrong."
+ },
+ "程度": {
+   "t": "估計你的華語程度（A1 到 C2），還有要再加強什麼。",
+   "e": "Estimates your Mandarin level, A1 to C2, and shows what to work on."
+ },
+ "#繼續課程": {
+   "t": "打開下一個還沒學的語法點。",
+   "e": "Opens the next point you haven't started.",
+   "n": "開始・繼續",
+   "m": "Start or Continue"
+ },
+ "#複習語法": {
+   "t": "複習時間到了的語法點，一次最多 12 個。",
+   "e": "Reviews the points that are due, up to 12 at a time.",
+   "n": "複習語法",
+   "m": "Review grammar"
+ },
+ "#課程單元": {
+   "t": "打開或收起這個單元。",
+   "e": "Opens or closes this unit.",
+   "n": "單元",
+   "m": "Unit"
+ },
+ "#單元測驗": {
+   "t": "每個還不熟的語法點考兩題。兩題都對，就直接到「熟悉」。",
+   "e": "Two questions on each point you don't know yet. Get both right and it goes straight to Known.",
+   "n": "測驗",
+   "m": "Test"
+ },
+ "#練習語法點": {
+   "t": "做這個語法點的練習題。全對就升一級，三級算熟悉。",
+   "e": "Does this point's exercises. All right moves it up a step; at step three it's known.",
+   "n": "練習",
+   "m": "Practise"
+ },
+ "#選項": {
+   "t": "選你覺得對的答案。",
+   "e": "Choose the answer you think is right.",
+   "n": "選項",
+   "m": "Choice"
+ },
+ "#句子的一塊": {
+   "t": "點了就排進句子；再點一次拿回來。",
+   "e": "Tap to add it to the sentence, and tap again to take it back.",
+   "n": "句子的一塊",
+   "m": "Piece of the sentence"
+ },
+ "#課程語法點": {
+   "t": "打開說明、例句和練習。圓點是學到第幾級。",
+   "e": "Opens the explanation, sentences and practice. The dots show how far you've got.",
+   "n": "語法點",
+   "m": "Grammar point"
  }
 }

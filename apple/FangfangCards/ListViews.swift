@@ -57,6 +57,9 @@ struct UnknownView: View {
     /// practice even with words to review.)
     @State private var review: ReviewRun?
     @State private var detail: Card?
+    /// 語法課程, and one of its points opened from the list
+    @State private var course = false
+    @State private var coursePoint: CoursePoint?
     @State private var query = ""
 
     var body: some View {
@@ -95,6 +98,7 @@ struct UnknownView: View {
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
+            if query.isEmpty { CourseLearningSection(shown: $coursePoint) }
             Section(store.practiceName == trs("全部不熟的詞") ? tr("不熟的詞（\(store.unknownCount)）")
                     : tr("\(store.practiceName)・不熟的詞（\(list.count)／\(store.unknownCount)）")) {
                 if list.isEmpty {
@@ -134,6 +138,7 @@ struct UnknownView: View {
         }
         .fullScreenCover(isPresented: $blanks) { PracticeRun(blanksOnly: true).environmentObject(store) }
         .fullScreenCover(item: $svMode) { SvStudyView(mode: $0).environmentObject(store) }
+        .coursePages(store, course: $course, point: $coursePoint)
         .fullScreenCover(isPresented: $svGender) { SvGenderGame().environmentObject(store) }
         .fullScreenCover(isPresented: $toning) { ToneView().environmentObject(store) }
         .fullScreenCover(isPresented: $toneGame) { ToneGameView().environmentObject(store) }
@@ -175,6 +180,7 @@ struct UnknownView: View {
         // (華語: 四字格 from their meaning; 台語: the numbers, 白 and 文)
         if store.lang == 1 {
             t.append(AnyView(ShineTile(title: tr("四字格手寫"), icon: "square.grid.2x2.fill", ink: T.pinkInk, enabled: store.zh != nil) { idiomWriting = true }))
+            t.append(AnyView(ShineTile(title: tr("語法課程"), icon: "map.fill", ink: T.greenInk) { course = true }))
         }
         if store.lang == 0 {
             t.append(AnyView(ShineTile(title: tr("數字練習"), icon: "number", ink: T.pinkInk) { numbers = true }))
@@ -188,7 +194,7 @@ struct UnknownView: View {
 /// practice that their reviews haven't made sure of yet; 學習進度.
 struct KnownView: View {
     @EnvironmentObject var store: Store
-    /// 0 熟悉, 1 練習中, 2 學習進度
+    /// 0 熟悉, 1 練習中, 2 學習進度, 3 語法 (華語: the course's points)
     @State private var mode = 0
     /// 熟悉: 0 列表, 1 卡片複習
     @State private var knownSub = 0
@@ -203,6 +209,7 @@ struct KnownView: View {
                 Text(tr("熟悉")).tag(0)
                 Text(tr("練習中")).tag(1)
                 if store.isZh ? !store.topics.isEmpty : !store.freqTopics.isEmpty { Text(tr("學習進度")).tag(2) }
+                if store.lang == 1 { Text(tr("語法")).tag(3) }
             }.tip("#熟悉分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 8)
@@ -216,12 +223,13 @@ struct KnownView: View {
                 .frame(maxWidth: 420)
             }
 
-            if mode == 2 { HSKProgressView() } else if mode == 1 { learningList } else if knownSub == 1 { review } else { list }
+            if mode == 3 && store.lang == 1 { CourseKnownList() } else if mode == 2 { HSKProgressView() } else if mode == 1 { learningList } else if knownSub == 1 { review } else { list }
         }
         .appBackground()
 
         .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
         .onAppear { if reviewKeys.isEmpty { shuffle() } }
+        .onChange(of: store.lang) { _, l in if l != 1 && mode == 3 { mode = 0 } }
     }
 
     private var reviewCards: [Card] {

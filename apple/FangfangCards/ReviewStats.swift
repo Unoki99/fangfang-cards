@@ -359,6 +359,8 @@ struct ProfileView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
                     // (成就: the medals of the language shown)
                     card { AchievementsCard() }
+                    // (程度: A1–C2, 華語 only: it needs the word lists and the course)
+                    if store.lang == 1 { card { ProficiencyCard() } }
                     // (studying first, then the videos, the levels last)
                     tile(tr("近 30 天練習"), "graduationcap") { practiceTile }
                     tile(tr("複習"), "clock.arrow.circlepath") { reviewTile }

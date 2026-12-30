@@ -590,6 +590,13 @@ final class Store: ObservableObject {
         progress.heard[k] = v
         save()
     }
+    /// 語法課程: where a point is now; 程度: today's estimate
+    func keepCourse(_ key: String, _ v: [Double]) { progress.course[key] = v; save() }
+    func keepLevels(_ key: String, _ v: [Double]) {
+        guard progress.levels[key] != v else { return }
+        progress.levels[key] = v
+        save()
+    }
     /// 成就: a song listened to (a good part of it)
     func addHeardSong(_ song: String, lang: Int) {
         guard !song.isEmpty, Lang.names.indices.contains(lang) else { return }
@@ -2109,6 +2116,11 @@ final class Store: ObservableObject {
                 p.heard[d] = (0..<max(v.count, m.count)).map { max($0 < v.count ? v[$0] : 0, $0 < m.count ? m[$0] : 0) }
             }
             for (k, t) in obj["heardSongs"] as? [String: Double] ?? [:] where t > (p.heardSongs[k] ?? 0) { p.heardSongs[k] = t }
+            // 語法課程: the one answered last; 程度: the days this device hasn't got
+            for (k, v) in obj["course"] as? [String: [Double]] ?? [:] where v.count >= 5 && v[2] > ((p.course[k]?.count ?? 0) >= 5 ? p.course[k]![2] : -1) {
+                p.course[k] = v
+            }
+            for (d, v) in obj["levels"] as? [String: [Double]] ?? [:] where p.levels[d] == nil { p.levels[d] = v }
             for (d, v) in obj["log"] as? [String: [Int]] ?? [:] {
                 let m = p.log[d] ?? []
                 p.log[d] = (0..<max(v.count, m.count)).map { max($0 < v.count ? v[$0] : 0, $0 < m.count ? m[$0] : 0) }
@@ -2178,6 +2190,7 @@ final class Store: ObservableObject {
             "saved": progress.saved, "own": progress.own, "ownInfo": progress.ownInfo, "senses": progress.senses,
             "week": progress.week, "weekStart": progress.weekStart,
             "srs": progress.srs, "log": progress.log, "heard": progress.heard, "heardSongs": progress.heardSongs,
+            "course": progress.course, "levels": progress.levels,
             "groupTime": progress.groupTime, "groupInfo": progress.groupInfo, "groupWords": progress.groupWords,
             "seen": progress.seen, "found": progress.found, "foundInfo": progress.foundInfo,
             // 語法點 (with the ones deleted, so they stay deleted on the other devices)

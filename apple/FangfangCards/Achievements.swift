@@ -181,7 +181,7 @@ enum Achievements {
         ]
         out += [
             a("own", .making, trs("造詞者"), trs("自己加的詞"), "plus.square.fill", [1, 5, 15, 40, 100, 200, 400, 800], own),
-            a("grammar", .making, trs("語法通"), trs("練到第 3 級的語法點"), "text.book.closed.fill", [1, 3, 8, 15, 30, 50, 80, 120], grammar.filter { $0.level >= 3 }.count),
+            a("grammar", .making, trs("語法通"), trs("練到第 3 級的語法點"), "text.book.closed.fill", [1, 3, 8, 15, 30, 50, 80, 120], grammar.filter { $0.level >= 3 }.count + (lang == 1 ? store.courseKnown.count : 0)),
         ]
         // the furthest each has been
         var best = UserDefaults.standard.dictionary(forKey: bestKey) as? [String: Int] ?? [:]

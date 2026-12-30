@@ -45,6 +45,8 @@ computer program), so each item is ported to both at once.
 | 我的進度: 選擇 several levels and mark all their words 熟悉 at once (asked on the page) | done | done | done | — |
 | Add-on: English words no longer looked up through the Chinese languages (英文查中文 taken out, no d-en-* files); English subtitles' Chinese from the 英語 dictionary | — | — | — | done in apple/FangfangSafari |
 | Gemini: a suggested word the dictionary doesn't have can be saved as your own word (＋), its meaning what was searched | done | done | done | — |
+| 語法課程 (華語, 2.30): the app's own course (grammar_course.json: 144 points, A1–C2, explanations in 中文 and English, own sentences and exercises), dictionary sentences found at run time; Progress.course ("華語\|id" → [level, due, last, right, wrong]); in 不熟 (tile, section) and 熟悉 (語法) | done (GrammarCourse / CourseSession / CourseViews.swift) | todo | todo | — |
+| 程度 (華語, 2.30): the A1–C2 estimate in 我的進度, its history in Progress.levels | done (Proficiency.swift) | todo | todo | — |
 
 ## Asked for, not done yet (any platform)
 
