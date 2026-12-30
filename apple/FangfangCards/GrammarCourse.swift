@@ -41,6 +41,8 @@ struct CoursePoint: Identifiable, Hashable {
     let en: String
     let fills: [Fill]
     let orders: [Order]
+    /// a sentence to put together when the AI can't check one of your own (nil: one of the orders)
+    let puzzle: Order?
     let pairs: [Pair]
     let details: [Detail]
     let level: Int
@@ -123,6 +125,10 @@ enum GrammarCourse {
                         guard r.count >= 3, let t = r[0] as? [String], let e = r[1] as? String, let a = r[2] as? [String] else { return nil }
                         return .init(pieces: t, en: e, also: a)
                     },
+                    puzzle: {
+                        guard let r = p["pz"] as? [Any], r.count >= 3, let t = r[0] as? [String], let e = r[1] as? String, let a = r[2] as? [String] else { return nil }
+                        return .init(pieces: t, en: e, also: a)
+                    }(),
                     pairs: rows("x").compactMap { r in
                         guard let t = r as? [String], t.count >= 4 else { return nil }
                         return .init(wrong: t[0], right: t[1], zh: t[2], en: t[3])

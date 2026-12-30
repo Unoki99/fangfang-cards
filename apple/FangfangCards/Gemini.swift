@@ -43,8 +43,8 @@ enum Gemini {
 
     /// one question; the answer is JSON (an object). think: let the model think it through (checking grammar,
     /// 造句); otherwise it answers with as little thinking as it can. fast: a quick question (Flash-Lite)
-    /// limit: how many seconds to wait at most, when somebody is waiting in the middle of a practice
-    static func ask(_ prompt: String, think: Bool = false, fast: Bool = false, limit: Double? = nil) async throws -> [String: Any] {
+    /// hurry: somebody is waiting in the middle of a practice (two models asked, the first answer taken)
+    static func ask(_ prompt: String, think: Bool = false, fast: Bool = false, hurry: Bool = false) async throws -> [String: Any] {
         // (Apple 智慧: the same question on the device; its answer read the same way)
         if useApple {
             let text = try await AppleAI.ask(prompt)
@@ -52,6 +52,7 @@ enum Gemini {
             return j
         }
         guard !key.isEmpty else { throw Failure.noKey }
+        if hurry { return try await firstOf(prompt) }
         if fast && !think && !fastFailed && model != fastModel {
             do {
                 return try await post(prompt, model: fastModel, think: false)
@@ -60,7 +61,42 @@ enum Gemini {
                 fastFailed = true
             }
         }
-        return try await patiently(prompt, think: think, limit: limit)
+        return try await patiently(prompt, think: think)
+    }
+
+    private enum Race: @unchecked Sendable { case answer([String: Any]), failed(String, Error), late }
+
+    /// the chosen model asked, and when it hasn't answered in four seconds (or couldn't), Flash-Lite too: whichever
+    /// answers first. Neither within 20 seconds of being asked: an error
+    private static func firstOf(_ prompt: String) async throws -> [String: Any] {
+        let main = model, spare = fastFailed || main == fastModel ? (models.map(\.0).first { $0 != main } ?? main) : fastModel
+        @Sendable func one(_ m: String) async -> Race {
+            do { return .answer(try await post(prompt, model: m, think: false, limit: 20)) } catch { return .failed(m, error) }
+        }
+        return try await withThrowingTaskGroup(of: Race.self) { g in
+            g.addTask { await one(main) }
+            g.addTask { try? await Task.sleep(nanoseconds: 4_000_000_000); return .late }
+            var running = 1, both = false
+            var last: Error = Failure.empty
+            while let r = try await g.next() {
+                switch r {
+                case .answer(let j):
+                    g.cancelAll()
+                    return j
+                case .failed(let m, let e):
+                    running -= 1
+                    CrashLog.shared.note("Gemini（\(m)，趕時間）沒成功：" + describe(e))
+                    // (a key that's wrong is wrong for both; what's said about the chosen model is the one shown)
+                    if m == main, case .http(let c, _)? = e as? Failure, c == 401 || c == 403 { g.cancelAll(); throw e }
+                    if m == spare, case .http(let c, _)? = e as? Failure, c == 400 || c == 403 || c == 404 { fastFailed = true }
+                    if !both || m == main { last = e }
+                case .late: break
+                }
+                if !both { both = true; running += 1; g.addTask { await one(spare) } }
+                if running == 0 { g.cancelAll(); throw last }
+            }
+            throw last
+        }
     }
 
     /// Google's servers busy (503 "high demand", 500, 502, 504, an overloaded 429) or the answer too slow: asked
@@ -73,7 +109,7 @@ enum Gemini {
         return try await patiently(prompt, think: think, files: files, long: true)
     }
 
-    private static func patiently(_ prompt: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false, limit: Double? = nil) async throws -> [String: Any] {
+    private static func patiently(_ prompt: String, think: Bool, files: [(mime: String, data: Data)] = [], long: Bool = false) async throws -> [String: Any] {
         let other = models.map(\.0).first { $0 != model } ?? model
         var plan: [(m: String, think: Bool, wait: Double)] = [(model, think, 0), (model, think, 2), (other, think, 3)]
         if think { plan.append((other, false, 1)) }
@@ -83,7 +119,7 @@ enum Gemini {
             let p = plan[i]
             if p.wait > 0 { try await Task.sleep(nanoseconds: UInt64(p.wait * 1_000_000_000)) }
             do {
-                return try await post(prompt, model: p.m, think: p.think, files: files, long: long, limit: limit)
+                return try await post(prompt, model: p.m, think: p.think, files: files, long: long)
             } catch {
                 last = error
                 // (written down: 設定 → 用法及資料來源 → 當機紀錄 shows what went wrong)

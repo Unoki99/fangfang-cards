@@ -442,7 +442,7 @@ enum GrammarFind {
         Judge: does it use this grammar point (all its parts, working together as the structure), correctly and naturally? Also note other grammar mistakes.
         Answer JSON only: {"corrected":"the sentence corrected (same as given if nothing to change)","explain":"in \(answerLang), one or two short sentences: what's right or wrong about the use of the grammar point, and any other mistake","uses":true,"right":true}
         """
-        let j = try await Gemini.ask(prompt, limit: 20)
+        let j = try await Gemini.ask(prompt, hurry: true)
         let uses = j["uses"] as? Bool ?? false, right = j["right"] as? Bool ?? false
         return Check(right: uses && right, corrected: j["corrected"] as? String ?? sentence, explain: j["explain"] as? String ?? "")
     }
@@ -951,7 +951,14 @@ struct GrammarPracticeView: View {
                 .submitLabel(.done)
                 .onSubmit { if check == nil { answerWrite(p) } }
                 .disabled(check != nil || busy)
-            if let error { Text(error).ffFont(.footnote).foregroundStyle(T.rustInk) }
+            if let error {
+                Text(error).ffFont(.footnote).foregroundStyle(T.rustInk)
+                // (the other sentences of your own go too: the AI wouldn't check them either)
+                if check == nil && !busy {
+                    Button(tr("跳過")) { rounds = Array(rounds.prefix(at)) + rounds.dropFirst(at).filter { $0.kind != .write }; reset() }
+                        .tip("跳過").softButton()
+                }
+            }
             if let c = check {
                 Label(c.right ? tr("用得對") : tr("還要改"), systemImage: c.right ? "checkmark.circle" : "xmark.circle")
                     .foregroundStyle(c.right ? T.correctInk : T.wrongInk).ffFont(.headline)

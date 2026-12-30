@@ -28,6 +28,8 @@ struct CourseQuestion: Identifiable {
     var typed = false
     /// asked again after a mistake: practice only, it changes nothing
     var again = false
+    /// a sentence to put together, instead of one of your own
+    var backup = false
     /// from the dictionary (its reading comes with it)
     var source: ZhEx?
 
@@ -65,6 +67,14 @@ struct CourseQuestion: Identifiable {
 
     var writes: Bool { if case .write = kind { return true }; return false }
     static func write(_ p: CoursePoint) -> CourseQuestion { .init(point: p, kind: .write, full: "", en: "") }
+
+    /// a sentence with the structure to put together, in place of one of your own when the AI can't be reached
+    static func puzzle(_ p: CoursePoint) -> CourseQuestion? {
+        guard let o = p.puzzle ?? p.orders.randomElement() else { return nil }
+        var q = order(p, o)
+        q.backup = true
+        return q
+    }
 
     /// a point's own questions, shuffled so that the kinds take turns
     static func own(_ p: CoursePoint, typed: Bool) -> [CourseQuestion] {
@@ -137,8 +147,17 @@ struct CourseSessionView: View {
         var qs: [CourseQuestion] = []
         for p in run.points {
             let own = CourseQuestion.own(p, typed: run.kind != .lesson && store.courseState(p.id).level >= 2)
-            // (a test with the AI on: one question, and a sentence of your own)
-            if run.kind == .test && Gemini.on { qs += own.prefix(1) + [.write(p)] }
+            // (a test with the AI on: one question, and a sentence of your own; the AI out of reach a moment ago:
+            // a sentence to put together, not the same one as the question)
+            if run.kind == .test && Gemini.on {
+                if CourseWriting.reachable { qs += own.prefix(1) + [.write(p)] }
+                else {
+                    let z = CourseQuestion.puzzle(p)
+                    let q: CourseQuestion? = own.first { $0.full != z?.full } ?? own.first
+                    if let q { qs.append(q) }
+                    if let z { qs.append(z) }
+                }
+            }
             else { qs += run.kind == .lesson ? own.prefix(6) : own.prefix(2) }
         }
         // (a lesson's in their order; a review's and a test's mixed)
@@ -152,7 +171,7 @@ struct CourseSessionView: View {
             guard finished[p.id] == nil, let x = found[p.id]?.prefix(8).randomElement(), let q = CourseQuestion.dictionary(p, x) else { continue }
             if run.kind == .lesson {
                 if at < questions.count { questions.append(q) }
-            } else if let i = questions.indices.last(where: { $0 > at && questions[$0].point == p && !questions[$0].again && !questions[$0].writes }) {
+            } else if let i = questions.indices.last(where: { $0 > at && questions[$0].point == p && !questions[$0].again && !questions[$0].writes && !questions[$0].backup }) {
                 questions[i] = q
             }
         }
@@ -212,6 +231,8 @@ struct CourseSessionView: View {
         if run.kind == .lesson || result != nil {
             Text(q.point.title).ffFont(.subheadline, .semibold).foregroundStyle(T.muted)
         }
+        // (why it's a sentence to put together now, not one of your own)
+        if let failed, result == nil { Text(failed).ffFont(.footnote).foregroundStyle(T.rustInk) }
         switch q.kind {
         case let .fill(around, blanks, options): fill(q, around, blanks, options)
         case let .order(first, pieces, right): order(q, first, pieces, right)
@@ -348,13 +369,8 @@ struct CourseSessionView: View {
                     .disabled(result != nil || checking)
             }
         }
-        if let failed { Text(failed).ffFont(.footnote).foregroundStyle(T.rustInk) }
         if result == nil {
             HStack(spacing: 12) {
-                if failed != nil {
-                    // (the AI couldn't be asked: the question is left out, nothing counted)
-                    Button(tr("跳過")) { skip() }.tip("跳過").softButton()
-                }
                 Spacer()
                 Button { Task { await check(q) } } label: {
                     HStack { if checking { ProgressView() }; Text(checking ? tr("AI 檢查中…") : tr("檢查")) }
@@ -365,12 +381,18 @@ struct CourseSessionView: View {
         }
     }
 
-    private func skip() {
+    /// the AI couldn't check it: this question, and every other sentence of your own still to come, becomes one to
+    /// put together with the same structure (nothing is counted for the sentence that wasn't checked)
+    private func puzzles(_ why: String) {
         guard at < questions.count else { return }
-        let p = questions[at].point
-        questions.remove(at: at)
-        settle(p)
-        reset()
+        CourseWriting.lost = Date()
+        withAnimation {
+            for i in at..<questions.count where questions[i].writes {
+                if let z = CourseQuestion.puzzle(questions[i].point) { questions[i] = z }
+            }
+            reset()
+            failed = why
+        }
     }
 
     private func check(_ q: CourseQuestion) async {
@@ -380,18 +402,18 @@ struct CourseSessionView: View {
         checking = true; failed = nil
         let id = q.id
         do {
-            let j = try await Gemini.ask(CourseWriting.prompt(q.point, mine), limit: 20)
+            let j = try await Gemini.ask(CourseWriting.prompt(q.point, mine), hurry: true)
             guard at < questions.count, questions[at].id == id else { return }
             checking = false
             // (an answer without a verdict isn't one)
-            guard let used = j["uses_structure"] as? Bool, let fine = j["correct"] as? Bool else { failed = tr("回應格式有誤，請重試"); return }
+            guard let used = j["uses_structure"] as? Bool, let fine = j["correct"] as? Bool else { puzzles(tr("回應格式有誤")); return }
             let fixed = (j["corrected"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             withAnimation { verdict = (fixed.isEmpty ? mine : fixed, j["explanation"] as? String ?? "") }
             answer(used && fine)
         } catch {
             guard at < questions.count, questions[at].id == id else { return }
             checking = false
-            failed = Gemini.message(error)
+            puzzles(Gemini.message(error))
         }
     }
 
@@ -479,6 +501,10 @@ struct CourseDots: View {
 
 /// what the AI is asked about a sentence written with a structure
 enum CourseWriting {
+    /// when the AI last couldn't be reached: for ten minutes the tests don't ask for sentences it would have to check
+    @MainActor static var lost: Date?
+    @MainActor static var reachable: Bool { lost.map { Date().timeIntervalSince($0) > 600 } ?? true }
+
     static func prompt(_ p: CoursePoint, _ mine: String) -> String {
         let name = p.lang == 1 ? "Mandarin Chinese as used in Taiwan (traditional characters)" : p.lang == 4 ? "Japanese" : "Swedish"
         let reply = UILang.english ? "English" : "Traditional Chinese (Taiwan)"
