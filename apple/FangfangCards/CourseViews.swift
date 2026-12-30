@@ -240,6 +240,9 @@ struct CoursePointView: View {
                     ForEach(point.orders.indices, id: \.self) { i in
                         sentence(ZhEx(h: point.orders[i].pieces.joined(separator: point.space), src: "", code: ""), point.orders[i].en)
                     }
+                    ForEach(point.more.indices, id: \.self) { i in
+                        sentence(ZhEx(h: point.more[i].text, src: "", code: ""), point.more[i].en)
+                    }
                 }
                 if !found.isEmpty {
                     section(tr("詞典例句")) {
@@ -281,7 +284,7 @@ struct CoursePointView: View {
         .environment(\.courseMarks, false)
         .practicePage(store, $tapped)
         .fullScreenCover(item: $run) { CourseSessionView(run: $0).environmentObject(store) }
-        .task(id: point.id) { found = Array((await GrammarCourse.sentences([point], store: store)[point.id] ?? []).prefix(4)) }
+        .task(id: point.id) { found = Array((await GrammarCourse.sentences([point], store: store)[point.id] ?? []).prefix(8)) }
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -367,6 +370,7 @@ struct CourseExplanation: View {
     private func label(_ k: CoursePoint.Detail.Kind) -> String {
         switch k {
         case .what: tr("是什麼")
+        case .meaning: tr("意思怎麼來的")
         case .how: tr("怎麼用")
         case .when: tr("什麼時候用")
         case .place: tr("放在哪裡")

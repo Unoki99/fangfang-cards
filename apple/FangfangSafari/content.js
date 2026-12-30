@@ -3783,7 +3783,7 @@
    video) skipped frames) */
 #ff-subs.swell .sw-live .h, #ff-subs.swell .sw-live .sh, #ff-subs.swell .sw-live .su { will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 #ff-subs.swell .tx .sw1 { transform: scale(1.06); }
-#ff-subs.swell .tx .sw2 { transform: scale(1.3); }
+#ff-subs.swell .tx .sw2 { transform: scale(var(--sw, 1.3)); }
 /* (words in letters (English, Swedish…): a little hop up instead of growing, so a long word doesn't cover the
    ones beside it) */
 #ff-subs.swell .tx .su { transform-origin: 50% 100%; transition: transform .5s cubic-bezier(.33, 1.25, .55, 1); }
@@ -4862,6 +4862,7 @@
                     else if (prefs.onlyNew && !marked) sp.className = "";
                     sp.textContent = chars[i + j];
                     sp.dataset.ci = li + ":" + (i + j);
+                    sp.dataset.wi = wordStart;
                     box.appendChild(sp);
                 }
                 i += len;
@@ -5590,7 +5591,7 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
         }
     }
 
-    // ── 字跟著時間變大: the line being said, its characters (and words in letters) bigger as the line goes on, the
+    // ── 字跟著時間變大: the line being said, its words bigger as the line goes on, the
     // line's time shared out by how long each one is; as if it were timed like the lyrics ──
     function subsSwellUnits(line) {
         const tx = line && line.querySelector(".tx");
@@ -5615,12 +5616,31 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
             }
             t.replaceWith(frag);
         }
-        const units = [...tx.querySelectorAll(".h, .sh, .su")].filter(e => !e.closest(".rd, .gl"));
+        // (a word's characters are one: 喜歡 grows at once, not 喜 and then 歡)
+        const units = [];
+        let wi = null;
+        for (const e of tx.querySelectorAll(".h, .sh, .su")) {
+            if (e.closest(".rd, .gl")) continue;
+            const o = e.classList.contains("su") ? null : e.closest("[data-wi]");
+            const k = o ? o.dataset.wi : null;
+            if (k !== null && k === wi) units[units.length - 1].push(e); else units.push([e]);
+            wi = k;
+        }
+        // (they grow from the middle of the word, so they stay side by side; a longer word a little less, so it
+        // doesn't cover the ones beside it)
+        for (const u of units) {
+            if (u.length < 2) continue;
+            u.forEach((e, i) => {
+                e.style.transformOrigin = (u.length / 2 - i) * 100 + "% 85%";
+                e.style.setProperty("--sw", u.length === 2 ? 1.22 : u.length === 3 ? 1.18 : 1.14);
+            });
+        }
         const cum = [];
         let total = 0;
         for (const u of units) {
-            const letters = u.classList.contains("su") ? u.textContent.replace(/[^\p{L}\p{N}]/gu, "").length : 1;
-            total += Math.max(letters ? 1 : 0.3, Math.min(letters, 12) * (u.classList.contains("su") ? 0.45 : 1));
+            const su = u[0].classList.contains("su");
+            const letters = su ? u[0].textContent.replace(/[^\p{L}\p{N}]/gu, "").length : u.length;
+            total += Math.max(letters ? 1 : 0.3, Math.min(letters, 12) * (su ? 0.45 : 1));
             cum.push(total);
         }
         line._sw = { tx, first: tx.firstChild, units, cum, total };
@@ -5630,7 +5650,7 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
         if (!line) return;
         line.classList.remove("sw-live");
         if (!line._sw) return;
-        for (const u of line._sw.units) u.classList.remove("sw1", "sw2");
+        for (const u of line._sw.units) for (const e of u) e.classList.remove("sw1", "sw2");
     }
     function subsSwell(t, at) {
         const st = subs;
@@ -5652,10 +5672,11 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
         const to = target === st.swellEl && Math.abs(k - st.swellK) <= 1 ? Math.min(sw.units.length - 1, Math.max(k, st.swellK) + 1) : sw.units.length - 1;
         st.swellEl = target; st.swellK = k;
         for (let i = from; i <= to; i++) {
-            const u = sw.units[i];
             const a = i < k, b = i === k;
-            if (u.classList.contains("sw1") !== a) u.classList.toggle("sw1", a);
-            if (u.classList.contains("sw2") !== b) u.classList.toggle("sw2", b);
+            for (const u of sw.units[i]) {
+                if (u.classList.contains("sw1") !== a) u.classList.toggle("sw1", a);
+                if (u.classList.contains("sw2") !== b) u.classList.toggle("sw2", b);
+            }
         }
     }
 

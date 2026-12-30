@@ -6,6 +6,7 @@ import Charts
 // It's meant to be strict. The words, the characters and the grammar are each measured, and the weakest weighs most.
 // What hasn't been seen isn't given: without tested grammar, listening and recent answers it stops at B1, and the page
 // says what it needs to see to go on. A word only swiped to 熟悉 counts for less than one that has held in reviews.
+// Listening counts by 聽力測驗 (ListeningTest.swift): hours only say how far it may go, not what was understood.
 // Speaking and writing aren't measured at all.
 //
 // The scale is the CEFR's names on the app's own measure, not an exam's result: the words by the word lists' levels
@@ -14,7 +15,7 @@ import Charts
 struct Proficiency {
     /// something it needs to see more of, for the next level
     struct Need: Identifiable {
-        enum Kind { case words, verify, chars, grammar, prove, hours, videos, answers, accuracy }
+        enum Kind { case words, verify, chars, grammar, prove, listening, hours, videos, answers, accuracy }
         let kind: Kind
         /// the level's name in it, or the unit
         let text: String
@@ -31,6 +32,8 @@ struct Proficiency {
     var chars = 0.0
     /// nil: not tested yet
     var grammar: Double?
+    /// 聽力測驗's level (nil: not tested)
+    var listening: Double?
     /// how far listening and watching lets it go
     var media = 0.0
     var knownWords = 0
@@ -75,11 +78,11 @@ struct Proficiency {
         // the videos in 華語, the newest 20
         let videos = p.seen.filter { $0.value.count >= 2 && $0.value[0] > 0 && store.seenLang($0.key) == "zh" }.values
             .sorted { $0[1] > $1[1] }.prefix(20).map { $0[0] }
-        let counted = points
-        return await Task.detached(priority: .userInitiated) { work(p, zh, counted, Array(videos)) }.value
+        let counted = points, listen = store.listenLevel
+        return await Task.detached(priority: .userInitiated) { work(p, zh, counted, Array(videos), listen) }.value
     }
 
-    private static func work(_ p: Progress, _ zh: ZhDict, _ points: [(known: Double, claimed: Int, proven: Int, tried: Int, failed: Int, all: Int)], _ videos: [Double]) -> Proficiency {
+    private static func work(_ p: Progress, _ zh: ZhDict, _ points: [(known: Double, claimed: Int, proven: Int, tried: Int, failed: Int, all: Int)], _ videos: [Double], _ listen: ListenLevel) -> Proficiency {
         var out = Proficiency()
         let prefix = "華語|"
 
@@ -180,20 +183,25 @@ struct Proficiency {
         out.media = 6
         for g in hourGoals where out.hours < g.hours || (videos.count >= 5 && understood < g.pct) { out.media = g.level - 0.01; break }
 
+        // (what was heard has to have been understood: without the test it stops at B1, like the rest)
+        out.listening = listen.value
+        let listenLimit = listen.value == nil ? 3.99 : 6
+
         // ── together: the weakest weighs most, and nothing goes past what has been seen ──
         var parts = [out.words, out.chars]
         if failing || grammarLevel == 6, let g = out.grammar { parts.append(g) }
+        if let l = listen.value { parts.append(l) }
         let weakest = parts.min() ?? 0
         let core = 0.7 * weakest + 0.3 * parts.reduce(0, +) / Double(parts.count)
         let answerLimit = answers >= enoughAnswers ? (accuracy >= 0.7 ? 6 : 3.99) : 3.99
-        out.overall = max(0, min(core, limit, out.media, answerLimit))
-        out.evidence = (grammarLevel >= 3 ? 1 : 0) + (out.hours >= 5 ? 1 : 0) + (answers >= enoughAnswers ? 1 : 0)
+        out.overall = max(0, min(core, limit, out.media, answerLimit, listenLimit))
+        out.evidence = (grammarLevel >= 3 ? 1 : 0) + (out.hours >= 5 && listen.value != nil ? 1 : 0) + (answers >= enoughAnswers ? 1 : 0)
 
         // ── what the next level needs ──
         let goal = Double(Int(out.overall)) + 1
         guard goal <= 6 else { return out }
         let level = GrammarCourse.levels[Int(goal) - 1]
-        let stop = min(limit, out.media, answerLimit)
+        let stop = min(limit, out.media, answerLimit, listenLimit)
         let stopped = stop < core
         if grammarLevel < 6, limit < goal || (out.grammar ?? 0) < goal {
             let g = points[grammarLevel], name = GrammarCourse.levels[grammarLevel], blocks = failing || (stopped && limit < goal)
@@ -209,6 +217,13 @@ struct Proficiency {
             out.needs.append(.init(kind: .answers, text: "", have: Double(answers), goal: Double(enoughAnswers), blocks: stopped && answerLimit < goal))
         } else if accuracy < 0.7 {
             out.needs.append(.init(kind: .accuracy, text: "", have: (accuracy * 100).rounded(), goal: 70, blocks: stopped && answerLimit < goal))
+        }
+        if (listen.value ?? 0) < goal {
+            if listen.value == nil {
+                out.needs.append(.init(kind: .listening, text: "", have: Double(listen.answered), goal: Double(ListenLevel.enough), blocks: stopped && listenLimit < goal))
+            } else {
+                out.needs.append(.init(kind: .listening, text: level, have: ((listen.value ?? 0) * 10).rounded(.down) / 10, goal: goal, blocks: false))
+            }
         }
         if out.media < goal, let g = hourGoals.first(where: { $0.level == goal }) {
             if out.hours < g.hours { out.needs.append(.init(kind: .hours, text: level, have: out.hours, goal: g.hours, blocks: stopped)) }
@@ -315,6 +330,7 @@ struct ProficiencyView: View {
     @State private var est: Proficiency?
     @State private var course = false
     @State private var run: CourseRun?
+    @State private var listen = false
 
     static func kept(_ e: Proficiency) -> [Double] {
         [e.overall, e.words, e.chars, e.grammar ?? 0].map { ($0 * 100).rounded() / 100 }
@@ -323,7 +339,7 @@ struct ProficiencyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HelpNote(tr("用這個 App 看得到的來估計，故意估得很嚴：詞彙、漢字、語法裡最弱的一項影響最大；語法沒測過、聽得不夠或最近答題太少，最高只給到 B1。只滑過、沒練過的詞也打折。詞彙看詞表的等級，漢字看數量，語法看語法課程。這不是考試成績，口說和寫作完全沒有算進去。"))
+                HelpNote(tr("用這個 App 看得到的來估計，故意估得很嚴：詞彙、漢字、語法、聽力裡最弱的一項影響最大；語法或聽力沒測過、聽得不夠或最近答題太少，最高只給到 B1。只滑過、沒練過的詞也打折。詞彙看詞表的等級，漢字看數量，語法看語法課程。這不是考試成績，口說和寫作完全沒有算進去。"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
                 if let est {
                     head(est)
@@ -344,6 +360,7 @@ struct ProficiencyView: View {
         .task { await refresh() }
         .fullScreenCover(isPresented: $course, onDismiss: { Task { await refresh() } }) { CourseView().environmentObject(store) }
         .fullScreenCover(item: $run, onDismiss: { Task { await refresh() } }) { CourseSessionView(run: $0).environmentObject(store) }
+        .fullScreenCover(isPresented: $listen, onDismiss: { Task { await refresh() } }) { ListeningTestView().environmentObject(store) }
     }
 
     /// a level's points marked 熟悉 but never answered: tested
@@ -399,11 +416,10 @@ struct ProficiencyView: View {
                  tr("\(store.courseKnown.count)／\(GrammarCourse.points(1).count) 個語法點"),
                  // (marked further than what has been answered right)
                  waiting: Int(e.claimed) > Int(e.grammar ?? 0))
-            HStack(spacing: 12) {
-                Image(systemName: "headphones").frame(width: 24).foregroundStyle(T.btnInk)
-                Text(tr("聽和看")).ffFont(.body, .semibold).foregroundStyle(T.glyph)
+            part(tr("聽力"), "headphones", e.listening, tr("\(String(format: "%.1f", e.hours)) 小時"))
+            HStack {
                 Spacer()
-                Text(tr("\(String(format: "%.1f", e.hours)) 小時")).ffFont(.subheadline, mono: true).foregroundStyle(T.muted)
+                Button { listen = true } label: { Label(tr("聽力測驗"), systemImage: "headphones") }.tip("聽力測驗").softButton()
             }
             HStack(spacing: 12) {
                 Image(systemName: "mic.slash").frame(width: 24).foregroundStyle(T.muted)
@@ -450,7 +466,7 @@ struct ProficiencyView: View {
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
                         Text(amount(n)).ffFont(.caption, mono: true).foregroundStyle(T.muted).lineLimit(1).fixedSize()
-                        if n.kind == .grammar || n.kind == .prove { Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted) }
+                        if n.kind == .grammar || n.kind == .prove || n.kind == .listening { Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted) }
                     }
                     bar(n.have / max(1, n.goal), n.blocks ? T.rustInk : T.btnInk).padding(.leading, 34)
                 }
@@ -459,6 +475,8 @@ struct ProficiencyView: View {
                     Button { course = true } label: { row }.tip("語法課程").buttonStyle(.fangPlain)
                 } else if n.kind == .prove {
                     Button { prove(n) } label: { row }.tip("#驗證語法").buttonStyle(.fangPlain)
+                } else if n.kind == .listening {
+                    Button { listen = true } label: { row }.tip("聽力測驗").buttonStyle(.fangPlain)
                 } else { row }
             }
         }
@@ -471,6 +489,7 @@ struct ProficiencyView: View {
         case .chars: return "character.book.closed"
         case .grammar: return "map"
         case .prove: return "checklist"
+        case .listening: return "ear"
         case .hours: return "headphones"
         case .videos: return "play.rectangle"
         case .answers: return "pencil.line"
@@ -486,6 +505,7 @@ struct ProficiencyView: View {
         case .chars: return tr("再認識約 \(more) 個漢字")
         case .grammar: return tr("學會 \(n.text) 的語法")
         case .prove: return tr("答對標為熟悉的 \(n.text) 語法題")
+        case .listening: return n.text.isEmpty ? tr("做一輪聽力測驗") : tr("聽力測驗達到 \(n.text)")
         case .hours: return tr("多聽、多看華語")
         case .videos: return tr("看得懂更多影片裡的詞")
         case .answers: return tr("多做練習（最近 60 天）")
@@ -496,6 +516,7 @@ struct ProficiencyView: View {
     private func amount(_ n: Proficiency.Need) -> String {
         switch n.kind {
         case .hours: return tr("\(String(format: "%.1f", n.have))／\(Int(n.goal)) 小時")
+        case .listening: return n.text.isEmpty ? "\(Int(n.have))／\(Int(n.goal))" : Proficiency.name(n.have)
         case .videos, .accuracy: return "\(Int(n.have))%／\(Int(n.goal))%"
         default: return "\(Int(n.have))／\(Int(n.goal))"
         }

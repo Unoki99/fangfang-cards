@@ -2726,5 +2726,21 @@
    "e": "Change the language here if it's wrong.",
    "n": "影片的語言",
    "m": "Video language"
+ },
+ "聽力測驗": {
+  "t": "12 題：先聽，再選答案。題目會跟著你的程度變難或變簡單，結果算進「程度」。",
+  "e": "12 questions: listen, then pick the answer. They get harder or easier as you go, and the result counts towards your level."
+ },
+ "#聽力播放": {
+  "t": "每一題最多聽兩次；答完以後可以再聽。",
+  "e": "Each one can be heard twice at most, and again once it's answered.",
+  "n": "播放",
+  "m": "Play"
+ },
+ "#再聽一輪": {
+  "t": "再做 12 題聽力，從你現在的程度開始。",
+  "e": "Another 12 listening questions, starting from your level now.",
+  "n": "再來一次",
+  "m": "Another round"
  }
 }

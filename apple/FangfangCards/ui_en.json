@@ -2837,7 +2837,7 @@
  "再練錯的": "Redo mistakes",
  "程度": "Level",
  "往 {0}：{1}%": "{1}% to {0}",
- "用這個 App 看得到的來估計，故意估得很嚴：詞彙、漢字、語法裡最弱的一項影響最大；語法沒測過、聽得不夠或最近答題太少，最高只給到 B1。只滑過、沒練過的詞也打折。詞彙看詞表的等級，漢字看數量，語法看語法課程。這不是考試成績，口說和寫作完全沒有算進去。": "An estimate from what this app can see, and strict on purpose. The weakest of vocabulary, characters and grammar weighs most. Without tested grammar, enough listening and recent answers, it stops at B1. Words you only swiped count for less than words you've practised. Vocabulary goes by the word lists' levels, characters by number, grammar by the course. It isn't an exam result, and speaking and writing aren't included at all.",
+ "用這個 App 看得到的來估計，故意估得很嚴：詞彙、漢字、語法、聽力裡最弱的一項影響最大；語法或聽力沒測過、聽得不夠或最近答題太少，最高只給到 B1。只滑過、沒練過的詞也打折。詞彙看詞表的等級，漢字看數量，語法看語法課程。這不是考試成績，口說和寫作完全沒有算進去。": "An estimate from what this app can see, and strict on purpose. The weakest of vocabulary, characters, grammar and listening weighs most. Without tested grammar, tested listening, enough hours and recent answers, it stops at B1. Words you only swiped count for less than words you've practised. Vocabulary goes by the word lists' levels, characters by number, grammar by the course. It isn't an exam result, and speaking and writing aren't included at all.",
  "可信度": "Confidence",
  "低": "Low",
  "偏低": "Fairly low",
@@ -2872,5 +2872,11 @@
  "什麼時候用": "When",
  "放在哪裡": "Where",
  "為什麼": "Why",
- "小心": "Watch out"
+ "小心": "Watch out",
+ "意思怎麼來的": "How it gets its meaning",
+ "聽力測驗": "Listening test",
+ "聽力": "Listening",
+ "再聽一次": "Listen again",
+ "做一輪聽力測驗": "Take the listening test",
+ "聽力測驗達到 {0}": "Reach {0} in the listening test"
 }

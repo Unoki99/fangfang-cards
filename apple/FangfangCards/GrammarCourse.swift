@@ -10,16 +10,17 @@ import Foundation
 // due takes it up a step. From level 3 it's 熟悉; a review failed brings it back to 不熟.
 
 struct CoursePoint: Identifiable, Hashable {
+    struct Example { let text: String; let en: String }
     /// a sentence with its parts in [ ], what it means, and three wrong ways to fill it
     struct Fill { let text: String; let en: String; let wrong: [String] }
     /// pieces to put in order (the first stays first), what it means, and other orders that are right too
     struct Order { let pieces: [String]; let en: String; let also: [String] }
     /// a wrong sentence, the right one, and why
     struct Pair { let wrong: String; let right: String; let zh: String; let en: String }
-    /// a part of the explanation: what it is, how it's formed, when it's used, where it goes, why it's so, what it
+    /// a part of the explanation: what it is, how its words give it its meaning, how it's formed, when it's used, where it goes, why it's so, what it
     /// contrasts with, and what to watch out for. The language's own words are in ⟦ ⟧.
     struct Detail {
-        enum Kind: String, CaseIterable { case what = "w", how = "h", when = "n", place = "r", why = "y", contrast = "c", careful = "e" }
+        enum Kind: String, CaseIterable { case what = "w", meaning = "m", how = "h", when = "n", place = "r", why = "y", contrast = "c", careful = "e" }
         /// one rule: the form or the case, what it says, and its examples (any of them can be empty)
         struct Row { let head: String; let body: String; let examples: [String] }
         let kind: Kind; let zh: [Row]; let en: [Row]
@@ -39,6 +40,8 @@ struct CoursePoint: Identifiable, Hashable {
     let not: [String]
     let zh: String
     let en: String
+    /// more sentences with it, and what they mean (only to read)
+    let more: [Example]
     let fills: [Fill]
     let orders: [Order]
     /// a sentence to put together when the AI can't check one of your own (nil: one of the orders)
@@ -120,6 +123,7 @@ enum GrammarCourse {
                     id: text("id"), titleZh: text("t"), titleEn: text("te"),
                     taskZh: (p["wt"] as? [String])?.first ?? "", taskEn: (p["wt"] as? [String])?.last ?? "", pattern: CoursePattern(text("p"), words: lang == 5), lang: lang,
                     not: text("n").split(separator: "／").map(String.init), zh: text("zh"), en: text("en"),
+                    more: (p["e"] as? [[String]] ?? []).compactMap { $0.count == 2 ? .init(text: $0[0], en: $0[1]) : nil },
                     fills: rows("s").compactMap { r in
                         guard r.count >= 3, let t = r[0] as? String, let e = r[1] as? String, let w = r[2] as? [String] else { return nil }
                         return .init(text: t, en: e, wrong: w)
