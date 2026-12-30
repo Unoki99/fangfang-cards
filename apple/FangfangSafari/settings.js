@@ -44,7 +44,7 @@ async function ffTakeKnown(b64) {
 // ── 使用者: the same users as the app's (a name and one of its eight colours). Each has their own settings and
 // words here: the one using the add-on has theirs in the usual keys, the others' are put away in "ffU:<id>".
 // Their words go to the app with their id (p=…), and the app takes them in for that user.
-const FF_USER_KEYS = ["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffWatchLang", "ffMine"];
+const FF_USER_KEYS = ["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffWatchLang", "ffWatchTot", "ffMine"];
 const FF_COLOURS = ["#fedf65", "#6fdb7e", "#6da8fc", "#fe8bc5", "#fba74c", "#fd6969", "#c29afe", "#4ed7c3"];
 const FF_COLOUR_NAMES = ["黃", "綠", "藍", "粉紅", "橘", "紅", "紫", "青綠"];
 async function ffUsers() {
@@ -277,11 +277,14 @@ async function ffSend(queue, watch, seen) {
     const ops = queue.map(ffOp(op));
     // (each video's words you didn't know, for the app's 每天的影片 → the video → its words)
     const [vw, vwLater] = ffVidFit((await ffStore.get(["ffVidWords"]).catch(() => ({}))).ffVidWords || {});
+    // (the time watched, each day's whole: sent every time, never cleared)
+    const wt = (await ffStore.get(["ffWatchTot"]).catch(() => ({}))).ffWatchTot || {};
     const wl = (await ffStore.get(["ffWatchLang"]).catch(() => ({}))).ffWatchLang || {};
     // (使用者: whose words these are)
     const me = (await ffUsers()).cur;
     const who = me ? "&p=" + encodeURIComponent(me.id) + "&pn=" + encodeURIComponent(me.name) + "&pc=" + (me.color || 0) : "";
     const url = ffAppURL("ops=" + pack(ops) + who + (Object.keys(watch || {}).length ? "&w=" + pack(watch) : "") + (Object.keys(wl).length ? "&wl=" + pack(wl) : "") +
+        (Object.keys(wt).length > 1 ? "&wt=" + pack(wt) : "") +
         (Object.keys(groups).length ? "&gr=" + pack(groups) : "") +
         (seen && Object.keys(seen).length ? "&vk=" + pack(seen) : "") +
         (Object.keys(vw).length ? "&vw=" + pack(vw) : ""));

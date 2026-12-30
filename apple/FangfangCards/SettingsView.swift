@@ -696,12 +696,14 @@ private struct DictionarySettings: View {
     @AppStorage(SenseCopy.zhExKey) private var zhCopyEx = SenseCopy.zhPresets[0].ex
     @AppStorage(SenseCopy.zhSepKey) private var zhCopySep = SenseCopy.zhPresets[0].sep
     @AppStorage(ZhMeaning.key) private var zhEnglish = false
+    @AppStorage(CourseMarks.key) private var courseMarks = true
 
     var body: some View {
         SettingsPage(title: tr("詞典")) {
             Section {
                 Toggle(tr("雙欄顯示"), isOn: $boxes).tip("雙欄顯示")
                 Toggle(tr("例句分詞間距"), isOn: $wordGap).tip("例句分詞間距")
+                Toggle(tr("標出不熟的語法"), isOn: $courseMarks).tip("標出不熟的語法")
                 let _ = copyTpl + copyEx + zhCopyTpl + zhCopyEx + "\(copySep)\(zhCopySep)"
                 NavigationLink { SenseCopySettings(zh: false) } label: {
                     LabeledContent(trs("複製格式（台語）"), value: SenseCopy.styleName(zh: false))

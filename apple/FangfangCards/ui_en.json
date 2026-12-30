@@ -2858,5 +2858,13 @@
  "{0}／{1} 小時": "{0}/{1} h",
  "A1 以下": "Below A1",
  "中等": "Medium",
- "全部移回不熟": "Move all to Learning"
+ "全部移回不熟": "Move all to Learning",
+ "終極測驗（{0}／{1}）": "Ultimate test ({0}/{1})",
+ "{0} 個字母": "{0} letters",
+ "待驗證": "To confirm",
+ "答對標為熟悉的 {0} 語法題": "Get {0} questions right on points you marked known",
+ "終極測驗": "Ultimate test",
+ "再來一次": "Another round",
+ "標出不熟的語法": "Mark grammar you don’t know",
+ "語法課程裡熟悉的語法點": "Points you know in the grammar course"
 }

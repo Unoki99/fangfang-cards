@@ -47,6 +47,8 @@ computer program), so each item is ported to both at once.
 | Gemini: a suggested word the dictionary doesn't have can be saved as your own word (＋), its meaning what was searched | done | done | done | — |
 | 語法課程 (華語, 2.30): the app's own course (grammar_course.json: 254 points, A1–C2, explanations in 中文 and English, own sentences and exercises), dictionary sentences found at run time; Progress.course ("華語\|id" → [level, due, last, right, wrong]); in 不熟 (tile, section) and 熟悉 (語法) | done (GrammarCourse / CourseSession / CourseViews.swift) | todo | todo | — |
 | 程度 (華語, 2.30): the A1–C2 estimate in 我的進度, its history in Progress.levels | done (Proficiency.swift) | todo | todo | — |
+| 語法課程 for 日語 (grammar_ja.json, 170 points) and 瑞典語 (grammar_sv.json, 154); with the AI on, a test's sentence of your own; 終極測驗 (華語, ultimate_zh.json); grammar you don't know marked in the dictionary (CourseMarks) (2.33) | done | todo | todo | — |
+| Add-on 2.9: asks a video's language before it starts ("ffVidLang"), the time from the video's own clock, each day's whole sent as "wt"; the app's 聽的時間 and 影片理解度 by language | done (addWatched) | todo ("wt") | todo ("wt") | todo (Firefox build: rebuild) |
 
 ## Asked for, not done yet (any platform)
 

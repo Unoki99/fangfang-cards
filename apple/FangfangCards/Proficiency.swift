@@ -14,7 +14,7 @@ import Charts
 struct Proficiency {
     /// something it needs to see more of, for the next level
     struct Need: Identifiable {
-        enum Kind { case words, verify, chars, grammar, hours, videos, answers, accuracy }
+        enum Kind { case words, verify, chars, grammar, prove, hours, videos, answers, accuracy }
         let kind: Kind
         /// the level's name in it, or the unit
         let text: String
@@ -22,7 +22,7 @@ struct Proficiency {
         let goal: Double
         /// it alone keeps the estimate where it is
         let blocks: Bool
-        var id: String { text }
+        var id: String { "\(kind)" + text }
     }
 
     /// 0–6: below A1, A1 reached (1) … C2 reached (6)
@@ -39,6 +39,8 @@ struct Proficiency {
     /// 0–3: how much there is to judge by (grammar, listening, answers)
     var evidence = 0
     var needs: [Need] = []
+    /// the level the grammar's marks say, when it's higher than what has been answered right
+    var claimed = 0.0
 
     static func name(_ v: Double) -> String { v < 1 ? trs("A1 以下") : GrammarCourse.levels[min(5, Int(v) - 1)] }
     static func next(_ v: Double) -> String? { v >= 6 ? nil : GrammarCourse.levels[min(5, Int(v))] }
@@ -59,23 +61,25 @@ struct Proficiency {
         guard store.lang == 1, let zh = store.zh, zh.lang == 1 else { return nil }
         let p = store.progress
         // the grammar: how many of each level's points are known, begun, and tried but got wrong
-        var points = Array(repeating: (known: 0.0, tried: 0, failed: 0, all: 0), count: 6)
-        for q in GrammarCourse.points {
+        var points = Array(repeating: (known: 0.0, claimed: 0, proven: 0, tried: 0, failed: 0, all: 0), count: 6)
+        for q in GrammarCourse.points(1) {
             let s = store.courseState(q.id)
             points[q.level].all += 1
             if s.tried { points[q.level].tried += 1 }
+            if s.known { points[q.level].claimed += 1 }
+            if s.known && !s.unproven { points[q.level].proven += 1 }
             if s.tried && s.level == 0 { points[q.level].failed += 1 }
             // (marked by hand and never answered: a little less, so a level isn't passed on that alone)
             points[q.level].known += s.known ? (s.unproven ? 0.75 : 1) : s.level > 0 ? 0.5 : 0
         }
         // the videos in 華語, the newest 20
-        let videos = p.seen.filter { $0.value.count >= 2 && store.seenLang($0.key) == "zh" }.values
+        let videos = p.seen.filter { $0.value.count >= 2 && $0.value[0] > 0 && store.seenLang($0.key) == "zh" }.values
             .sorted { $0[1] > $1[1] }.prefix(20).map { $0[0] }
         let counted = points
         return await Task.detached(priority: .userInitiated) { work(p, zh, counted, Array(videos)) }.value
     }
 
-    private static func work(_ p: Progress, _ zh: ZhDict, _ points: [(known: Double, tried: Int, failed: Int, all: Int)], _ videos: [Double]) -> Proficiency {
+    private static func work(_ p: Progress, _ zh: ZhDict, _ points: [(known: Double, claimed: Int, proven: Int, tried: Int, failed: Int, all: Int)], _ videos: [Double]) -> Proficiency {
         var out = Proficiency()
         let prefix = "華語|"
 
@@ -162,6 +166,12 @@ struct Proficiency {
             break
         }
         if grammarLevel == 6 { out.grammar = 6 }
+        // (what the points marked 熟悉 come to, answered or not: shown, while the estimate waits for some answers)
+        out.claimed = 6
+        for l in 0..<6 where points[l].all > 0 {
+            let part = Double(points[l].claimed) / (grammarShare * Double(points[l].all))
+            if part < 1 { out.claimed = Double(l) + min(0.99, part); break }
+        }
 
         // ── listening and watching ──
         for (k, v) in p.heard where k.hasPrefix(prefix) { out.hours += v.reduce(0, +) / 60 }
@@ -186,9 +196,14 @@ struct Proficiency {
         let stop = min(limit, out.media, answerLimit)
         let stopped = stop < core
         if grammarLevel < 6, limit < goal || (out.grammar ?? 0) < goal {
-            let g = points[grammarLevel]
-            out.needs.append(.init(kind: .grammar, text: GrammarCourse.levels[grammarLevel], have: g.known, goal: (grammarShare * Double(g.all)).rounded(.up),
-                                   blocks: failing || (stopped && limit < goal)))
+            let g = points[grammarLevel], name = GrammarCourse.levels[grammarLevel], blocks = failing || (stopped && limit < goal)
+            if Double(g.claimed) >= grammarShare * Double(g.all) {
+                // (marked, enough of them: only not shown yet. Each one answered right adds the quarter its mark lacks)
+                let more = max(1, ((grammarShare * Double(g.all) - g.known) / 0.25).rounded(.up))
+                out.needs.append(.init(kind: .prove, text: name, have: Double(g.proven), goal: Double(g.proven) + more, blocks: blocks))
+            } else {
+                out.needs.append(.init(kind: .grammar, text: name, have: Double(g.claimed), goal: (grammarShare * Double(g.all)).rounded(.up), blocks: blocks))
+            }
         }
         if answers < enoughAnswers, answerLimit < goal || answers < enoughAnswers / 2 {
             out.needs.append(.init(kind: .answers, text: "", have: Double(answers), goal: Double(enoughAnswers), blocks: stopped && answerLimit < goal))
@@ -299,6 +314,7 @@ struct ProficiencyView: View {
     @EnvironmentObject var store: Store
     @State private var est: Proficiency?
     @State private var course = false
+    @State private var run: CourseRun?
 
     static func kept(_ e: Proficiency) -> [Double] {
         [e.overall, e.words, e.chars, e.grammar ?? 0].map { ($0 * 100).rounded() / 100 }
@@ -327,6 +343,15 @@ struct ProficiencyView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await refresh() }
         .fullScreenCover(isPresented: $course, onDismiss: { Task { await refresh() } }) { CourseView().environmentObject(store) }
+        .fullScreenCover(item: $run, onDismiss: { Task { await refresh() } }) { CourseSessionView(run: $0).environmentObject(store) }
+    }
+
+    /// a level's points marked 熟悉 but never answered: tested
+    private func prove(_ n: Proficiency.Need) {
+        let l = GrammarCourse.levels.firstIndex(of: n.text) ?? 0
+        let ps = GrammarCourse.points(1).filter { p in let s = store.courseState(p.id); return p.level == l && s.known && s.unproven }.shuffled()
+        guard !ps.isEmpty else { return }
+        run = CourseRun(kind: .test, points: Array(ps.prefix(max(5, min(12, Int(n.goal - n.have))))))
     }
 
     private func refresh() async {
@@ -368,9 +393,12 @@ struct ProficiencyView: View {
 
     private func parts(_ e: Proficiency) -> some View {
         box(nil) {
-            part(tr("詞彙"), "textformat", e.words, tr("\(e.knownWords) 個詞"))
+            part(tr("詞彙"), "text.book.closed", e.words, tr("\(e.knownWords) 個詞"))
             part(tr("漢字"), "character.book.closed", e.chars, tr("\(e.knownChars) 個字"))
-            part(tr("語法"), "map", e.grammar, tr("\(store.courseKnown.count)／\(GrammarCourse.points.count) 個語法點"))
+            part(tr("語法"), "map", max(e.claimed, e.grammar ?? 0) > 0 ? max(e.claimed, e.grammar ?? 0) : nil,
+                 tr("\(store.courseKnown.count)／\(GrammarCourse.points(1).count) 個語法點"),
+                 // (marked further than what has been answered right)
+                 waiting: Int(e.claimed) > Int(e.grammar ?? 0))
             HStack(spacing: 12) {
                 Image(systemName: "headphones").frame(width: 24).foregroundStyle(T.btnInk)
                 Text(tr("聽和看")).ffFont(.body, .semibold).foregroundStyle(T.glyph)
@@ -386,13 +414,14 @@ struct ProficiencyView: View {
         }
     }
 
-    private func part(_ name: String, _ icon: String, _ v: Double?, _ note: String) -> some View {
+    private func part(_ name: String, _ icon: String, _ v: Double?, _ note: String, waiting: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Image(systemName: icon).frame(width: 24).foregroundStyle(T.btnInk)
                 Text(name).ffFont(.body, .semibold).foregroundStyle(T.glyph)
                 Text(note).ffFont(.caption).foregroundStyle(T.muted)
                 Spacer()
+                if waiting { Text(tr("待驗證")).ffFont(.caption, .semibold).foregroundStyle(T.rustInk) }
                 Text(v.map { Proficiency.name($0) } ?? tr("沒有測")).ffFont(.headline).foregroundStyle(v == nil ? T.muted : T.glyph)
             }
             bar((v ?? 0) / 6, v.map { scaleColour($0) } ?? T.muted).padding(.leading, 36)
@@ -421,13 +450,15 @@ struct ProficiencyView: View {
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
                         Text(amount(n)).ffFont(.caption, mono: true).foregroundStyle(T.muted).lineLimit(1).fixedSize()
-                        if n.kind == .grammar { Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted) }
+                        if n.kind == .grammar || n.kind == .prove { Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted) }
                     }
                     bar(n.have / max(1, n.goal), n.blocks ? T.rustInk : T.btnInk).padding(.leading, 34)
                 }
                 .contentShape(Rectangle())
                 if n.kind == .grammar {
                     Button { course = true } label: { row }.tip("語法課程").buttonStyle(.fangPlain)
+                } else if n.kind == .prove {
+                    Button { prove(n) } label: { row }.tip("#驗證語法").buttonStyle(.fangPlain)
                 } else { row }
             }
         }
@@ -435,10 +466,11 @@ struct ProficiencyView: View {
 
     private func icon(_ k: Proficiency.Need.Kind) -> String {
         switch k {
-        case .words: return "textformat"
+        case .words: return "text.book.closed"
         case .verify: return "checkmark.seal"
         case .chars: return "character.book.closed"
         case .grammar: return "map"
+        case .prove: return "checklist"
         case .hours: return "headphones"
         case .videos: return "play.rectangle"
         case .answers: return "pencil.line"
@@ -453,6 +485,7 @@ struct ProficiencyView: View {
         case .verify: return tr("練習只滑過的詞（現在只算 \(n.text)）")
         case .chars: return tr("再認識約 \(more) 個漢字")
         case .grammar: return tr("學會 \(n.text) 的語法")
+        case .prove: return tr("答對標為熟悉的 \(n.text) 語法題")
         case .hours: return tr("多聽、多看華語")
         case .videos: return tr("看得懂更多影片裡的詞")
         case .answers: return tr("多做練習（最近 60 天）")

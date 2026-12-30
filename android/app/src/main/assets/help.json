@@ -2620,8 +2620,8 @@
    "m": "Medal"
  },
  "語法課程": {
-   "t": "華語語法從 A1 到 C2 的課程：說明、例句和練習。",
-   "e": "A Mandarin grammar course from A1 to C2, with explanations, sentences and exercises."
+   "t": "從 A1 到 C2 的語法課程：說明、例句和練習。",
+   "e": "A grammar course from A1 to C2, with explanations, sentences and exercises."
  },
  "看說明": {
    "t": "打開這個語法點的說明和例句。",
@@ -2654,8 +2654,8 @@
    "m": "Unit"
  },
  "#單元測驗": {
-   "t": "每個還不熟的語法點考兩題。兩題都對，就直接到「熟悉」。",
-   "e": "Two questions on each point you don't know yet. Get both right and it goes straight to Known.",
+   "t": "每個還不熟的語法點考兩題，兩題都對就直接到「熟悉」。開了 AI，其中一題是自己造句。",
+   "e": "Two questions on each point you don't know yet. Get both right and it goes straight to Known. With AI on, one of them is writing your own sentence.",
    "n": "測驗",
    "m": "Test"
  },
@@ -2692,5 +2692,39 @@
    "e": "You know this whole unit: moves every point to Known. They still come back for review, a few at a time.",
    "n": "全部標為熟悉",
    "m": "Mark all known"
+ },
+ "標出不熟的語法": {
+   "t": "詞典的例句裡有還不熟的語法點就畫底線，句子下面寫出是哪一個。點它看說明。",
+   "e": "Underlines grammar points you don't know yet in dictionary examples and names them under the sentence. Tap a name for its explanation."
+ },
+ "#句中語法": {
+   "t": "這個語法點還不熟：打開它的說明和練習。",
+   "e": "You don't know this grammar point yet: opens its explanation and practice.",
+   "n": "句子裡的語法",
+   "m": "Grammar in the sentence"
+ },
+ "#終極測驗": {
+   "t": "20 題選出正確的語法。每個選項的空格數都一樣，答完會說明為什麼是這個、別的差在哪裡。",
+   "e": "20 questions on choosing the right structure. Every choice has as many parts as there are gaps, and afterwards you see why it's this one and how the others differ.",
+   "n": "終極測驗",
+   "m": "Ultimate test"
+ },
+ "#再來一輪": {
+   "t": "再做 20 題，還沒答對過的先出。",
+   "e": "Another 20 questions, the ones you haven't got right yet first.",
+   "n": "再來一次",
+   "m": "Another round"
+ },
+ "#驗證語法": {
+   "t": "考幾個你標為熟悉、但還沒答過題的語法點。",
+   "e": "Tests some points you marked known but haven't answered yet.",
+   "n": "驗證語法",
+   "m": "Confirm grammar"
+ },
+ "#影片的語言": {
+   "t": "語言不對的話，在這裡改。",
+   "e": "Change the language here if it's wrong.",
+   "n": "影片的語言",
+   "m": "Video language"
  }
 }

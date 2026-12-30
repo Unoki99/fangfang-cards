@@ -53,6 +53,15 @@ enum SafariImport {
                 if p.count == 2, let l = SafariKnownSync.langCodes.firstIndex(of: p[1]) { store.addHeard(day: p[0], m, kind: 1, lang: l) }
             }
         }
+        // (from add-on 2.9: each day's whole time by language, {"id": the browser, "2026-12-30|sv": minutes})
+        if let w = items.first(where: { $0.name == "wt" })?.value, let d = unpack(w),
+           let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+            let browser = String((o["id"] as? String ?? "0").prefix(8))
+            for (k, m) in o where k != "id" {
+                let p = k.split(separator: "|").map(String.init)
+                if p.count == 2, let m = (m as? NSNumber)?.doubleValue { store.addWatched(day: p[0], browser: browser, code: p[1], minutes: m) }
+            }
+        }
         // (影片懂多少: each video's 懂 %, {"yt:abc123": [its name, address, %, when in seconds], …})
         if let vk = items.first(where: { $0.name == "vk" })?.value, let d = unpack(vk),
            let vids = try? JSONSerialization.jsonObject(with: d) as? [String: [Any]] {

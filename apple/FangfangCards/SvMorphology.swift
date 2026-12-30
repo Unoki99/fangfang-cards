@@ -1016,6 +1016,24 @@ struct SvExampleBody: View {
     /// a word as it's written in the sentence: the punctuation around it, the word, and its entry
     private struct Word { let lead: String; let core: String; let tail: String; let key: String?; let ms: [SvMorpheme] }
     @State private var compound: SvWordRef?
+    @Environment(\.courseMarks) private var marksHere
+    @AppStorage(CourseMarks.key) private var marksOn = true
+    private var marks: [CoursePoint] { marksHere && marksOn && dict.lang == 5 ? CourseMarks.unknown(ex.h, store) : [] }
+    /// which of its words are part of one
+    private func marked(_ found: [CoursePoint]) -> Set<Int> {
+        guard !found.isEmpty else { return [] }
+        let places = CourseMarks.places(ex.h, found)
+        var out: Set<Int> = [], from = 0, n = 0
+        for w in ex.h.split(separator: " ", omittingEmptySubsequences: false) {
+            let to = from + w.count
+            if !w.isEmpty {
+                if places.contains(where: { $0.lowerBound < to && $0.upperBound > from }) { out.insert(n) }
+                n += 1
+            }
+            from = to + 1
+        }
+        return out
+    }
 
     private func words() -> [Word] {
         ex.h.split(separator: " ").map { t in
@@ -1044,9 +1062,11 @@ struct SvExampleBody: View {
                 TranslateButton(sentence: ex.h, lang: dict.lang)
             }
             VStack(alignment: .leading, spacing: 3) {
+                let found = marks, lit = marked(found)
                 FlowLayout(spacing: 5) {
-                    ForEach(Array(words().enumerated()), id: \.offset) { _, w in
+                    ForEach(Array(words().enumerated()), id: \.offset) { n, w in
                         Text(text(w)).latFont(17)
+                            .underline(lit.contains(n), color: T.unknownInk)
                             .onTapGesture {
                                 if let key = w.key { if let opener { opener.open(key) } else { tapped = ZhKey(k: key) } }
                                 else if !w.ms.isEmpty { compound = SvWordRef(id: w.core) }

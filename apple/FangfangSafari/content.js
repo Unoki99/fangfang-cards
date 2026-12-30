@@ -124,6 +124,8 @@
         subsBg: "dark",
         // the language the subtitles are read in: "auto" (from the subtitles' own language), or zh / tw / yue / hak
         subsLang: "auto",
+        // askLang: a video's language asked before it starts
+        askLang: true,
         // keyNew / keySave / keyKnown: with the pointer on a word, the key that marks it 不熟 (with its sentence), the one
         // that saves it (收藏, nothing more) and the one that marks it 認識; keys: on or off (keys2: see fixPrefs)
         keys: true, keyNew: "a", keySave: "s", keyKnown: "d", keys2: true,
@@ -170,6 +172,8 @@
     // (a word of one language: known there; without the app's words by language, known in any)
     const isKnownIn = (w, l) => localHas(w, l) || (knownBy[l] ? knownBy[l].has(w) : !!(knownSet && knownSet.has(w)));
     const learnIn = (w, l) => learnBy[l] ? learnBy[l].has(w) : learnSet.has(w);
+    let watchTot = {};            // each day's whole time by language, {id, "2026-12-30|sv": minutes}: sent every time
+    let vidLang = {}, vidLangRead = false;   // a video's (or a YouTube channel's) language as you told it
     let watchLang = {};           // the same by the subtitles' language: {"2026-11-14|sv": minutes}
     let watchCache = {};          // {"2026-11-14": minutes watched with the subtitle panel}, sent with 傳到 App
     // (the sentences the app's 不熟 / 收藏 words were chosen from, of the words in no 影片詞組 yet: normalized
@@ -195,8 +199,9 @@
     }
     const store = browser.storage && browser.storage.local;
     if (store) {
-        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffKept", "ffWatchLang"]).then(r => {
+        store.get(["ffPrefs", "ffQueue", "ffSaved", "ffKnown", "ffWatch", "ffKnownLocal", "ffGrouped", "ffSeen", "ffSeenAll", "ffVidWords", "ffKept", "ffWatchLang", "ffWatchTot", "ffVidLang"]).then(r => {
             watchLang = r.ffWatchLang || {};
+            watchTot = r.ffWatchTot || {}; vidLang = r.ffVidLang || {}; vidLangRead = true;
             // (a new storage: what was in it before the app was installed again brought back, background.js; it comes
             // through onChanged below)
             if (!r.ffKept) browser.runtime.sendMessage({ op: "kept" }).catch(() => {});
@@ -218,8 +223,8 @@
         // without the other page's videos)
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState !== "visible") return;
-            store.get(["ffQueue", "ffSaved", "ffWatch", "ffSeen", "ffSeenAll", "ffVidWords", "ffKnownLocal", "ffGrouped", "ffWatchLang"]).then(r => {
-                watchLang = r.ffWatchLang || {};
+            store.get(["ffQueue", "ffSaved", "ffWatch", "ffSeen", "ffSeenAll", "ffVidWords", "ffKnownLocal", "ffGrouped", "ffWatchLang", "ffWatchTot", "ffVidLang"]).then(r => {
+                watchLang = r.ffWatchLang || {}; watchTot = r.ffWatchTot || {}; vidLang = r.ffVidLang || {};
                 queue = r.ffQueue || []; saved = r.ffSaved || [];
                 watchCache = r.ffWatch || {}; seenCache = r.ffSeen || {}; seenAll = r.ffSeenAll || {}; vidWords = r.ffVidWords || {};
                 localKnown = new Set(r.ffKnownLocal || []); grouped = new Set(r.ffGrouped || []);
@@ -234,6 +239,8 @@
             if (ch.ffSaved) saved = ch.ffSaved.newValue || [];
             if (ch.ffWatch) watchCache = ch.ffWatch.newValue || {};
             if (ch.ffWatchLang) watchLang = ch.ffWatchLang.newValue || {};
+            if (ch.ffWatchTot) watchTot = ch.ffWatchTot.newValue || {};
+            if (ch.ffVidLang) vidLang = ch.ffVidLang.newValue || {};
             if (ch.ffSeen) seenCache = ch.ffSeen.newValue || {};
             if (ch.ffSeenAll) seenAll = ch.ffSeenAll.newValue || {};
             if (ch.ffVidWords) vidWords = ch.ffVidWords.newValue || {};
@@ -2071,6 +2078,8 @@
         // (added to the groups, not in their place: they were lost when there were minutes too)
         if (Object.keys(watchCache).length) { w += "&w=" + pack(watchCache); watchCache = {}; storeMerge("ffWatch", () => ({})); }
         if (Object.keys(watchLang).length) { w += "&wl=" + pack(watchLang); watchLang = {}; storeMerge("ffWatchLang", () => ({})); }
+        // (the time watched, each day's whole: kept, and sent every time)
+        if (Object.keys(watchTot).length > 1) w += "&wt=" + pack(watchTot);
         // (and each video's 懂 %, for the app's 影片懂多少)
         if (Object.keys(seenCache).length) { w += "&vk=" + pack(seenCache); seenCache = {}; storeMerge("ffSeen", () => ({})); }
         // (and each video's words you didn't know, for the app's 每天的影片 → the video → its words)
@@ -2808,6 +2817,7 @@
     function subsTick() {
         const st = subs;
         if (!subsMine()) return;
+        if (!prefs.subs) { vidAskClose(); }
         if (!prefs.subs) { if (st.panel) { st.panel.style.display = "none"; st.bar.style.display = "none"; } subsDefs(false); return; }
         if (st.panel && st.panel.style.display === "none") { st.panel.style.display = ""; st.bar.style.display = ""; subsLayout(); }
         subsTint();
@@ -2815,6 +2825,8 @@
         st.title = subsSiteTitle() || st.title;
         if (subsAir() !== !!st.air) subsLayout();
         subsPageVid();
+        subsClock();
+        vidAskTick();
         // tracks the browser itself loads (<track>, Safari's own HLS subtitles): only the one the site is showing
         // (the language chosen in its player); other languages are never turned on. (Not on YouTube: its own way.)
         const v = subsVideo();
@@ -4195,6 +4207,18 @@
         offShow.style.cssText = "align-self:center;min-width:6.5em;text-align:center;font-weight:600";
         row(ffT("字幕時間"), [offBtn(ffT("延後"), -0.1), offShow, offBtn(ffT("提早"), 0.1), offBtn(ffT("歸零"), 0)]);
         sec(ffT("字幕的語言"));
+        // (the video's own language: what its time and its 懂 % count for)
+        const vid = vidId();
+        if (vid) {
+            const vs = document.createElement("select");
+            for (const [c, n] of [["", ffT("自動")], ...VID_LANGS.map(([c, n]) => [c, ffT(n)])]) {
+                const o = document.createElement("option"); o.value = c; o.textContent = n; vs.appendChild(o);
+            }
+            vs.value = vidLang[vid] || vidLang[vidChannel()] || "";
+            vs.addEventListener("change", () => setVidLang(vid, vs.value));
+            row(ffT("影片的語言"), [vs]);
+        }
+        row(ffT("開始前問影片語言"), choice("askLang", onOff, () => {}));
         row(ffT("主要的字幕"), choice("subsLang", [["auto", ffT("自動")], ["zh", ffT("華語")], ["tw", ffT("台語")], ["yue", ffT("粵語")], ["hak", ffT("客語")], ["eng", ffT("英語")]], () => { relay(); subsRepick(); }));
         const s2 = subs2Select();
         if (s2) row(ffT("第二字幕"), [s2]);
@@ -5089,7 +5113,6 @@
         if (!st.panel || st.collapsed) return;
         const v = subsVideo();
         if (!v) return;
-        subsClock(v);
         // (字幕時間: earlier or later, the same for every video)
         const off = subsShift();
         const t = v.currentTime + off;
@@ -5194,16 +5217,20 @@
         const g = videoGroup();
         if (!g) return;
         noteVideoWords(st, g);
+        // (its language as you told it. Subtitles in another one say nothing of how much of it you understood: 0, which
+        // the app doesn't count)
+        const said = vidLang[g.id] || vidLang[vidChannel()] || "", own = said || st.lang || "";
+        const pct = said && said !== st.lang ? 0 : st.known;
         const live = String(st.key).startsWith("live:");
         const now = Date.now() / 1000, old = seenAll[g.id];
         if (live) {
             // (a few lines say nothing of the whole video; and of two times it was watched, the one with more of it)
             if (st.count < 40) return;
-            if (old && old[4] === (st.lang || "") && (old[5] || Infinity) > st.count) return;
+            if (old && old[4] === own && (old[5] || Infinity) > st.count) return;
         }
-        if (old && old[2] === st.known && old[4] === (st.lang || "") && now - old[3] < 600) return;
+        if (old && old[2] === pct && old[4] === own && now - old[3] < 600) return;
         // (and the language its subtitles were read in, for 影片懂多少 by language)
-        const v = [g.name, g.u, st.known, now, st.lang || ""];
+        const v = [g.name, g.u, pct, now, own];
         if (live) v.push(st.count);
         seenCache[g.id] = v; seenAll[g.id] = v;
         storeMerge("ffSeen", o => { o[g.id] = v; return o; }).then(o => { seenCache = o; });
@@ -5266,24 +5293,142 @@
 
     // 練習統計 in the app: the time watched with the subtitle panel (playing, the panel open), kept by day and sent
     // with 傳到 App
-    let watchSince = 0, watchSecs = 0;
-    function subsClock(v) {
-        const now = Date.now();
-        if (!v.paused && !v.ended && document.visibilityState === "visible") {
-            if (watchSince) watchSecs += Math.min(1, (now - watchSince) / 1000);
-            watchSince = now;
-        } else watchSince = 0;
-        if (watchSecs >= 30 && store) {
-            const add = watchSecs; watchSecs = 0;
-            const d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-            watchCache[day] = (watchCache[day] || 0) + add / 60;
-            storeMerge("ffWatch", o => { o[day] = (o[day] || 0) + add / 60; return o; }).then(o => { watchCache = o; });
-            if (subs && subs.lang) {
-                const k = day + "|" + subs.lang;
-                watchLang[k] = (watchLang[k] || 0) + add / 60;
-                storeMerge("ffWatchLang", o => { o[k] = (o[k] || 0) + add / 60; return o; }).then(o => { watchLang = o; });
-            }
+    // (every second, from the video's own time: the panel folded, the player's full screen or a page the browser puts to
+    // sleep don't stop it. Before, it ran only while the panel was drawing, so most of the time watched was missing)
+    const clock = { v: null, vid: "", at: 0, ct: 0, secs: 0, lang: "" };
+    function clockKeep() {
+        const add = clock.secs, lang = clock.lang;
+        clock.secs = 0;
+        if (add < 1 || !store || !lang) return;
+        const d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        const k = day + "|" + lang;
+        // (each day's whole time, sent again and again and never added twice: a link the app didn't open for loses nothing)
+        storeMerge("ffWatchTot", o => {
+            o.id = o.id || Math.random().toString(36).slice(2, 8);
+            o[k] = Math.round(((o[k] || 0) + add / 60) * 100) / 100;
+            const days = Object.keys(o).filter(x => x !== "id").sort();
+            for (const x of days.slice(0, Math.max(0, days.length - 200))) delete o[x];
+            return o;
+        }).then(o => { watchTot = o; });
+    }
+    function subsClock() {
+        const v = subsVideo(), now = Date.now(), id = vidId();
+        const ad = !!document.querySelector(".html5-video-player.ad-showing");
+        const lang = v && id && !ad ? vidLangOf(id) : "";
+        if (v && lang && clock.v === v && clock.vid === id && clock.at) {
+            const wall = (now - clock.at) / 1000, went = (v.currentTime - clock.ct) / (v.playbackRate || 1);
+            // (a jump forward isn't time watched; a long sleep counts as far as the video itself went)
+            if (went > 0.05) clock.secs += Math.min(wall, went + 0.5, 3600);
+            clock.lang = lang;
+        } else if (clock.secs) clockKeep();
+        clock.v = v; clock.vid = id; clock.at = now; clock.ct = v ? v.currentTime : 0;
+        if (clock.secs >= 20 || (clock.secs >= 1 && v && v.paused)) clockKeep();
+    }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible" && clock.secs) clockKeep(); });
+    window.addEventListener("pagehide", () => { if (clock.secs) clockKeep(); });
+
+    // ── the video's language: asked before it starts, once for each video (設定 → 開始前問影片語言) ──
+    const VID_LANGS = [["zh", "華語"], ["tw", "台語"], ["yue", "粵語"], ["hak", "客語"], ["ja", "日語"], ["sv", "瑞典語"], ["eng", "英語"], ["other", "其他"]];
+    let vidAsk = null, vidSkipped = new Set();
+    function vidId() {
+        const yt = ytVideoId();
+        if (yt) return "yt:" + yt;
+        return subs && subs.cues && subs.cues.length ? (/viki\./.test(location.hostname) ? "viki:" : location.hostname + ":") + location.pathname : "";
+    }
+    /// YouTube's channel, for 這個頻道都一樣
+    function vidChannel() {
+        const a = /youtube\.com$/.test(location.hostname) && document.querySelector("ytd-watch-metadata:not([hidden]) #owner #channel-name a, ytm-slim-owner-renderer a");
+        try { return a ? "ch:" + new URL(a.href, location.href).pathname : ""; } catch (e) { return ""; }
+    }
+    /// the language told; else the one its subtitles are in ("": not known)
+    function vidLangOf(id) { return vidLang[id] || vidLang[vidChannel()] || (subs && subs.cues.length && subs.lang) || ""; }
+    function setVidLang(id, code) {
+        vidLang[id] = code;
+        storeMerge("ffVidLang", o => {
+            delete o[id]; o[id] = code;
+            const ids = Object.keys(o);
+            for (const x of ids.slice(0, Math.max(0, ids.length - 600))) delete o[x];
+            return o;
+        }).then(o => { vidLang = o; });
+        if (subs) noteSeen(subs);
+    }
+    function vidAskClose() { if (vidAsk) { vidAsk.host.remove(); vidAsk = null; } }
+    function vidAskTick() {
+        const id = vidId(), v = subsVideo();
+        if (vidAsk) {
+            if (vidAsk.id !== id || !v) return vidAskClose();
+            if (!v.paused) { v.pause(); vidAsk.play = true; }
+            // (full screen begun or left: where it can be seen)
+            const at = fsTarget();
+            if (vidAsk.host.parentNode !== at) at.appendChild(vidAsk.host);
+            return;
         }
+        if (!prefs.subs || prefs.askLang === false || !store || !vidLangRead || !id || !v || !(v.duration > 60) || v.ended) return;
+        if (vidSkipped.has(id) || vidLang[id] || vidLang[vidChannel()]) return;
+        // (YouTube: a video's own page, not Shorts, YouTube Music or an ad)
+        if (/youtube\.com$/.test(location.hostname) && (location.hostname === "music.youtube.com" || location.pathname !== "/watch")) return;
+        if (document.querySelector(".html5-video-player.ad-showing")) return;
+        vidAskShow(id, v);
+    }
+    function vidAskShow(id, v) {
+        const host = document.createElement("div");
+        host.id = "ff-ask-lang";
+        host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483645";
+        const r = host.attachShadow({ mode: "closed" });
+        const css = document.createElement("style");
+        css.textContent = `
+.back { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
+  font: 16px/1.4 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; }
+.card { background: #14161f; color: #e9eaf2; border: 1px solid rgba(255,255,255,.14); border-radius: 20px; padding: 18px; width: min(380px, 100%); box-sizing: border-box; box-shadow: 0 16px 50px rgba(0,0,0,.6); }
+.top { display: flex; align-items: center; margin-bottom: 14px; }
+h2 { all: unset; flex: 1; font-size: 18px; font-weight: 700; }
+button { all: unset; cursor: pointer; box-sizing: border-box; text-align: center; border-radius: 999px; padding: 11px 8px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+button:hover, button:focus-visible { background: rgba(143,123,255,.3); border-color: #a99bff; }
+button.guess { border-color: #a99bff; background: rgba(143,123,255,.2); }
+.x { padding: 4px 11px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #a7abc0; font-size: 14px; cursor: pointer; }`;
+        const back = document.createElement("div"); back.className = "back";
+        const card = document.createElement("div"); card.className = "card";
+        card.setAttribute("role", "dialog"); card.setAttribute("aria-label", ffT("這部影片是什麼語言？"));
+        const top = document.createElement("div"); top.className = "top";
+        const h = document.createElement("h2"); h.textContent = ffT("這部影片是什麼語言？");
+        const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", ffT("關閉"));
+        top.append(h, x);
+        const grid = document.createElement("div"); grid.className = "grid";
+        const ch = vidChannel();
+        const same = document.createElement("input"); same.type = "checkbox";
+        const done = code => {
+            const play = vidAsk && vidAsk.play;
+            if (code) {
+                if (same.checked && ch) setVidLang(ch, code);
+                setVidLang(id, code);
+            } else vidSkipped.add(id);
+            vidAskClose();
+            if (play) v.play().catch(() => {});
+        };
+        for (const [code, name] of VID_LANGS) {
+            const b = document.createElement("button");
+            b.textContent = ffT(name);
+            if (subs && subs.cues.length && subs.lang === code) b.className = "guess";
+            b.addEventListener("click", e => { e.stopPropagation(); done(code); });
+            grid.appendChild(b);
+        }
+        x.addEventListener("click", e => { e.stopPropagation(); done(""); });
+        card.append(top, grid);
+        if (ch) {
+            const l = document.createElement("label");
+            l.append(same, document.createTextNode(ffT("這個頻道都一樣")));
+            card.appendChild(l);
+        }
+        back.appendChild(card); r.append(css, back);
+        // (nothing of it reaches the player: a tap would play the video, a key would do the player's shortcut)
+        for (const t of ["click", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "dblclick", "keydown", "keyup"])
+            host.addEventListener(t, e => { e.stopPropagation(); if (t === "keydown" && e.key === "Escape") done(""); });
+        // (it plays on by itself once answered, if it was playing or about to)
+        vidAsk = { id, host, play: !v.paused || v.currentTime < 1 };
+        v.pause();
+        fsTarget().appendChild(host);
     }
 
     // (the video's time for the moving row, every frame: browsers tell the time only now and then, Firefox about as

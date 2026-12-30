@@ -346,6 +346,7 @@ struct ProfileView: View {
     @State private var picking = false
     @State private var picked: Set<Int> = []
     @State private var confirming = false
+    @State private var langSet = false
     @State private var doneNote: String?
 
     var body: some View {
@@ -378,7 +379,10 @@ struct ProfileView: View {
                         VideoLangMenu().environmentObject(store)
                         videoTile
                     }
-                    tile(tr("聽的時間"), "headphones") { listenTile }
+                    tile(tr("聽的時間"), "headphones") {
+                        VideoLangMenu().environmentObject(store)
+                        listenTile
+                    }
                     if store.isZh || !store.freqTopics.isEmpty { tile(levelTitle, FrequencyRing.icon) { levelTile } }
                 }
                 .padding()
@@ -386,6 +390,8 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .appBackground()
+            // (the videos and the time: the language open in the app, until another is chosen)
+            .onAppear { if !langSet { langSet = true; videoLang = SafariKnownSync.langCodes[store.lang] } }
             .navigationTitle(tr("我的進度"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
@@ -590,11 +596,29 @@ struct ProfileView: View {
     }
 
     // ── listening: the radio and videos (with the add-on's subtitle panel) ──
+    /// day → minutes of the radio, videos and music in a language
+    private func byLanguage(_ code: String) -> [String: [Double]] {
+        guard !code.isEmpty else { return [:] }
+        let name = SafariKnownSync.langCodes.firstIndex(of: code).map { Lang.names[$0] } ?? "其他"
+        var out: [String: [Double]] = [:]
+        for (k, v) in store.progress.heard where k.hasPrefix(name + "|") {
+            let p = k.split(separator: "|")
+            guard p.count >= 2 else { continue }
+            var m = out[String(p[1])] ?? [0, 0, 0]
+            for i in 0..<min(3, v.count) { m[i] += v[i] }
+            out[String(p[1])] = m
+        }
+        return out
+    }
+
     private var listenTile: some View {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
-        let per = days.map { store.progress.listen[f.string(from: $0)] ?? [0, 0] }
+        // (one language: its own minutes, kept since 2.27; 全部: every minute)
+        let own = byLanguage(videoLang)
+        let all = videoLang.isEmpty ? store.progress.listen : own
+        let per = days.map { all[f.string(from: $0)] ?? [0, 0] }
         let radio = per.reduce(0) { $0 + ($1.first ?? 0) }, video = per.reduce(0) { $0 + ($1.count > 1 ? $1[1] : 0) }
-        let allTime = store.progress.listen.values.reduce(0) { $0 + $1.reduce(0, +) }
+        let allTime = all.values.reduce(0) { $0 + $1.reduce(0, +) }
         return VStack(alignment: .leading, spacing: 10) {
             FitRow {
                 big("\(Int(radio.rounded()))", trs("分鐘電台"))
@@ -739,13 +763,17 @@ struct VideoDaysView: View {
         let cal = Calendar.current
         let vs = store.progress.seen.compactMap { id, v -> Video? in
             // (懂 0 %: read before the add-on had your words, or none it knew: not counted)
-            guard v.count >= 2, v[0] > 0 else { return nil }
+            guard v.count >= 2, v[0] > 0 || !(vw.lists[id] ?? []).isEmpty else { return nil }
             if !lang.isEmpty, store.seenLang(id) != lang { return nil }
             return Video(id: id, name: store.groupName(id), url: store.groupURL(id), pct: v[0] / 100,
                          date: Date(timeIntervalSince1970: v[1]))
         }
         return Dictionary(grouping: vs) { cal.startOfDay(for: $0.date) }
-            .map { d, l in (d, l.sorted { $0.date > $1.date }, l.map(\.pct).reduce(0, +) / Double(l.count)) }
+            .map { d, l in (d, l.sorted { $0.date > $1.date }, {
+                // (subtitles in another language than the video's: its words are here, but no 懂 %)
+                let ps = l.map(\.pct).filter { $0 > 0 }
+                return ps.isEmpty ? 0 : ps.reduce(0, +) / Double(ps.count)
+            }()) }
             .sorted { $0.day > $1.day }
     }
 
@@ -808,7 +836,7 @@ struct VideoDaysView: View {
                         Text(tr("\(vs.count) 個影片")).ffFont(.caption).foregroundStyle(T.muted)
                     }
                     Spacer()
-                    Text("\(Int((avg * 100).rounded()))%").ffFont(.title3, .bold, mono: true).foregroundStyle(T.blueInk)
+                    if avg > 0 { Text("\(Int((avg * 100).rounded()))%").ffFont(.title3, .bold, mono: true).foregroundStyle(T.blueInk) }
                     Image(systemName: "chevron.down").ffFont(.caption).foregroundStyle(T.muted)
                         .rotationEffect(.degrees(isOpen ? 180 : 0))
                 }
@@ -821,10 +849,17 @@ struct VideoDaysView: View {
                     FitRow(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(v.name).ffFont(.footnote).foregroundStyle(T.glyph).lineLimit(2)
-                            bar(v.pct).frame(maxWidth: 220)
+                            if v.pct > 0 { bar(v.pct).frame(maxWidth: 220) }
                         }
                         Spacer(minLength: 6)
-                        Text(trs("懂") + " \(Int((v.pct * 100).rounded()))%").ffFont(.caption, .semibold).monospacedDigit().foregroundStyle(T.blueInk)
+                        if v.pct > 0 { Text(trs("懂") + " \(Int((v.pct * 100).rounded()))%").ffFont(.caption, .semibold).monospacedDigit().foregroundStyle(T.blueInk) }
+                        // (its language, put right here when it was taken for another)
+                        Menu {
+                            ForEach(Store.seenLangNames, id: \.0) { l in Button(trs(l.1)) { store.setSeenLang(v.id, l.0) } }
+                        } label: {
+                            Text(store.seenLang(v.id).flatMap { c in Store.seenLangNames.first { $0.0 == c }?.1 }.map { trs($0) } ?? tr("語言")).ffFont(.caption, .semibold)
+                        }.tip("#影片的語言")
+                        .softButton()
                         // (its words you didn't know, if they were sent)
                         // (always there: with none sent, the words picked from it, or how to get them)
                         let n = VideoWords.words(v.id, store).filter { store.progress.status[$0[0]] != 1 }.count

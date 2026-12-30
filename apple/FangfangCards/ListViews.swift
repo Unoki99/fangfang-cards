@@ -169,6 +169,7 @@ struct UnknownView: View {
                 AnyView(ShineTile(title: tr("拼寫"), icon: "keyboard", ink: T.blueInk, enabled: any) { svMode = .spell }),
                 AnyView(ShineTile(title: tr("變化"), icon: "arrow.triangle.branch", ink: T.oliveInk) { svMode = .forms }),
                 AnyView(ShineTile(title: tr("en 或 ett"), icon: "arrow.left.arrow.right", ink: T.pinkInk, enabled: !pool.isEmpty) { svMode = .gender }),
+                AnyView(ShineTile(title: tr("語法課程"), icon: "map.fill", ink: T.greenInk) { course = true }),
                 AnyView(ShineTile(title: tr("遊戲"), icon: "gamecontroller.fill", ink: T.purpleInk) { gamesOpen = true }),
             ]
         }
@@ -180,6 +181,8 @@ struct UnknownView: View {
         // (華語: 四字格 from their meaning; 台語: the numbers, 白 and 文)
         if store.lang == 1 {
             t.append(AnyView(ShineTile(title: tr("四字格手寫"), icon: "square.grid.2x2.fill", ink: T.pinkInk, enabled: store.zh != nil) { idiomWriting = true }))
+        }
+        if GrammarCourse.has(store.lang) {
             t.append(AnyView(ShineTile(title: tr("語法課程"), icon: "map.fill", ink: T.greenInk) { course = true }))
         }
         if store.lang == 0 {
@@ -194,7 +197,7 @@ struct UnknownView: View {
 /// practice that their reviews haven't made sure of yet; 學習進度.
 struct KnownView: View {
     @EnvironmentObject var store: Store
-    /// 0 熟悉, 1 練習中, 2 學習進度, 3 語法 (華語: the course's points)
+    /// 0 熟悉, 1 練習中, 2 學習進度, 3 語法 (華語, 日語, 瑞典語: the course's points)
     @State private var mode = 0
     /// 熟悉: 0 列表, 1 卡片複習
     @State private var knownSub = 0
@@ -209,7 +212,7 @@ struct KnownView: View {
                 Text(tr("熟悉")).tag(0)
                 Text(tr("練習中")).tag(1)
                 if store.isZh ? !store.topics.isEmpty : !store.freqTopics.isEmpty { Text(tr("學習進度")).tag(2) }
-                if store.lang == 1 { Text(tr("語法")).tag(3) }
+                if GrammarCourse.has(store.lang) { Text(tr("語法")).tag(3) }
             }.tip("#熟悉分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 8)
@@ -223,13 +226,13 @@ struct KnownView: View {
                 .frame(maxWidth: 420)
             }
 
-            if mode == 3 && store.lang == 1 { CourseKnownList() } else if mode == 2 { HSKProgressView() } else if mode == 1 { learningList } else if knownSub == 1 { review } else { list }
+            if mode == 3 && GrammarCourse.has(store.lang) { CourseKnownList() } else if mode == 2 { HSKProgressView() } else if mode == 1 { learningList } else if knownSub == 1 { review } else { list }
         }
         .appBackground()
 
         .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
         .onAppear { if reviewKeys.isEmpty { shuffle() } }
-        .onChange(of: store.lang) { _, l in if l != 1 && mode == 3 { mode = 0 } }
+        .onChange(of: store.lang) { _, l in if !GrammarCourse.has(l) && mode == 3 { mode = 0 } }
     }
 
     private var reviewCards: [Card] {

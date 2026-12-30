@@ -711,4 +711,10 @@ var FF_EN = {
     "刪除": "Delete",
     "開始": "Start",
     "好": "OK",
+    "這部影片是什麼語言？": "What language is this video in?",
+    "這個頻道都一樣": "Same for this whole channel",
+    "影片的語言": "Video language",
+    "開始前問影片語言": "Ask the language before a video starts",
+    "日語": "Japanese",
+    "關閉": "Close",
 };

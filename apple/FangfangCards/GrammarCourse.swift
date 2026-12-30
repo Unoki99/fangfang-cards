@@ -1,8 +1,8 @@
 import Foundation
 
-// MARK: - 語法課程 (華語): the course itself, and how far you are on it
+// MARK: - 語法課程 (華語, 日語, 瑞典語): the courses themselves, and how far you are on them
 //
-// The course is the app's own (grammar_course.json): the points chosen, their order, the explanations, the sentences
+// The courses are the app's own (grammar_course.json, grammar_ja.json, grammar_sv.json): the points chosen, their order, the explanations, the sentences
 // and the exercises were written for it. The dictionary's example sentences are found when they're needed, in the
 // dictionary you have installed: none of them are in the app.
 //
@@ -19,7 +19,9 @@ struct CoursePoint: Identifiable, Hashable {
 
     let id: String
     let title: String
-    let pattern: GrammarPattern
+    let pattern: CoursePattern
+    /// Lang: 1 華語, 4 日語, 5 瑞典語
+    let lang: Int
     /// (a dictionary sentence with one of these isn't this structure: 先生 for 先…再…)
     let not: [String]
     let zh: String
@@ -31,6 +33,13 @@ struct CoursePoint: Identifiable, Hashable {
     let unit: Int
 
     var why: String { UILang.english ? en : zh }
+    /// between the words of its sentences
+    var space: String { lang == 5 ? " " : "" }
+    /// where it is in a sentence (nil: it isn't, or it's a word that only looks like it)
+    func find(_ s: String) -> [Range<String.Index>]? {
+        guard !pattern.isEmpty, !not.contains(where: { s.contains($0) }) else { return nil }
+        return pattern.match(s)
+    }
     static func == (a: CoursePoint, b: CoursePoint) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 
@@ -66,12 +75,20 @@ enum GrammarCourse {
     static let steps: [Double] = [0, 1, 3, 7, 16, 35, 80]
     static let knownLevel = 3
 
-    static let units: [CourseUnit] = load()
-    static let points: [CoursePoint] = units.flatMap(\.points)
-    static let byId: [String: CoursePoint] = Dictionary(points.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    private static let zhUnits = load("grammar_course", 1)
+    private static let jaUnits = load("grammar_ja", 4)
+    private static let svUnits = load("grammar_sv", 5)
+    private static let zhPoints = zhUnits.flatMap(\.points)
+    private static let jaPoints = jaUnits.flatMap(\.points)
+    private static let svPoints = svUnits.flatMap(\.points)
 
-    private static func load() -> [CourseUnit] {
-        guard let u = Bundle.main.url(forResource: "grammar_course", withExtension: "json"), let d = try? Data(contentsOf: u),
+    /// the languages with a course
+    static func has(_ lang: Int) -> Bool { lang == 1 || lang == 4 || lang == 5 }
+    static func units(_ lang: Int) -> [CourseUnit] { lang == 1 ? zhUnits : lang == 4 ? jaUnits : lang == 5 ? svUnits : [] }
+    static func points(_ lang: Int) -> [CoursePoint] { lang == 1 ? zhPoints : lang == 4 ? jaPoints : lang == 5 ? svPoints : [] }
+
+    private static func load(_ file: String, _ lang: Int) -> [CourseUnit] {
+        guard let u = Bundle.main.url(forResource: file, withExtension: "json"), let d = try? Data(contentsOf: u),
               let top = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let us = top["units"] as? [[String: Any]] else { return [] }
         return us.enumerated().map { n, u in
             let lv = levels.firstIndex(of: u["lv"] as? String ?? "") ?? 0
@@ -79,7 +96,7 @@ enum GrammarCourse {
                 func text(_ k: String) -> String { p[k] as? String ?? "" }
                 func rows(_ k: String) -> [[Any]] { p[k] as? [[Any]] ?? [] }
                 return CoursePoint(
-                    id: text("id"), title: text("t"), pattern: GrammarPattern(text("p")),
+                    id: text("id"), title: text("t"), pattern: CoursePattern(text("p"), words: lang == 5), lang: lang,
                     not: text("n").split(separator: "／").map(String.init), zh: text("zh"), en: text("en"),
                     fills: rows("s").compactMap { r in
                         guard r.count >= 3, let t = r[0] as? String, let e = r[1] as? String, let w = r[2] as? [String] else { return nil }
@@ -108,8 +125,8 @@ enum GrammarCourse {
     @MainActor
     static func sentences(_ points: [CoursePoint], store: Store) async -> [String: [ZhEx]] {
         let want = points.filter { !$0.pattern.isEmpty && found[$0.id] == nil }
-        if !want.isEmpty, let zh = store.zh, zh.lang == 1 {
-            let known = store.zhCharSets().known
+        if let l = want.first?.lang, let zh = store.zh, zh.lang == l {
+            let known = l == 1 ? store.zhCharSets().known : []
             let got = await Task.detached(priority: .utility) { search(want, zh, known) }.value
             for p in want { found[p.id] = got[p.id] ?? [] }
         }
@@ -123,11 +140,12 @@ enum GrammarCourse {
         guard n > 0 else { return [:] }
         // (from anywhere in the dictionary, so it isn't always ㄅ's words)
         let start = Int.random(in: 0..<n)
+        let sizes = zh.lang == 5 ? 12...90 : zh.lang == 4 ? 6...40 : 6...28
         for i in 0..<n {
             if left.isEmpty { break }
             for s in zh.entries[(start + i) % n].senses {
-                for x in s.ex where (6...28).contains(x.h.count) && !x.isQuote && !x.h.contains("∥") && !x.h.contains("《") {
-                    for p in left where p.pattern.match(x.h) != nil && !p.not.contains(where: { x.h.contains($0) }) {
+                for x in s.ex where sizes.contains(x.h.count) && !x.isQuote && !x.h.contains("∥") && !x.h.contains("《") {
+                    for p in left where p.find(x.h) != nil {
                         if seen[p.id, default: []].insert(x.h).inserted { out[p.id, default: []].append(x) }
                     }
                 }
@@ -139,6 +157,95 @@ enum GrammarCourse {
             x.h.unicodeScalars.reduce(0) { $0 + (Zhuyin.isHan($1) && !known.contains(String($1)) ? 1 : 0) } * 6 + x.h.count
         }
         return out.mapValues { xs in Array(xs.map { ($0, hard($0)) }.sorted { $0.1 < $1.1 }.prefix(12).map(\.0)) }
+    }
+}
+
+/// a structure's written parts, to find it in a sentence: "雖然…但是／可是". words (瑞典語): each part is whole words, with a
+/// space at both ends of it
+struct CoursePattern {
+    let parts: [[String]]
+    let words: Bool
+
+    init(_ s: String, words: Bool) {
+        self.words = words
+        parts = s.split(separator: "…").map { $0.split(separator: "／").map(String.init) }.filter { !$0.isEmpty }
+    }
+
+    var isEmpty: Bool { parts.isEmpty }
+
+    /// where each part is, one after the other (nil: not all there)
+    func match(_ text: String) -> [Range<String.Index>]? {
+        guard !parts.isEmpty else { return nil }
+        // (in Swedish: small letters, and a space for whatever isn't a letter, one for one, so the places stay the same)
+        let t = words ? " " + String(text.map { c -> Character in
+            guard c.isLetter || c.isNumber else { return " " }
+            let l = c.lowercased()
+            return l.count == 1 ? Character(l) : c
+        }) + " " : text
+        var out: [Range<String.Index>] = []
+        var from = t.startIndex
+        for alts in parts {
+            var best: Range<String.Index>?
+            for a in alts {
+                guard let r = t.range(of: a, range: from..<t.endIndex) else { continue }
+                if let b = best, b.lowerBound < r.lowerBound || (b.lowerBound == r.lowerBound && b.upperBound >= r.upperBound) { continue }
+                best = r
+            }
+            guard let b = best else { return nil }
+            if words {
+                // (without the spaces around it; the text itself has none before it)
+                let a = t.distance(from: t.startIndex, to: b.lowerBound), z = t.distance(from: t.startIndex, to: b.upperBound)
+                out.append(text.index(text.startIndex, offsetBy: a)..<text.index(text.startIndex, offsetBy: z - 2))
+                // (the space after it may be the next one's space before)
+                from = t.index(before: b.upperBound)
+            } else {
+                out.append(b)
+                from = b.upperBound
+            }
+        }
+        return out
+    }
+}
+
+/// the course's points in the dictionary's sentences that you don't know yet
+enum CourseMarks {
+    static let key = "courseMarks"
+    @MainActor private static var kept: [String: [String]] = [:]
+    @MainActor private static var byId: [String: CoursePoint] = [:]
+
+    /// (what's in a sentence is looked for once; which of them you don't know, each time)
+    @MainActor
+    static func unknown(_ text: String, _ store: Store) -> [CoursePoint] {
+        let l = store.lang
+        guard GrammarCourse.has(l), text.count <= 200 else { return [] }
+        let k = "\(l)|" + text
+        let ids: [String]
+        if let had = kept[k] { ids = had } else {
+            let found = GrammarCourse.points(l).filter { $0.find(text) != nil }
+            for p in found { byId[p.id] = p }
+            ids = found.map(\.id)
+            if kept.count > 3000 { kept = [:] }
+            kept[k] = ids
+        }
+        return ids.compactMap { store.courseState($0).known ? nil : byId[$0] }
+    }
+    /// a word that is a grammar point's (雖然, 把, trots): the points you don't know
+    @MainActor
+    static func ofWord(_ word: String, _ store: Store) -> [CoursePoint] {
+        guard GrammarCourse.has(store.lang), !word.isEmpty else { return [] }
+        let w = store.lang == 5 ? word.lowercased() : word
+        return GrammarCourse.points(store.lang).filter { p in
+            !store.courseState(p.id).known
+                && p.pattern.parts.contains { $0.contains { $0.trimmingCharacters(in: .whitespaces) == w } }
+        }
+    }
+    /// how many characters into the text each marked part is
+    static func places(_ text: String, _ points: [CoursePoint]) -> [Range<Int>] {
+        points.flatMap { p in
+            (p.find(text) ?? []).map { r in
+                text.distance(from: text.startIndex, to: r.lowerBound)..<text.distance(from: text.startIndex, to: r.upperBound)
+            }
+        }
     }
 }
 
@@ -167,9 +274,10 @@ struct CourseState {
 }
 
 extension Store {
-    private static let courseKey = "華語|"
+    /// "華語|<id>"; a 日語 or 瑞典語 point's id says its language
+    private static func courseKey(_ id: String) -> String { (id.hasPrefix("ja_") ? "日語|" : id.hasPrefix("sv_") ? "瑞典語|" : "華語|") + id }
 
-    func courseState(_ id: String) -> CourseState { CourseState(progress.course[Store.courseKey + id]) }
+    func courseState(_ id: String) -> CourseState { CourseState(progress.course[Store.courseKey(id)]) }
 
     /// a lesson or a review done (test: 測驗, passed at once; helped: right only after another try)
     func courseDone(_ id: String, right: Int, wrong: Int, test: Bool, helped: Bool = false) {
@@ -192,7 +300,7 @@ extension Store {
             s.due = now + GrammarCourse.steps[s.level] * 86_400
         }
         s.last = now
-        keepCourse(Store.courseKey + id, s.kept)
+        keepCourse(Store.courseKey(id), s.kept)
     }
 
     /// moved by hand, as a word: to 熟悉, or back to 不熟
@@ -202,7 +310,7 @@ extension Store {
         s.level = known ? max(s.level, GrammarCourse.knownLevel) : min(s.level, 1)
         s.due = known ? now + GrammarCourse.steps[s.level] * 86_400 : now
         s.last = now
-        keepCourse(Store.courseKey + id, s.kept)
+        keepCourse(Store.courseKey(id), s.kept)
     }
 
     /// a whole unit marked 熟悉, or back to 不熟; what they were before, for 復原
@@ -218,7 +326,7 @@ extension Store {
             // (their reviews spread over the two weeks after the first, not all on one day)
             s.due = known ? now + (GrammarCourse.steps[s.level] + Double(i) * 14 / Double(change.count)) * 86_400 : now
             s.last = now
-            after[Store.courseKey + p.id] = s.kept
+            after[Store.courseKey(p.id)] = s.kept
         }
         if !after.isEmpty { keepCourses(after) }
         return before
@@ -227,13 +335,14 @@ extension Store {
     func restoreCourse(_ before: [String: [Double]]) {
         let now = Date().timeIntervalSince1970
         keepCourses(Dictionary(uniqueKeysWithValues: before.map { id, v in
-            (Store.courseKey + id, v.enumerated().map { $0.offset == 2 ? now : $0.element })
+            (Store.courseKey(id), v.enumerated().map { $0.offset == 2 ? now : $0.element })
         }))
     }
 
-    var courseKnown: [CoursePoint] { GrammarCourse.points.filter { courseState($0.id).known } }
-    var courseLearning: [CoursePoint] { GrammarCourse.points.filter { let s = courseState($0.id); return s.tried && !s.known } }
-    var courseDue: [CoursePoint] { GrammarCourse.points.filter { courseState($0.id).isDue }.sorted { courseState($0.id).due < courseState($1.id).due } }
+    /// (of the language open)
+    var courseKnown: [CoursePoint] { GrammarCourse.points(lang).filter { courseState($0.id).known } }
+    var courseLearning: [CoursePoint] { GrammarCourse.points(lang).filter { let s = courseState($0.id); return s.tried && !s.known } }
+    var courseDue: [CoursePoint] { GrammarCourse.points(lang).filter { courseState($0.id).isDue }.sorted { courseState($0.id).due < courseState($1.id).due } }
     /// the next point of the course not begun yet
-    var courseNext: CoursePoint? { GrammarCourse.points.first { !courseState($0.id).tried } }
+    var courseNext: CoursePoint? { GrammarCourse.points(lang).first { !courseState($0.id).tried } }
 }

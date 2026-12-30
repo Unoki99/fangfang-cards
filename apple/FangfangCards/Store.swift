@@ -590,6 +590,23 @@ final class Store: ObservableObject {
         progress.heard[k] = v
         save()
     }
+    /// Safari 查詞: a day's whole time with videos in a language, from one browser. It's sent again each time; only what's
+    /// new is added
+    func addWatched(day: String, browser: String, code: String, minutes: Double) {
+        let l = SafariKnownSync.langCodes.firstIndex(of: code)
+        guard minutes > 0, minutes <= 1440, day.count == 10, l != nil || code == "other" else { return }
+        let k = (l.map { Lang.names[$0] } ?? "其他") + "|" + day + "|w" + browser
+        let had = progress.heard[k].flatMap { $0.count > 1 ? $0[1] : nil } ?? 0
+        guard minutes > had + 0.005 else { return }
+        progress.heard[k] = [0, minutes, 0]
+        addListening(day: day, minutes - had, kind: 1)
+    }
+    /// 每天的影片: a video's language put right by hand
+    func setSeenLang(_ id: String, _ code: String) {
+        guard let v = progress.seen[id], v.count >= 2, let c = Store.seenLangCodes[code] else { return }
+        progress.seen[id] = [v[0], v[1], c]
+        save()
+    }
     /// 語法課程: where a point is now; 程度: today's estimate
     func keepCourse(_ key: String, _ v: [Double]) { progress.course[key] = v; save() }
     func keepCourses(_ all: [String: [Double]]) { progress.course.merge(all) { _, new in new }; save() }
@@ -1146,9 +1163,9 @@ final class Store: ObservableObject {
     }
     private static let siteNames: Set<String> = ["Netflix", "Disney+", "Prime Video", "Max", "HBO Max", "Hulu", "Viaplay", "TV4 Play", "SVT Play", "Viki"]
     /// 影片懂多少 by language: the languages' numbers as kept in seen's third place
-    static let seenLangCodes: [String: Double] = ["zh": 1, "tw": 2, "yue": 3, "hak": 4, "sv": 5, "eng": 6, "ja": 7]
+    static let seenLangCodes: [String: Double] = ["zh": 1, "tw": 2, "yue": 3, "hak": 4, "sv": 5, "eng": 6, "ja": 7, "other": 8]
     static let seenLangNames: [(String, String)] = [("zh", "華語"), ("tw", "台語"), ("yue", "粵語"), ("hak", "客語"),
-                                                    ("sv", "瑞典語"), ("eng", "英語"), ("ja", "日語")]
+                                                    ("sv", "瑞典語"), ("eng", "英語"), ("ja", "日語"), ("other", "其他")]
     /// a video's language: the one its subtitles were read in; for one from before that was kept, the language of
     /// the words picked from it (nil: not known)
     func seenLang(_ id: String) -> String? {

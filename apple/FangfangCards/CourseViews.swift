@@ -21,6 +21,7 @@ struct CourseView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var run: CourseRun?
+    @State private var ultimate = false
     /// the units folded open (the one you're at, to begin with)
     @State private var open: Set<Int> = []
     @State private var placed = false
@@ -36,7 +37,13 @@ struct CourseView: View {
                             .ffFont(.footnote).foregroundStyle(T.muted)
                         overview
                         actions
-                        ForEach(GrammarCourse.units) { u in unit(u).id(u.id) }
+                        if store.lang == 1 {
+                            Button { ultimate = true } label: {
+                                Label(tr("終極測驗（\(store.ultimateDone)／\(Ultimate.all.count)）"), systemImage: "trophy").frame(maxWidth: .infinity)
+                            }.tip("#終極測驗")
+                            .softButton()
+                        }
+                        ForEach(GrammarCourse.units(store.lang)) { u in unit(u).id(u.id) }
                     }
                     .padding()
                     .frame(maxWidth: 720)
@@ -58,13 +65,14 @@ struct CourseView: View {
             .navigationDestination(for: CoursePoint.self) { CoursePointView(point: $0) }
         }
         .fullScreenCover(item: $run) { CourseSessionView(run: $0).environmentObject(store) }
+        .fullScreenCover(isPresented: $ultimate) { UltimateView().environmentObject(store) }
     }
 
     /// the six levels side by side, each as full as you know its points
     private var overview: some View {
         HStack(alignment: .top, spacing: 8) {
             ForEach(0..<6, id: \.self) { l in
-                let ps = GrammarCourse.points.filter { $0.level == l }
+                let ps = GrammarCourse.points(store.lang).filter { $0.level == l }
                 let k = ps.filter { store.courseState($0.id).known }.count
                 VStack(spacing: 6) {
                     ZStack {
@@ -195,7 +203,10 @@ struct CourseView: View {
 }
 
 extension CoursePoint {
-    var unitFirst: Bool { GrammarCourse.units.indices.contains(unit) && GrammarCourse.units[unit].points.first == self }
+    var unitFirst: Bool {
+        let us = GrammarCourse.units(lang)
+        return us.indices.contains(unit) && us[unit].points.first == self
+    }
 }
 
 /// a point: what it means and how it's made, sentences with it, the mistakes to avoid, and its practice
@@ -203,6 +214,8 @@ struct CoursePointView: View {
     let point: CoursePoint
     /// (opened from a practice: only to read)
     var practise = true
+    /// opened over another page: a button to close it
+    var close = false
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var run: CourseRun?
@@ -225,7 +238,7 @@ struct CoursePointView: View {
                         sentence(ZhEx(h: CoursePoint.plain(point.fills[i].text), src: "", code: ""), point.fills[i].en)
                     }
                     ForEach(point.orders.indices, id: \.self) { i in
-                        sentence(ZhEx(h: point.orders[i].pieces.joined(), src: "", code: ""), point.orders[i].en)
+                        sentence(ZhEx(h: point.orders[i].pieces.joined(separator: point.space), src: "", code: ""), point.orders[i].en)
                     }
                 }
                 if !found.isEmpty {
@@ -247,7 +260,7 @@ struct CoursePointView: View {
         .navigationTitle(tr("語法"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !practise { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
+            if !practise || close { ToolbarItem(placement: .cancellationAction) { Button(tr("完成")) { dismiss() }.barTip("完成") } }
         }
         .safeAreaInset(edge: .bottom) {
             if practise {
@@ -265,6 +278,7 @@ struct CoursePointView: View {
                 .frame(maxWidth: 680)
             }
         }
+        .environment(\.courseMarks, false)
         .practicePage(store, $tapped)
         .fullScreenCover(item: $run) { CourseSessionView(run: $0).environmentObject(store) }
         .task(id: point.id) { found = Array((await GrammarCourse.sentences([point], store: store)[point.id] ?? []).prefix(4)) }
@@ -329,7 +343,7 @@ struct CourseKnownList: View {
         let known = Set(store.courseKnown.map(\.id))
         List {
             if known.isEmpty { Text(tr("還沒有熟悉的語法")).foregroundStyle(T.muted) }
-            ForEach(GrammarCourse.units.filter { $0.points.contains { known.contains($0.id) } }) { u in
+            ForEach(GrammarCourse.units(store.lang).filter { $0.points.contains { known.contains($0.id) } }) { u in
                 let ps = u.points.filter { known.contains($0.id) }
                 Section(tr("\(u.title)（\(ps.count)／\(u.points.count)）")) {
                     ForEach(ps) { p in
@@ -354,7 +368,7 @@ struct CourseLearningSection: View {
     @Binding var shown: CoursePoint?
     var body: some View {
         let ps = store.courseLearning
-        if store.lang == 1, !ps.isEmpty {
+        if !ps.isEmpty {
             Section(tr("不熟的語法（\(ps.count)）")) {
                 ForEach(ps) { p in
                     Button { shown = p } label: { CourseRow(point: p) }.tip("#課程語法點")

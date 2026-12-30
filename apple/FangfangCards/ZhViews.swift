@@ -523,6 +523,7 @@ struct ZhEntryBody: View {
 
     /// 卷軸: the entry written as a scroll, or across as before (設定 kept)
     @AppStorage(ScrollEntry.acrossKey) private var across = false
+    @AppStorage(CourseMarks.key) private var marksOn = true
 
     var body: some View {
         // (瑞典語 and 英語 are written across)
@@ -770,6 +771,8 @@ struct ZhEntryBody: View {
                         Text(entry.eq.joined(separator: "、")).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                     }
                 }
+                // (the word itself is a grammar point you don't know yet)
+                CourseMarkTags(points: marksOn && dict.lang == store.lang ? CourseMarks.ofWord(entry.h, store) : [])
             }
             // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
             // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
@@ -1062,6 +1065,22 @@ struct ZhExampleBlock: View {
     @State private var jaPieces: [ZhPiece]?
     /// 設定 → 例句的詞分開一點
     @AppStorage("wordGap") private var gap = true
+    @Environment(\.courseMarks) private var marksHere
+    @AppStorage(CourseMarks.key) private var marksOn = true
+
+    /// the course's points in it you don't know, and each piece with their places underlined
+    private var marks: [CoursePoint] { marksHere && marksOn ? CourseMarks.unknown(ex.h, store) : [] }
+    private func inked(_ ps: [ZhPiece], _ found: [CoursePoint]) -> [AttributedString] {
+        let a = ps.map { dict.sentenceHan([$0], store.zhPlace, base: T.linkInk) }
+        guard !found.isEmpty, a.map({ String($0.characters) }).joined() == ex.h else { return a }
+        let places = CourseMarks.places(ex.h, found)
+        var from = 0
+        return a.map { p in
+            defer { from += p.characters.count }
+            return p.courseMarked(from: from, places)
+        }
+    }
+
     var body: some View {
         if dict.isJa { jaBody } else if dict.isSv { SvExampleBody(dict: dict, ex: ex) } else { zhBody }
     }
@@ -1081,7 +1100,8 @@ struct ZhExampleBlock: View {
             VStack(alignment: .leading, spacing: 3) {
                 if let ps = jaPieces {
                     let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
-                    SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.linkInk), keys[i] != nil, false, 0) },
+                    let ink = inked(ps, marks)
+                    SwellWords(pieces: ps.indices.map { i in (ink[i], keys[i] != nil, false, 0) },
                                lineSpacing: -4, vPad: 7) { i in
                         if let k = keys[i] { open(k) }
                     }
@@ -1091,6 +1111,7 @@ struct ZhExampleBlock: View {
                 }
                 TranslationLine(sentence: ex.h)
                 if !ex.src.isEmpty { Text(ex.src).ffFont(.subheadline).foregroundStyle(T.muted).textSelection(.enabled) }
+                CourseMarkTags(points: marks)
             }
         }
         .onAppear { if jaPieces == nil { jaPieces = dict.convertPieces(ex.h) } }
@@ -1106,7 +1127,8 @@ struct ZhExampleBlock: View {
                 // the same as the 台語 sentences: each word its own taller box (a bigger place to tap), a little apart
                 // swells when pressed or under the pointer; hold and slide to swell the word under the finger
                 let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
-                SwellWords(pieces: ps.indices.map { i in (dict.sentenceHan([ps[i]], store.zhPlace, base: T.linkInk), keys[i] != nil, false, 0) },
+                let ink = inked(ps, marks)
+                SwellWords(pieces: ps.indices.map { i in (ink[i], keys[i] != nil, false, 0) },
                            lineSpacing: -4, vPad: 7, hPad: gap ? 2 : 0) { i in
                     if let k = keys[i] { open(k) }
                 }
@@ -1115,6 +1137,7 @@ struct ZhExampleBlock: View {
                 TranslationLine(sentence: ex.h)
                 // (a quotation: the book it's from, after a dash)
                 if !ex.src.isEmpty { Text((ex.isQuote ? "—— " : "") + ex.src).ffFont(.caption).foregroundStyle(T.muted) }
+                CourseMarkTags(points: marks)
             }
         }
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }

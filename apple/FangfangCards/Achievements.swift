@@ -181,7 +181,11 @@ enum Achievements {
         ]
         out += [
             a("own", .making, trs("造詞者"), trs("自己加的詞"), "plus.square.fill", [1, 5, 15, 40, 100, 200, 400, 800], own),
-            a("grammar", .making, trs("語法通"), trs("練到第 3 級的語法點"), "text.book.closed.fill", [1, 3, 8, 15, 30, 50, 80, 120], grammar.filter { $0.level >= 3 }.count + (lang == 1 ? store.courseKnown.count : 0)),
+            // (a language with a course: its own steps, up to every point of it, counted anew)
+            GrammarCourse.has(lang)
+                ? a("course", .making, trs("語法通"), trs("語法課程裡熟悉的語法點"), "text.book.closed.fill",
+                    courseSteps(GrammarCourse.points(lang).count), store.courseKnown.count)
+                : a("grammar", .making, trs("語法通"), trs("練到第 3 級的語法點"), "text.book.closed.fill", [1, 3, 8, 15, 30, 50, 80, 120], grammar.filter { $0.level >= 3 }.count),
         ]
         // the furthest each has been
         var best = UserDefaults.standard.dictionary(forKey: bestKey) as? [String: Int] ?? [:]
@@ -192,6 +196,10 @@ enum Achievements {
         }
         if changed { UserDefaults.standard.set(best, forKey: bestKey) }
         return out
+    }
+    /// 語法通's eight steps for a course of so many points: the last is all of them
+    private static func courseSteps(_ all: Int) -> [Int] {
+        [0.02, 0.08, 0.18, 0.32, 0.5, 0.7, 0.88, 1].map { max(1, Int((Double(all) * $0).rounded())) }
     }
     /// the most common words, for 打好基礎
     private static let commonest = 3000
