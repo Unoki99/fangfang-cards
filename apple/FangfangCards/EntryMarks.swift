@@ -32,7 +32,7 @@ struct CardMarkButtons: View {
                 // 不熟
                 Button { withAnimation(.snappy) { store.toggleUnknownWord(key) } } label: {
                     Label(st == 2 ? (charCard ? tr("漢字學習中", en: "Learning this character") : tr("學習中", en: "Learning"))
-                                  : (charCard ? tr("加入漢字卡", en: "Learn this character") : tr("加入不熟", en: "Learn")),
+                                  : (charCard ? tr("加入漢字卡", en: "Learn this character") : tr("不熟", en: "Learn")),
                           systemImage: st == 2 ? "star.fill" : "star")
                         .modifier(MarkCapsule(on: st == 2, fill: T.rust, edge: T.rustEdge, ink: T.rustInk))
                 }.tip("漢字學習中")

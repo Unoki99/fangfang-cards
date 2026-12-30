@@ -4641,9 +4641,15 @@ struct SwipePages<A: View, B: View>: View {
     @State private var pos: Int?
     /// each page's own height (measured)
     @State private var heights: [Int: CGFloat] = [:]
+    /// (iOS 17 can't tell when a swipe goes on: nil, the nearest page)
+    private var swipeStart: Int? {
+        if #available(iOS 18.0, *) { return moving ? start : page } else { return nil }
+    }
     private var shownHeight: CGFloat? { heights[min(max(page, 0), 1)] }
     /// a finger is swiping (or a tab was tapped) and the pages haven't come to rest yet
     @State private var moving = false
+    /// the page the swipe going on started from
+    @State private var start = 0
     let first: A
     let second: B
     init(_ titles: [String], @ViewBuilder first: () -> A, @ViewBuilder second: () -> B) {
@@ -4680,9 +4686,10 @@ struct SwipePages<A: View, B: View>: View {
             }
             .frame(height: shownHeight, alignment: .top)
             .animation(.snappy, value: page)
-            .scrollTargetBehavior(.paging)
+            .scrollTargetBehavior(PageTurn(start: swipeStart))
             .scrollPosition(id: $pos)
             .modifier(PagesMoving(moving: $moving))
+            .onChange(of: moving) { _, on in if on { start = page } }
             .onAppear { if pos == nil { pos = min(max(page, 0), titles.count - 1) } }
             .onChange(of: pos) { _, p in if let p, p != page { page = p } }
         }
@@ -4706,6 +4713,24 @@ struct SwipePages<A: View, B: View>: View {
                 .padding(.horizontal, 6)
                 .animation(.easeInOut(duration: 0.2), value: on)
         }.tip(t)
+    }
+}
+
+/// Where a swipe between the pages ends. The system's own paging goes by how fast the finger was let go, and a trackpad
+/// (Magic Keyboard) often says it wasn't moving at all then: it went back unless it was past the middle. Here a sixth
+/// of the way is enough, from the page the swipe started on.
+private struct PageTurn: ScrollTargetBehavior {
+    let start: Int?
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let w = context.containerSize.width
+        guard w > 0 else { return }
+        let last = max(0, (context.contentSize.width / w).rounded() - 1)
+        let from = min(start.map { CGFloat($0) } ?? (target.rect.minX / w).rounded(), last), gone = target.rect.minX / w - from
+        var to = from
+        if gone > 1.0 / 6 { to += 1 } else if gone < -1.0 / 6 { to -= 1 }
+        // (let go while moving: the way it was going)
+        else if context.velocity.dx > 0.3 { to += 1 } else if context.velocity.dx < -0.3 { to -= 1 }
+        target.rect.origin.x = min(max(0, to), last) * w
     }
 }
 

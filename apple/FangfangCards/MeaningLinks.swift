@@ -18,7 +18,21 @@ final class SenseLight: ObservableObject {
     @Published private(set) var sources: Set<Character> = []
     @Published private(set) var goTop: UUID?
     private var clear: Task<Void, Never>?
+    /// where the pointer last was on the screen (in any entry)
+    private static var last: CGPoint?
 
+    /// the pointer over something (its place on the screen), or gone from it. Only its own moves count: two fingers
+    /// scrolling a trackpad take one box after the other under a pointer that stays still, and lighting each made it lag
+    func hover(_ ns: Set<Int>, _ phase: HoverPhase) {
+        switch phase {
+        case .active(let p):
+            if let l = Self.last, abs(l.x - p.x) < 2, abs(l.y - p.y) < 2 { return }
+            Self.last = p
+            point(ns, true)
+        case .ended:
+            point(ns, false)
+        }
+    }
     func point(_ ns: Set<Int>, _ here: Bool) {
         clear?.cancel()
         if here { if on != ns { on = ns } } else if on == ns { on = [] }
@@ -69,12 +83,16 @@ private struct SenseLitOn: ViewModifier {
         let hot = !light.on.isDisjoint(with: ns) || (from.map { light.sources.contains($0) } ?? false)
         let shape = RoundedRectangle(cornerRadius: box ? 14 : 8)
         content
+            // (the glow is the shape's own, not the content's: a shadow of a box's every word was drawn anew on each
+            // step of scrolling)
+            .background {
+                if box, hot { shape.stroke(color.opacity(0.6), lineWidth: 5).blur(radius: 6).transition(.opacity) }
+            }
             .background(shape.fill(color.opacity(hot ? (box ? 0.16 : 0.32) : 0)).padding(box ? 0 : -4))
             .overlay(shape.stroke(color.opacity(hot ? 0.9 : 0), lineWidth: 1.5).padding(box ? 0 : -4).allowsHitTesting(false))
-            .shadow(color: color.opacity(hot && box ? 0.45 : 0), radius: hot && box ? 8 : 0)
             .background { if box, let n = ns.first { ScrollHere(goal: light.goTo.flatMap { $0.n == n ? $0.id : nil }) } }
             .contentShape(Rectangle())
-            .onHover { if !ns.isEmpty { light.point(ns, $0) } }
+            .onContinuousHover(coordinateSpace: .global) { if !ns.isEmpty { light.hover(ns, $0) } }
             .animation(.easeInOut(duration: 0.2), value: hot)
     }
 }
