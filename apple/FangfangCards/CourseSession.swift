@@ -186,7 +186,8 @@ struct CourseSessionView: View {
     private func answer(_ ok: Bool) {
         guard result == nil, at < questions.count else { return }
         let q = questions[at]
-        result = ok
+        // (one animation for everything that changes, so nothing arrives after the rest)
+        withAnimation(.smooth(duration: 0.25)) { result = ok }
         focus = false
         guard !q.again else { return }
         store.tally(correct: ok)
@@ -227,8 +228,14 @@ struct CourseSessionView: View {
                 }
             }
             .animation(.easeOut, value: at)
-        // (in a lesson you know which one it is; in a review and a test that's part of the question)
-        if run.kind == .lesson || result != nil {
+        // (each question its own views: nothing of the last one moves into the next)
+        VStack(alignment: .leading, spacing: 16) { asked(q) }.id(q.id)
+    }
+
+    @ViewBuilder private func asked(_ q: CourseQuestion) -> some View {
+        // (in a lesson you know which one it is; in a review and a test that's part of the question, and it's said with
+        // the answer: put in up here then, it pushed the choices down while you were looking at them)
+        if run.kind == .lesson {
             Text(q.point.title).ffFont(.subheadline, .semibold).foregroundStyle(T.muted)
         }
         // (why it's a sentence to put together now, not one of your own)
@@ -239,7 +246,9 @@ struct CourseSessionView: View {
         case let .judge(options, right, _): judge(options, right)
         case .write: write(q)
         }
-        if result != nil { after(q) }
+        if result != nil {
+            VStack(alignment: .leading, spacing: 16) { after(q) }.transition(.opacity)
+        }
     }
 
     private func prompt(_ s: String) -> some View { Text(s).ffFont(.subheadline).foregroundStyle(T.muted) }
@@ -310,6 +319,8 @@ struct CourseSessionView: View {
                         .answerOption(done: result != nil, good: good, bad: bad)
                 }.tip("#選項")
                 .buttonStyle(.fangPlain)
+                // (the one pressed is still fading back: that animation is not to carry its place as well)
+                .geometryGroup()
             }
         }
     }
@@ -329,7 +340,7 @@ struct CourseSessionView: View {
         FlowLayout(spacing: 8) {
             Text(first).scaledFont(20).foregroundStyle(T.muted).padding(.horizontal, 14).padding(.vertical, 10)
             ForEach(placed, id: \.self) { i in
-                piece(pieces[i], ink: result == nil ? T.glyph : AnswerShine.colour(result == true)) { placed.removeAll { $0 == i } }
+                piece(pieces[i], ink: result == nil ? T.glyph : AnswerShine.colour(result == true)) { withAnimation(.snappy(duration: 0.2)) { placed.removeAll { $0 == i } } }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
@@ -340,7 +351,7 @@ struct CourseSessionView: View {
             FlowLayout(spacing: 8) {
                 ForEach(pieces.indices.filter { !placed.contains($0) }, id: \.self) { i in
                     piece(pieces[i], ink: T.btnInk) {
-                        placed.append(i)
+                        withAnimation(.snappy(duration: 0.2)) { placed.append(i) }
                         if placed.count == pieces.count { answer(right.contains(([first] + placed.map { pieces[$0] }).joined(separator: q.point.space))) }
                     }
                 }
@@ -428,6 +439,7 @@ struct CourseSessionView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label(ok ? tr("答對了") : tr("答錯了"), systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .ffFont(.headline).foregroundStyle(AnswerShine.colour(ok))
+                if run.kind != .lesson { Text(q.point.title).ffFont(.subheadline, .semibold).foregroundStyle(T.muted) }
                 // (its words open their entries)
                 let shown = q.writes ? verdict?.corrected ?? typed : q.full
                 if let d = store.zh { ZhExampleBlock(dict: d, ex: q.source ?? ZhEx(h: shown, src: "", code: "")) }
