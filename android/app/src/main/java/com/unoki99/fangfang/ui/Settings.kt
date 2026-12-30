@@ -640,7 +640,7 @@ private fun AboutPage() {
             Credit(tr("日語：漢字卡"), "KANJIDIC2（EDRDG，創用CC 姓名標示-相同方式分享 4.0）")
             Credit(tr("日語：助詞的說明和例句"), "方方詞卡自己寫的")
             Credit(tr("台語：英文解釋"), "照每個解釋的華語翻譯：一部分是方方詞卡用 AI（Claude）翻譯的，其他用 CC-CEDICT（CC BY-SA 4.0）推測；沒有華語解釋的詞用維基詞典（Wiktionary，經 kaikki.org wiktextract 整理，CC BY-SA 4.0）。每個詞最下面寫著是哪一種。另外存，不改辭典的內容。")
-            Credit(tr("手寫練習的字體"), "文楷：霞鶩文楷 TC（Copyright 2022-2024 LXGW、2020 The Klee Project Authors）；芫荽：Iansui（Copyright 2025 The Iansui Project Authors）。都是 SIL Open Font License 1.1。")
+            Credit(tr("手寫練習的字體"), "文楷：霞鶩文楷 TC（Copyright 2022-2024 LXGW、2020 The Klee Project Authors）；芫荽：Iansui（Copyright 2025 The Iansui Project Authors）；粉圓：jf open 粉圓（Copyright 2020-2024 justfont Co., Ltd.）。都是 SIL Open Font License 1.1。")
             Credit(tr("輸入法拆碼"), "Rime 倉頡、五筆（rime-cangjie、rime-wubi）")
             Credit(tr("音節編碼"), "YuRen-tw《rime-taigi-tps》的拼音系統（經作者同意使用）")
             Credit(tr("轉換的朗讀"), TaigiSpeech.credit)

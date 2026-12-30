@@ -3,12 +3,13 @@ package com.unoki99.fangfang.desktop
 import android.graphics.Typeface
 import com.unoki99.fangfang.R
 
-/** the fonts in the program (the Android app's res/font): 皓羅 letters, and 手寫練習's 文楷 and 芫荽 */
+/** the fonts in the program (the Android app's res/font): 皓羅 letters, and 手寫練習's 文楷, 芫荽 and 粉圓 */
 object DesktopRes {
     private fun file(id: Int) = when (id) {
         R.font.haolo -> "haolo.ttf"
         R.font.lxgw_wenkai_tc -> "lxgw_wenkai_tc.ttf"
         R.font.iansui -> "iansui.ttf"
+        R.font.huninn -> "huninn.ttf"
         else -> "haolo.ttf"
     }
     private val bytes = HashMap<Int, ByteArray>()

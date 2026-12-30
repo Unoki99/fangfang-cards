@@ -6,5 +6,6 @@ object R {
         const val haolo = 0x7f080001
         const val lxgw_wenkai_tc = 0x7f080002
         const val iansui = 0x7f080003
+        const val huninn = 0x7f080004
     }
 }

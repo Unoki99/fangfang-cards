@@ -15,6 +15,7 @@ import CoreText
 enum Kaiti {
     static let tc = "STKaitiTC-Regular"
     static let sc = "STKaitiSC-Regular"
+    static let huninn = "jf-openhuninn-2.1"
     /// 手寫練習's font (設定 or the menu at the top of 手寫練習): 楷體, 文楷 or 芫荽
     static let styleKey = "handwritingFont"
     /// the fonts: the name shown, the font's name, the file in the app (nil = Apple's 楷體, downloaded the first time)
@@ -22,6 +23,7 @@ enum Kaiti {
         ("楷體", tc, nil),
         ("文楷", "LXGWWenKaiTC-Regular", "wenkai"),       // 霞鶩文楷 TC (OFL)
         ("芫荽", "Iansui-Regular", "iansui"),             // 芫荽 Iansui, for learning Taiwan's characters (OFL)
+        ("粉圓", huninn, "huninn"),                       // jf open 粉圓, justfont's round one (OFL)
     ]
     static var style: Int { min(max(UserDefaults.standard.integer(forKey: styleKey), 0), styles.count - 1) }
 

@@ -235,9 +235,10 @@ bash build-data.sh yue                   # 粵語（含維基詞典）
 - **字頻**：Rime《八股文》 essay.txt（LGPL-3.0），`build-data.sh` 執行時下載 — [github.com/rime/rime-essay](https://github.com/rime/rime-essay)
 - **皓羅拼寫系統**：Unoki99
 - **自補詞條**（`tools/own.json`，App 裡標示「自補」）：Unoki99 自行補充，非教育部辭典內容。
-- **手寫練習的字體**（`FangfangCards/Fonts`，都只留 App 用到的字，都是 SIL Open Font License 1.1）：
+- **手寫練習的字體**（`FangfangCards/Fonts`，文楷和芫荽只留 App 用到的字，都是 SIL Open Font License 1.1）：
   - 文楷：霞鶩文楷 TC — [github.com/lxgw/LxgwWenkaiTC](https://github.com/lxgw/LxgwWenkaiTC)，授權見 [`licenses/LXGW-WenKai-TC-OFL.txt`](licenses/LXGW-WenKai-TC-OFL.txt)
   - 芫荽：Iansui — [github.com/ButTaiwan/iansui](https://github.com/ButTaiwan/iansui)，授權見 [`licenses/Iansui-OFL.txt`](licenses/Iansui-OFL.txt)
+  - 粉圓：jf open 粉圓 2.1（justfont，原檔未改）— [github.com/justfont/open-huninn-font](https://github.com/justfont/open-huninn-font)，授權見 [`licenses/jf-openhuninn-OFL.txt`](licenses/jf-openhuninn-OFL.txt)
   - 楷體：Apple 的華文楷體（iOS 內建可下載的字型，不在本儲存庫）
 - **皓羅字型**（`Haolo.ttf`）：DejaVu Sans 的子集 — [dejavu-fonts.github.io](https://dejavu-fonts.github.io/)，授權見 [`licenses/DejaVu-LICENSE.txt`](licenses/DejaVu-LICENSE.txt)。
 - **方音**：臺灣方音符號 — [zh.wikipedia.org/zh-tw/臺灣方音符號](https://zh.wikipedia.org/zh-tw/臺灣方音符號)

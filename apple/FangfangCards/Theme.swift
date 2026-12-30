@@ -720,7 +720,8 @@ enum FFStyle {
 /// 設定 → 詞典 → 字體: the text of a dictionary entry (a word's or a character's page) in the system font or in one
 /// of the handwriting fonts (楷體, 文楷, 芫荽)
 /// 設定 → 顏色與外觀 → 字體: the app's 漢字 and kana in the system font or in one of the handwriting fonts (楷體, 文楷,
-/// 芫荽). Only the characters the system font doesn't have change: English and the readings stay as they are.
+/// 芫荽) or 粉圓. Only the characters the system font doesn't have change: English and the readings stay as they are (粉圓:
+/// in the system's round letters).
 enum DictFont {
     static let key = "dictFont"
     /// 0 = the system font, then Kaiti.styles
@@ -741,11 +742,14 @@ enum DictFont {
         if let hit = cache.object(forKey: key) { return Font(hit as CTFont) }
         Kaiti.register()
         let chosenName = Kaiti.styles[min(c - 1, Kaiti.styles.count - 1)].ps
-        let names = [chosenName] + ["LXGWWenKaiTC-Regular", Kaiti.tc, Kaiti.sc].filter { $0 != chosenName }
+        // (粉圓 is round: what it doesn't have (簡體) comes from the system's own, not from a brush font, and the letters and
+        // numbers beside it are the system's round ones)
+        let round = chosenName == Kaiti.huninn
+        let names = [chosenName] + (round ? [] : ["LXGWWenKaiTC-Regular", Kaiti.tc, Kaiti.sc].filter { $0 != chosenName })
         let have = names.filter { UIFont(name: $0, size: size) != nil }
         guard !have.isEmpty else { return nil }
-        let base = UIFont.systemFont(ofSize: size, weight: uiWeight(weight))
-        let desc = base.fontDescriptor.addingAttributes([.cascadeList: have.map { UIFontDescriptor(name: $0, size: size) }])
+        let base = UIFont.systemFont(ofSize: size, weight: uiWeight(weight)).fontDescriptor
+        let desc = (round ? base.withDesign(.rounded) ?? base : base).addingAttributes([.cascadeList: have.map { UIFontDescriptor(name: $0, size: size) }])
         let f = UIFont(descriptor: desc, size: size)
         cache.setObject(f, forKey: key)
         return Font(f as CTFont)

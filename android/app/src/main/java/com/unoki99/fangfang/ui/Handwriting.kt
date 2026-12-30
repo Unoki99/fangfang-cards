@@ -102,9 +102,9 @@ fun ResumedNote(shown: Boolean, onGone: () -> Unit) {
 
 object Kai {
     /** the fonts to choose from (設定 or the 字體 button in 手寫練習); what one doesn't have comes from the system's font */
-    val names: List<String> get() = listOf(tr("文楷"), tr("芫荽"))
-    // 霞鶩文楷 TC; 芫荽 Iansui (Taiwan's way of writing, for learning) — both SIL OFL
-    private val files = listOf(R.font.lxgw_wenkai_tc, R.font.iansui)
+    val names: List<String> get() = listOf(tr("文楷"), tr("芫荽"), tr("粉圓"))
+    // 霞鶩文楷 TC; 芫荽 Iansui (Taiwan's way of writing, for learning); jf open 粉圓 (justfont, round) — all SIL OFL
+    private val files = listOf(R.font.lxgw_wenkai_tc, R.font.iansui, R.font.huninn)
     private val faces = HashMap<Int, Typeface>()
     private val families = HashMap<Int, FontFamily>()
     val style: Int get() = Prefs.handFont.value.coerceIn(0, files.size - 1)

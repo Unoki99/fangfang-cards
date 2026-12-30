@@ -987,7 +987,7 @@ private struct AboutSettings: View {
                     if let c = TaigiSpeechInfo.credit { credit(tr("轉換的朗讀"), c) }
                     credit(tr("皓羅、自補詞條"), "Unoki99")
                     credit(tr("皓羅字型"), "DejaVu Sans")
-                    credit(tr("手寫練習的字體"), "文楷：霞鶩文楷 TC（LXGW）；芫荽：Iansui（The Iansui Project Authors）。都是 SIL Open Font License 1.1。楷體：Apple 的華文楷體。")
+                    credit(tr("手寫練習的字體"), "文楷：霞鶩文楷 TC（LXGW）；芫荽：Iansui（The Iansui Project Authors）；粉圓：jf open 粉圓（justfont）。都是 SIL Open Font License 1.1。楷體：Apple 的華文楷體。")
                     credit(tr("詞頻"), "教育部辭典例句、Rime《八股文》（LGPL-3.0）")
                     credit(tr("英文解釋"), "照每個解釋的華語翻譯：一部分是方方詞卡用 AI（Claude）翻譯的，其他用 CC-CEDICT（CC BY-SA 4.0）推測；沒有華語解釋的詞用維基詞典（Wiktionary，經 kaikki.org wiktextract 整理，CC BY-SA 4.0）。每個詞最下面寫著是哪一種。另外存，不改辭典的內容。")
                 }

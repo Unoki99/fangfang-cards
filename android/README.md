@@ -56,7 +56,7 @@ Updating later: build again and install the new APK over the old one — progres
 
 The fonts of 手寫練習 (字體) are in `app/src/main/res/font`, each cut down to the characters the app uses, all under the
 SIL Open Font License 1.1: 文楷 is 霞鶩文楷 TC (LXGW WenKai TC, https://github.com/lxgw/LxgwWenkaiTC; licence in
-`licenses/LXGW-WenKai-TC-OFL.txt`) and 芫荽 is Iansui (https://github.com/ButTaiwan/iansui; `licenses/Iansui-OFL.txt`). The 皓羅 font (`haolo.ttf`) is a
+`licenses/LXGW-WenKai-TC-OFL.txt`) and 芫荽 is Iansui (https://github.com/ButTaiwan/iansui; `licenses/Iansui-OFL.txt`), and 粉圓 is jf open 粉圓 2.1 as justfont made it (https://github.com/justfont/open-huninn-font; `licenses/jf-openhuninn-OFL.txt`). The 皓羅 font (`haolo.ttf`) is a
 subset of DejaVu Sans; its licence is in `licenses/DejaVu-LICENSE.txt`.
 
 Not in the Android version: Shortcuts actions, Liquid Glass.
