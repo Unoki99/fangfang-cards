@@ -76,10 +76,11 @@
     // pos: where the card shows (word: next to the word; tl / tr / bl / br: a corner of the screen); w, h: its size
     // when resized (0 = by its words)
     // on: the pop-up on at all (its button in Safari's toolbar); font: the size of the letters (1 = normal);
+    // face: the font of the add-on's own text; pageFace: of all the text on websites (both: fonts.js, "" = as it is);
     // yue / hak: 粵語 and 客語 (hakAcc: the accent, hakRom: 0 拼音 / 1 注音); ring: a rainbow around the words saved
     // here when they're on a page; tint: the characters of saved words in their tone colours on the page
     const DEFAULTS = { pcLink: false, pageAnno: false, on: true, zhPlace: 0, zhRom: 1, twRom: 1, twPlace: -1, colours: true, en: false, zh: true, tw: false,
-        yue: false, hak: false, hakAcc: 0, hakRom: 0, sv: false, svGuess: true, eng: false, engRom: 0, engEn: true, engZh: true, engSv: false, font: 1, ring: false, tint: false, pos: "word", w: 0, h: 0,
+        yue: false, hak: false, hakAcc: 0, hakRom: 0, sv: false, svGuess: true, eng: false, engRom: 0, engEn: true, engZh: true, engSv: false, font: 1, face: "", pageFace: "", ring: false, tint: false, pos: "word", w: 0, h: 0,
         // 影片字幕 (YouTube, Viki): the panel on; the video stops while a word is looked up in it; the subtitles on
         // the video itself hidden while the panel shows them
         subs: true, subsPause: true, subsHideVideo: true,
@@ -291,7 +292,7 @@
                 history.replaceState(null, "", location.pathname);
                 const box = document.createElement("div");
                 box.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#16171d;color:#eef;" +
-                    "font:20px/1.6 -apple-system,'PingFang TC',sans-serif;z-index:2147483647;text-align:center;padding:24px";
+                    "font:20px/1.6 ffA, -apple-system,'PingFang TC',sans-serif;z-index:2147483647;text-align:center;padding:24px";
                 box.textContent = ffT("方方詞卡 查詞 收到了：認識的詞 ") + n + ffT(" 個、不熟的詞 ") + u + ffT(" 個。影片字幕裡沒學過的詞會有底線，面板上會顯示你懂多少。這一頁可以關掉了。");
                 document.documentElement.appendChild(box);
             } catch (e) {}
@@ -1583,7 +1584,7 @@
             taken.push({ l, t, r, b });
             const d = document.createElement("div");
             d.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,${up ? "-100%" : "0"});white-space:nowrap;` +
-                `font:600 ${size}px/1.15 -apple-system,"PingFang TC",sans-serif;color:#eef0f6;background:rgba(22,23,28,.82);` +
+                `font:600 ${size}px/1.15 ffA, -apple-system,"PingFang TC",sans-serif;color:#eef0f6;background:rgba(22,23,28,.82);` +
                 "padding:0 3px;border-radius:4px;letter-spacing:0;" +
                 (maxW ? `max-width:${Math.round(maxW)}px;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;` : "");
             for (const p of parts) { const sp = document.createElement("span"); sp.textContent = p.t; if (p.c) sp.style.color = "#" + p.c; d.appendChild(sp); }
@@ -1715,6 +1716,7 @@
     }
     window.addEventListener("scroll", pageMarks, { passive: true });
     window.addEventListener("resize", pageMarks, { passive: true });
+    if (globalThis.FFFont) FFFont.changed(() => { pageMarks(); if (subs && subs.panel) subsLayout(); });
     // (a video going full screen or back: the labels made again, for what's shown now)
     for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => { if (prefs.pageAnno) pageMarks(); });
     // (the page grows or changes its layout, e.g. YouTube's comments coming in or one opened with 閱讀更多: the
@@ -1741,7 +1743,7 @@
             max-height: min(70vh, 540px); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
             background: rgba(30, 31, 35, 0.97); color: #f2f2f2; border: 1.5px solid #4b4b4e;
             border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.45);
-            font: 15px/1.35 -apple-system, "PingFang TC", "Heiti TC", sans-serif; -webkit-text-size-adjust: none; }
+            font: 15px/1.35 ffA, -apple-system, "PingFang TC", "Heiti TC", sans-serif; -webkit-text-size-adjust: none; }
         /* opening and closing: grows out of the word and fades in; shrinks back and fades out */
         .card { transition: opacity .2s ease-out, transform .26s cubic-bezier(.2, .9, .3, 1.15); will-change: opacity, transform; }
         .card.off { opacity: 0; transform: scale(.92) translateY(var(--ff-dy, -6px));
@@ -1823,7 +1825,7 @@
         .card { background: linear-gradient(180deg, rgba(38, 30, 29, .97), rgba(23, 18, 18, .97)); color: #f4ece8;
             border: 1px solid rgba(255, 255, 255, .10); border-radius: 20px;
             box-shadow: 0 0 0 1px rgba(195, 155, 255, .16), 0 0 26px rgba(195, 155, 255, .14), 0 14px 40px rgba(0, 0, 0, .55);
-            font: 15px/1.4 -apple-system, "PingFang TC", "Heiti TC", sans-serif; }
+            font: 15px/1.4 ffA, -apple-system, "PingFang TC", "Heiti TC", sans-serif; }
         .body { padding: 10px 14px 16px; }
         .sec { --lc: #c39bff; border-radius: 16px; padding: 10px 12px 12px;
             background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 10%, transparent), color-mix(in srgb, var(--lc) 4%, transparent));
@@ -1840,6 +1842,7 @@
         .r { font-size: 18px; color: #c8f0a8; text-shadow: 0 0 8px color-mix(in srgb, currentColor 45%, transparent); }
         .r span, .r2 span { text-shadow: 0 0 8px color-mix(in srgb, currentColor 45%, transparent); }
         .r2 { font-size: 14px; color: #e3c6f7; }
+        .r, .r2, .part .pk { font-family: -apple-system, "PingFang TC", "Heiti TC", sans-serif; }
         .m { font-size: 15px; color: #f4ece8; margin-top: 4px; }
         .en { font-size: 13.5px; color: #b9aea9; margin-top: 3px; }
         .via, .note, .part .pk { color: #b0a39e; }
@@ -1867,6 +1870,7 @@
         if (host && host.isConnected) return;
         host = document.createElement("fangfang-lookup");
         root = host.attachShadow({ mode: "closed" });
+        if (globalThis.FFFont) FFFont.own(root);
         const style = document.createElement("style");
         style.textContent = CSS_TEXT;
         root.appendChild(style);
@@ -2498,7 +2502,7 @@
         const t = document.createElement("div");
         t.textContent = text;
         t.style.cssText = "all:initial;position:fixed;z-index:2147483647;padding:7px 12px;border-radius:10px;" +
-            "font:600 14px -apple-system,'PingFang TC',sans-serif;color:#fff;background:rgba(20,22,30,.92);" +
+            "font:600 14px ffA, -apple-system,'PingFang TC',sans-serif;color:#fff;background:rgba(20,22,30,.92);" +
             "border:1px solid " + colour + ";box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;" +
             "opacity:1;" +
             "left:" + Math.max(8, Math.min(window.innerWidth - 220, px + 12)) + "px;top:" + Math.max(8, py - 46) + "px";
@@ -3613,7 +3617,7 @@
 #ff-subs { all: initial; position: fixed; z-index: 2147483640; box-sizing: border-box; display: block;
   background: var(--ff-bg, rgba(0, 0, 0, 0.88)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255,255,255,0.10); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
-  color: #e9eaf2; font: 18px/1.55 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; overflow: hidden;
+  color: #e9eaf2; font: 18px/1.55 ffA, -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; overflow: hidden;
   transition: opacity .3s ease, transform .35s cubic-bezier(.2,.9,.3,1), background-color 1.2s ease; }
 #ff-subs.fx, #ff-defs.fx { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #ff-subs.wide { top: 72px; right: 12px; bottom: 12px; width: min(380px, 34vw); }
@@ -3628,7 +3632,7 @@
   max-width: calc(100vw - 16px); padding: 5px 6px; user-select: none; -webkit-user-select: none; cursor: default;
   background: var(--ff-bg, rgba(0, 0, 0, 0.88)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-  color: #a7abc0; font: 13px/1.4 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif;
+  color: #a7abc0; font: 13px/1.4 ffA, -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif;
   transition: opacity .3s ease, background-color 1.2s ease; }
 #ff-subs-bar.fx { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #ff-subs-bar.hidden { opacity: 0; pointer-events: none; }
@@ -3639,7 +3643,7 @@
 #ff-subs-bar .top::-webkit-scrollbar { display: none; }
 #ff-subs-bar .top, #ff-subs-bar .top * { touch-action: pan-x; }
 #ff-subs-bar .study { display: contents; }
-#ff-subs-bar select { all: revert; flex: none; font: 12px -apple-system, system-ui; background: rgba(255,255,255,0.08); color: #e9eaf2;
+#ff-subs-bar select { all: revert; flex: none; font: 12px ffA, -apple-system, system-ui; background: rgba(255,255,255,0.08); color: #e9eaf2;
   border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 2px 4px; max-width: 96px; margin: 0; }
 #ff-subs-bar .btn { all: unset; flex: none; cursor: pointer; padding: 4px 8px; border-radius: 7px; font-size: 12px; white-space: nowrap; color: #c9cce0;
   background: rgba(255,255,255,0.08); }
@@ -3680,7 +3684,8 @@
 #ff-subs .line:has(.w) .tm { vertical-align: middle; }
 #ff-subs .cw { white-space: nowrap; }
 #ff-subs .rd, #ff-subs .gl { user-select: none; -webkit-user-select: none; white-space: nowrap; pointer-events: none;
-  font-family: -apple-system, system-ui, "PingFang TC", sans-serif; }
+  font-family: ffA, -apple-system, system-ui, "PingFang TC", sans-serif; }
+#ff-subs .rd { font-family: -apple-system, system-ui, "PingFang TC", sans-serif; }
 #ff-subs .rd { font-size: var(--ff-rd, .56em); line-height: 1.25; position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
 #ff-subs .gl { font-size: var(--ff-gl, .5em); line-height: 1.25; color: #b6bad0; max-width: 9em; overflow: hidden; text-overflow: ellipsis;
   position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
@@ -3689,7 +3694,7 @@
 #ff-subs .gl { transition: color .35s ease, text-shadow .35s ease; }
 #ff-subs.swell .w:has(.sw2) .gl { color: #c9a2ff; text-shadow: 0 0 6px rgba(178, 120, 255, 0.55); }
 #ff-subs .t2 { display: block; font-size: .58em; line-height: 1.3; color: #9a9fb5; margin-top: 3px; white-space: normal;
-  font-family: -apple-system, system-ui, "PingFang TC", sans-serif; }
+  font-family: ffA, -apple-system, system-ui, "PingFang TC", sans-serif; }
 #ff-subs .t2:empty { display: none; }
 #ff-subs.flow .t2 { white-space: nowrap; }
 /* the gear and 生詞 (all the words of the video you don't know yet): in the row of buttons; with the buttons hidden,
@@ -3752,7 +3757,7 @@
   background: var(--ff-bg, rgba(0, 0, 0, 0.88)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   transition: background-color 1.2s ease;
   border: 1px solid rgba(255,255,255,0.10); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
-  color: #e9eaf2; font: 15px/1.4 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; scrollbar-width: none; }
+  color: #e9eaf2; font: 15px/1.4 ffA, -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; scrollbar-width: none; }
 #ff-defs::-webkit-scrollbar { display: none; }
 #ff-defs .dc { flex: none; box-sizing: border-box; min-width: 150px; max-width: 340px; padding: 6px 14px; border-radius: 12px; cursor: pointer;
   background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); display: flex; flex-direction: column;
@@ -4113,7 +4118,7 @@
             css.id = "ff-subs-sheet-css";
             css.textContent = `
 #ff-subs-sheet { position: fixed; inset: 0; z-index: 2147483646; display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.45); font: 15px -apple-system, system-ui, sans-serif; color: #e8eaf3; }
+  background: rgba(0,0,0,.45); font: 15px ffA, -apple-system, system-ui, sans-serif; color: #e8eaf3; }
 #ff-subs-sheet .card { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 16px 16px 12px;
   border-radius: 18px; background: rgba(22,24,36,.97); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 12px 40px rgba(0,0,0,.5); }
 #ff-subs-sheet h3 { margin: 0 0 10px; font-size: 18px; }
@@ -5399,10 +5404,11 @@
         host.id = "ff-ask-lang";
         host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483645";
         const r = host.attachShadow({ mode: "closed" });
+        if (globalThis.FFFont) FFFont.own(r);
         const css = document.createElement("style");
         css.textContent = `
 .back { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
-  font: 16px/1.4 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; }
+  font: 16px/1.4 ffA, -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; }
 .card { background: #14161f; color: #e9eaf2; border: 1px solid rgba(255,255,255,.14); border-radius: 20px; padding: 18px; width: min(380px, 100%); box-sizing: border-box; box-shadow: 0 16px 50px rgba(0,0,0,.6); }
 .top { display: flex; align-items: center; margin-bottom: 14px; }
 h2 { all: unset; flex: 1; font-size: 18px; font-weight: 700; }
@@ -5804,7 +5810,7 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
             css.textContent = `
 #ff-mine { all: initial; position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
   background: rgba(6,7,12,.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  font: 15px/1.45 -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; color: #eef0f6; }
+  font: 15px/1.45 ffA, -apple-system, "PingFang TC", "Heiti TC", system-ui, sans-serif; color: #eef0f6; }
 #ff-mine * { box-sizing: border-box; }
 #ff-mine .win { width: min(1180px, 94vw); height: min(900px, 90vh); display: flex; flex-direction: column;
   background: #15161d; border: 1px solid #2e3039; border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.55); overflow: hidden;

@@ -163,6 +163,20 @@
     needWeb.push(tile(clG, ffT("收藏的詞"), ffT("收藏的詞加彩虹框"), choice("ring", [[false, ffT("不標")], [true, ffT("彩虹框")]], cc)));
     tip(cl, "warn", ffT("「全部」在長網頁上可能較慢"));
 
+    // ── 字體 ──
+    const ft = part("fonts", ffT("字體"), "#ff9ecb", "");
+    const ftG = grid(ft);
+    const faces = first => [["", first], ["iansui", ffT("芫荽")], ["wenkai", ffT("文楷")], ["huninn", ffT("粉圓")]];
+    // (each choice in its own font)
+    const facePick = (key, first) => {
+        const g = choice(key, faces(first), "#ff9ecb", () => paint());
+        const paint = () => { if (globalThis.FFFont) [...g.children].forEach((b, i) => { if (i) FFFont.show(b, faces("")[i][0]); }); };
+        paint();
+        return g;
+    };
+    tile(ftG, ffT("字幕和卡片"), "", facePick("face", ffT("系統字體")));
+    if (globalThis.FFFont && FFFont.PAGES) tile(ftG, ffT("所有網頁的文字"), "", facePick("pageFace", ffT("網站原本的字體")));
+
     // ── 卡片 ──
     const cd = part("card", ffT("卡片"), v("--card"), "");
     const cdG = grid(cd);
@@ -182,7 +196,7 @@
         const i = el("input");
         i.value = String(prefs[name] || "").toUpperCase();
         i.maxLength = 1;
-        i.style.cssText = "width:56px;height:44px;text-align:center;font:700 20px -apple-system,sans-serif;border-radius:10px;" +
+        i.style.cssText = "width:56px;height:44px;text-align:center;font:700 20px ffA,-apple-system,sans-serif;border-radius:10px;" +
             "background:#23242c;color:#fff;border:1px solid #ffe066";
         i.addEventListener("input", () => {
             const c = i.value.trim().slice(-1).toLowerCase();

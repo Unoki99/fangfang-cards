@@ -4,7 +4,7 @@
 set -e
 OUT="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; A="$(cd "$(dirname "$0")/.." && pwd)"; T="$(mktemp -d)"
 mkdir -p "$T/x/install"
-cp "$A"/FangfangSafari/*.js "$A"/FangfangSafari/*.html "$A"/FangfangSafari/*.png "$T/x/"
+cp "$A"/FangfangSafari/*.js "$A"/FangfangSafari/*.html "$A"/FangfangSafari/*.png "$A"/FangfangSafari/f-* "$T/x/"
 python3 - "$A/FangfangSafari/manifest.json" "$T/x/manifest.json" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1], encoding="utf8"))

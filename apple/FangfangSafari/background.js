@@ -226,7 +226,36 @@ if (canKeep) {
 }
 
 // (a dictionary installed or taken away in 設定 → 詞典: read the files again)
+// 字體 (fonts.js): which parts of a font have these characters, and one part, as base64 with the characters it has
+const fontMaps = new Map();
+function fontMap(font) {
+    if (!fontMaps.has(font)) fontMaps.set(font, fetch(browser.runtime.getURL(`f-${font}.json`)).then(r => r.json()).then(parts => {
+        const at = new Map();
+        parts.forEach((p, n) => { for (const ch of p) at.set(ch, n); });
+        return { parts, at };
+    }).catch(e => { fontMaps.delete(font); throw e; }));
+    return fontMaps.get(font);
+}
+async function fontParts(font, chars) {
+    const { at } = await fontMap(font), out = new Set();
+    for (const ch of chars) if (at.has(ch)) out.add(at.get(ch));
+    return { ok: true, parts: [...out] };
+}
+async function fontPart(font, n) {
+    const { parts } = await fontMap(font);
+    if (!parts[n]) return { ok: false };
+    const b = new Uint8Array(await (await fetch(browser.runtime.getURL(`f-${font}-${n}.woff2`))).arrayBuffer());
+    let s = "";
+    for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+    // (the characters as CSS's unicode-range, the ones in a row together)
+    const c = [...parts[n]].map(x => x.codePointAt(0)).sort((x, y) => x - y), r = [];
+    for (const x of c) { const l = r[r.length - 1]; if (l && l[1] === x - 1) l[1] = x; else r.push([x, x]); }
+    return { ok: true, data: btoa(s), range: r.map(([x, y]) => "U+" + x.toString(16) + (y > x ? "-" + y.toString(16) : "")).join(",") };
+}
+const FONT_NAMES = ["iansui", "wenkai", "huninn"];
 browser.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.op === "fontParts" && FONT_NAMES.includes(msg.font)) return fontParts(msg.font, String(msg.chars || "")).catch(() => ({ ok: false }));
+    if (msg && msg.op === "fontPart" && FONT_NAMES.includes(msg.font)) return fontPart(msg.font, msg.n | 0).catch(() => ({ ok: false }));
     if (msg && msg.op === "pcNow" && msg.now) return pcSend(msg.now);
     if (msg && msg.op === "kept") return bringBack().then(ok => ({ ok }));
     if (msg && msg.op === "dataChanged") { cache.clear(); return Promise.resolve({ ok: true }); }

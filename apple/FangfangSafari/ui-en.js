@@ -717,4 +717,12 @@ var FF_EN = {
     "開始前問影片語言": "Ask the language before a video starts",
     "日語": "Japanese",
     "關閉": "Close",
+    "字體": "Font",
+    "字幕和卡片": "Subtitles and card",
+    "所有網頁的文字": "All text on websites",
+    "系統字體": "System font",
+    "網站原本的字體": "The site’s own",
+    "芫荽": "Iansui",
+    "文楷": "WenKai",
+    "粉圓": "Huninn",
 };
