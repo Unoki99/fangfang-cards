@@ -245,6 +245,14 @@ class Progress(
     /** a found sentence's other half, when it came from a video's subtitles: the same line in the second language
      *  (the English under the Chinese) and the 影片詞組 it's from (sentence -> [translation, group id]) */
     val foundInfo: HashMap<String, MutableList<String>> = HashMap(),
+    /** 成就: minutes by language ("瑞典語|2026-12-30|<device>" -> [radio, video, music]; each device's apart, so they add up
+     *  when they're synced), and the songs listened to ("瑞典語|<song>" -> when) */
+    val heard: HashMap<String, MutableList<Double>> = HashMap(),
+    val heardSongs: HashMap<String, Double> = HashMap(),
+    /** 語法課程: "華語|<point>" -> [level, due, last answered, right, wrong] (CourseState); 聽力測驗 and 終極測驗 with it */
+    val course: HashMap<String, MutableList<Double>> = HashMap(),
+    /** 程度: the estimate each day, "華語|2026-12-30" -> [the whole, words, characters, grammar] (0–6: A1 is 1) */
+    val levels: HashMap<String, MutableList<Double>> = HashMap(),
 ) {
     fun copy() = Progress(HashMap(status), HashMap(added), HashMap(streak), HashMap(saved), HashMap(own),
         HashMap(senses), HashMap(week), HashMap(weekStart),
@@ -252,12 +260,15 @@ class Progress(
         HashMap(groupTime), HashMap(groupInfo.mapValues { it.value.toMutableList() }), HashMap(groupWords),
         HashMap(ownInfo.mapValues { it.value.toMutableList() }), HashMap(listen.mapValues { it.value.toMutableList() }),
         HashMap(seen.mapValues { it.value.toMutableList() }),
-        HashMap(found.mapValues { it.value.toMutableList() }), HashMap(foundInfo.mapValues { it.value.toMutableList() }))
+        HashMap(found.mapValues { it.value.toMutableList() }), HashMap(foundInfo.mapValues { it.value.toMutableList() }),
+        HashMap(heard.mapValues { it.value.toMutableList() }), HashMap(heardSongs),
+        HashMap(course.mapValues { it.value.toMutableList() }), HashMap(levels.mapValues { it.value.toMutableList() }))
 
     fun toJson(): String = JWriter.any(mapOf("status" to status, "added" to added, "streak" to streak, "saved" to saved, "own" to own,
         "senses" to senses, "week" to week, "weekStart" to weekStart, "srs" to srs, "log" to log,
         "groupTime" to groupTime, "groupInfo" to groupInfo, "groupWords" to groupWords, "ownInfo" to ownInfo,
-        "listen" to listen, "seen" to seen, "found" to found, "foundInfo" to foundInfo))
+        "listen" to listen, "seen" to seen, "found" to found, "foundInfo" to foundInfo,
+        "heard" to heard, "heardSongs" to heardSongs, "course" to course, "levels" to levels))
 
     companion object {
         fun parse(text: String): Progress {
@@ -283,6 +294,10 @@ class Progress(
                     "seen" -> j.obj { w -> val l = ArrayList<Double>(); j.arr { l.add(j.nextDouble()) }; p.seen[w] = l }
                     "found" -> j.obj { w -> val l = ArrayList<String>(); j.arr { l.add(j.nextString()) }; p.found[w] = l }
                     "foundInfo" -> j.obj { w -> val l = ArrayList<String>(); j.arr { l.add(j.nextString()) }; p.foundInfo[w] = l }
+                    "heard" -> j.obj { w -> val l = ArrayList<Double>(); j.arr { l.add(j.nextDouble()) }; p.heard[w] = l }
+                    "heardSongs" -> j.obj { w -> p.heardSongs[w] = j.nextDouble() }
+                    "course" -> j.obj { w -> val l = ArrayList<Double>(); j.arr { l.add(j.nextDouble()) }; p.course[w] = l }
+                    "levels" -> j.obj { w -> val l = ArrayList<Double>(); j.arr { l.add(j.nextDouble()) }; p.levels[w] = l }
                     else -> j.skip()
                 }
             }

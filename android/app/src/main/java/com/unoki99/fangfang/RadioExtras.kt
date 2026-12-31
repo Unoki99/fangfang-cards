@@ -29,7 +29,7 @@ object RadioExtras {
         scope.launch {
             while (true) {
                 delay(60_000)
-                if (Radio.state == Radio.State.PLAYING && Store.loaded) Store.addListening(1.0, 0)
+                if (Radio.state == Radio.State.PLAYING && Store.loaded) { Store.addListening(1.0, 0); Radio.current?.let { Store.addHeard(1.0, 0, it.lang) } }
             }
         }
         // 電台送來的資料: a new station starts a new list; each new text the station sends goes on top

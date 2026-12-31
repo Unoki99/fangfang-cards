@@ -25,6 +25,7 @@ import com.unoki99.fangfang.engine.firstCp
 import com.unoki99.fangfang.engine.plain
 import com.unoki99.fangfang.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,8 +66,9 @@ object Gemini {
 
     /** one question; the answer is JSON (an object). think: let the model think it through (造句, grammar); fast: a quick
      *  question (Flash-Lite) */
-    suspend fun ask(prompt: String, think: Boolean = false, fast: Boolean = false, files: List<Pair<String, ByteArray>> = emptyList()): JSONObject {
+    suspend fun ask(prompt: String, think: Boolean = false, fast: Boolean = false, files: List<Pair<String, ByteArray>> = emptyList(), hurry: Boolean = false): JSONObject {
         if (key.isEmpty()) throw Failure(-1, "")
+        if (hurry) return firstOf(prompt)
         if (fast && !think && !fastFailed && model != fastModel) {
             try { return post(prompt, fastModel, false) } catch (e: Failure) {
                 // (not a model this key can use: the chosen one from now on; a wrong key says so there too)
@@ -74,6 +76,39 @@ object Gemini {
             }
         }
         return patiently(prompt, think, files)
+    }
+
+    /** somebody is waiting in the middle of a practice: the chosen model asked, and when it hasn't answered in four
+     *  seconds (or couldn't), Flash-Lite too: whichever answers first. Neither within 20 seconds of being asked: an
+     *  error. (Each on its own, not a child of this: a request on its way can't be stopped, and the slower one would
+     *  have been waited for) */
+    private suspend fun firstOf(prompt: String): JSONObject {
+        val main = model
+        val spare = if (fastFailed || main == fastModel) (if (main.startsWith("gemini-3")) "gemini-2.5-flash" else "gemini-3.5-flash") else fastModel
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+        val out = kotlinx.coroutines.channels.Channel<Triple<String, JSONObject?, Exception?>>(3)
+        fun one(m: String) = scope.launch {
+            val r = try { Triple(m, post(prompt, m, false, limit = 20000), null) } catch (e: Exception) { Triple(m, null, e) }
+            out.trySend(r)
+        }
+        try {
+            one(main)
+            scope.launch { delay(4000); out.trySend(Triple("", null, null)) }
+            var running = 1; var both = false; var last: Exception = Failure(0, "")
+            while (true) {
+                val (m, j, e) = out.receive()
+                if (j != null) return j
+                if (e != null) {
+                    running--
+                    val f = e as? Failure
+                    // (a key that's wrong is wrong for both; what's said about the chosen model is the one shown)
+                    if (m == main && f != null && (f.code == 401 || f.code == 403)) throw e
+                    if (m == spare && f != null && f.code in listOf(400, 403, 404)) fastFailed = true
+                    if (!both || m == main) last = e
+                }
+                if (!both) { both = true; running++; one(spare) } else if (running == 0) throw last
+            }
+        } finally { scope.cancel() }
     }
 
     /** Google's servers busy (503 "high demand", 500, 502, 504, an overloaded 429), the answer too slow, cut off or
@@ -108,9 +143,9 @@ object Gemini {
         throw last
     }
 
-    private suspend fun post(prompt: String, m: String, think: Boolean, files: List<Pair<String, ByteArray>> = emptyList()): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun post(prompt: String, m: String, think: Boolean, files: List<Pair<String, ByteArray>> = emptyList(), limit: Int = 0): JSONObject = withContext(Dispatchers.IO) {
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = if (think) 150000 else 45000
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = if (limit > 0) limit else if (think) 150000 else 45000
         c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("x-goog-api-key", key)
         val config = JSONObject().put("responseMimeType", "application/json").put("thinkingConfig", thinking(think, m))
         // (the newer models don't take a temperature any more)

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unoki99.fangfang.Prefs
+import com.unoki99.fangfang.Store
 import com.unoki99.fangfang.engine.*
 
 // MARK: - 瑞典語 (the computer version only): the parts of a word, a part's page, the sentences, a word the dictionary
@@ -182,6 +183,11 @@ fun SvExampleBlock(z: ZhDict, ex: ZhEx, onWord: ((String) -> Unit)? = null) {
         }
     }
     val colours = Prefs.toneSys.value != 0
+    // (the course's structures in it you don't know yet: underlined, and named under the sentence)
+    Store.rev
+    val marks = if (LocalCourseMarks.current && z.lang == Store.lang) CourseMarks.unknown(ex) else emptyList()
+    val places = remember(ex, marks) { CourseMarks.places(ex, marks) }
+    val starts = remember(ex) { var at = 0; ex.h.split(" ").filter { it.isNotEmpty() }.map { t -> ex.h.indexOf(t, at).also { at = it + t.length } } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ExampleButtons(z, ex)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -192,10 +198,11 @@ fun SvExampleBlock(z: ZhDict, ex: ZhEx, onWord: ((String) -> Unit)? = null) {
                     styled(w.lead, T.muted.argbInt()) + (if (w.ms.isEmpty()) styled(w.core, T.glyph.argbInt()) else SvColors.styledOf(w.ms, T.glyph.argbInt(), colours)) +
                         styled(w.tail + " ", T.muted.argbInt())
                 }
-                Txt(s.annotated(), lat(17f), modifier = if (hot) Modifier.clip(RoundedCornerShape(6.dp)).background(T.fn) else Modifier)
+                Txt(CourseMarks.marked(s.annotated(), starts[i], places), lat(17f), modifier = if (hot) Modifier.clip(RoundedCornerShape(6.dp)).background(T.fn) else Modifier)
             }
             TranslationLine(ex.h)
             if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Subheadline), T.muted)
+            CourseMarkTags(marks)
         }
     }
 }

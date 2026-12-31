@@ -31,7 +31,7 @@ sourceSets {
             // made on this computer by install-windows.bat and read from %LOCALAPPDATA%\FangfangCards\data)
             srcDir("$shared/assets")
             srcDir("$shared/res/font")
-            include("ui_en.json", "help.json", "install/**", "*.ttf", "icon.png", "icon-*.png")
+            include("ui_en.json", "help.json", "grammar_course.json", "grammar_ja.json", "grammar_sv.json", "listen_zh.json", "ultimate_zh.json", "install/**", "*.ttf", "icon.png", "icon-*.png")
         }
     }
 }

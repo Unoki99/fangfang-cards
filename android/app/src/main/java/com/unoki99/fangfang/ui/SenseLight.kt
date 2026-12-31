@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,7 +73,8 @@ fun Modifier.senseBox(n: Int): Modifier {
     val light = LocalSenseLight.current ?: return this
     val src = remember { MutableInteractionSource() }
     val here by src.collectIsHoveredAsState()
-    LaunchedEffect(here) { if (here) light.on = setOf(n) else if (light.on == setOf(n)) light.on = emptySet() }
+    // (only once the pointer rests on it: scrolling, every box passing under it lit up and the page lagged)
+    LaunchedEffect(here) { if (here) { delay(90); light.on = setOf(n) } else if (light.on == setOf(n)) light.on = emptySet() }
     val bring = remember { BringIntoViewRequester() }
     val goal = light.goTo
     LaunchedEffect(goal) { if (goal != null && goal.first == n) bring.bringIntoView() }
@@ -82,7 +82,7 @@ fun Modifier.senseBox(n: Int): Modifier {
     val color = T.themeLight
     val c by animateColorAsState(if (n in light.on) color else color.copy(alpha = 0f), tween(200))
     return this.bringIntoViewRequester(bring).hoverable(src)
-        .then(if (n in light.on) Modifier.shadow(8.dp, shape, ambientColor = color, spotColor = color).background(T.fn, shape) else Modifier)
+        .then(if (n in light.on) Modifier.background(T.fn, shape) else Modifier)
         .background(c.copy(alpha = c.alpha * 0.16f), shape).border(1.5.dp, c.copy(alpha = c.alpha * 0.9f), shape)
 }
 

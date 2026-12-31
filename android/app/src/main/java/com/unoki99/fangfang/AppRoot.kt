@@ -114,6 +114,10 @@ private fun Root() {
     // 卡拉 OK's microphones (收麥克風, 當麥克風, 點歌)
     KaraokePages()
     if (UI.profileOpen) { BackHandler { UI.profileOpen = false }; ProfileScreen { UI.profileOpen = false } }
+    // 語法課程, 終極測驗, 聽力測驗, 程度, 成就
+    CourseHost()
+    // (the course read before it's asked for: the first sentence shown waited for it)
+    LaunchedEffect(Store.lang) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.unoki99.fangfang.engine.GrammarCourse.points(Store.lang) } }
     Sheets()
     // the very first time: which language to learn (later: 設定 → 語言). Not asked of someone who used the app
     // before this question was added.

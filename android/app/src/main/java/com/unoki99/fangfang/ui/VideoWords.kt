@@ -55,9 +55,18 @@ object VideoWords {
         Thread { try { file.writeText(s) } catch (_: Exception) {} }.start()
     }
 
+    /** a video's words: the ones sent, then the ones you picked from it (影片詞組) that aren't among them */
+    fun words(id: String): List<List<String>> {
+        load()
+        val sent = lists[id] ?: emptyList(); val have = sent.map { it[0] }.toSet(); val p = id + "\u0001"
+        return sent + Store.progress.groupWords.entries.filter { it.value > 0 && it.key.startsWith(p) }.sortedBy { it.value }.map { it.key.substring(p.length) }
+            .filter { it !in have }.map { listOf(it, Store.progress.found[it]?.lastOrNull() ?: "") }
+    }
     fun count(id: String): Int { load(); return lists[id]?.size ?: 0 }
     val total: Int get() { load(); return lists.values.sumOf { it.size } }
 
+    /** from the add-on, which sends its newest videos' lists every time: not the ones cleared here since the video was watched */
+    fun addSent(incoming: Map<String, Any?>, seen: Map<String, List<Double>>) { val g = gone; add(incoming.filterKeys { (g[it] ?: 0.0) <= (seen[it]?.getOrNull(1) ?: 0.0) }) }
     /** a video's words as sent: the ones it already has kept, the new ones after them */
     fun add(incoming: Map<String, Any?>) {
         load()
@@ -74,8 +83,41 @@ object VideoWords {
         save()
     }
 
-    fun clear(id: String) { load(); lists.remove(id); save() }
-    fun clearAll() { load(); lists.clear(); save() }
+    fun clear(id: String) { load(); lists.remove(id); gone = gone + (id to System.currentTimeMillis() / 1000.0); save() }
+    fun clearAll() { load(); val t = System.currentTimeMillis() / 1000.0; gone = gone + lists.keys.associateWith { t }; lists.clear(); save() }
+
+    /** the lists cleared, and when: so they don't come back from another device */
+    private var gone: Map<String, Double>
+        get() = try { JSONObject(com.unoki99.fangfang.Prefs.videoWordsCleared.value.ifEmpty { "{}" }).let { o -> o.keys().asSequence().associateWith { o.optDouble(it, 0.0) } } } catch (_: Exception) { emptyMap() }
+        set(v) { com.unoki99.fangfang.Prefs.videoWordsCleared.value = JSONObject().also { o -> for ((k, t) in v) o.put(k, t) }.toString() }
+
+    /** for 備份與同步: the newest 40 videos' lists, and the ones cleared (the same shape as the iPhone's) */
+    fun syncObject(seen: Map<String, List<Double>>): Map<String, Any?> {
+        load()
+        return mapOf("lists" to lists.keys.sortedByDescending { seen[it]?.getOrNull(1) ?: 0.0 }.take(40).associateWith { lists[it] ?: emptyList() }, "cleared" to gone)
+    }
+
+    /** another device's: the lists cleared since the video was last watched stay away */
+    fun merge(o0: Any?, theirs0: Any?, mine: Map<String, List<Double>>) {
+        val o = o0 as? Map<*, *> ?: return
+        load()
+        val theirs = theirs0 as? Map<*, *>
+        fun at(id: String) = maxOf(((theirs?.get(id) as? List<*>)?.getOrNull(1) as? Number)?.toDouble() ?: 0.0, mine[id]?.getOrNull(1) ?: 0.0)
+        val g = HashMap(gone)
+        for ((id, t) in o["cleared"] as? Map<*, *> ?: emptyMap<String, Any?>()) { val v = (t as? Number)?.toDouble() ?: continue; if (v > (g[id.toString()] ?: 0.0)) g[id.toString()] = v }
+        if (g != gone) gone = g
+        val drop = lists.keys.filter { (g[it] ?: 0.0) > at(it) }
+        for (id in drop) lists.remove(id)
+        // (only what isn't here yet: the same lists come with every sync)
+        val new = HashMap<String, Any?>()
+        for ((k, ws) in o["lists"] as? Map<*, *> ?: emptyMap<String, Any?>()) {
+            val id = k.toString()
+            if ((g[id] ?: 0.0) > at(id)) continue
+            val have = (lists[id] ?: emptyList()).map { it.firstOrNull() }.toHashSet()
+            if ((ws as? List<*>).orEmpty().any { ((it as? List<*>)?.firstOrNull() as? String) !in have }) new[id] = ws
+        }
+        if (new.isNotEmpty()) add(new) else if (drop.isNotEmpty()) save()
+    }
 }
 
 /** a video's words: tap one to mark it 熟悉 (tapped again: 不熟); 沒標的加到不熟 puts the ones not marked into 不熟 */
@@ -83,7 +125,7 @@ object VideoWords {
 fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
     val nav = LocalNav.current
     VideoWords.load()
-    val all = VideoWords.lists[id] ?: emptyList()
+    val all = VideoWords.words(id)
     /** marked here while their language isn't the one open (they go in when it is): shown as marked meanwhile */
     val local = remember { mutableStateMapOf<String, Int>() }
     var show by remember { mutableIntStateOf(0) }
@@ -115,7 +157,7 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
             item {
                 Segmented(listOf(0 to tr("未熟悉"), 1 to tr("沒標"), 2 to tr("不熟"), 3 to tr("熟悉"), 4 to tr("全部")), show, { show = it })
             }
-            item { Txt(tr("點一個詞：熟悉（再點一下：不熟）。看完了按「沒標的加到不熟」。"), ff(FF.Caption), T.muted) }
+            item { HelpNote(tr("點一個詞：熟悉（再點一下：不熟）。看完了按「沒標的加到不熟」。")) }
             if (shown.isEmpty()) item { Txt(tr("這裡沒有詞。"), ff(FF.Body), T.muted) }
             items(shown, key = { it[0] }) { w ->
                 val k = w[0]

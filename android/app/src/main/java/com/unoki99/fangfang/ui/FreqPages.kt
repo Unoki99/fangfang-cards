@@ -121,7 +121,7 @@ fun FrequencyBars(key: String) {
 fun MarkButtons(key: String) {
     Store.rev
     val st = Store.wordStatus(key)
-    CapsuleButton(if (st == 2) tr("學習中") else tr("加入不熟"), if (st == 2) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+    CapsuleButton(if (st == 2) tr("學習中") else tr("不熟"), if (st == 2) Icons.Rounded.Star else Icons.Rounded.StarBorder,
         st == 2, T.rust, T.rustEdge, T.rustInk) { Store.toggleUnknownWord(key) }
     CapsuleButton(if (st == 1) tr("熟悉") else tr("認識"), if (st == 1) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
         st == 1, T.green, T.greenEdge, T.greenInk) { Store.toggleKnown(key) }

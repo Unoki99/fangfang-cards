@@ -139,6 +139,7 @@ fun SettingsScreen() {
                     3 -> {
                         Group {
                             SwitchRow(tr("例句分詞間距"), Prefs.wordGap)
+                            SwitchRow(tr("標出不熟的語法"), Prefs.courseMarks)
                             RowDivider()
                             SwitchRow(tr("雙欄顯示"), Prefs.entryBoxes)
                             RowDivider()

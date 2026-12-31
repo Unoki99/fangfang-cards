@@ -93,6 +93,7 @@ object Store {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         // 台語 words' English, put in its place when the dictionary is read
+        GrammarCourse.source = { n -> try { app.assets.open(n).bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
         TwEnglish.source = { try { app.assets.open("install/tw_en.tsv").bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
         com.unoki99.fangfang.engine.ZhPos.source = { try { app.assets.open("install/zh_pos.json").bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
     }
@@ -1665,6 +1666,7 @@ object Store {
         val n = mergeSlice(obj, 0, Int.MAX_VALUE)
         com.unoki99.fangfang.ui.GrammarPoints.merge(obj["grammar"])
         com.unoki99.fangfang.ui.Notes.merge(obj["notes"])
+        com.unoki99.fangfang.ui.VideoWords.merge(obj["videoWords"], obj["seen"], progress.seen)
         changed()
         if (ownChangedInMerge) applyOwn()
         return n
@@ -1723,8 +1725,16 @@ object Store {
             // 影片懂多少: each video's newest
             for ((k, v) in (obj["seen"] as? Map<String, Any?>) ?: emptyMap()) {
                 val l = (v as? List<Any?>)?.mapNotNull { (it as? Number)?.toDouble() } ?: continue
-                if (l.size >= 2 && l[1] > (progress.seen[k]?.getOrNull(1) ?: 0.0)) progress.seen[k] = l.take(2).toMutableList()
+                // (its language, the third, kept when the newer one came without it)
+                if (l.size >= 2 && l[1] > (progress.seen[k]?.getOrNull(1) ?: 0.0)) progress.seen[k] = (l.take(2) + listOfNotNull(l.getOrNull(2) ?: progress.seen[k]?.getOrNull(2))).toMutableList()
             }
+            // 成就: each device's minutes only grow; the songs
+            fun nums(k: String): Map<String, List<Double>> = (obj[k] as? Map<String, Any?>)?.mapNotNull { (a, b) -> (b as? List<Any?>)?.let { l -> a to l.mapNotNull { (it as? Number)?.toDouble() } } }?.toMap() ?: emptyMap()
+            for ((d, v) in nums("heard")) { val m = progress.heard[d] ?: emptyList(); progress.heard[d] = MutableList(maxOf(v.size, m.size)) { maxOf(v.getOrElse(it) { 0.0 }, m.getOrElse(it) { 0.0 }) } }
+            for ((k, t) in dmap("heardSongs")) if (t > (progress.heardSongs[k] ?: 0.0)) progress.heardSongs[k] = t
+            // 語法課程: the one answered last; 程度: the days this device hasn't got
+            for ((k, v) in nums("course")) if (v.size >= 5 && v[2] > (progress.course[k]?.getOrNull(2) ?: -1.0)) progress.course[k] = v.toMutableList()
+            for ((d, v) in nums("levels")) if (progress.levels[d] == null) progress.levels[d] = v.toMutableList()
         }
         val oi = if (from == 0) (obj["ownInfo"] as? Map<String, Any?>)?.mapNotNull { (k, v) ->
             (v as? List<Any?>)?.let { l -> k to l.map { (it as? String) ?: "" }.toMutableList() }
@@ -1784,6 +1794,7 @@ object Store {
         } while (from < total)
         com.unoki99.fangfang.ui.GrammarPoints.merge(obj["grammar"])
         com.unoki99.fangfang.ui.Notes.merge(obj["notes"])
+        com.unoki99.fangfang.ui.VideoWords.merge(obj["videoWords"], obj["seen"], progress.seen)
         changed()
         if (ownChangedInMerge) applyOwn()
         report(0.95f)
@@ -1802,10 +1813,61 @@ object Store {
         v[kind] += minutes
         save()
     }
+    /** this device, in the names of its own minutes */
+    private val deviceTag: String by lazy {
+        Prefs.deviceTag.value.ifEmpty { (1..4).map { "0123456789ABCDEF".random() }.joinToString("").also { Prefs.deviceTag.value = it } }
+    }
+    private fun dayNow() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    /** 成就, 程度: the same minutes, by the language they were in (radio 0, video 1, music 2) */
+    fun addHeard(minutes: Double, kind: Int, lang: Int, day: String? = null) {
+        if (minutes <= 0 || kind !in 0..2 || lang !in Lang.all.indices) return
+        val v = progress.heard.getOrPut(Lang.all[lang] + "|" + (day ?: dayNow()) + "|" + deviceTag) { mutableListOf(0.0, 0.0, 0.0) }
+        while (v.size < 3) v.add(0.0)
+        v[kind] += minutes
+        save()
+    }
+    /** a song listened to (a good part of it) */
+    fun addHeardSong(song: String, lang: Int) {
+        if (song.isEmpty() || lang !in Lang.all.indices) return
+        progress.heardSongs[Lang.all[lang] + "|" + song] = now
+        save()
+    }
+    /** the add-on's names of the languages, in Lang's order, and the numbers kept with a video */
+    val langCodes = listOf("tw", "zh", "yue", "hak", "ja", "sv", "eng")
+    /** the add-on: a day's whole time with videos in a language, from one browser. It's sent again each time; only what's
+     *  new is added */
+    fun addWatched(day: String, browser: String, code: String, minutes: Double) {
+        val l = langCodes.indexOf(code)
+        if (minutes <= 0 || minutes > 1440 || day.length != 10 || (l < 0 && code != "other")) return
+        val k = (if (l >= 0) Lang.all[l] else "其他") + "|" + day + "|w" + browser
+        val had = progress.heard[k]?.getOrNull(1) ?: 0.0
+        if (minutes <= had + 0.005) return
+        progress.heard[k] = mutableListOf(0.0, minutes, 0.0)
+        addListening(minutes - had, 1, day)
+    }
+    /** 每天的影片: a video's language put right by hand */
+    fun setSeenLang(id: String, code: String) {
+        val v = progress.seen[id] ?: return; val c = SEEN_CODES[code] ?: return
+        if (v.size < 2) return
+        progress.seen[id] = mutableListOf(v[0], v[1], c)
+        changed(); save()
+    }
+    /** a video's language ("zh"…): the one the add-on said, else the one of the words picked from it */
+    fun seenLang(id: String): String? {
+        progress.seen[id]?.getOrNull(2)?.let { v -> SEEN_CODES.entries.firstOrNull { it.value == v }?.let { return it.key } }
+        val p = id + "\u0001"
+        return progress.groupWords.filter { it.value > 0 && it.key.startsWith(p) }.keys.groupingBy { langCodes[Lang.kind(it.substring(p.length)).coerceIn(0, 6)] }.eachCount().maxByOrNull { it.value }?.key
+    }
+
+    /** 語法課程: where a point is now; 程度: today's estimate */
+    fun keepCourse(k: String, v: List<Double>) { progress.course[k] = v.toMutableList(); changed(); save() }
+    fun keepCourses(all: Map<String, List<Double>>) { for ((k, v) in all) progress.course[k] = v.toMutableList(); changed(); save() }
+    fun keepLevels(k: String, v: List<Double>) { if (progress.levels[k] == v) return; progress.levels[k] = v.toMutableList(); save() }
+
     /** the browser add-on's 懂 % of a video when it was last watched (and its name and address, if the app has none yet) */
-    fun noteSeen(id: String, name: String, url: String, pct: Double, at: Double) {
+    fun noteSeen(id: String, name: String, url: String, pct: Double, at: Double, code: String = "") {
         if (id.isEmpty() || at <= (progress.seen[id]?.getOrNull(1) ?: 0.0)) return
-        progress.seen[id] = mutableListOf(pct, at)
+        progress.seen[id] = (listOf(pct, at) + listOfNotNull(SEEN_CODES[code] ?: progress.seen[id]?.getOrNull(2))).toMutableList()
         if (progress.groupInfo[id] == null) progress.groupInfo[id] = mutableListOf(name.ifEmpty { id }, url, "")
         save()
     }
@@ -1819,6 +1881,9 @@ object Store {
             "week" to progress.week, "weekStart" to progress.weekStart, "srs" to progress.srs, "log" to progress.log,
             "groupTime" to progress.groupTime, "groupInfo" to progress.groupInfo, "groupWords" to progress.groupWords,
             "seen" to progress.seen, "found" to progress.found, "foundInfo" to progress.foundInfo,
+            "heard" to progress.heard, "heardSongs" to progress.heardSongs, "course" to progress.course, "levels" to progress.levels,
+            // 每天的影片's words
+            "videoWords" to com.unoki99.fangfang.ui.VideoWords.syncObject(progress.seen),
             // 語法點 and 筆記 (the same shape as the iPhone's)
             "grammar" to com.unoki99.fangfang.ui.GrammarPoints.syncObject(),
             "notes" to com.unoki99.fangfang.ui.Notes.syncObject()), pretty = true)
@@ -1850,3 +1915,6 @@ object Store {
 
 /** a dictionary file installed in the app that can't be read as that language's dictionary */
 class BrokenDictionary(cause: Throwable?) : Exception("broken dictionary file", cause)
+
+/** a video's language as the number kept with it (as on the iPhone) */
+private val SEEN_CODES = mapOf("zh" to 1.0, "tw" to 2.0, "yue" to 3.0, "hak" to 4.0, "sv" to 5.0, "eng" to 6.0, "ja" to 7.0, "other" to 8.0)

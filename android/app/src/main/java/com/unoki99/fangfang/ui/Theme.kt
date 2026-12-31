@@ -105,6 +105,14 @@ object T {
         AppTheme.NIGHT -> hex(0xAAB6F2); AppTheme.WITCH -> hex(0xF0A848); AppTheme.SPACE -> hex(0x8F7DFF); AppTheme.GOBLIN -> hex(0xA6C64E)
         AppTheme.WINTER -> hex(0x8FD3FF); AppTheme.SAKURA -> hex(0xFF9CCB); AppTheme.MOMIJI -> hex(0xFF7D3F)
     }
+    /** the borders' colour as light, bright enough to read words in (borders without a hue of their own: the theme's light) */
+    val edgeLight: Color get() {
+        val c = fnEdge; val hi = maxOf(c.red, c.green, c.blue); val lo = minOf(c.red, c.green, c.blue); val d = hi - lo
+        val s = if (hi <= 0f) 0f else d / hi
+        if (s < 0.15f) return themeLight
+        val h = when (hi) { c.red -> (c.green - c.blue) / d; c.green -> 2 + (c.blue - c.red) / d; else -> 4 + (c.red - c.green) / d } * 60
+        return Color.hsv((h + 360) % 360, minOf(s, 0.6f), 0.94f)
+    }
     /** buttons in the language's colour: 台語 green, 華語 blue, 粵語 yellow, 客語 red, 日語 pink */
     val btn get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enFill; 5 -> svFill; 4 -> jaFill; 3 -> hakFill; 2 -> yueFill; 1 -> zhFill; else -> twFill }
     val btnEdge get() = when (com.unoki99.fangfang.Store.lang) { 6 -> enEdge; 5 -> svEdge; 4 -> jaEdge; 3 -> hakEdge; 2 -> yueEdge; 1 -> zhEdge; else -> twEdge }

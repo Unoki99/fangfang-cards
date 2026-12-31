@@ -123,6 +123,12 @@ object Prefs : KeyValue {
     val zhConvText = Pref("zhConvText", "")
     // 詞典
     val wordGap = Pref("wordGap", true)
+    /** 標出不熟的語法: the course's structures you don't know, marked in the dictionary's sentences */
+    val courseMarks = Pref("courseMarks", true)
+    /** 我的進度: the videos and the time of one language ("": all) */
+    val videoLang = Pref("videoLang", "")
+    /** 每天的影片: each video's link shown */
+    val videoLinks = Pref("videoLinks", false)
     /** 詞典: the lists as boxes, two words to a row */
     val entryBoxes = Pref("entryBoxes", false)
     val imeOn = Pref("imeOn", false)
@@ -332,6 +338,13 @@ object Prefs : KeyValue {
     /** 問號 over the pages: shown, and where (0–1 across and down) */
     val helpButton = Pref("helpButton", true)
     val helpX = Pref("helpX", 1f)
+    /** this device in the names of its own minutes (成就) */
+    val deviceTag = Pref("deviceTag", "")
+    /** 成就: the furthest each has been, and the medals looked at (JSON: "1|known" to a number) */
+    val achieveBest = Pref("achieveBest", "")
+    val achieveSeen = Pref("achieveSeen", "")
+    /** 影片詞清單: when a video's list was cleared (JSON), so the other devices clear it too */
+    val videoWordsCleared = Pref("videoWordsCleared", "")
     val helpY = Pref("helpY", 0.8f)
     /** 今天要學的詞: how many new words a day (0 = 不限) */
     val dailyNew = Pref("dailyNew", 10)
@@ -345,12 +358,12 @@ object Prefs : KeyValue {
     private val all = listOf<Pref<*>>(rom, place, toneSys, toneMarks, hongimTone1, hongimTone1Space, hongimSpaceAll, hongimLightKeep, toneGlow, hideMeaning, autoPlay, autoPlayTimes, volume, radioVolume, goal, sessionSize,
         audioBase, theme, swellAnim, widgetBG, textSize, syncDevices, topic, dictTab, lookupQuery, pronQuery, convText, latin,
         swaps, swapOff, compareA, compareB, backupFolder, lastBackup, deviceId,
-        lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, entryBoxes, imeOn, imeCJ, imeWB, imeLiu,
+        lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, courseMarks, entryBoxes, imeOn, imeCJ, imeWB, imeLiu,
         copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, hideReading, practiceWrite, themeMotion, motionSaver,
-        zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, dailyNew, helpButton, helpX, helpY, grammarHistory, noteScript, noteMarkColor, lyricsTrans, lyricsTransLang, lyricsTransLines, songLineLangs, lrcReaction, ytLyricSource, ownRom, svGenderBest, dictFont, lyricsReadings, lyricsWord, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, lyricsFloatWord, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings)
+        zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, dailyNew, helpButton, helpX, helpY, grammarHistory, noteScript, noteMarkColor, lyricsTrans, lyricsTransLang, lyricsTransLines, songLineLangs, lrcReaction, ytLyricSource, ownRom, svGenderBest, dictFont, lyricsReadings, lyricsWord, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, lyricsFloatWord, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings, deviceTag, achieveBest, achieveSeen, videoWordsCleared, videoLang, videoLinks, lyricsTools)
 
     /** 使用者 (Profiles): the settings that are a user's (all but the device's own: the backup folder, its id) */
-    fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== syncDevices }
+    fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== deviceTag && it !== syncDevices }
 
     fun init(ctx: Context) {
         if (::sp.isInitialized) return

@@ -8,6 +8,8 @@ object ZhSpeech {
     private var tts: android.speech.tts.TextToSpeech? = null
     private var ready: CompletableDeferred<Boolean>? = null
     private val waiting = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+    /** (of 聽力測驗: whether it was said to the end) */
+    private val heard = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private var n = 0
 
     private suspend fun engine(): android.speech.tts.TextToSpeech? {
@@ -16,9 +18,9 @@ object ZhSpeech {
             tts = android.speech.tts.TextToSpeech(Store.app) { status -> d.complete(status == android.speech.tts.TextToSpeech.SUCCESS) }
             tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { id?.let { waiting.remove(it)?.complete(Unit) } }
-                @Deprecated("old API") override fun onError(id: String?) { id?.let { waiting.remove(it)?.complete(Unit) } }
-                override fun onStop(id: String?, interrupted: Boolean) { id?.let { waiting.remove(it)?.complete(Unit) } }
+                override fun onDone(id: String?) { id?.let { waiting.remove(it)?.complete(Unit); heard.remove(it)?.complete(true) } }
+                @Deprecated("old API") override fun onError(id: String?) { id?.let { waiting.remove(it)?.complete(Unit); heard.remove(it)?.complete(false) } }
+                override fun onStop(id: String?, interrupted: Boolean) { id?.let { waiting.remove(it)?.complete(Unit); heard.remove(it)?.complete(false) } }
             })
         }
         return if (r.await()) tts else null
@@ -58,6 +60,29 @@ object ZhSpeech {
             waiting.remove(id); return false
         }
         try { done.await() } finally { waiting.remove(id) }
+        return true
+    }
+
+    /** 聽力測驗: the lines one after the other (who: A a man, B a woman, N one voice; the phone's voices don't say which
+     *  they are, so A's is the same one lower), at a pace (1: as it is). True: heard to the end */
+    suspend fun speakLines(lines: List<Pair<String, String>>, pace: Float): Boolean {
+        val t = engine() ?: return false
+        val bad = listOf(android.speech.tts.TextToSpeech.LANG_MISSING_DATA, android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED)
+        if (t.setLanguage(if (Prefs.zhPlace.value >= 1) Locale.CHINA else Locale.TAIWAN) in bad && t.setLanguage(Locale.CHINESE) in bad) return false
+        try {
+            for ((who, text) in lines) {
+                t.setPitch(if (who == "A") 0.75f else 1f)
+                t.setSpeechRate(pace)
+                val id = "zh" + (++n)
+                val done = CompletableDeferred<Boolean>()
+                heard[id] = done
+                val params = android.os.Bundle().apply { putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, Prefs.volume.value) }
+                if (t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, id) != android.speech.tts.TextToSpeech.SUCCESS) { heard.remove(id); return false }
+                val whole = try { done.await() } finally { heard.remove(id) }
+                if (!whole) return false
+                kotlinx.coroutines.delay(350)
+            }
+        } finally { t.setPitch(1f) }
         return true
     }
 

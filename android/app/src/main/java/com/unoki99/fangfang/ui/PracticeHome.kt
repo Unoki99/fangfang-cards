@@ -2,6 +2,7 @@ package com.unoki99.fangfang.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,11 +13,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -80,51 +87,107 @@ object PracticeNumbers {
     /** 一 … 日: the weekday `offset` days from today */
     fun weekday(offset: Int): String {
         val c = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, offset) }
-        return tr(listOf("日", "一", "二", "三", "四", "五", "六")[(c.get(Calendar.DAY_OF_WEEK) - 1) % 7])
+        val i = (c.get(Calendar.DAY_OF_WEEK) - 1) % 7
+        // (not through tr: 日 there is 日語's short name)
+        return if (UILang.english) listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[i] else listOf("日", "一", "二", "三", "四", "五", "六")[i]
     }
 }
 
 /** bars of the same width each (a: the bottom part, b: on top of it); the labels under them are drawn over the row,
- *  so a long one ("12/27") doesn't make its bar wider */
+ *  so a long one ("12/27") doesn't make its bar wider. scale: lines at round numbers, the numbers at the side; days: a
+ *  tap on a bar (or the pointer over it) says its day and its numbers */
 @Composable
 fun EqualBars(values: List<Pair<Double, Double>>, labels: List<String>, numbers: Boolean = false,
-              colors: Pair<Color, Color> = T.greenInk to T.rustInk, height: Dp = 110.dp) {
-    val top = maxOf(1.0, values.maxOfOrNull { it.first + it.second } ?: 1.0)
+              colors: Pair<Color, Color> = T.greenInk to T.rustInk, height: Dp = 110.dp, scale: Boolean = false, days: List<String> = emptyList()) {
+    val most = maxOf(1.0, values.maxOfOrNull { it.first + it.second } ?: 1.0)
+    // (a round number at the top, and a line at each step to it)
+    val step = barStep(most)
+    val top = if (scale) Math.ceil(most / step) * step else most
+    val lines = if (scale) Math.round(top / step).toInt() else 0
     val gap = if (values.size > 10) 3.dp else 8.dp
+    val head = if (numbers) 16.dp else if (scale) 24.dp else 0.dp
+    val left = if (scale) (barNumber(top).length * 7 + 8).dp else 0.dp
+    var on by remember(values.size) { mutableStateOf<Int?>(null) }
+    var width by remember { mutableIntStateOf(0) }
+    val line = T.muted
+    fun at(x: Float, d: androidx.compose.ui.unit.Density): Int? = with(d) {
+        val l = left.toPx(); val g = gap.toPx(); val n = values.size.coerceAtLeast(1)
+        val w = (width - l - g * (n - 1)) / n
+        if (x < l) null else ((x - l + g / 2) / (w + g)).toInt().takeIf { it in values.indices }
+    }
+    val touch = if (days.isEmpty()) Modifier else Modifier
+        .pointerInput(values.size) { detectTapGestures { p -> val i = at(p.x, this); on = if (on == i) null else i } }
+        .pointerInput(values.size) {
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent()
+                    val c = e.changes.firstOrNull() ?: continue
+                    if (c.type != androidx.compose.ui.input.pointer.PointerType.Mouse) continue
+                    if (e.type == PointerEventType.Move || e.type == PointerEventType.Enter) on = at(c.position.x, this) else if (e.type == PointerEventType.Exit) on = null
+                }
+            }
+        }
     Layout(content = {
-        for (v in values) {
-            Column(Modifier.clip(RoundedCornerShape(5.dp)), verticalArrangement = Arrangement.Bottom) {
+        for ((i, v) in values.withIndex()) {
+            Column(Modifier.graphicsLayer { alpha = if (on == null || on == i) 1f else 0.45f }.clip(RoundedCornerShape(5.dp)), verticalArrangement = Arrangement.Bottom) {
                 val hb = (height.value * v.second / top).dp
                 val ha = if (v.first > 0) maxOf(3.dp, (height.value * v.first / top).dp) else 0.dp
-                if (hb > 0.dp) Box(Modifier.fillMaxWidth().height(hb).background(Brush.verticalGradient(listOf(colors.second, colors.second.copy(alpha = 0.65f)))))
-                if (ha > 0.dp) Box(Modifier.fillMaxWidth().height(ha).shadow(4.dp, RoundedCornerShape(5.dp), ambientColor = colors.first, spotColor = colors.first)
-                    .background(Brush.verticalGradient(listOf(colors.first, colors.first.copy(alpha = 0.65f)))))
+                if (hb > 0.dp) Box(Modifier.fillMaxWidth().height(hb).background(colors.second))
+                if (ha > 0.dp) Box(Modifier.fillMaxWidth().height(ha).background(colors.first))
             }
         }
         for ((i, v) in values.withIndex()) Txt(if (numbers && v.first + v.second > 0) "${(v.first + v.second).toInt()}" else "", ff(FF.Caption2), T.muted, maxLines = 1)
-        for (l in labels) Txt(l, ff(FF.Caption2), T.muted, maxLines = 1)
-    }, modifier = Modifier.fillMaxWidth()) { ms, c ->
-        val n = values.size.coerceAtLeast(1)
-        val g = gap.roundToPx()
-        val w = ((c.maxWidth - g * (n - 1)) / n).coerceAtLeast(2)
-        val h = height.roundToPx()
-        val numH = if (numbers) 16.dp.roundToPx() else 0
-        val labelH = 18.dp.roundToPx()
-        val bars = ms.take(values.size).map { it.measure(Constraints.fixed(w, h)) }
-        val nums = ms.drop(values.size).take(values.size).map { it.measure(Constraints()) }
-        val labs = ms.drop(2 * values.size).map { it.measure(Constraints()) }
-        layout(c.maxWidth, numH + h + labelH) {
-            for (i in bars.indices) {
-                val x = i * (w + g)
-                bars[i].place(x, numH)
-                val v = values[i]
-                val barTop = numH + h - (h * (v.first + v.second) / top).toInt()
-                nums.getOrNull(i)?.let { it.place(x + (w - it.width) / 2, maxOf(0, barTop - it.height)) }
-                labs.getOrNull(i)?.let { it.place(x + (w - it.width) / 2, numH + h + 3.dp.roundToPx()) }
+        for (i in values.indices) Txt(labels.getOrElse(i) { "" }, ff(FF.Caption2), T.muted, maxLines = 1)
+        if (scale) for (i in 0..lines) Txt(barNumber(i * step), sz(10f, FontWeight.Medium), T.muted, maxLines = 1)
+        // (the bar chosen: its day and numbers, over it)
+        val i = on ?: -1
+        if (i in values.indices) {
+            val v = values[i]
+            Row(Modifier.clip(CircleShape).background(T.fn).border(1.dp, T.fnEdge, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt(days.getOrElse(i) { "" }, sz(12f, FontWeight.Bold), T.glyph, maxLines = 1)
+                Txt(barNumber(v.first), sz(12f, FontWeight.Bold), colors.first, maxLines = 1)
+                Txt(barNumber(v.second), sz(12f, FontWeight.Bold), colors.second, maxLines = 1)
             }
+        }
+    }, modifier = Modifier.fillMaxWidth().onSizeChanged { width = it.width }.then(touch).drawBehind {
+        if (scale) for (i in 0..lines) {
+            val y = head.toPx() + height.toPx() * (1 - i * step / top).toFloat()
+            drawLine(line.copy(alpha = if (i == 0) 0.45f else 0.2f), Offset(left.toPx(), y), Offset(size.width, y), 1.dp.toPx())
+        }
+    }) { ms, c ->
+        val n = values.size.coerceAtLeast(1)
+        val g = gap.roundToPx(); val l = left.roundToPx()
+        val w = (c.maxWidth - l - g * (n - 1)).toFloat() / n
+        val h = height.roundToPx(); val headH = head.roundToPx()
+        val labelH = 18.dp.roundToPx()
+        val m = values.size
+        val bars = ms.take(m).map { it.measure(Constraints.fixed(w.toInt().coerceAtLeast(2), h)) }
+        val nums = ms.subList(m, 2 * m).map { it.measure(Constraints()) }
+        val labs = ms.subList(2 * m, 3 * m).map { it.measure(Constraints()) }
+        val marks = if (scale) ms.subList(3 * m, 3 * m + lines + 1).map { it.measure(Constraints()) } else emptyList()
+        val told = ms.getOrNull(3 * m + marks.size)?.measure(Constraints())
+        layout(c.maxWidth, headH + h + labelH) {
+            for ((i, k) in marks.withIndex()) k.place(l - 6.dp.roundToPx() - k.width, headH + (h * (1 - i * step / top)).toInt() - k.height / 2)
+            for (i in bars.indices) {
+                val x = l + (i * (w + g)).toInt()
+                bars[i].place(x, headH)
+                val v = values[i]
+                val barTop = headH + h - (h * (v.first + v.second) / top).toInt()
+                nums[i].let { it.place(x + (w.toInt() - it.width) / 2, maxOf(0, barTop - it.height)) }
+                labs[i].let { it.place(x + (w.toInt() - it.width) / 2, headH + h + 3.dp.roundToPx()) }
+            }
+            // (kept inside the chart)
+            told?.let { t -> val x = l + ((on ?: 0) * (w + g) + w / 2).toInt() - t.width / 2; t.place(x.coerceIn(0, maxOf(0, c.maxWidth - t.width)), 0) }
         }
     }
 }
+
+/** 1, 2 or 5 (times ten…), so there are two to five lines */
+private fun barStep(most: Double): Double {
+    var s = 1.0
+    while (true) { for (k in listOf(1.0, 2.0, 5.0)) if (most / (s * k) <= 4) return s * k; s *= 10 }
+}
+private fun barNumber(v: Double): String = "%,d".format(java.util.Locale.US, Math.round(v))
 
 /** a number that shines, with what it is under it */
 @Composable

@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import com.unoki99.fangfang.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -61,22 +64,39 @@ fun SwipePages(titles: List<String>, keptId: String, content: @Composable (Int) 
     LaunchedEffect(light?.goTop) { if ((light?.goTop ?: 0) > 0) page = 0 }
     LaunchedEffect(page) { if (at.value != page.toFloat()) at.animateTo(page.toFloat(), tween(260)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // (plain glass; the one shown has its words lit in the colour of the app's borders)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             for ((i, t) in titles.withIndex()) {
-                val on = page == i
-                Txt(t, ff(FF.Caption, FontWeight.Bold), if (on) T.btnInk else T.muted,
-                    Modifier.clip(CircleShape).background(if (on) T.btn else T.fn.copy(alpha = 0.6f)).clickable { page = i }.hand()
-                        .padding(horizontal = 10.dp, vertical = 4.dp))
+                val on = page == i; val light = T.edgeLight
+                SoftButton({ page = i }) {
+                    Text(t, style = ff(FF.Subheadline, FontWeight.SemiBold).let { if (on) it.copy(shadow = androidx.compose.ui.graphics.Shadow(light.copy(alpha = 0.8f), blurRadius = 14f)) else it }, color = if (on) light else T.glyph)
+                }
             }
-            Spacer(Modifier.weight(1f))
-            // (where you are: a dot for each page)
-            for (i in titles.indices) Box(Modifier.size(6.dp).background(if (page == i) T.btnInk else T.muted.copy(alpha = 0.4f), CircleShape))
         }
         // (one Box per page, in order: made in the content itself, not as a list of composable lambdas, which the
         // computer version couldn't load: "Illegal method name <anonymous>")
         Layout(
             content = { for (i in titles.indices) Box { content(i) } },
             modifier = Modifier.fillMaxWidth().clipToBounds().onSizeChanged { width = maxOf(1, it.width) }
+                // (two fingers sideways on a trackpad: one page a swipe; up and down is left to the page itself)
+                .pointerInput(titles.size) {
+                    var sum = 0f; var last = 0L; var turned = false
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            if (e.type != PointerEventType.Scroll) continue
+                            val c = e.changes.firstOrNull() ?: continue
+                            val d = c.scrollDelta
+                            if (kotlin.math.abs(d.x) <= kotlin.math.abs(d.y)) continue
+                            c.consume()
+                            if (c.uptimeMillis - last > 250) { sum = 0f; turned = false }
+                            last = c.uptimeMillis
+                            if (turned) continue
+                            sum += d.x
+                            if (kotlin.math.abs(sum) > 1.5f) { page = (page + if (sum > 0) 1 else -1).coerceIn(0, titles.size - 1); turned = true }
+                        }
+                    }
+                }
                 .draggable(rememberDraggableState { delta ->
                     scope.launch { at.snapTo((at.value - delta / width).coerceIn(0f, (titles.size - 1).toFloat())) }
                 }, Orientation.Horizontal, onDragStopped = { v ->

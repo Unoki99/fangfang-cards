@@ -166,7 +166,7 @@ fun GrammarPracticeSheet(points: List<GrammarPoint>, onClose: () -> Unit) {
 Sentence: ${written.trim()}
 ${GrammarAI.keepHan}
 Judge: does it use this grammar point (all its parts, working together as the structure), correctly and naturally? Also note other grammar mistakes.
-Answer JSON only: {"uses":true,"right":true,"corrected":"the sentence corrected (same as given if nothing to change)","explain":"in ${GrammarAI.answerLang}, short: what's right or wrong about the use of the grammar point, and any other mistake"}""", think = true)
+Answer JSON only: {"uses":true,"right":true,"corrected":"the sentence corrected (same as given if nothing to change)","explain":"in ${GrammarAI.answerLang}, short: what's right or wrong about the use of the grammar point, and any other mistake"}""", hurry = true)
                                 val ok = j.optBoolean("uses") && j.optBoolean("right")
                                 check = Check(ok, j.optString("corrected").ifEmpty { written.trim() }, j.optString("explain"))
                                 if (ok) right++

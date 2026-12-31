@@ -9,7 +9,8 @@ import java.text.Normalizer
 object Lang {
     /** 0 台語, 1 華語, 2 粵語, 3 客語, 4 日語 (粵語, 客語 and 日語 use the 華語 pages, with their own dictionaries:
      *  yue.json, hak.json, ja.json) */
-    private val all = listOf("台語", "華語", "粵語", "客語", "日語", "瑞典語", "英語")
+    /** (every language, also the ones not offered here: the records kept can have them from another device) */
+    val all = listOf("台語", "華語", "粵語", "客語", "日語", "瑞典語", "英語")
     /** (瑞典語 = 5 and 英語 = 6: the computer version only) */
     val names: List<String> get() = if (EngineSettings.desktop) all else all.subList(0, 5)
     val count: Int get() = names.size
@@ -1208,7 +1209,23 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                 i += n
             }
             while (i < chars.size) { out.add(ZhPiece(listOf(chars[i]), null, null)); i++ }
-            return out
+            return out.indices.map { reread(out, it) }
+        }
+
+        /** characters the dictionary data reads wrongly on their own in a sentence: 地 after a doubled word (慢慢地) is
+         *  ˙ㄉㄜ, 更 (更好) is ㄍㄥˋ unless it's a watch of the night (三更), 都會 before a verb is ㄉㄡ ㄏㄨㄟˋ */
+        fun reread(ps: List<ZhPiece>, i: Int): ZhPiece {
+            val p = ps[i]; val first = p.text.firstOrNull(); val tw = p.tw
+            if (tw == null || (first != "地" && first != "更" && first != "都")) return p
+            val before = if (i > 0) ps[i - 1].text else emptyList(); val next = ps.getOrNull(i + 1)?.text?.firstOrNull() ?: ""
+            if (p.text == listOf("地") && tw == listOf("ㄉㄧˋ")) {
+                val last = ((if (i > 1) ps[i - 2].text else emptyList()) + before).takeLast(2)
+                if (last.size == 2 && last[0] == last[1]) return ZhPiece(p.text, listOf("˙ㄉㄜ"), null)
+            } else if (p.text == listOf("更") && tw == listOf("ㄍㄥ")) {
+                if ((before.lastOrNull() ?: "　") !in "一二兩三四五初幾殘深打坐絕移夜司巡" && next.ifEmpty { "　" } !in "鼓漏籌夫") return ZhPiece(p.text, listOf("ㄍㄥˋ"), null)
+            } else if (p.text == listOf("都", "會") && tw.first() == "ㄉㄨ" && before.isNotEmpty() && before.last() != "大" && next.isNotEmpty() &&
+                Zhuyin.isHan(next.firstCp()) && next !in "區的裡中女生地化型人是之與和") return ZhPiece(p.text, listOf("ㄉㄡ", "ㄏㄨㄟˋ"), null)
+            return p
         }
 
         private val pinyinPunct = mapOf(
@@ -1942,6 +1959,6 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
                 else if (t == 4) "ㄧˊ" else if (t in 1..3) "ㄧˋ" else null
             if (new != null) ps[i] = ZhPiece(ps[i].text, listOf(new), null)
         }
-        return ps
+        return ps.indices.map { reread(ps, it) }
     }
 }

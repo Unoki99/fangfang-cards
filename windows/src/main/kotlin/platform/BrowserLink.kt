@@ -36,16 +36,28 @@ object BrowserImport {
         if (Store.loaded) {
             uri.getQueryParameter("w")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
                 ?.forEach { (day, m) -> (m as? Number)?.toDouble()?.let { Store.addListening(it, 1, day) } }
+            // (成就: the same minutes by language, {"2026-12-30|sv": minutes})
+            uri.getQueryParameter("wl")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
+                ?.forEach { (k, m) ->
+                    val p = k.split("|"); val l = Store.langCodes.indexOf(p.getOrElse(1) { "" })
+                    if (p.size == 2 && l >= 0) (m as? Number)?.toDouble()?.let { Store.addHeard(it, 1, l, p[0]) }
+                }
+            // (from add-on 2.9: each day's whole time by language, {"id": the browser, "2026-12-30|sv": minutes})
+            uri.getQueryParameter("wt")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
+                ?.let { o ->
+                    val browser = (o["id"]?.toString() ?: "0").take(8)
+                    for ((k, m) in o) if (k != "id") { val p = k.split("|"); if (p.size == 2) (m as? Number)?.toDouble()?.let { Store.addWatched(p[0], browser, p[1], it) } }
+                }
             uri.getQueryParameter("vk")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
                 ?.forEach { (id, v) ->
                     val l = v as? List<Any?> ?: return@forEach
                     if (l.size >= 4) Store.noteSeen(id, l[0] as? String ?: "", l[1] as? String ?: "",
-                        (l[2] as? Number)?.toDouble() ?: 0.0, (l[3] as? Number)?.toDouble() ?: 0.0)
+                        (l[2] as? Number)?.toDouble() ?: 0.0, (l[3] as? Number)?.toDouble() ?: 0.0, l.getOrNull(4) as? String ?: "")
                 }
         }
         // (each video's words you didn't know: kept apart, see VideoWords)
         uri.getQueryParameter("vw")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }
-            ?.let { com.unoki99.fangfang.ui.VideoWords.add(it) }
+            ?.let { com.unoki99.fangfang.ui.VideoWords.addSent(it, Store.progress.seen) }
         val ops = uri.getQueryParameter("ops")?.let { unpack(it) }?.let { try { JReader(it).any() as? List<Any?> } catch (_: Exception) { null } }
             ?.mapNotNull { (it as? List<Any?>)?.map { x -> x as? String ?: "" } } ?: return 0
         val groups = uri.getQueryParameter("gr")?.let { unpack(it) }?.let { try { JReader(it).any() as? Map<String, Any?> } catch (_: Exception) { null } }

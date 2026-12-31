@@ -13,7 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.foundation.shape.CircleShape
@@ -170,7 +173,9 @@ private fun Legend(c: Color, t: String) {
 @Composable
 private fun Bars(values: List<Pair<Double, Double>>, labels: List<String>, showNumbers: Boolean) {
     // (every bar the same width; the dates under them don't widen theirs)
-    EqualBars(values, labels, numbers = showNumbers, colors = (if (showNumbers) T.btnInk else T.greenInk) to T.rustInk, height = 110.dp)
+    // (30 days: a scale at the side, and a tap on a day for its numbers)
+    EqualBars(values, labels, numbers = showNumbers, scale = !showNumbers, days = if (showNumbers) emptyList() else values.indices.map { dayLabel(it - values.size + 1) },
+        colors = (if (showNumbers) T.btnInk else T.greenInk) to T.rustInk, height = 110.dp)
 }
 
 // MARK: - 我的進度 (the profile page, from the button at the top left of the main pages), the same as the iPhone / iPad's
@@ -184,13 +189,26 @@ fun ProfileScreen(onClose: () -> Unit) {
             TopBar(tr("我的進度"), onClose, close = true, settings = false)
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                 val cols = maxOf(1, minOf(3, (maxWidth.value / 340f).toInt()))
+                // (the videos and the time: the language open in the app, until another is chosen)
+                var set by remember { mutableStateOf(false) }
+                if (!set) SideEffect { set = true; Prefs.videoLang.value = Store.langCodes[Store.lang] }
                 val tiles = buildList<Pair<String, @Composable () -> Unit>> {
+                    // (成就: the medals of the language shown; 程度: A1–C2, 華語 only: it needs the word lists and the course)
+                    add("" to { AchievementsCard() })
+                    if (Store.lang == 1) add("" to { ProficiencyCard() })
                     // (studying first, then the videos, the levels last)
                     add(tr("近 30 天練習") to { PracticeTile() })
                     add(tr("複習") to { ReviewTile() })
                     add(tr("認識的詞") to { WordsTile() })
-                    add(tr("影片理解度") to { VideoTile() })
-                    add(tr("聽的時間") to { ListenTile() })
+                    add("" to {
+                        // (its icon, a button: each day's videos and how much of them you understood)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassCircle(Icons.Rounded.SmartDisplay, tr("每天的影片"), size = 32.dp) { CourseUI.open(CourseUI.Page.Videos()) }
+                            Txt(tr("影片理解度"), ff(FF.Headline), T.glyph)
+                        }
+                        VideoLangMenu(); VideoTile()
+                    })
+                    add(tr("聽的時間") to { VideoLangMenu(); ListenTile() })
                     if (Store.isZh || Store.freqTopics.isNotEmpty()) add(levelTitle() to { LevelTile() })
                 }
                 Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -199,7 +217,7 @@ fun ProfileScreen(onClose: () -> Unit) {
                     for (row in tiles.chunked(cols)) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         for ((title, body) in row) Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(T.fn.copy(alpha = 0.6f))
                             .border(1.dp, T.fnEdge, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Txt(title, ff(FF.Headline), T.glyph)
+                            if (title.isNotEmpty()) Txt(title, ff(FF.Headline), T.glyph)
                             body()
                         }
                         repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -335,30 +353,51 @@ private fun PracticeTile() {
         Big("${per.sumOf { it.third }}", tr("學會"), T.blueInk)
         Big("$streak", tr("連續天數"), T.pinkInk)
     }
-    DayBars(per.map { it.first.toDouble() to it.second.toDouble() }, T.btnEdge, T.muted.copy(alpha = 0.5f))
-    Txt(tr("綠：答對　灰：答錯"), ff(FF.Caption2), T.muted)
+    EqualBars(per.map { it.first.toDouble() to it.second.toDouble() }, monthLabels, scale = true, days = monthDays, colors = T.greenInk to T.rustInk, height = 80.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { Legend(T.greenInk, tr("答對")); Legend(T.rustInk, tr("答錯")) }
 }
 
 /** listening: the radio and videos (with the add-on's subtitle panel) */
 @Composable
 private fun ListenTile() {
     val p = Store.progress
-    val per = last30.map { d -> p.listen[dayString(d)] ?: listOf(0.0, 0.0) }
+    // (one language: its own minutes; 全部: every minute)
+    val code = Prefs.videoLang.value
+    val mine: Map<String, List<Double>> = if (code.isEmpty()) p.listen else {
+        val name = Store.langCodes.indexOf(code).let { if (it >= 0) Lang.all[it] else "其他" } + "|"
+        val out = HashMap<String, MutableList<Double>>()
+        for ((k, v) in p.heard) if (k.startsWith(name)) {
+            val m = out.getOrPut(k.substring(name.length).take(10)) { mutableListOf(0.0, 0.0, 0.0) }
+            for (i in 0 until minOf(3, v.size)) m[i] += v[i]
+        }
+        out
+    }
+    val per = last30.map { d -> mine[dayString(d)] ?: listOf(0.0, 0.0) }
     val radio = per.sumOf { it.getOrElse(0) { 0.0 } }; val video = per.sumOf { it.getOrElse(1) { 0.0 } }
-    val all = p.listen.values.sumOf { it.sum() }
-    Row { Big("${Math.round(radio)}", tr("分鐘電台")); Big("${Math.round(video)}", tr("分鐘影片"), T.blueInk); Big("${Math.round(all / 60)}", tr("小時（全部）"), T.oliveInk) }
-    DayBars(per.map { it.getOrElse(0) { 0.0 } to it.getOrElse(1) { 0.0 } }, T.btnEdge, T.blueEdge)
-    Txt(tr("綠：電台　藍：影片"), ff(FF.Caption2), T.muted)
+    val all = mine.values.sumOf { it.sum() }
+    Row { Big("${Math.round(radio)}", tr("分鐘電台"), T.blueInk); Big("${Math.round(video)}", tr("分鐘影片"), T.oliveInk); Big("${Math.round(all / 60)}", tr("小時（全部）")) }
+    EqualBars(per.map { it.getOrElse(0) { 0.0 } to it.getOrElse(1) { 0.0 } }, monthLabels, scale = true, days = monthDays, colors = T.blueInk to T.oliveInk, height = 80.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { Legend(T.blueInk, tr("分鐘電台")); Legend(T.oliveInk, tr("分鐘影片")) }
 }
 
-/** one bar a day: the first value at the bottom, the second on top of it */
+private val monthDays: List<String> get() = (-29..0).map { dayLabel(it) }
+private val monthLabels: List<String> get() = (-29..0).mapIndexed { i, d -> if (i % 7 == 2) dayLabel(d) else "" }
+
+/** the language the videos and the time are of (the same choice for both) */
 @Composable
-private fun DayBars(days: List<Pair<Double, Double>>, low: Color, high: Color) {
-    val top = maxOf(1.0, days.maxOfOrNull { it.first + it.second } ?: 1.0)
-    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        for ((a, b) in days) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-            if (b > 0) Box(Modifier.fillMaxWidth().height((60 * b / top).dp).background(high))
-            if (a > 0) Box(Modifier.fillMaxWidth().height((60 * a / top).dp).background(low))
+fun VideoLangMenu() {
+    val names = videoLangs
+    val there = remember(Store.rev) { Store.progress.seen.keys.mapNotNull { Store.seenLang(it) }.toSet() }
+    val lang = Prefs.videoLang.value
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Txt(tr("語言"), ff(FF.Subheadline), T.glyph, Modifier.weight(1f))
+        Box {
+            TextButton({ open = true }) { Txt(names.firstOrNull { it.first == lang }?.let { tr(it.second) } ?: tr("全部"), ff(FF.Subheadline, FontWeight.SemiBold), T.blueInk) }
+            DropdownMenu(open, { open = false }, containerColor = T.fn) {
+                for ((c, n) in listOf("" to "全部") + names.filter { it.first in there || it.first == lang })
+                    DropdownMenuItem(text = { Txt(tr(n), ff(FF.Body), if (c == lang) T.blueInk else T.glyph) }, onClick = { Prefs.videoLang.value = c; open = false })
+            }
         }
     }
 }
@@ -373,42 +412,18 @@ private fun VideoTile() {
     val seen = p.seen.filter { it.value.size >= 2 }
     val ids = HashSet(seen.keys)
     for ((id, t) in p.groupTime) if (t > 0 && !words[id].isNullOrEmpty()) ids.add(id)
+    // (only the language chosen, if one is)
+    val code = Prefs.videoLang.value
+    if (code.isNotEmpty()) ids.retainAll { Store.seenLang(it) == code }
     data class V(val id: String, val name: String, val pct: Double?, val k: Int, val n: Int, val date: Double)
-    val nav = LocalNav.current
-    VideoWords.load()
     val rows = ids.map { id ->
         val ws = words[id] ?: emptyList<String>()
         // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
         V(id, Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
     }.filter { it.pct != null || it.n > 0 }.sortedBy { it.date }
-    if (rows.isEmpty()) { Txt(tr("尚無影片"), ff(FF.Footnote), T.muted); return }
+    if (rows.isEmpty()) { Txt(tr("還沒有影片紀錄"), ff(FF.Footnote), T.muted); return }
     // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)
     VideoBars(rows.takeLast(40).map { r -> Triple(r.pct ?: (r.k.toDouble() / maxOf(1, r.n)), r.pct == null, r.name) })
-    val fmt = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
-    for (r in rows.takeLast(6).asReversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Txt(r.name, ff(FF.Caption), T.glyph, Modifier.weight(1f), maxLines = 1)
-        if (r.n > 0) Txt(tr("選的詞") + " ${r.k}/${r.n}", ff(FF.Caption2), T.muted)
-        // (its words you didn't know, if the add-on sent them)
-        val vw = VideoWords.count(r.id)
-        if (vw > 0) TextButton({ nav.push(Route.VideoWordsList(r.id, r.name)) }) { Txt(tr("詞 {0}", vw.toString()), ff(FF.Caption, FontWeight.SemiBold), T.btnInk) }
-        Txt(r.pct?.let { tr("懂") + " ${Math.round(it * 100)}%" } ?: "—", ff(FF.Caption, FontWeight.SemiBold), T.glyph)
-        Txt(fmt.format(Date((r.date * 1000).toLong())), ff(FF.Caption2), T.muted)
-    }
-    HelpNote(tr("每一條是一個影片（從左到右，舊到新）：懂 = 看的時候字幕裡的詞你認識多少；選的詞 = 你從那裡選的詞，現在認識幾個。"))
-    // (the videos' word lists: kept apart from your progress; cleared, the words stay as they are)
-    val total = VideoWords.total
-    if (total > 0) {
-        var ask by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(tr("影片詞清單：{0} 個詞", total.toString()), ff(FF.Caption), T.muted, Modifier.weight(1f))
-            TextButton({ ask = true }) { Txt(tr("清掉"), ff(FF.Caption), T.unknownInk) }
-        }
-        if (ask) AlertDialog(onDismissRequest = { ask = false },
-            title = { Txt(tr("清除所有影片詞清單？"), ff(FF.Headline)) },
-            text = { Txt(tr("不影響熟悉與不熟"), ff(FF.Body), T.muted) },
-            confirmButton = { TextButton({ ask = false; VideoWords.clearAll() }) { Txt(tr("清掉"), ff(FF.Body), T.unknownInk) } },
-            dismissButton = { TextButton({ ask = false }) { Txt(tr("取消"), ff(FF.Body)) } })
-    }
 }
 
 /** spaced review, every language */

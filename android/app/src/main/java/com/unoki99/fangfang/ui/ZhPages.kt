@@ -509,6 +509,8 @@ private fun ZhEntryIn(z: ZhDict, e: ZhEntry) {
                 Chip(if (z.isJa) tr("也寫") else tr("華"), T.blue, T.blueEdge, T.blueInk)
                 Txt(e.eq.joinToString("、"), ff(FF.Body), T.glyph)
             }
+            // (the word itself is a grammar point you don't know yet)
+            if (LocalCourseMarks.current && z.lang == Store.lang) CourseMarkTags(CourseMarks.ofWord(e.h, e.tw))
         }
         // the meanings and their sentences on one page, the parts of each character (字的組成) on the other
         // (swipe, or tap the tabs), as the 台語 dictionary's 各地讀音
@@ -558,9 +560,12 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ExampleButtons(z, ex)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Txt(JaInk.word(ex.h).annotated(), ff(FF.Body))
+                Store.rev
+                val marks = if (LocalCourseMarks.current && z.lang == Store.lang) CourseMarks.unknown(ex) else emptyList()
+                Txt(CourseMarks.marked(JaInk.word(ex.h).annotated(), 0, CourseMarks.places(ex, marks)), ff(FF.Body))
                 TranslationLine(ex.h)
                 if (ex.src.isNotEmpty()) Txt(ex.src, ff(FF.Subheadline), T.muted)
+                CourseMarkTags(marks)
             }
         }
         return
@@ -570,7 +575,14 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
     val gap = Prefs.wordGap.value
     // (客語: no reading word by word in the sentence: the dictionary's words, as in 轉換)
     val ps = remember(ex, zk) { if (ex.code.isEmpty()) z.convertPieces(ex.h) else ZhDict.pieces(ex) }
-    val texts = remember(ex, zk) { ps.map { z.sentenceHan(listOf(it), place, T.linkInk.argbInt()).annotated() } }
+    // (the course's structures in it you don't know yet: underlined, and named under the sentence)
+    Store.rev
+    val marks = if (LocalCourseMarks.current && z.lang == Store.lang) CourseMarks.unknown(ex) else emptyList()
+    val texts = remember(ex, zk, marks) {
+        val a = ps.map { z.sentenceHan(listOf(it), place, T.linkInk.argbInt()).annotated() }
+        if (marks.isEmpty() || a.joinToString("") { it.text } != ex.h) a
+        else { val places = CourseMarks.places(ex, marks); var from = 0; a.map { t -> CourseMarks.marked(t, from, places).also { from += t.length } } }
+    }
     val targets = remember(ex, place) { ps.map { p -> if (p.tw != null) z.entryFor(p)?.k else null } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ExampleButtons(z, ex)
@@ -587,6 +599,7 @@ fun ZhExampleBlock(z: ZhDict, ex: ZhEx) {
             TranslationLine(ex.h)
             // (a quotation: the book it's from, after a dash)
             if (ex.src.isNotEmpty()) Txt((if (ex.isQuote) "—— " else "") + ex.src, ff(FF.Caption), T.muted)
+            CourseMarkTags(marks)
         }
     }
 }

@@ -93,5 +93,75 @@ ${d}s.Speak(${d}t)
         } catch (_: Exception) { false }
     }
 
+    /** 聽力測驗: the lines one after the other (who: A a man, B a woman, N one voice), at a pace (1: as it is). True: heard
+     *  to the end */
+    suspend fun speakLines(lines: List<Pair<String, String>>, pace: Float): Boolean = withContext(Dispatchers.IO) {
+        val name = com.unoki99.fangfang.tr("中文（臺灣）")
+        val cultures = if (Prefs.zhPlace.value >= 1) listOf("zh-CN", "zh-TW") else listOf("zh-TW", "zh-CN")
+        stop()
+        if (com.unoki99.fangfang.desktop.Os.mac) {
+            val vs = voices()
+            val lang = cultures.map { it.replace('-', '_') }.firstOrNull { c -> vs.any { it.second == c } }
+            if (lang == null) { withContext(Dispatchers.Main) { Store.speechHint = macHint(name) }; return@withContext false }
+            val mine = vs.filter { it.second == lang }.map { it.first }
+            val men = listOf("Reed", "Eddy", "Rocko", "Grandpa"); val others = listOf("Flo", "Sandy", "Shelley", "Grandma")
+            val man = men.firstNotNullOfOrNull { m -> mine.firstOrNull { it.startsWith(m) } }
+            val main = mine.firstOrNull { v -> (men + others).none { v.startsWith(it) } } ?: mine.first()
+            val vol = Prefs.volume.value.coerceIn(0f, 1f)
+            return@withContext try {
+                for ((who, text) in lines) {
+                    val p = ProcessBuilder("say", "-v", if (who == "A" && man != null) man else main, "-r", "${(175 * pace).toInt()}").redirectErrorStream(true).start()
+                    proc = p
+                    p.outputStream.use { it.write(("[[volm %.2f]] ".format(java.util.Locale.US, vol) + text).toByteArray(Charsets.UTF_8)) }
+                    p.inputStream.use { it.readBytes() }
+                    // (stopped, or another one started)
+                    if (p.waitFor() != 0 || proc !== p) return@withContext false
+                    kotlinx.coroutines.delay(350)
+                    if (proc !== p) return@withContext false
+                }
+                proc = null
+                true
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+        }
+        val vol = (Prefs.volume.value * 100).toInt().coerceIn(0, 100)
+        val d = "$"
+        val script = """
+[Console]::InputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Speech
+${d}s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+${d}all = @()
+foreach (${d}c in @(${cultures.joinToString(", ") { "'$it'" }})) {
+    ${d}all = @(${d}s.GetInstalledVoices() | Where-Object { ${d}_.Enabled -and ${d}_.VoiceInfo.Culture.Name -eq ${d}c } | ForEach-Object { ${d}_.VoiceInfo })
+    if (${d}all.Count -gt 0) { break }
+}
+if (${d}all.Count -eq 0) { exit 3 }
+${d}man = ${d}all | Where-Object { "${d}(${d}_.Gender)" -eq 'Male' } | Select-Object -First 1
+${d}woman = ${d}all | Where-Object { "${d}(${d}_.Gender)" -eq 'Female' } | Select-Object -First 1
+if (-not ${d}man) { ${d}man = ${d}all[0] }
+if (-not ${d}woman) { ${d}woman = ${d}all[0] }
+${d}s.Volume = $vol
+${d}s.Rate = ${Math.round((pace - 1) * 10)}
+foreach (${d}l in ([Console]::In.ReadToEnd() -split "`n")) {
+    if (${d}l.Length -lt 3) { continue }
+    if (${d}l.Substring(0, 1) -eq 'A') { ${d}s.SelectVoice(${d}man.Name) } else { ${d}s.SelectVoice(${d}woman.Name) }
+    ${d}s.Speak(${d}l.Substring(2).Trim())
+    Start-Sleep -Milliseconds 350
+}
+"""
+        val enc = java.util.Base64.getEncoder().encodeToString(script.toByteArray(Charsets.UTF_16LE))
+        try {
+            val p = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc)
+                .redirectErrorStream(true).start()
+            proc = p
+            p.outputStream.use { o -> o.write(lines.joinToString("\n") { "${it.first}|${it.second}" }.toByteArray(Charsets.UTF_8)) }
+            p.inputStream.use { it.readBytes() }
+            val code = p.waitFor()
+            val mine = proc === p
+            if (mine) proc = null
+            if (code == 3) withContext(Dispatchers.Main) { Store.speechHint = hint(name) }
+            code == 0 && mine
+        } catch (_: Exception) { false }
+    }
+
     fun stop() { try { proc?.destroy() } catch (_: Exception) {}; proc = null }
 }

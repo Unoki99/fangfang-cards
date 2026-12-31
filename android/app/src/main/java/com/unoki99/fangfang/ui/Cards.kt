@@ -549,7 +549,7 @@ fun UnknownTab() {
                     // how it's going: today, the last 7 days, where the words are; 要複習
                     PracticeStatsCard(Store.allDueCards.size, onStats = { UI.practice = Practice.STATS }) { hand -> UI.practice = if (hand) Practice.REVIEW_WRITE else Practice.REVIEW }
                     TodayPanel()
-                    class PT(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice, val ink: androidx.compose.ui.graphics.Color)
+                    class PT(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice?, val ink: androidx.compose.ui.graphics.Color)
                     PracticeScopeMenu()
                     // 開始練習 and the handwriting ones here; every game behind one button (遊戲), chosen from a grid with
                     // what each does; 遊戲 and 怎麼練習 across the whole width
@@ -559,6 +559,7 @@ fun UnknownTab() {
                         PT(tr("拼寫"), Icons.Rounded.Keyboard, any, Practice.SV_SPELL, T.blueInk),
                         PT(tr("變化"), Icons.Rounded.AccountTree, true, Practice.SV_FORMS, T.oliveInk),
                         PT(tr("en 或 ett"), Icons.Rounded.SwapHoriz, all.isNotEmpty(), Practice.SV_GENDER, T.pinkInk),
+                        PT(tr("語法課程"), Icons.Rounded.Map, true, null, T.greenInk),
                     ) else listOfNotNull(
                         PT(tr("開始練習"), Icons.Rounded.School, all.isNotEmpty() || due.isNotEmpty(), Practice.STUDY, T.greenInk),
                         // (瑞典語: no characters to write)
@@ -568,6 +569,7 @@ fun UnknownTab() {
                         if (Store.lang == 1) PT(tr("四字格手寫"), Icons.Rounded.GridView, Store.zh != null, Practice.IDIOM_WRITE, T.pinkInk)
                         // (台語: 數字練習 in the tile 華語 has 四字格 in: 白 / 文 and sums in spelling)
                         else if (Store.lang == 0) PT(tr("數字練習"), Icons.Rounded.Pin, Store.dict != null, Practice.NUMBERS, T.pinkInk) else null,
+                        if (GrammarCourse.has(Store.lang)) PT(tr("語法課程"), Icons.Rounded.Map, true, null, T.greenInk) else null,
                     )
                     class G(val title: String, val text: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val enabled: Boolean, val p: Practice)
                     val games = if (Store.lang == 5) listOf(
@@ -604,7 +606,7 @@ fun UnknownTab() {
                     val all5 = tiles + PT(tr("遊戲"), Icons.Rounded.SportsEsports, true, Practice.STUDY, T.purpleInk)
                     TileRows(all5.size, 2) { i, m ->
                         val t = all5[i]
-                        ShineTile(t.title, t.icon, t.ink, m, enabled = t.enabled) { if (i == all5.size - 1) gamesOpen = true else UI.practice = t.p }
+                        ShineTile(t.title, t.icon, t.ink, m, enabled = t.enabled) { if (i == all5.size - 1) gamesOpen = true else if (t.p == null) CourseUI.open(CourseUI.Page.Course()) else UI.practice = t.p }
                     }
                     if (gamesOpen) AlertDialog(onDismissRequest = { gamesOpen = false }, containerColor = T.bg,
                         confirmButton = { TextButton(onClick = { gamesOpen = false }) { Text(tr("完成"), color = T.btnInk) } },
@@ -626,6 +628,7 @@ fun UnknownTab() {
                         })
                     if (help) PracticeHelp(goal) { help = false }
                     SearchField(query, { query = it }, tr("搜尋"), fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    if (query.isEmpty()) Column { CourseLearningSection() }
                     SectionTitle(if (Store.practiceName == tr("全部不熟的詞")) tr("不熟的詞（{0}）", Store.unknownCount)
                         else tr("{0}・不熟的詞（{1}／{2}）", Store.practiceName, all.size, Store.unknownCount))
                 }
@@ -665,9 +668,10 @@ fun KnownTab() {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("熟悉"))
         val levels = if (Store.isZh) Store.topics.isNotEmpty() else Store.freqTopics.isNotEmpty()
-        Segmented(listOfNotNull(0 to tr("熟悉"), 1 to tr("練習中"), if (levels) 2 to tr("學習進度") else null), mode, { mode = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Segmented(listOfNotNull(0 to tr("熟悉"), 1 to tr("練習中"), if (levels) 2 to tr("學習進度") else null, if (GrammarCourse.has(Store.lang)) 3 to tr("語法") else null), mode, { mode = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (mode == 0) Segmented(listOf(0 to tr("列表"), 1 to tr("卡片複習")), sub, { sub = it }, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).padding(horizontal = 16.dp).padding(bottom = 6.dp))
-        if (mode == 2) HSKProgressList()
+        if (mode == 3 && GrammarCourse.has(Store.lang)) CourseKnownList()
+        else if (mode == 2) HSKProgressList()
         else if (mode == 1) LearningList(query) { query = it }
         else if (sub == 1) {
             val cards = ArrayList<Card>()
