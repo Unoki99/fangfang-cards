@@ -2,7 +2,9 @@ import SwiftUI
 
 // MARK: - 華語 量詞練習: a sentence without its measure word, tap the one that fits
 //
-// The sentences (measure_zh.txt) were written for this app. The wrong answers are ones that can't stand there: where two
+// Sentences written for this app (measure_zh.txt, with their English), and the dictionary's own example sentences: which
+// ones, and what not to offer with them, is in measure_dict.txt (the sentences themselves are read from the dictionary on
+// the device; one this dictionary doesn't have is passed over). The wrong answers are ones that can't stand there: where two
 // measure words are both said (一棟 / 一座 大樓), or 個 would do, the other isn't among the choices.
 
 struct MeasureItem {
@@ -31,22 +33,68 @@ enum Measures {
         }
         return out
     }()
+
+    /// a sentence of the dictionary's: the word whose entry has it, its checksum, where its measure word is
+    struct Ref { let h: String; let sum: String; let at: Int; let measure: String; let wrong: [String] }
+    static let refs: [Ref] = {
+        guard let u = Bundle.main.url(forResource: "measure_dict", withExtension: "txt"), let t = try? String(contentsOf: u, encoding: .utf8) else { return [] }
+        return t.components(separatedBy: "\n").compactMap { line in
+            let p = line.components(separatedBy: "\t")
+            guard p.count == 5, let at = Int(p[2]) else { return nil }
+            return Ref(h: p[0], sum: p[1], at: at, measure: p[3], wrong: p[4].map { String($0) })
+        }
+    }()
+
+    /// question n: the app's own sentences first, then the dictionary's
+    static func item(_ n: Int, _ dict: ZhDict?) -> MeasureItem? {
+        if n < all.count { return all[n] }
+        guard let dict, refs.indices.contains(n - all.count) else { return nil }
+        let r = refs[n - all.count]
+        for i in dict.byHan[r.h] ?? [] {
+            for s in dict.entries[i].senses {
+                for x in s.ex where sum(x.h) == r.sum {
+                    let cs = Array(x.h)
+                    guard r.at < cs.count, String(cs[r.at]) == r.measure else { continue }
+                    return MeasureItem(measure: r.measure, before: String(cs[..<r.at]), after: String(cs[(r.at + 1)...]), wrong: r.wrong, english: "")
+                }
+            }
+        }
+        return nil
+    }
+
+    /// every question once, mixed: one of the app's own, then two of the dictionary's
+    static func round() -> [Int] {
+        var own = Array(all.indices).shuffled(), theirs = refs.indices.map { $0 + all.count }.shuffled()
+        var out: [Int] = []
+        while !own.isEmpty || !theirs.isEmpty {
+            if let x = own.popLast() { out.append(x) }
+            for _ in 0..<2 { if let x = theirs.popLast() { out.append(x) } }
+        }
+        return out
+    }
+
+    /// FNV-1a of the sentence's UTF-8
+    private static func sum(_ s: String) -> String {
+        var h: UInt32 = 0x811c9dc5
+        for b in s.utf8 { h = (h ^ UInt32(b)) &* 0x01000193 }
+        let x = String(h, radix: 16)
+        return String(repeating: "0", count: 8 - x.count) + x
+    }
 }
 
 struct MeasureQuiz: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    /// what's still to come, as places in Measures.all: every sentence once before one comes again; one answered wrong
+    /// what's still to come (Measures.item's numbers): every sentence once before one comes again; one answered wrong
     /// comes back a few questions later
     @State private var queue: [Int] = []
     @State private var at: Int?
+    @State private var q: MeasureItem?
     @State private var choices: [String] = []
     @State private var picked: String?
     @State private var right = 0
     @State private var done = 0
     @State private var word: PracticeWord?
-
-    private var q: MeasureItem? { at.map { Measures.all[$0] } }
 
     var body: some View {
         NavigationStack {
@@ -110,7 +158,14 @@ struct MeasureQuiz: View {
             if picked != nil, let r = GrammarInk.pieces(q.whole, store: store).reading {
                 Text(r).latFont(16).toneGlow().foregroundStyle(T.readingInk).multilineTextAlignment(.center)
             }
-            Text(q.english).ffFont(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.center)
+            if picked != nil {
+                HStack(spacing: 12) {
+                    PlayButton(path: "tts:" + q.whole, size: 30)
+                    if q.english.isEmpty { TranslateButton(sentence: q.whole, lang: 1) }
+                }
+                if q.english.isEmpty { TranslationLine(sentence: q.whole) }
+            }
+            if !q.english.isEmpty { Text(q.english).ffFont(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.center) }
         }
         .frame(maxWidth: 620)
         .padding(.top, 24)
@@ -155,14 +210,18 @@ struct MeasureQuiz: View {
     }
 
     private func next() {
-        let all = Measures.all
-        guard !all.isEmpty else { return }
-        if queue.isEmpty { queue = Array(all.indices).shuffled() }
-        // (not the measure word just asked for, when another can come first)
-        if let q, let i = queue.firstIndex(where: { all[$0].measure != q.measure }), i > 0, i < 8 { queue.swapAt(0, i) }
-        let n = queue.removeFirst()
-        picked = nil
-        at = n
-        choices = ([all[n].measure] + all[n].wrong).shuffled()
+        // (a few tries: a sentence this dictionary doesn't have is passed over)
+        for _ in 0..<2000 {
+            if queue.isEmpty { queue = Measures.round() }
+            guard !queue.isEmpty else { return }
+            let n = queue.removeFirst()
+            guard let x = Measures.item(n, store.zh) else { continue }
+            // (the same measure word twice in a row: later, when there's something else to ask)
+            if x.measure == q?.measure, queue.count > 6 { queue.insert(n, at: Int.random(in: 3...6)); continue }
+            picked = nil
+            at = n; q = x
+            choices = ([x.measure] + x.wrong).shuffled()
+            return
+        }
     }
 }
