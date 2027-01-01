@@ -28,7 +28,7 @@ object ZhEnglishMore {
 /** assets install/zh_sv.txt: Swedish for CC-CEDICT's English, written for this app ("漢字<tab>注音<tab>Swedish") */
 object ZhSwedish {
     private val written: Map<String, String> by lazy {
-        val t = HashMap<String, String>(32_000)
+        val t = HashMap<String, String>(96_000)
         EngineFiles.text("zh_sv.txt")?.lineSequence()?.forEach { l ->
             val i = l.lastIndexOf('\t')
             if (!l.startsWith("#") && i > 0) t[l.substring(0, i)] = l.substring(i + 1).trimEnd('\r')

@@ -12,7 +12,7 @@ enum ZhSwedish {
         guard let url = Bundle.main.url(forResource: "zh_sv", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
         var t: [String: String] = [:]
-        t.reserveCapacity(48_000)
+        t.reserveCapacity(72_000)
         for line in text.split(separator: "\n") where !line.hasPrefix("#") {
             guard let i = line.lastIndex(of: "\t") else { continue }
             t[String(line[..<i])] = String(line[line.index(after: i)...])
