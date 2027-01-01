@@ -8,10 +8,9 @@ struct TodayPanel: View {
     @AppStorage(Store.dailyKey) private var daily = 10
     @AppStorage(Gemini.onKey) private var geminiOn = false
     @Environment(\.scenePhase) private var phase
-    @State private var listing = false
-    @State private var practising = false
-    @State private var writing = false
-    @State private var usage = false
+    /// what's opened from here. (The page shows it, not this panel: the panel is a row of the page's list, and the list
+    /// makes its rows again as it likes; the practice was made again with it, and a word open over it closed)
+    @Binding var open: TodayOpen?
 
     var body: some View {
         let words = daily > 0 ? store.todayCards : []
@@ -51,13 +50,13 @@ struct TodayPanel: View {
                 PotionBar(value: Double(known) / Double(words.count), height: 14, showMarks: false, label: trs("已學會"), palette: .blue)
             }
             HStack(spacing: 4) {
-                RoundAction(title: trs("看詞"), icon: "list.bullet", ink: T.blueInk, enabled: !(words.isEmpty && round.isEmpty)) { listing = true }
-                RoundAction(title: trs("練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !round.isEmpty) { practising = true }
+                RoundAction(title: trs("看詞"), icon: "list.bullet", ink: T.blueInk, enabled: !(words.isEmpty && round.isEmpty)) { open = .list }
+                RoundAction(title: trs("練習"), icon: "graduationcap.fill", ink: T.greenInk, enabled: !round.isEmpty) { open = .practise }
                 RoundAction(title: store.lang == 5 ? trs("拼寫") : trs("寫字"), icon: store.lang == 5 ? "keyboard" : "pencil.line", ink: T.oliveInk,
-                            enabled: store.lang == 5 ? !round.isEmpty : round.contains { Store.canWrite($0.h) }) { writing = true }
+                            enabled: store.lang == 5 ? !round.isEmpty : round.contains { Store.canWrite($0.h) }) { open = .write }
                 // (造句, corrected by the AI: only with it turned on)
                 if geminiOn {
-                    RoundAction(title: trs("造句"), icon: "text.bubble", ink: T.pinkInk, enabled: !round.isEmpty) { usage = true }
+                    RoundAction(title: trs("造句"), icon: "text.bubble", ink: T.pinkInk, enabled: !round.isEmpty) { open = .usage }
                 }
             }
         }
@@ -69,14 +68,31 @@ struct TodayPanel: View {
             store.refreshToday()
         }
         .onChange(of: phase) { _, p in if p == .active { store.refreshToday() } }
-        .sheet(isPresented: $listing) { TodayList().environmentObject(store) }
-        .fullScreenCover(isPresented: $practising) {
-            PracticeRun(words: store.todayRound(), saveAs: "today", more: { store.todayRound() }).environmentObject(store)
+    }
+}
+
+enum TodayOpen: String, Identifiable {
+    case list, practise, write, usage
+    var id: String { rawValue }
+}
+
+extension View {
+    /// what TodayPanel opens, over the page it's on
+    func todayPages(_ store: Store, _ open: Binding<TodayOpen?>) -> some View {
+        func only(_ kinds: [TodayOpen]) -> Binding<TodayOpen?> {
+            Binding(get: { open.wrappedValue.flatMap { kinds.contains($0) ? $0 : nil } },
+                    set: { v in if v != nil || open.wrappedValue.map(kinds.contains) == true { open.wrappedValue = v } })
         }
-        .fullScreenCover(isPresented: $writing) {
-            PracticeRun(words: store.todayRound(), writeOnly: true, saveAs: "todayWrite", more: { store.todayRound() }).environmentObject(store)
+        return sheet(item: only([.list, .usage])) { o in
+            Group {
+                if o == .list { TodayList() } else { UsagePracticeView(words: store.todayRound()) }
+            }
+            .environmentObject(store)
         }
-        .sheet(isPresented: $usage) { UsagePracticeView(words: store.todayRound()).environmentObject(store) }
+        .fullScreenCover(item: only([.practise, .write])) { o in
+            PracticeRun(words: store.todayRound(), writeOnly: o == .write, saveAs: o == .write ? "todayWrite" : "today",
+                        more: { store.todayRound() }).environmentObject(store)
+        }
     }
 }
 

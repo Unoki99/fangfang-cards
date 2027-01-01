@@ -2331,9 +2331,16 @@ enum Lookup {
     }
 
     /// your own words (自訂) whose word or meaning has the search: listed first, so a word you added always shows
-    static func run(_ d: Dict, _ q0: String, place: Int = -1, split: Bool = true) -> LookupResult {
-        var r = runSorted(d, q0, place: place, split: split)
-        let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// (light: only the words themselves, for a word of a longer search)
+    static func run(_ d: Dict, _ q1: String, place: Int = -1, split: Bool = true, light: Bool = false) -> LookupResult {
+        let q0 = Segmenter.tidy(q1)
+        var r = runSorted(d, q0, place: place, split: split, light: light)
+        // (是嗎？: no word like that, so the ? was a question mark)
+        if r.isPattern, r.empty, Segmenter.endsAsking(q0) {
+            let b = Segmenter.bare(q0)
+            if !b.isEmpty, !Segmenter.isPattern(b) { return run(d, b, place: place, split: split, light: light) }
+        }
+        let q = q0
         guard !q.isEmpty, !r.isPattern, q.range(of: #"^[0-9\s-]+$"#, options: .regularExpression) == nil else { return r }
         let low = q.lowercased()
         let own = d.userKeys.filter { k in
@@ -2348,8 +2355,8 @@ enum Lookup {
         return r
     }
 
-    private static func runSorted(_ d: Dict, _ q0: String, place: Int = -1, split: Bool = true) -> LookupResult {
-        var r = run0(d, q0, place: place, split: split)
+    private static func runSorted(_ d: Dict, _ q0: String, place: Int = -1, split: Bool = true, light: Bool = false) -> LookupResult {
+        var r = run0(d, q0, place: place, split: split, light: light)
         // the core order of the words found by their meaning: (1) the more common, the higher; (2) the longer the
         // meaning that matched, the lower (人: the word 人 itself first, not 影 or 幹 because a meaning of theirs
         // begins with 人、…)
@@ -2377,11 +2384,11 @@ enum Lookup {
         return r
     }
 
-    private static func run0(_ d: Dict, _ q0: String, place: Int = -1, split: Bool = true) -> LookupResult {
+    private static func run0(_ d: Dict, _ q0: String, place: Int = -1, split: Bool = true, light: Bool = false) -> LookupResult {
         let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
         var r = LookupResult()
         guard !q.isEmpty else { return r }
-        if q.contains(where: { "*＊?？".contains($0) }) { return wildcard(d, q) }
+        if Segmenter.isPattern(q) { return wildcard(d, q) }
         // a tone pattern: 4-5, 45, 4 5 (1–8 syllables)
         if q.range(of: #"^[1-9](?:[-\s]?[1-9]){0,7}$"#, options: .regularExpression) != nil {
             let ts = q.filter { $0.isNumber }.compactMap { $0.wholeNumberValue }
@@ -2393,8 +2400,16 @@ enum Lookup {
             }
             return r
         }
+        let known: (String) -> Bool = { d.termIndex[$0] != nil || d.hanMap[$0] != nil }
         if q.unicodeScalars.contains(where: { ConvertEngine.isZy($0.value) || ConvertEngine.isLatinLetter($0.value) }) {
-            r.taigi = d.withLocal(taigi(d, q))
+            // (漢字 and letters together: each word on its own)
+            if split, let ps = Segmenter.parts(q, isWord: known) {
+                r.parts = ps
+                r.partResults = ps.map { run(d, $0, place: place, split: false, light: true) }
+                return r
+            }
+            r.taigi = d.withLocal(taigi(d, Segmenter.words(q).joined(separator: " ")))
+            if light { return r }
             addSentences(d, &r, r.taigi)
             // 各地講法 (詞彙比較) by a spelling too: the comparisons the words found are in (the first few words)
             let want = Array(r.taigi.prefix(12))
@@ -2417,6 +2432,7 @@ enum Lookup {
             let k = q + "\t" + c
             add(d.baseKeys.contains(k) ? k : (d.keyOf(Opt(han: q, codes: c.split(separator: " ").map(String.init))) ?? k), &r.exact)
         }
+        if light { r.exact = d.withLocal(r.exact); return r }
         // 台語 words written with it
         if q.unicodeScalars.allSatisfy({ ConvertEngine.isHan($0.value) }) {
             var c: [String] = []
@@ -2472,10 +2488,10 @@ enum Lookup {
         // not one word: the words it's made of, each searched on its own
         // (結合鑲嵌 the dictionary doesn't have: 憑心藉筆 → 憑藉 + 心 + 筆, before the words one after another)
         let woven = split && r.exact.isEmpty && d.hanMap[q] == nil ? Interleave.split(q, isWord: { d.hanMap[$0] != nil }) : nil
-        if split, r.exact.isEmpty, let ps = woven?.parts ?? Segmenter.parts(q, isWord: { d.termIndex[$0] != nil || d.hanMap[$0] != nil }) {
+        if split, r.exact.isEmpty, let ps = woven?.parts ?? Segmenter.parts(q, isWord: known) {
             r.parts = ps
             r.interleave = woven
-            r.partResults = ps.map { run(d, $0, place: place, split: false) }
+            r.partResults = ps.map { run(d, $0, place: place, split: false, light: true) }
         }
         return r
     }
@@ -2526,6 +2542,8 @@ struct LookupPane: View {
     @State private var task: Task<Void, Never>?
     /// several words searched: the one whose 更多 is shown (nil = the whole search)
     @State private var picked: Int?
+    /// …and everything found for it (searched once it's picked)
+    @State private var pickedMore: LookupResult?
     /// a word Gemini gave, being saved as your own (自訂)
     @State private var addOwn: GeminiOwnItem?
     /// the 台語 words for each word Gemini gave (looked up before they're shown)
@@ -2632,7 +2650,8 @@ struct LookupPane: View {
             if !result.parts.isEmpty {
                 ForEach(Array(result.parts.enumerated()), id: \.offset) { i, w in
                     let pr = result.partResults[i]
-                    group("「\(w)」", pr.exact + pr.taigi.filter { !pr.exact.contains($0) })
+                    let ks = pr.exact + pr.taigi.filter { !pr.exact.contains($0) }
+                    if ks.isEmpty { NoSuchWord(word: w) } else { group("「\(w)」", ks) }
                 }
                 // which word 更多 is for
                 Section {
@@ -2645,8 +2664,8 @@ struct LookupPane: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
             }
-            if let i = picked, i < result.partResults.count {
-                more(result.partResults[i], result.parts[i])
+            if let i = picked, i < result.parts.count {
+                if let m = pickedMore { more(m, result.parts[i]) }
             } else {
                 more(result, query)
             }
@@ -2687,6 +2706,13 @@ struct LookupPane: View {
             Task.detached(priority: .utility) { _ = d.sentences(with: ["\t"]) }
         }
         .onChange(of: query) { picked = nil; search() }
+        .task(id: "\(picked ?? -1)|\(place)") {
+            pickedMore = nil
+            guard let i = picked, i < result.parts.count else { return }
+            let w = result.parts[i], d = dict, pl = place
+            let r = await Task.detached(priority: .userInitiated) { Lookup.run(d, w, place: pl, split: false) }.value
+            if !Task.isCancelled { pickedMore = r }
+        }
         .sheet(item: $addOwn) { a in AddOwnWordSheet(dict: dict, han0: a.word, meaning0: a.meaning).environmentObject(store) }
         .onChange(of: place) { search() }
         // (設定 → 搜尋結果的順序 changed: the results again in the new order)

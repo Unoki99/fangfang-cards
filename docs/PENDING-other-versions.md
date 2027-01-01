@@ -54,3 +54,8 @@ computer program), so each item is ported to both at once.
 Kept here so nothing is lost. Roughly from smallest to biggest.
 
 - Own words in 華語 … 瑞典語: CSV import (only export so far).
+
+## From iOS 2.48 (notes PDF of 2027-01-01)
+- 詞典, every language: a longer search lists all its words (was 12) and reads past punctuation; a ? at the end of a sentence isn't a pattern; 瑞典語, 英語 and 日語 sentences are split too; a word it doesn't have says 查無此詞 (MultiSearch.swift, Zh.swift search0/searchSv/searchJa)
+- Practice: the same sentence with other punctuation shows once (StudyView.sentenceKey)
+- 語法課程: a round left half way goes on where it was, and a point counts when its last question is answered (CourseSession.swift keep/restore)

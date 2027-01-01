@@ -224,7 +224,7 @@ struct ZhLookupPane: View {
                     .listRowBackground(T.fn.opacity(0.7))
             }
             ForEach(Array(found.parts.enumerated()), id: \.offset) { i, w in
-                group("「\(w)」", found.partWords[i])
+                if found.partWords[i].isEmpty { NoSuchWord(word: w) } else { group("「\(w)」", found.partWords[i]) }
             }
             // 英語: the words whose Swedish is it (springa → run); 瑞典語: 華語 → English → 瑞典語, each marked as guessed
             if dict.isEn {

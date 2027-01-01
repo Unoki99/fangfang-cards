@@ -615,7 +615,6 @@ enum JSRunner {
 
 struct DictDataSettings: View {
     @ObservedObject private var installer = DictInstaller.shared
-    @ObservedObject private var openInfo = DictOpenInfo.shared
     @EnvironmentObject var store: Store
     @State private var confirmRemove: DictPack?
 
@@ -647,17 +646,6 @@ struct DictDataSettings: View {
                 }
                 .padding(.vertical, 4)
             }
-            // 打開的速度: how long 華語 and 台語 took to open this time, and their SQLite copies
-            if !openInfo.opened.isEmpty || !openInfo.making.isEmpty || !openInfo.failed.isEmpty {
-                Section {
-                    speedRow("zh", trs("華語"))
-                    speedRow("dict", trs("台語"))
-                } header: {
-                    Text(tr("打開的速度"))
-                } footer: {
-                    Text(tr("詞典載入時間"))
-                }
-            }
             Section {
                 ForEach(DictPack.all) { p in row(p) }
             } footer: {
@@ -674,72 +662,6 @@ struct DictDataSettings: View {
             }
         } message: {
             Text(tr("之後可以重新安裝"))
-        }
-    }
-
-    @ViewBuilder private func speedRow(_ k: String, _ name: String) -> some View {
-        if openInfo.opened[k] != nil || openInfo.making.contains(k) || openInfo.failed[k] != nil {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(name).ffFont(.subheadline, .semibold).foregroundStyle(T.glyph)
-                if let o = openInfo.opened[k] {
-                    Text(tr("這次打開：\(String(format: "%.1f", o.secs)) 秒，從\(o.sql ? trs("SQLite 副本") : trs("JSON 檔"))"))
-                        .ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "dict", let r = openInfo.opened["dictRead"] {
-                    Text(tr("讀詞：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "dict", let x = openInfo.opened["dictMaps"] {
-                    Text(tr("轉換和找詞的表：\(String(format: "%.1f", x.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh", let u = openInfo.opened["zhUsable"] {
-                    Text(tr("從 App 打開到詞典能用：\(String(format: "%.1f", u.secs)) 秒")).ffFont(.caption, .semibold).foregroundStyle(T.glyph)
-                }
-                if k == "zh", let w = openInfo.opened["zhWait"] {
-                    Text(tr("開始讀之前：\(String(format: "%.1f", w.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh", let r = openInfo.opened["zhRead"] {
-                    Text(tr("讀詞：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh", let e = openInfo.opened["zhExtra"] {
-                    Text(tr("四川話和補上的讀音：\(String(format: "%.1f", e.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh", let x = openInfo.opened["zhMaps"] {
-                    Text(tr("找詞的表：\(String(format: "%.1f", x.secs)) 秒，\(x.sql ? trs("從副本") : trs("重新做"))")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh" {
-                    // what happened when (the stuck main thread in red: what's beside it is what held it)
-                    DisclosureGroup(tr("每一步的時間")) {
-                        ForEach(DictOpenInfo.steps) { st in
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(String(format: "%.2f", st.t)).monospacedDigit().frame(width: 48, alignment: .trailing)
-                                Text(st.stuck > 0 ? tr("主執行緒卡住 \(String(format: "%.2f", st.stuck)) 秒") : st.what)
-                                    .foregroundStyle(st.stuck > 0 ? T.rustInk : T.glyph)
-                                Spacer(minLength: 0)
-                            }
-                            .ffFont(.caption)
-                        }
-                    }
-                    .ffFont(.caption)
-                }
-                if k == "zh", let r = openInfo.opened["zhRest"] {
-                    Text(tr("字和其他：\(String(format: "%.1f", r.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh", let d = openInfo.opened["zhDeck"] {
-                    Text(tr("卡片：\(String(format: "%.1f", d.secs)) 秒")).ffFont(.caption).foregroundStyle(T.muted)
-                }
-                if k == "zh", openInfo.making.contains("zhIx") {
-                    Text(tr("正在做找詞的表的副本…")).ffFont(.caption).foregroundStyle(T.oliveInk)
-                } else if k == "zh", let why = openInfo.failed["zhIx"] {
-                    Text(tr("找詞的表的副本做不成：\(why)")).ffFont(.caption).foregroundStyle(T.rustInk)
-                }
-                if openInfo.making.contains(k) {
-                    Text(tr("正在做 SQLite 副本…")).ffFont(.caption).foregroundStyle(T.oliveInk)
-                } else if let m = openInfo.made[k] {
-                    Text(tr("SQLite 副本做好了（\(String(format: "%.0f", m)) 秒）。下次打開會用它。")).ffFont(.caption).foregroundStyle(T.greenInk)
-                } else if let why = openInfo.failed[k] {
-                    Text(tr("SQLite 副本做不成：\(why)")).ffFont(.caption).foregroundStyle(T.rustInk)
-                }
-            }
         }
     }
 

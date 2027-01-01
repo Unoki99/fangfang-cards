@@ -485,7 +485,7 @@ enum Yale {
 
 // MARK: - the 華語 dictionary
 
-struct ZhEx {
+struct ZhEx: Codable {
     let h: String           // the sentence
     let src: String         // where it's from (old books), or a note
     let code: String        // its reading, word by word (see build_mandarin.py)
@@ -1666,7 +1666,7 @@ final class ZhDict: @unchecked Sendable {
     /// word you added always shows
     func ownHits(_ q0: String) -> [Int] {
         let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !q.contains(where: { "*＊?？".contains($0) }), q.range(of: #"^[0-9\s-]+$"#, options: .regularExpression) == nil else { return [] }
+        guard !q.isEmpty, !Segmenter.isPattern(q), q.range(of: #"^[0-9\s-]+$"#, options: .regularExpression) == nil else { return [] }
         let low = q.lowercased()
         var out: [Int] = []
         var i = entries.count - 1
@@ -1679,8 +1679,14 @@ final class ZhDict: @unchecked Sendable {
         return out.reversed()
     }
 
-    func search(_ q0: String, place: Int = 0) -> Found {
+    func search(_ q1: String, place: Int = 0) -> Found {
+        let q0 = Segmenter.tidy(q1)
         var f = searchSorted(q0, place: place)
+        // (是嗎？: no word like that, so the ? was a question mark)
+        if f.empty, Segmenter.isPattern(q0), Segmenter.endsAsking(q0) {
+            let b = Segmenter.bare(q0)
+            if !b.isEmpty, !Segmenter.isPattern(b) { return search(b, place: place) }
+        }
         withOwn(&f, q0)
         let all = f.words + f.starts + f.contains + f.defs + f.english + f.mandarin + f.svVia + f.tones + f.partWords.joined()
         f.onlyOwn = !all.isEmpty && all.allSatisfy { $0 < entries.count && entries[$0].own } && f.svEst == nil
@@ -1746,8 +1752,9 @@ final class ZhDict: @unchecked Sendable {
         var f = Found()
         guard !q.isEmpty else { return f }
         // 日語 (* and ? still go to the common search below)
-        if isJa, !q.contains(where: { "*?＊？".contains($0) }) { return searchJa(q) }
-        if isSv, !q.contains(where: { "*?＊？".contains($0) }) { return searchSv(q) }
+        let pattern = Segmenter.isPattern(q)
+        if isJa, !pattern { return searchJa(q) }
+        if isSv, !pattern { return searchSv(q) }
         // only tone numbers: words with those tones, one per syllable (0 or 5 = light tone): 34、3-4、1 0
         if q.allSatisfy({ "012345678 -,，、".contains($0) }), q.contains(where: { $0.isNumber }) {
             let want = lang != 1 ? String(q.filter { $0.isNumber }) : String(q.filter { $0.isNumber }.map { $0 == "5" ? "0" : $0 })
@@ -1759,7 +1766,7 @@ final class ZhDict: @unchecked Sendable {
         }
         // * = one or more characters, ? = exactly one (the same as in 台語): 人* 、*子、*水*、?子
         let wild = q.replacingOccurrences(of: "＊", with: "*").replacingOccurrences(of: "？", with: "?")
-        if wild.contains("*") || wild.contains("?") {
+        if pattern {
             var pat = "^"
             for ch in wild {
                 switch ch {
@@ -1788,9 +1795,9 @@ final class ZhDict: @unchecked Sendable {
                                                        isWord: { byHan[$0] != nil }) {
             f.parts = ps
             f.interleave = woven
-            f.partWords = ps.map { byHan[$0] ?? [] }
+            f.partWords = ps.map { byHan[$0] ?? byHan[$0.lowercased()] ?? [] }
             // (陰謀論 itself may still be inside longer words)
-            if !q.contains(where: { $0.isWhitespace }) {
+            if q.unicodeScalars.allSatisfy({ Zhuyin.isHan($0) }) {
                 for (i, e) in entries.enumerated() where e.h.contains(q) || (e.alt?.contains(q) ?? false) {
                     f.contains.append(i); if f.contains.count >= 150 { break }
                 }
@@ -1912,6 +1919,18 @@ final class ZhDict: @unchecked Sendable {
         func take(_ is_: [Int]) -> [Int] { is_.sorted().filter { seen.insert($0).inserted } }
         let low = q.lowercased()
         let han = q.unicodeScalars.contains { Zhuyin.isHan($0) }
+        // a sentence, or words one after another: each on its own (not a phrase the dictionary has, nor one of its meanings')
+        if !han, byPlain[low] == nil, case let ws = Segmenter.words(low), ws.count > 1,
+           isEn ? !entries.contains(where: { $0.sw.contains { $0.lowercased() == low } }) : englishHits(q).list.isEmpty {
+            DispatchQueue.main.async { SvVia.found = [:] }
+            for w in ws where !f.parts.contains(w) && f.parts.count < 80 {
+                f.parts.append(w)
+                if let l = byPlain[w] { f.partWords.append(l.sorted()) }
+                else if !isEn, let i = svInflected(w) { f.partWords.append([i]) }
+                else { f.partWords.append([]) }
+            }
+            return f
+        }
         DispatchQueue.main.async { SvVia.found = [:] }
         if han {
             // 華語 / Chinese: the words with it in their Chinese meanings (the ones that are just it first)
@@ -1999,6 +2018,17 @@ final class ZhDict: @unchecked Sendable {
             }
         }
         f.words += take(forms)
+        // not a word: the sentence's words (食べたいものがある → 食べる, もの, が, ある)
+        if f.words.isEmpty, !latin, q.count > 2 {
+            var at = Set<String>()
+            for p in convertJa(q) {
+                guard p.tw != nil, let e = entry(for: p), let i = index[e.k] else { continue }
+                let w = p.text.joined()
+                if at.insert(w).inserted, f.parts.count < 80 { f.parts.append(w); f.partWords.append([i]) }
+            }
+            if f.parts.count > 1 || (f.parts.count == 1 && q != f.parts[0]) { return f }
+            f.parts = []; f.partWords = []
+        }
         // starting with it, then with it inside
         if !latin || JaKana.fromRomaji(letters) != nil {
             var starts: [Int] = [], inside: [Int] = []

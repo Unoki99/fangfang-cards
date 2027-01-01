@@ -14,38 +14,86 @@ enum Rainbow {
 }
 
 enum Segmenter {
+    /// how many words of a search are listed
+    private static let most = 80
+    /// (not the hyphen: 羅馬字 has it; not ' either: xi'an)
+    private static let marks: Set<Character> = Set("，。、！？；：,.!?;:…⋯—–～~·・•「」『』（）()《》〈〉【】〔〕[]{}\"“”‘|｜／/\\")
+    private static func isHan(_ c: Character) -> Bool { c.unicodeScalars.first.map { ConvertEngine.isHan($0.value) } ?? false }
+    private static func hasMark(_ c: Character) -> Bool { marks.contains(c) || c.isWhitespace }
+
+    /// * = one or more characters, ? = exactly one. A ? with other punctuation or a space in the search, or at the end
+    /// of five characters or more, is a question mark
+    static func isPattern(_ q: String) -> Bool {
+        if q.contains(where: { $0 == "*" || $0 == "＊" }) { return true }
+        let asks = q.filter { $0 == "?" || $0 == "？" }.count
+        guard asks > 0 else { return false }
+        if q.contains(where: { hasMark($0) && $0 != "?" && $0 != "？" }) { return false }
+        return !(asks == 1 && endsAsking(q) && q.count > 5)
+    }
+    static func endsAsking(_ q: String) -> Bool { q.hasSuffix("?") || q.hasSuffix("？") }
+
+    /// a search without the punctuation around it (你好！ → 你好)
+    static func bare(_ q0: String) -> String {
+        var q = Substring(q0.trimmingCharacters(in: .whitespacesAndNewlines))
+        while let c = q.first, hasMark(c) { q.removeFirst() }
+        while let c = q.last, hasMark(c) { q.removeLast() }
+        return String(q)
+    }
+    /// (a pattern stays as it is; only punctuation: too)
+    static func tidy(_ q0: String) -> String {
+        let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isPattern(q) { return q }
+        let b = bare(q)
+        return b.isEmpty ? q : b
+    }
+
+    /// written in letters: its words, without punctuation (Vad heter du? → Vad, heter, du)
+    static func words(_ q: String) -> [String] {
+        q.replacingOccurrences(of: "’", with: "'").split(whereSeparator: hasMark).map(String.init)
+    }
+
     /// the words a search is made of, or nil when it's one search:
-    /// - 漢字 typed with spaces between them (羅馬字 with spaces is one word: tsiah png)
+    /// - 漢字 typed with spaces or punctuation between them (羅馬字 with spaces is one word: tsiah png)
     /// - 漢字 that aren't a word, split into the longest words from the left (isWord says what's a word), or by cut
     ///   (華語: ZhSegment's words)
+    /// - words in letters among the 漢字, each on its own
     static func parts(_ q0: String, maxLen: Int = 8, cut: ((String) -> [String])? = nil, isWord: (String) -> Bool) -> [String]? {
-        let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !q.contains(where: { "*＊?？".contains($0) }) else { return nil }
-        let latin = q.unicodeScalars.contains { ConvertEngine.isLatinLetter($0.value) || ConvertEngine.isZy($0.value) || ("0"..."9").contains(Character($0)) }
-        let spaced = q.split(whereSeparator: { $0 == " " || $0 == "　" || $0 == "," || $0 == "，" || $0 == "、" }).map(String.init)
-        if spaced.count > 1 {
-            guard !latin else { return nil }
-            var out: [String] = []
-            for p in spaced where !out.contains(p) { out.append(p) }
-            return out.count > 1 ? Array(out.prefix(12)) : nil
+        let q = bare(q0)
+        guard q.contains(where: isHan), !isWord(q) else { return nil }
+        var runs: [(han: Bool, text: String)] = [], open = false
+        for c in q {
+            if hasMark(c) { open = false; continue }
+            let h = isHan(c)
+            if open, let last = runs.last, last.han == h { runs[runs.count - 1].text.append(c) } else { runs.append((h, String(c))) }
+            open = true
         }
-        guard !latin, q.unicodeScalars.allSatisfy({ ConvertEngine.isHan($0.value) }), q.count >= 2, !isWord(q) else { return nil }
-        if let cut {
-            var out: [String] = []
-            for w in cut(q) where !out.contains(w) { out.append(w) }
-            return out.count > 1 ? Array(out.prefix(12)) : nil
+        var out: [String] = [], seen = Set<String>()
+        func add(_ w: String) { if !w.isEmpty, seen.insert(w).inserted { out.append(w) } }
+        for r in runs {
+            guard r.han, r.text.count > 1, !isWord(r.text) else {
+                add(r.han ? r.text : r.text.trimmingCharacters(in: CharacterSet(charactersIn: "-‑'")))
+                continue
+            }
+            if let cut { cut(r.text).forEach(add); continue }
+            let cs = Array(r.text)
+            var i = 0
+            while i < cs.count {
+                var step = 1
+                for L in stride(from: min(maxLen, cs.count - i), through: 2, by: -1) where isWord(String(cs[i..<i + L])) { step = L; break }
+                add(String(cs[i..<i + step]))
+                i += step
+            }
         }
-        let cs = Array(q)
-        var out: [String] = []
-        var i = 0
-        while i < cs.count {
-            var step = 1
-            for L in stride(from: min(maxLen, cs.count - i), through: 2, by: -1) where isWord(String(cs[i..<i + L])) { step = L; break }
-            let w = String(cs[i..<i + step])
-            if !out.contains(w) { out.append(w) }
-            i += step
-        }
-        return out.count > 1 ? Array(out.prefix(12)) : nil
+        return out.count > 1 || (runs.count > 1 && !out.isEmpty) ? Array(out.prefix(most)) : nil
+    }
+}
+
+/// a word of a longer search the dictionary doesn't have
+struct NoSuchWord: View {
+    let word: String
+    var body: some View {
+        Section("「\(word)」") { Text(tr("查無此詞")).ffFont(.subheadline).foregroundStyle(T.muted) }
+            .listRowBackground(T.fn.opacity(0.7))
     }
 }
 

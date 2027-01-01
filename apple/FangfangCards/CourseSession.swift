@@ -4,14 +4,14 @@ import SwiftUI
 // sentence from the wrong one; in a test, with the AI on, a sentence of your own with it
 
 struct CourseRun: Identifiable {
-    enum Kind { case lesson, review, test }
+    enum Kind: String { case lesson, review, test }
     let id = UUID()
     let kind: Kind
     let points: [CoursePoint]
 }
 
 struct CourseQuestion: Identifiable {
-    enum Kind {
+    enum Kind: Codable {
         /// the text around the blanks, what goes in them, the choices (the parts joined with …)
         case fill(around: [String], blanks: [String], options: [String])
         case order(first: String, pieces: [String], right: [String])
@@ -117,6 +117,47 @@ struct CourseSessionView: View {
     /// the box for a sentence of your own has the keyboard
     @State private var writing = false
 
+    // ── left half way: what's answered is counted at once; the questions still to come wait here ──
+
+    private struct SavedQ: Codable {
+        let p: String; let kind: CourseQuestion.Kind; let full: String; let en: String
+        let typed: Bool; let again: Bool; let backup: Bool; let source: ZhEx?
+    }
+    private struct Saved: Codable {
+        let qs: [SavedQ]; let at: Int; let right: [String: Int]; let wrong: [String: Int]
+        let finished: [String: Bool]; let helped: [String]
+    }
+    /// (each lesson its own; one review and one test a language)
+    private var saveName: String {
+        "course." + (run.kind == .lesson ? "lesson." + run.points.map(\.id).joined(separator: ",") : "\(run.kind.rawValue).\(run.points.first?.lang ?? 1)")
+    }
+    /// next: the question on show has been answered
+    private func keep(next: Bool = false) {
+        let to = at + (next ? 1 : 0)
+        guard to < questions.count else { PracticeSave.clear(saveName, zh: true); return }
+        let qs = questions.map { q in
+            SavedQ(p: q.point.id, kind: q.kind, full: q.full, en: q.en, typed: q.typed, again: q.again, backup: q.backup, source: q.source)
+        }
+        PracticeSave.save(Saved(qs: qs, at: to, right: tally.mapValues { $0.right }, wrong: tally.mapValues { $0.wrong }, finished: finished,
+                                helped: Array(helped)), saveName, zh: true, scope: 0)
+    }
+    private func restore() -> Bool {
+        guard let s = PracticeSave.load(Saved.self, saveName, zh: true, scope: 0), s.at > 0, s.at < s.qs.count else { return false }
+        let points = Dictionary(run.points.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        // (a review or test of other points by now: a new one. What's counted already isn't asked for again)
+        guard s.qs[s.at...].allSatisfy({ points[$0.p] != nil }) else { return false }
+        var qs: [CourseQuestion] = [], to = 0
+        for (i, q) in s.qs.enumerated() {
+            guard let p = points[q.p] else { continue }
+            if i < s.at { to += 1 }
+            qs.append(.init(point: p, kind: q.kind, full: q.full, en: q.en, typed: q.typed, again: q.again, backup: q.backup, source: q.source))
+        }
+        questions = qs; at = to
+        for p in run.points where s.right[p.id] != nil || s.wrong[p.id] != nil { tally[p.id] = (s.right[p.id] ?? 0, s.wrong[p.id] ?? 0) }
+        finished = s.finished; helped = Set(s.helped)
+        return true
+    }
+
     private var done: Bool { !questions.isEmpty && at >= questions.count }
 
     var body: some View {
@@ -146,6 +187,7 @@ struct CourseSessionView: View {
 
     private func begin() async {
         guard questions.isEmpty else { return }
+        if restore() { reset(); return }
         var qs: [CourseQuestion] = []
         for p in run.points {
             let own = CourseQuestion.own(p, typed: run.kind != .lesson && store.courseState(p.id).level >= 2)
@@ -191,7 +233,7 @@ struct CourseSessionView: View {
         // (one animation for everything that changes, so nothing arrives after the rest)
         withAnimation(.smooth(duration: 0.25)) { result = ok }
         focus = false
-        guard !q.again else { return }
+        guard !q.again else { keep(next: true); return }
         store.tally(correct: ok)
         if ok && chances { helped.insert(q.point.id) }
         var t = tally[q.point.id] ?? (0, 0)
@@ -202,20 +244,23 @@ struct CourseSessionView: View {
             let r = CourseQuestion(point: q.point, kind: q.kind, full: q.full, en: q.en, typed: false, again: true, source: q.source)
             questions.append(r)
         }
+        // (counted now, not at 下一題: you can leave at any time)
+        settle(q.point, from: at + 1)
+        keep(next: true)
     }
 
     private func next() {
         guard at < questions.count else { return }
         let p = questions[at].point
         at += 1
-        settle(p)
+        settle(p, from: at)
         reset()
     }
 
     /// a point's last question answered: where it stands now
-    private func settle(_ p: CoursePoint) {
+    private func settle(_ p: CoursePoint, from: Int) {
         guard finished[p.id] == nil, let t = tally[p.id],
-              !(at..<max(at, questions.count)).contains(where: { questions[$0].point == p && !questions[$0].again }) else { return }
+              !(from..<max(from, questions.count)).contains(where: { questions[$0].point == p && !questions[$0].again }) else { return }
         finished[p.id] = t.wrong == 0
         store.courseDone(p.id, right: t.right, wrong: t.wrong, test: run.kind == .test, helped: helped.contains(p.id))
     }

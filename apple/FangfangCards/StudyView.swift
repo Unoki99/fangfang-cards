@@ -114,18 +114,20 @@ struct StudyView: View {
     private struct Live {
         var queue: [Question], idx: Int, chosen: Card?, wroteRight: Bool?, right: Int, wrong: Int
         var learned: [Card], retried: Set<String>, writeTries: [String: Int]
+        var opened: PracticeWord?
     }
     @MainActor private static var live: [String: Live] = [:]
     private var liveKey: String { "\(store.lang)|\(saveName)|\(saveScope)|\(store.practiceGroup ?? "")" }
     private func keepLive() {
         Self.live[liveKey] = idx < queue.count
             ? Live(queue: queue, idx: idx, chosen: chosen, wroteRight: wroteRight, right: right, wrong: wrong,
-                   learned: learned, retried: retried, writeTries: writeTries) : nil
+                   learned: learned, retried: retried, writeTries: writeTries, opened: opened) : nil
     }
     private func goOn() -> Bool {
         guard let l = Self.live[liveKey], l.idx < l.queue.count else { return false }
         queue = l.queue; idx = l.idx; chosen = l.chosen; wroteRight = l.wroteRight; right = l.right; wrong = l.wrong
         learned = l.learned; retried = l.retried; writeTries = l.writeTries
+        opened = l.opened
         return true
     }
     private func leave() { Self.live[liveKey] = nil; dismiss() }
@@ -227,6 +229,8 @@ struct StudyView: View {
             if queue.isEmpty && !goOn() && !restore() { start() }
         }
         .onChange(of: idx) { saveNow(); keepLive() }
+        // (a word's entry open: it stays open too)
+        .onChange(of: opened) { keepLive() }
     }
 
     // MARK: building a session
@@ -598,8 +602,14 @@ struct StudyView: View {
         xs += c.d.compactMap { $0.x.first }
         xs += c.d.flatMap { $0.x.dropFirst() }
         var seen = Set<String>()
-        let own = xs.filter { !$0.h.isEmpty && seen.insert($0.h).inserted }.prefix(4).map { Shown(card: c, x: $0) }
+        let own = xs.filter { !$0.h.isEmpty && seen.insert(Self.sentenceKey($0.h)).inserted }.prefix(4).map { Shown(card: c, x: $0) }
         return own.isEmpty ? (others[c.k] ?? []) : own
+    }
+
+    /// (the same sentence under two meanings can end in 。 under one and ！ under the other: only its words count)
+    private static func sentenceKey(_ h: String) -> String {
+        let k = h.lowercased().filter { $0.isLetter || $0.isNumber }
+        return k.isEmpty ? h : k
     }
 
     /// (a word without sentences of its own: looked for in the other cards' sentences while the question is on show)
@@ -620,7 +630,7 @@ struct StudyView: View {
         // (the word itself, not the end of one word and the beginning of the next)
         var seen = Set<String>()
         others[key] = Array(hits.filter { s in
-            guard seen.insert(s.x.h).inserted else { return false }
+            guard seen.insert(Self.sentenceKey(s.x.h)).inserted else { return false }
             if c.isZh, let d = store.zh { return d.convertPieces(s.x.h).contains { $0.text.joined() == word } }
             guard let d = store.dict, let e = store.dictExample(d, s.card, s.x), e.count > 1 else { return false }
             return d.exampleWords(e[0], e[1]).contains { $0.key == key }

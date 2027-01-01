@@ -29,6 +29,8 @@ struct UnknownView: View {
     @EnvironmentObject var store: Store
     @AppStorage("goal") private var goal = 3
     @State private var studying = false
+    /// 今天要學的詞's list, practice, writing or 造句
+    @State private var today: TodayOpen?
     @State private var toning = false
     @State private var toneGame = false
     @State private var particles = false
@@ -78,7 +80,7 @@ struct UnknownView: View {
                     PracticeStatsCard(due: store.allDueCards.count, openStats: { statsOpen = true }) { hand in
                         review = ReviewRun(words: store.allDueCards, hand: hand)
                     }
-                    TodayPanel()
+                    TodayPanel(open: $today)
                     PracticeScopeMenu()
                     // the ways to practise, each its own colour; 怎麼練習 the small ? beside them
                     HStack {
@@ -131,6 +133,7 @@ struct UnknownView: View {
         .scrollDismissesKeyboard(.interactively)
 
         .sheet(item: $detail) { CardSheet(card: $0).environmentObject(store) }
+        .todayPages(store, $today)
         .fullScreenCover(isPresented: $studying) { PracticeRun().environmentObject(store) }
         .fullScreenCover(item: $review) { r in
             if r.hand { PracticeRun(words: r.words, writeOnly: true, saveAs: "reviewWrite").environmentObject(store) }
