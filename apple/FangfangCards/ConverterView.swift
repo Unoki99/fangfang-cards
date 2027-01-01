@@ -2116,6 +2116,8 @@ enum SearchOrder {
         ("freq", "常用的詞先"), ("exact", "和查的詞一模一樣的先"), ("place", "方言的講法先（選的腔口）"),
         ("short", "字少的先"), ("level", "HSK／TOCFL 等級低的先"),
     ]
+    /// those that mean something for a language: word lists are only 華語's, 腔口 only 台語's
+    static func usable(_ id: String, _ lang: Int) -> Bool { id == "level" ? lang == 1 : id == "place" ? lang == 0 : true }
     /// (the 台語 deck's order, set before a search: 常用的詞先)
     nonisolated(unsafe) static var twRank: [String: Int] = [:]
     static var chosen: [String] {
@@ -2372,7 +2374,7 @@ enum Lookup {
         let dl: ([String]) -> [String] = { SearchOrder.sort($0, ["d"]) { _, k in local(k) } }
         r.exact = dl(r.exact); r.taigi = dl(r.taigi); r.contains = dl(r.contains); r.gloss = dl(r.gloss)
         r.synonyms = dl(r.synonyms); r.english = dl(r.english); r.tones = dl(r.tones); r.defs = dl(r.defs)
-        let keys = SearchOrder.chosen
+        let keys = SearchOrder.chosen.filter { SearchOrder.usable($0, 0) }
         guard !keys.isEmpty else { return r }
         let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
         let m: (String, String) -> Double = { k, key in SearchOrder.metric(d, k, key, q: q, place: place) }
@@ -4672,6 +4674,7 @@ struct SwipePages<A: View, B: View>: View {
     @State private var moving = false
     /// the page the swipe going on started from
     @State private var start = 0
+    @State private var pages = PagesScroll()
     let first: A
     let second: B
     init(_ titles: [String], @ViewBuilder first: () -> A, @ViewBuilder second: () -> B) {
@@ -4705,12 +4708,13 @@ struct SwipePages<A: View, B: View>: View {
                         .modifier(PageHeld(on: !moving, shown: page > 0)).id(1)
                 }
                 .scrollTargetLayout()
+                .background(PagesScrollFinder(pages: pages))
             }
             .frame(height: shownHeight, alignment: .top)
             .animation(.snappy, value: page)
-            .scrollTargetBehavior(PageTurn(start: swipeStart))
+            .scrollTargetBehavior(PageTurn(start: swipeStart, pages: pages))
             .scrollPosition(id: $pos)
-            .modifier(PagesMoving(moving: $moving))
+            .modifier(PagesMoving(moving: $moving, pages: pages))
             .onChange(of: moving) { _, on in if on { start = page } }
             .onAppear { if pos == nil { pos = min(max(page, 0), titles.count - 1) } }
             .onChange(of: pos) { _, p in if let p, p != page { page = p } }
@@ -4743,6 +4747,7 @@ struct SwipePages<A: View, B: View>: View {
 /// of the way is enough, from the page the swipe started on.
 private struct PageTurn: ScrollTargetBehavior {
     let start: Int?
+    let pages: PagesScroll
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         let w = context.containerSize.width
         guard w > 0 else { return }
@@ -4753,7 +4758,50 @@ private struct PageTurn: ScrollTargetBehavior {
         // (let go while moving: the way it was going)
         else if context.velocity.dx > 0.3 { to += 1 } else if context.velocity.dx < -0.3 { to -= 1 }
         target.rect.origin.x = min(max(0, to), last) * w
+        pages.goal = min(max(0, to), last)
     }
+}
+
+/// SwipePages' scroll view itself. Let go without speed (a trackpad's swipe always is), the system slid the page the rest of
+/// the way slowly; here it goes there the way a page turned by the system does
+private final class PagesScroll: @unchecked Sendable {
+    weak var view: UIScrollView?
+    /// the page the swipe let go of ends on
+    var goal: CGFloat?
+    /// on its way there (a number for each time)
+    var going = 0
+    var settling = false
+
+    /// (false: there already)
+    @MainActor func turn() -> Bool {
+        guard let view, let goal else { return false }
+        let x = goal * view.bounds.width
+        guard abs(view.contentOffset.x - x) > 1 else { return false }
+        view.setContentOffset(CGPoint(x: x, y: view.contentOffset.y), animated: true)
+        return true
+    }
+}
+private struct PagesScrollFinder: UIViewRepresentable {
+    let pages: PagesScroll
+    final class Finder: UIView {
+        var pages: PagesScroll?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var v = superview
+            while let u = v, !(u is UIScrollView) { v = u.superview }
+            guard let s = v as? UIScrollView else { return }
+            s.decelerationRate = .fast
+            pages?.view = s
+        }
+    }
+    func makeUIView(context: Context) -> Finder {
+        let f = Finder()
+        f.isUserInteractionEnabled = false
+        f.pages = pages
+        return f
+    }
+    func updateUIView(_ f: Finder, context: Context) { f.pages = pages }
 }
 
 /// SwipePages at rest: the page shown kept exactly in its place and the other one not drawn. (A sheet pulled up gets a
@@ -4776,11 +4824,26 @@ private struct PageHeld: ViewModifier {
 
 private struct PagesMoving: ViewModifier {
     @Binding var moving: Bool
+    let pages: PagesScroll
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.onScrollPhaseChange { _, p in
+            content.onScrollPhaseChange { old, p in
                 // (.animating is left alone: it can be the scroll view putting itself right after a change of width)
-                if p == .interacting || p == .decelerating { moving = true } else if p == .idle { moving = false }
+                if p == .interacting { pages.settling = false; pages.going += 1; moving = true }
+                else if p == .decelerating {
+                    moving = true
+                    // (let go: the rest of the way at once)
+                    guard old == .interacting else { return }
+                    let my = pages.going
+                    pages.settling = true
+                    Task { @MainActor in
+                        guard my == pages.going else { return }
+                        if pages.turn() { try? await Task.sleep(nanoseconds: 450_000_000) }
+                        guard my == pages.going else { return }
+                        pages.settling = false
+                        moving = false
+                    }
+                } else if p == .idle, !pages.settling { moving = false }
             }
         } else {
             content

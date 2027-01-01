@@ -82,3 +82,7 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 ## From iOS 2.55
 - 寫字題 on a wide screen: once answered, the squares go to the left, one under the other, and the sentences are on their right (WordWriteArea beside:); the buttons at the bottom
 - A card's sound more than once: each time half a second after the one before is really done. A stopped voice's late "finished" no longer counts for the next one (ZhSpeech.ended)
+
+## From iOS 2.56
+- 搜尋結果排序: only the choices that mean something for the language open now (HSK／TOCFL 華語, 腔口 台語): SearchOrder.usable
+- An entry's two pages: a swipe let go of goes the rest of the way at once (PagesScroll)

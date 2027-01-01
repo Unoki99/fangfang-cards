@@ -725,9 +725,19 @@ private struct DictionarySettings: View {
 private struct SearchOrderSection: View {
     @AppStorage(SearchOrder.key) private var order = ""
     @AppStorage("searchOrderSaved") private var saved = "freq,exact"
+    @EnvironmentObject var store: Store
 
     private var list: [String] { order.split(separator: ",").map(String.init).filter { !$0.isEmpty } }
+    /// (those for the language open now: 台語 has no HSK / TOCFL. The others stay chosen for the languages they're for)
+    private var shown: [String] { list.filter { SearchOrder.usable($0, store.lang) } }
     private func set(_ l: [String]) { order = l.joined(separator: ","); if !l.isEmpty { saved = order } }
+
+    private func move(_ id: String, before other: String) {
+        var l = list
+        guard let a = l.firstIndex(of: id), let b = l.firstIndex(of: other) else { return }
+        l.swapAt(a, b)
+        set(l)
+    }
 
     var body: some View {
         Section {
@@ -737,25 +747,25 @@ private struct SearchOrderSection: View {
             }.tip("搜尋結果排序")
             .fitSegments()
             if !list.isEmpty {
-                ForEach(Array(list.enumerated()), id: \.element) { i, id in
+                ForEach(Array(shown.enumerated()), id: \.element) { i, id in
                     HStack(spacing: 10) {
                         Text("\(i + 1)").ffFont(.subheadline, .bold).monospacedDigit().foregroundStyle(T.btnInk)
                             .frame(width: 26, height: 26).background(Circle().fill(T.btn))
                         Text(trs(SearchOrder.all.first { $0.id == id }?.name ?? id))
                         Spacer()
                         if i > 0 {
-                            Button { var l = list; l.swapAt(i, i - 1); set(l) } label: { Image(systemName: "arrow.up") }.tip("往上")
+                            Button { move(id, before: shown[i - 1]) } label: { Image(systemName: "arrow.up") }.tip("往上")
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel(tr("往上"))
                         }
-                        Button { var l = list; l.remove(at: i); set(l.isEmpty ? [] : l); if l.isEmpty { order = "" } } label: { Image(systemName: "minus.circle") }.tip("拿掉")
+                        Button { set(list.filter { $0 != id }) } label: { Image(systemName: "minus.circle") }.tip("拿掉")
                             .buttonStyle(.borderless).foregroundStyle(T.muted)
                             .accessibilityLabel(tr("拿掉"))
                     }
                 }
-                if list.count < 3 {
+                if shown.count < 3 {
                     Menu {
-                        ForEach(SearchOrder.all.filter { a in !list.contains(a.id) }, id: \.id) { a in
+                        ForEach(SearchOrder.all.filter { a in !list.contains(a.id) && SearchOrder.usable(a.id, store.lang) }, id: \.id) { a in
                             Button(trs(a.name)) { set(list + [a.id]) }
                         }
                     } label: { Label(tr("加一個"), systemImage: "plus.circle") }.tip("加一個")

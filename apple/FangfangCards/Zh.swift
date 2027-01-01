@@ -1730,7 +1730,7 @@ final class ZhDict: @unchecked Sendable {
             if !q.isEmpty { f.defs = SearchOrder.sort(f.defs, ["c"], core) }
         }
         // (設定 → 詞典 → 搜尋結果的順序: 自己排)
-        let keys = SearchOrder.chosen
+        let keys = SearchOrder.chosen.filter { SearchOrder.usable($0, lang) }
         if !keys.isEmpty {
             let q = q0.trimmingCharacters(in: .whitespacesAndNewlines)
             let m: (String, Int) -> Double = { k, i in
