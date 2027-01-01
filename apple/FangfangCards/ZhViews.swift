@@ -120,14 +120,14 @@ struct ZhLookupPane: View {
 
     /// 部首查字 (not 日語 / 瑞典語: the radicals are the 華語 data's), 依詞類列出, 單詞比較, the language's own (華語:
     /// 國語用詞 / 普通話用詞 / 四川話的詞; 日語: 助詞, 實驗室), 依常用度列出
-    private var placeholder: String { Lang.isEn ? tr("英文、中文或瑞典文") : Lang.isSv ? tr("瑞典文、英文或中文") : Lang.isJa ? tr("日語、羅馬字或英文") : Lang.isHak ? tr("客語、華語、英文或聲調") : Lang.isYue ? tr("粵語、粵拼、英文或聲調") : tr("華語、拼音、英文或聲調") }
+    private var placeholder: String { Lang.isEn ? tr("英文、中文或瑞典文") : Lang.isSv ? tr("瑞典文、英文或中文") : Lang.isJa ? tr("日語、羅馬字或英文") : Lang.isHak ? tr("客語、華語、英文或聲調") : Lang.isYue ? tr("粵語、粵拼、英文或聲調") : tr("華語、拼音、英文或瑞典文") }
     private var help: String {
         Lang.isEn ? tr("可以查英文（變化過的形也可以：ran → run）、中文的意思（跑步）或瑞典文（springa）。英文的解釋找得到的詞也會列出來。\n讀音用 IPA：英式和美式（設定 → 語言與讀音 → 英語）。解釋要顯示英文、中文或瑞典文，也在那裡選。\n* 代表一個以上的字母，? 代表剛好一個：*ness → ness 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
                      : Lang.isSv ? tr("可以查瑞典文（變化過的形也可以：bilarna → bil）、英文（read）或中文的意思（汽車）。\n每個詞分成詞素：詞根、前綴、後綴、連接音和詞尾各用一種顏色。點進一個詞，再點它的一個部分，看那個部分的意思和作用。\n* 代表一個以上的字母，? 代表剛好一個：*het → het 結尾\n往右滑一個詞加到「不熟」，往左滑收藏。")
                      : Lang.isJa ? tr("可以查漢字、假名、羅馬字（taberu）或英文（eat）。變化過的形也找得到：食べなかった、書かれた → 食べる、書く。英文的意思越接近（剛好是那個詞）排越前面。\n* 代表一個以上的字，? 代表剛好一個字：食* → 食開頭\n往右滑一個詞加到「不熟」，往左滑收藏。")
                      : Lang.isHak ? tr("可以查漢字、客語拼音（不用打聲調：siid fan）、華語的意思（吃飯）或英文（eat）。\n* 代表一個以上的字，? 代表剛好一個字：\n*仔 → 仔結尾　食* → 食開頭\n打聲調類別的數字找聲調組合：1 陰平、2 上聲、3 去聲、4 陰入、5 陽平、7 陽去、8 陽入，例如 8-3。\n讀音照選的腔顯示。\n往右滑一個詞加到「不熟」，往左滑收藏。")
                      : Lang.isYue ? tr("可以查漢字（正體或簡體）、粵拼（聲調可以不打，或用數字：sik6 faan6）或英文（eat、computer）。打華語的詞（聊天、沒有）會列出粵語的講法。\n* 代表一個以上的字，? 代表剛好一個字：\n唔* → 唔開頭的詞　*仔 → 仔結尾\n打聲調數字找聲調組合：1-4、6 6。\n往右滑一個詞加到「不熟」，往左滑收藏。")
-                     : tr("可以查漢字（正體或簡體）、拼音（聲調可以不打，或用數字：chi1fan4）、注音或英文（eat、computer）。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*子 → 子結尾　*水* → 水在中間　?子 → 兩個字、子結尾\n打聲調數字找聲調組合：1-4、3 3、2 0（0 或 5 = 輕聲）。\n讀音照上面選的「國語／普通話／四川話」和「拼音／注音」顯示（四川話拼音也可以查）。\n往右滑一個詞加到「不熟」，往左滑收藏。")
+                     : tr("可以查漢字（正體或簡體）、拼音（聲調可以不打，或用數字：chi1fan4）、注音、英文（eat、computer）或瑞典文（allvarlig）。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*子 → 子結尾　*水* → 水在中間　?子 → 兩個字、子結尾\n打聲調數字找聲調組合：1-4、3 3、2 0（0 或 5 = 輕聲）。\n讀音照上面選的「國語／普通話／四川話」和「拼音／注音」顯示（四川話拼音也可以查）。\n往右滑一個詞加到「不熟」，往左滑收藏。")
     }
     /// (the page as it looks, kept for LookupWaiting)
     private var look: LookupLook {
@@ -211,8 +211,10 @@ struct ZhLookupPane: View {
             }
             group(tr("聲調「\(found.toneLabel)」（\(found.tones.count >= 500 ? "500+" : String(found.tones.count))）"), found.tones)
             group(dict.isYue ? tr("華語「\(query)」的粵語講法") : (dict.isHak ? tr("華語「\(query)」的客語講法") : tr("「\(query)」的四川話講法")), found.mandarin)
+            if found.swedishPlace == 0 { group(tr("瑞典文「\(query)」"), found.swedish, swedish: true) }
             if found.englishFirst { group(tr("英文「\(query)」"), found.english, english: true) }
             group("「\(query)」", found.words)
+            if found.swedishPlace == 1 { group(tr("瑞典文「\(query)」"), found.swedish, swedish: true) }
             // 瑞典語: a compound the dictionary doesn't have, in its parts
             if let est = found.svEst {
                 Section(tr("拆開來看")) { SvCompoundBlock(dict: dict, word: query, est: est).padding(.vertical, 4) }
@@ -254,6 +256,7 @@ struct ZhLookupPane: View {
             }
             group(tr("開頭是「\(query)」"), found.starts)
             if !found.englishFirst { group(tr("英文「\(query)」"), found.english, english: true) }
+            if found.swedishPlace == 2 { group(tr("瑞典文「\(query)」"), found.swedish, swedish: true) }
             group(tr("裡面有「\(query)」"), found.contains)
             group(tr("解釋裡有「\(query)」"), found.defs)
             // (nothing found, or 瑞典語 / 英語 nothing as it was searched, or searched in Chinese (the meanings found
@@ -291,16 +294,16 @@ struct ZhLookupPane: View {
         }
     }
 
-    @ViewBuilder private func group(_ title: String, _ list: [Int], english: Bool = false) -> some View {
+    @ViewBuilder private func group(_ title: String, _ list: [Int], english: Bool = false, swedish: Bool = false) -> some View {
         if !list.isEmpty {
             Section(title) {
                 let shown = list.prefix(english ? 250 : 500).filter { $0 < dict.entries.count }
                 EntryBoxes(items: shown, value: { AnyHashable(ZhKey(k: dict.entries[$0].k)) }) { i in
-                    ZhWordRow(dict: dict, entry: dict.entries[i], english: english, query: english ? query : nil)
+                    ZhWordRow(dict: dict, entry: dict.entries[i], english: english, query: english || swedish ? query : nil, swedish: swedish)
                 } rows: {
                     ForEach(shown, id: \.self) { i in
                         let e = dict.entries[i]
-                        EntryLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e, english: english, query: english ? query : nil) }
+                        EntryLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e, english: english, query: english || swedish ? query : nil, swedish: swedish) }
                             .swipeActions(edge: .leading) {
                                 Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
                             }
@@ -341,6 +344,8 @@ struct ZhWordRow: View {
     var meanings = 1
     /// found by this English word: the meanings with it first, and the 中文 meaning under them
     var query: String? = nil
+    /// `query` is Swedish: the Swedish meanings shown
+    var swedish = false
     /// (in a box: found by way of the English, 推測)
     var guessed = false
     @Environment(\.entryBox) private var box
@@ -419,6 +424,11 @@ struct ZhWordRow: View {
             let m = dict.isEn ? [entry.svZh.first, entry.enSv.isEmpty ? nil : entry.enSv.prefix(3).joined(separator: "、"), Lang.enShow.en || (entry.svZh.isEmpty && entry.enSv.isEmpty) ? enFirst : nil].compactMap { $0 }.joined(separator: " · ")
                 : SvGuess.show == 0 ? [entry.svZh.first, enFirst].compactMap { $0 }.joined(separator: " · ") : dict.svGloss(entry)
             if !m.isEmpty { Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
+        } else if let q = query, swedish {
+            // found by its Swedish: the Swedish (the meanings with the word first), then the other meaning
+            Text(ZhSwedish.first(entry.svList, q).prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
+            let other = ZhMeaning.showZh ? entry.shownSenses.first?.s.text : entry.enList.prefix(3).joined(separator: "; ")
+            if let other, !other.isEmpty { Text(other).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1) }
         } else if let q = query, english {
             // found by its English: the English (the meanings with the word first), then the 中文 meaning
             // (粵語: Wiktionary's meanings are English already)

@@ -20,6 +20,126 @@ enum ZhSwedish {
         return t
     }()
 
+    // MARK: looking words up in Swedish
+
+    /// the Swedish meanings as they're searched: 華語 words by a Swedish word (allvarlig → 嚴重, 嚴肅), the closest and
+    /// most common first
+    struct Look: Sendable {
+        /// each word's place in the dictionary (the more common the lower) and its Swedish in small letters
+        private let texts: [(i: Int, text: String)]
+        /// every meaning on its own, to know whether a form's word is there (allvarligt → allvarlig)
+        private let words: Set<String>
+
+        init(_ place: (String) -> Int?) {
+            var t: [(i: Int, text: String)] = []
+            t.reserveCapacity(written.count)
+            var w = Set<String>()
+            for (k, s) in written {
+                guard let i = place(k) else { continue }
+                let low = s.enFold
+                t.append((i, low))
+                for m in low.components(separatedBy: ";") { for a in m.components(separatedBy: ",") { w.insert(Look.bare(a).text) } }
+            }
+            texts = t
+            words = w
+        }
+
+        /// without its notes in brackets: "(vard.) allvarlig" → "allvarlig"
+        private static func bare(_ s: String) -> (text: String, noted: Bool) {
+            guard s.contains("(") else { return (s.trimmingCharacters(in: .whitespaces), false) }
+            let t = s.replacingOccurrences(of: #"\([^()]*\)"#, with: " ", options: .regularExpression)
+            return (t.split(separator: " ").joined(separator: " "), true)
+        }
+
+        /// the endings of Swedish words, and what the word itself ends in
+        private static let endings: [(String, String)] = [
+            ("arna", ""), ("arna", "e"), ("orna", "a"), ("erna", ""), ("erna", "a"), ("ena", ""), ("nen", ""), ("nen", "n"),
+            ("men", ""), ("ade", "a"), ("dde", ""), ("de", "a"), ("te", "a"), ("ten", "t"), ("en", ""), ("et", ""), ("n", ""), ("na", ""), ("na", "a"),
+            ("ar", ""), ("ar", "e"), ("or", "a"), ("er", ""), ("er", "a"), ("r", ""), ("at", "a"), ("ad", "a"), ("it", "a"),
+            ("tt", ""), ("t", ""), ("a", ""), ("s", ""),
+        ]
+        /// the words `q` may be a form of (bilarna → bil, allvarligt → allvarlig)
+        private func bases(_ q: String) -> [String] {
+            var out: [String] = []
+            for (end, to) in Self.endings where q.hasSuffix(end) && q.count - end.count + to.count >= 3 {
+                let b = String(q.dropLast(end.count)) + to
+                if words.contains(b), !out.contains(b) { out.append(b) }
+            }
+            return out
+        }
+
+        private static let rare = ["(litt", "(förr", "(dial", "(åld", "(klass", "(gram"]
+        private static func isLetter(_ c: Character?) -> Bool { c?.isLetter ?? false }
+        /// `q` in `s` as a word of its own
+        static func hasWord(_ s: String, _ q: String) -> Bool {
+            var from = s.startIndex
+            while let r = s.range(of: q, range: from..<s.endIndex) {
+                let before = r.lowerBound > s.startIndex ? s[s.index(before: r.lowerBound)] : nil
+                let after = r.upperBound < s.endIndex ? s[r.upperBound] : nil
+                if !isLetter(before) && !isLetter(after) { return true }
+                from = s.index(after: r.lowerBound)
+            }
+            return false
+        }
+
+        /// (exact: a meaning is just the word, or the word it's a form of)
+        func hits(_ q0: String) -> (list: [Int], exact: Bool) {
+            var q = q0.enFold.trimmingCharacters(in: .whitespaces)
+            if q.hasPrefix("att ") { q = String(q.dropFirst(4)) }
+            guard q.count >= 2 || q == "ö" || q == "å" else { return ([], false) }
+            // the word itself, then (when no meaning is just it) the words it may be a form of
+            let forms = words.contains(q) ? [] : bases(q)
+            var best: [Int: Double] = [:]
+            for (n, w) in ([q] + forms).enumerated() {
+                let form = n == 0 ? 0.0 : 1.0
+                for (i, text) in texts where text.contains(w) {
+                    for (m, meaning) in text.components(separatedBy: ";").enumerated() where meaning.contains(w) {
+                        for (a, alt) in meaning.components(separatedBy: ",").enumerated() where alt.contains(w) {
+                            let b = Self.bare(alt)
+                            var cost: Double
+                            if b.text == w { cost = 0 }
+                            else if Self.hasWord(b.text, w) { cost = 4 + 0.5 * Double(b.text.split(separator: " ").count) }
+                            else { continue }
+                            // (a later meaning, a later word of it, a word with a note: less what's asked for)
+                            cost += 1.5 * Double(min(m, 3))
+                            cost += 0.5 * Double(min(a, 3))
+                            // (old, literary or local: after the usual words)
+                            if Self.rare.contains(where: { meaning.contains($0) || text.hasPrefix($0) }) { cost += 5 } else if b.noted { cost += 1 }
+                            cost += form
+                            cost += 0.5 * log2(Double(i) + 2)
+                            if cost < best[i] ?? .infinity { best[i] = cost }
+                        }
+                    }
+                }
+            }
+            let exact = words.contains(q) || !forms.isEmpty
+            // (still being typed: the meanings that start with it)
+            if best.isEmpty, q.count >= 4 {
+                for (i, text) in texts where text.contains(q) {
+                    for (m, meaning) in text.components(separatedBy: ";").enumerated() {
+                        for alt in meaning.components(separatedBy: ",") {
+                            let b = Self.bare(alt).text
+                            guard b.hasPrefix(q) else { continue }
+                            var cost = 0.3 * Double(b.count - q.count)
+                            cost += 1.5 * Double(min(m, 3))
+                            cost += 0.5 * log2(Double(i) + 2)
+                            if cost < best[i] ?? .infinity { best[i] = cost }
+                        }
+                    }
+                }
+            }
+            return (best.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(150).map(\.key), exact)
+        }
+    }
+
+    /// a word's Swedish meanings, the ones with the searched word first
+    static func first(_ list: [String], _ q0: String) -> [String] {
+        var q = q0.enFold.trimmingCharacters(in: .whitespaces)
+        if q.hasPrefix("att ") { q = String(q.dropFirst(4)) }
+        let hit = list.filter { Look.hasWord($0.enFold, q) }
+        return hit + list.filter { !hit.contains($0) }
+    }
+
     private static let lock = NSLock()
     nonisolated(unsafe) private static var made: [String: String] = load()
     private static var file: URL {

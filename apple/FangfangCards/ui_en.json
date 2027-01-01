@@ -2907,5 +2907,7 @@
  "介面大小": "Interface size",
  "量詞練習": "Measure words",
  "選出缺少的量詞": "Pick the missing measure word",
- "句子裡少了量詞（一＿褲子），選出對的。答錯的過幾題再問一次。": "A sentence is missing its measure word (一＿褲子): pick the right one. Ones you miss are asked again a few questions later."
+ "句子裡少了量詞（一＿褲子），選出對的。答錯的過幾題再問一次。": "A sentence is missing its measure word (一＿褲子): pick the right one. Ones you miss are asked again a few questions later.",
+ "華語、拼音、英文或瑞典文": "Mandarin, pinyin, English or Swedish",
+ "可以查漢字（正體或簡體）、拼音（聲調可以不打，或用數字：chi1fan4）、注音、英文（eat、computer）或瑞典文（allvarlig）。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*子 → 子結尾　*水* → 水在中間　?子 → 兩個字、子結尾\n打聲調數字找聲調組合：1-4、3 3、2 0（0 或 5 = 輕聲）。\n讀音照上面選的「國語／普通話／四川話」和「拼音／注音」顯示（四川話拼音也可以查）。\n往右滑一個詞加到「不熟」，往左滑收藏。": "Search characters (traditional or simplified), pinyin (tones optional, or numbers: chi1fan4), zhuyin, English (eat, computer) or Swedish (allvarlig).\n* means one or more characters, ? exactly one:\n人* → words starting with 人  *子 → ending in 子  *水* → 水 in the middle  ?子 → two characters ending in 子\nType tone numbers to find tone patterns: 1-4, 3 3, 2 0 (0 or 5 = light tone).\nReadings follow Guoyu/Putonghua/Sichuanese and Pinyin/Zhuyin chosen above (Sichuanese Pinyin can be searched too).\nSwipe a word right to add it to Learning, left to save it."
 }

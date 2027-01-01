@@ -783,8 +783,21 @@ final class ZhDict: @unchecked Sendable {
         englishCache = c
         return c
     }
-    /// (made ahead of the first English search, when the dictionary page opens)
-    func warmEnglish() { _ = englishTexts }
+    /// 華語: the Swedish of its words, for the Swedish search (ZhSwedish.swift); made the first time it's needed
+    private var swedishCache: ZhSwedish.Look? = nil
+    private let swedishLock = NSLock()
+    var swedishLook: ZhSwedish.Look {
+        swedishLock.lock(); defer { swedishLock.unlock() }
+        if let c = swedishCache { return c }
+        let c = ZhSwedish.Look { self.index[$0] }
+        swedishCache = c
+        return c
+    }
+    /// (made ahead of the first English or Swedish search, when the dictionary page opens)
+    func warmEnglish() {
+        _ = englishTexts
+        if lang == 1 { _ = swedishLook }
+    }
 
     /// 字的組成: a character's parts as 部首組合 finds them (the radicals inside it), fewest strokes first; made the
     /// first time it's needed
@@ -1645,6 +1658,8 @@ final class ZhDict: @unchecked Sendable {
         var contains: [Int] = []       // words with it inside
         var defs: [Int] = []           // meanings that mention it
         var english: [Int] = []        // English meanings with the word
+        var swedish: [Int] = []        // 華語: Swedish meanings with the word
+        var swedishPlace = 2           // … shown 0 above everything else, 1 after the words themselves, 2 after the English
         var mandarin: [Int] = []       // 粵語: the words for this 華語 word (華語 → 粵語)
         var englishFirst = false       // the English meanings shown before the readings
         var tones: [Int] = []          // words with these tones
@@ -1663,8 +1678,8 @@ final class ZhDict: @unchecked Sendable {
         /// Gemini is asked too
         /// only your own words found, nothing of the dictionary's (Gemini is asked too)
         var onlyOwn = false
-        var weak: Bool { words.isEmpty && starts.isEmpty && svVia.isEmpty && mandarin.isEmpty && defs.isEmpty && english.isEmpty && parts.isEmpty && tones.isEmpty }
-        var empty: Bool { svEst == nil && svVia.isEmpty && mandarin.isEmpty && parts.isEmpty && words.isEmpty && starts.isEmpty && contains.isEmpty && defs.isEmpty && english.isEmpty && tones.isEmpty }
+        var weak: Bool { words.isEmpty && starts.isEmpty && svVia.isEmpty && mandarin.isEmpty && defs.isEmpty && english.isEmpty && swedish.isEmpty && parts.isEmpty && tones.isEmpty }
+        var empty: Bool { svEst == nil && svVia.isEmpty && mandarin.isEmpty && parts.isEmpty && words.isEmpty && starts.isEmpty && contains.isEmpty && defs.isEmpty && english.isEmpty && swedish.isEmpty && tones.isEmpty }
     }
 
     /// the tones of a word as digits ("34", 0 = light tone)
@@ -1699,7 +1714,7 @@ final class ZhDict: @unchecked Sendable {
             if !b.isEmpty, !Segmenter.isPattern(b) { return search(b, place: place) }
         }
         withOwn(&f, q0)
-        let all = f.words + f.starts + f.contains + f.defs + f.english + f.mandarin + f.svVia + f.tones + f.partWords.joined()
+        let all = f.words + f.starts + f.contains + f.defs + f.english + f.swedish + f.mandarin + f.svVia + f.tones + f.partWords.joined()
         f.onlyOwn = !all.isEmpty && all.allSatisfy { $0 < entries.count && entries[$0].own } && f.svEst == nil
         return f
     }
@@ -1710,8 +1725,8 @@ final class ZhDict: @unchecked Sendable {
         guard !own.isEmpty else { return }
         let s = Set(own)
         func front(_ l: inout [Int]) { l = l.filter { s.contains($0) } + l.filter { !s.contains($0) } }
-        front(&f.words); front(&f.english); front(&f.svVia); front(&f.mandarin); front(&f.starts); front(&f.contains); front(&f.defs)
-        let shown = Set(f.words + f.english + f.svVia + f.mandarin + f.starts + f.contains + f.defs + f.tones)
+        front(&f.words); front(&f.english); front(&f.swedish); front(&f.svVia); front(&f.mandarin); front(&f.starts); front(&f.contains); front(&f.defs)
+        let shown = Set(f.words + f.english + f.swedish + f.svVia + f.mandarin + f.starts + f.contains + f.defs + f.tones)
         let rest = own.filter { !shown.contains($0) }
         if !rest.isEmpty { f.words = rest + f.words }
     }
@@ -1752,7 +1767,7 @@ final class ZhDict: @unchecked Sendable {
         guard lang == 1, place != 2 else { return f }
         let keep: (Int) -> Bool = { self.entries[$0].spec != Self.sichuanSpec }
         f.words = f.words.filter(keep); f.starts = f.starts.filter(keep); f.contains = f.contains.filter(keep)
-        f.defs = f.defs.filter(keep); f.english = f.english.filter(keep); f.tones = f.tones.filter(keep)
+        f.defs = f.defs.filter(keep); f.english = f.english.filter(keep); f.swedish = f.swedish.filter(keep); f.tones = f.tones.filter(keep)
         f.partWords = f.partWords.map { $0.filter(keep) }
         f.mandarin = []
         return f
@@ -1876,6 +1891,13 @@ final class ZhDict: @unchecked Sendable {
             // an English word that's also spelled like a syllable ("me", "I"): the English first, when a meaning is
             // just that word
             f.englishFirst = h.best <= 1
+            // 華語: Swedish too (allvarlig → 嚴重). A word of both languages (barn): the Swedish above the English when the
+            // meanings are shown in Swedish; one that's also pinyin (man, ta): after the words read like that
+            if lang == 1 {
+                let s = swedishLook.hits(q)
+                f.swedish = s.list
+                if s.exact, ZhMeaning.showSv || !f.englishFirst { f.swedishPlace = f.words.isEmpty ? 0 : 1 }
+            }
         }
         return f
     }

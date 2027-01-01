@@ -73,3 +73,7 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 
 - 遊戲 → 量詞練習 (華語): MeasureQuiz.swift, measure_zh.txt (own sentences) and measure_dict.txt (which of the dictionary's sentences; no text of theirs); both can be shared as they are, help.json's 量詞練習.
 - 查詞's boxes, 台語: the word and its reading on the first line when they fit, 方音 always on the second (EntryBoxLayout.lines).
+
+## From iOS 2.70 (todo on Android and desktop)
+
+- 查詞, 華語: Swedish is searched too (allvarlig, allvarligt → 嚴重), from zh_sv.txt: ZhSwedish.Look (ZhSwedish.swift), Found.swedish and swedishPlace (Zh.swift), the 瑞典文「…」 section (ZhViews.swift).
