@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 語法課程: the course (from 不熟), a point's page, and the points in 不熟 and 熟悉
+// MARK: - 語法課程: the course (from 不熟), a point's page, and the points in 不熟 and 認識
 
 /// a level's colour, the same as the word lists' levels
 private func cefrColour(_ level: Int) -> Color { levelColor(level + 1) }
@@ -33,7 +33,7 @@ struct CourseView: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        HelpNote(tr("從 A1 到 C2 一步一步學語法。每個語法點先看說明再練習，之後按時複習；過了兩次複習就到「熟悉」。已經會的單元，直接按「測驗」：全部答對的語法點馬上算熟悉。"))
+                        HelpNote(tr("從 A1 到 C2 一步一步學語法。每個語法點先看說明再練習，之後按時複習；過了兩次複習就到「認識」。已經會的單元，直接按「測驗」：全部答對的語法點馬上算認識。"))
                             .ffFont(.footnote).foregroundStyle(T.muted)
                         overview
                         actions
@@ -142,7 +142,7 @@ struct CourseView: View {
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(isOpen ? cefrColour(u.level).opacity(0.7) : T.fnEdge, lineWidth: isOpen ? 1.5 : 1))
     }
 
-    /// under a unit's points: all of them 熟悉 at once (and taken back), or its test
+    /// under a unit's points: all of them 認識 at once (and taken back), or its test
     private func marking(_ u: CourseUnit, all: Bool) -> some View {
         HStack(spacing: 12) {
             if let undo, undo.unit == u.id {
@@ -156,9 +156,9 @@ struct CourseView: View {
                 Button {
                     withAnimation { undo = (u.id, store.setCourse(u.points, known: !all)) }
                 } label: {
-                    Label(all ? tr("全部移回不熟") : tr("全部標為熟悉"), systemImage: all ? "xmark" : "checkmark")
+                    Label(all ? tr("全部移回不熟") : tr("全部標為認識"), systemImage: all ? "xmark" : "checkmark")
                         .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
-                }.tip(all ? "全部移回不熟" : "#單元標為熟悉")
+                }.tip(all ? "全部移回不熟" : "#單元標為認識")
                 .softButton()
             }
             if !all {
@@ -269,8 +269,8 @@ struct CoursePointView: View {
             if practise {
                 HStack(spacing: 12) {
                     Button { store.setCourse(point.id, known: !s.known) } label: {
-                        Label(s.known ? tr("不熟") : tr("熟悉"), systemImage: s.known ? "arrow.uturn.backward" : "checkmark")
-                    }.tip(s.known ? "不熟" : "熟悉")
+                        Label(s.known ? tr("不熟") : tr("認識"), systemImage: s.known ? "arrow.uturn.backward" : "checkmark")
+                    }.tip(s.known ? "不熟" : "認識")
                     .softButton()
                     Button { run = CourseRun(kind: .lesson, points: [point]) } label: {
                         Label(tr("練習"), systemImage: "graduationcap.fill").frame(maxWidth: .infinity)
@@ -393,7 +393,7 @@ struct CourseExplanation: View {
     }
 }
 
-/// a course point in the lists of 不熟 and 熟悉
+/// a course point in the lists of 不熟 and 認識
 struct CourseRow: View {
     let point: CoursePoint
     @EnvironmentObject var store: Store
@@ -415,7 +415,7 @@ struct CourseRow: View {
     }
 }
 
-/// 熟悉 → 語法: the course's points you know, by unit
+/// 認識 → 語法: the course's points you know, by unit
 struct CourseKnownList: View {
     @EnvironmentObject var store: Store
     @State private var shown: CoursePoint?
@@ -423,7 +423,7 @@ struct CourseKnownList: View {
     var body: some View {
         let known = Set(store.courseKnown.map(\.id))
         List {
-            if known.isEmpty { Text(tr("還沒有熟悉的語法")).foregroundStyle(T.muted) }
+            if known.isEmpty { Text(tr("還沒有認識的語法")).foregroundStyle(T.muted) }
             ForEach(GrammarCourse.units(store.lang).filter { $0.points.contains { known.contains($0.id) } }) { u in
                 let ps = u.points.filter { known.contains($0.id) }
                 Section(tr("\(u.title)（\(ps.count)／\(u.points.count)）")) {
@@ -455,7 +455,7 @@ struct CourseLearningSection: View {
                     Button { shown = p } label: { CourseRow(point: p) }.tip("#課程語法點")
                         .buttonStyle(.fangPlain)
                         .swipeActions(edge: .leading) {
-                            Button { store.setCourse(p.id, known: true) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
+                            Button { store.setCourse(p.id, known: true) } label: { Label(tr("認識"), systemImage: "checkmark") }
                                 .tint(T.btnEdge)
                         }
                 }

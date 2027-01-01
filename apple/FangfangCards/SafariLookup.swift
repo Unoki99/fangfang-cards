@@ -6,7 +6,7 @@ import SwiftUI
 // however the app was installed, also with Sideloadly.
 // The words chosen there (加到不熟 / 收藏) come here when its 傳到 App button opens
 //   fangfangcards://safari?ops=<base64url of [[key, "u" | "s" | "k", the sentence on the page (optional)], …]>
-//     ("u" 加到不熟, "s" 收藏, "k" 認識 → 熟悉, "g" only into its 影片詞組: a word chosen before there were groups,
+//     ("u" 加到不熟, "s" 收藏, "k" 認識 → 認識, "g" only into its 影片詞組: a word chosen before there were groups,
 //      found again in its video's subtitles)
 //     (a fourth: the 影片詞組 the word was chosen in, its id in gr)
 //     &w=<base64url of {"2026-11-14": minutes watched with the subtitle panel, …}> (optional)
@@ -110,7 +110,7 @@ enum SafariImport {
         UserDefaults.standard.set(waiting, forKey: pendingKey)
     }
 
-    /// words marked in the app the way 傳到 App's are (熟悉 "k" / 不熟 "u"): put in now, or when their language is open
+    /// words marked in the app the way 傳到 App's are (認識 "k" / 不熟 "u"): put in now, or when their language is open
     static func queue(_ ops: [[String]], _ store: Store) {
         var pending = UserDefaults.standard.array(forKey: pendingKey) as? [[String]] ?? []
         // (a word marked again: only its last mark)
@@ -136,16 +136,17 @@ enum SafariImport {
 enum SafariKnownSync {
     /// the add-on's names of the languages, in the app's order
     static let langCodes = ["tw", "zh", "yue", "hak", "ja", "sv", "eng"]
-    /// the words: 認識 (status 1) and 不熟 (2), by language, as headwords
+    /// the words: 認識 (status 1), 熟悉 (3: in "k" as well, and by themselves in "m") and 不熟 (2), by language, as headwords
     /// (text: the same words to copy, for 貼上 on Safari 查詞's settings page when example.com doesn't work)
     static func payload(_ store: Store) -> (url: URL, known: Int, unknown: Int, text: String)? {
         let names = langCodes
-        var known: [String: Set<String>] = [:], unknown: [String: Set<String>] = [:]
-        for (k, st) in store.progress.status where st == 1 || st == 2 {
+        var known: [String: Set<String>] = [:], unknown: [String: Set<String>] = [:], familiar: [String: Set<String>] = [:]
+        for (k, st) in store.progress.status where st != 0 {
             let head = Lang.charOf(k) ?? String(k.split(separator: "\t", maxSplits: 1).first ?? "")
             guard !head.isEmpty else { continue }
             let l = names[min(max(Lang.kind(k), 0), names.count - 1)]
-            if st == 1 { known[l, default: []].insert(head) } else { unknown[l, default: []].insert(head) }
+            if st == WordMark.familiar { familiar[l, default: []].insert(head) }
+            if WordMark.knows(st) { known[l, default: []].insert(head) } else { unknown[l, default: []].insert(head) }
         }
         // (the sentences 不熟 and 收藏 words were chosen from, of the words not in a 影片詞組 yet: Safari 查詞 finds them
         // again in a video's subtitles and puts those words in that video's group)
@@ -154,12 +155,12 @@ enum SafariKnownSync {
             if let r = wk.range(of: "\u{1}") { inGroup.insert(String(wk[r.upperBound...])) }
         }
         var found: [[String]] = []
-        for (k, ss) in store.progress.found where !inGroup.contains(k) && (store.progress.status[k] == 2 || store.isSaved(k)) {
+        for (k, ss) in store.progress.found where !inGroup.contains(k) && (WordMark.learns(store.progress.status[k]) || store.isSaved(k)) {
             for s in ss.suffix(3) where !s.isEmpty { found.append([k, s]) }
         }
         // (使用者: whose words these are, so the add-on keeps them for that user: [id, name, colour])
         let me = Profiles.shared.current
-        let obj: [String: Any] = ["v": 1, "k": known.mapValues { Array($0) }, "u": unknown.mapValues { Array($0) }, "f": found,
+        let obj: [String: Any] = ["v": 1, "k": known.mapValues { Array($0) }, "u": unknown.mapValues { Array($0) }, "m": familiar.mapValues { Array($0) }, "f": found,
                                   "p": [me?.id ?? Profiles.mainId, me?.name ?? "", String(me?.color ?? 2)]]
         guard let json = try? JSONSerialization.data(withJSONObject: obj),
               let packed = try? (json as NSData).compressed(using: .zlib) as Data else { return nil }

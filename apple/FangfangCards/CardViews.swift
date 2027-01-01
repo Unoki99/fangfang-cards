@@ -164,17 +164,20 @@ enum CardLook {
 /// Kept separate from WordCard so dragging only redraws this, not the whole card.
 struct CardLight: View {
     let swipe: CGFloat        // -1 … 1
+    /// swiped down (熟悉): 0 … 1
+    var down: CGFloat = 0
     let touch: CGPoint?
 
     var body: some View {
-        let color = swipe > 0 ? T.knownEdge : T.unknownEdge
-        let a = Double(min(abs(swipe), 1))
+        let low = down > 0
+        let color = low ? T.familiarEdge : swipe > 0 ? T.knownEdge : T.unknownEdge
+        let a = Double(min(low ? down : abs(swipe), 1))
         return GeometryReader { g in
             ZStack {
                 if a > 0.02 {
                     LinearGradient(colors: [color.opacity(0.55 * a), color.opacity(0)],
-                                   startPoint: swipe > 0 ? .trailing : .leading,
-                                   endPoint: swipe > 0 ? .leading : .trailing)
+                                   startPoint: low ? .bottom : swipe > 0 ? .trailing : .leading,
+                                   endPoint: low ? .top : swipe > 0 ? .leading : .trailing)
                     RoundedRectangle(cornerRadius: 28).strokeBorder(color.opacity(0.9 * a), lineWidth: 3)
                 }
                 if let p = touch, g.size.width > 0, g.size.height > 0 {
@@ -266,10 +269,14 @@ struct CardDetail: View {
                             Label(tr("不熟"), systemImage: "xmark").frame(maxWidth: .infinity)
                         }.tip("不熟")
                         .prominentButton(T.rustEdge)
-                        Button { store.mark(card, known: true, undoable: false); dismiss() } label: {
-                            Label(tr("熟悉"), systemImage: "checkmark").frame(maxWidth: .infinity)
+                        Button { store.mark(card, WordMark.familiar, undoable: false); dismiss() } label: {
+                            Label(tr("熟悉"), systemImage: "eye").frame(maxWidth: .infinity)
                         }.tip("熟悉")
-                        .prominentButton(T.btnEdge)
+                        .prominentButton(T.oliveEdge)
+                        Button { store.mark(card, known: true, undoable: false); dismiss() } label: {
+                            Label(tr("認識"), systemImage: "checkmark").frame(maxWidth: .infinity)
+                        }.tip("認識")
+                        .prominentButton(T.greenEdge)
                     }
                     .padding(.top, 4)
                 }
@@ -289,14 +296,15 @@ struct CardDetail: View {
 
     private var statusText: String {
         switch store.status(card) {
-        case 1?: return trs("熟悉")
+        case 1?: return trs("認識")
+        case WordMark.familiar?: return tr("熟悉（連續答對 \(store.streak(card)) 次）")
         case 2?: return tr("不熟（連續答對 \(store.streak(card)) 次）")
         default: return trs("未看過")
         }
     }
 }
 
-/// One row in the 不熟 / 熟悉 lists.
+/// One row in the 不熟 / 認識 lists.
 struct WordRow: View {
     let card: Card
     @EnvironmentObject var store: Store
@@ -321,6 +329,9 @@ struct WordRow: View {
                 Text(store.practiceMeaning(card).t).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
             }
             Spacer()
+            if store.status(card) == WordMark.familiar {
+                Chip(text: tr("熟悉"), fill: T.familiarFill, edge: T.familiarEdge, ink: T.familiarInk)
+            }
             if let s = streak {
                 HStack(spacing: 3) {
                     ForEach(0..<goal, id: \.self) { i in

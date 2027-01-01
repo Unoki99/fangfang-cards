@@ -76,7 +76,8 @@ struct ColorFamily: Identifiable {
             ColorFamily(id: "en", name: "英語", uses: "英語的按鈕", kind: .button, slots: fei, defaults: { (0x5a3214, 0xf08a3c, 0xffd2a8) }),
         ]),
         ("卡片和練習", "", [
-            ColorFamily(id: "known", name: "熟悉", uses: "認識的按鈕、往右滑的印章和光、熟悉的標籤", kind: .button, slots: fei, defaults: { now(T.blue, T.blueEdge, T.blueInk) }),
+            ColorFamily(id: "known", name: "認識", uses: "認識的按鈕、往右滑的印章和光、認識的標籤", kind: .button, slots: fei, defaults: { now(T.green, T.greenEdge, T.greenInk) }),
+            ColorFamily(id: "familiar", name: "熟悉", uses: "熟悉的按鈕、往下滑的印章和光、熟悉的標籤", kind: .button, slots: fei, defaults: { now(T.olive, T.oliveEdge, T.oliveInk) }),
             ColorFamily(id: "unknown", name: "不熟", uses: "不熟的按鈕、往左滑的印章和光、不熟的標籤", kind: .button, slots: fei, defaults: { now(T.rust, T.rustEdge, T.rustInk) }),
             ColorFamily(id: "correct", name: "答對", uses: "選對的答案、「答對了」", kind: .button, slots: fei, defaults: { now(T.green, T.greenEdge, T.greenInk) }),
             ColorFamily(id: "wrong", name: "答錯", uses: "選錯的答案、「答錯了」", kind: .button, slots: fei, defaults: { now(T.rust, T.rustEdge, T.rustInk) }),

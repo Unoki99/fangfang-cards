@@ -6,7 +6,7 @@ import SwiftUI
 /// the numbers 練習統計 and 不熟's card share
 @MainActor
 enum PracticeNumbers {
-    struct Counts { var unknown = 0, learning = 0, young = 0, mature = 0, due = 0, swiped = 0 }
+    struct Counts { var unknown = 0, learning = 0, young = 0, mature = 0, due = 0, swiped = 0, familiar = 0 }
 
     static func counts(_ store: Store) -> Counts {
         var c = Counts()
@@ -14,6 +14,7 @@ enum PracticeNumbers {
         let p = store.progress
         for (k, st) in p.status where Lang.kind(k) == store.lang {
             if st == 2 { if (p.streak[k] ?? 0) > 0 { c.learning += 1 } else { c.unknown += 1 } }
+            else if st == WordMark.familiar { c.familiar += 1 }
             else if st == 1 {
                 if let s = p.srs[k], s.count >= 2, s[1] >= 1 {
                     if s[1] >= SRS.matureDays { c.mature += 1 } else { c.young += 1 }
@@ -279,7 +280,7 @@ struct PracticeStatsCard: View {
     }
 }
 
-/// where the words are: one bar in the five colours, the counts under it
+/// where the words are: one bar in their colours, the counts under it
 private struct WordSpread: View {
     let counts: PracticeNumbers.Counts
 
@@ -299,10 +300,11 @@ private struct WordSpread: View {
     var body: some View {
         let parts: [(String, Int, Color)] = [
             (trs("不熟"), counts.unknown, T.rustInk),
-            (trs("學習中"), counts.learning, T.oliveInk),
+            (trs("學習中"), counts.learning, T.pinkInk),
+            (trs("熟悉"), counts.familiar, T.familiarInk),
             (trs("複習中"), counts.young, T.blueInk),
             (trs("記熟了"), counts.mature, T.greenInk),
-            (trs("滑過去的熟悉"), counts.swiped, T.purpleInk),
+            (trs("直接滑過去的"), counts.swiped, T.purpleInk),
         ]
         let shown = parts.filter { $0.1 > 0 }
         VStack(alignment: .leading, spacing: 10) {

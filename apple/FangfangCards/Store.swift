@@ -11,14 +11,14 @@ final class Store: ObservableObject {
     @Published private(set) var progress = Progress() {
         didSet {
             recount()
-            // (the 不熟 / 熟悉 lists only change when a word's status or date does, not with every save of practice
+            // (the 不熟 / 認識 lists only change when a word's status or date does, not with every save of practice
             // results; comparing is quick when nothing changed: it's the same storage then)
             if progress.status != oldValue.status || progress.added != oldValue.added || progress.srs != oldValue.srs {
                 listsChanged()
             }
         }
     }
-    /// the 不熟 / 熟悉 / review lists, made once and kept until a word changes (a swipe used to sort every list
+    /// the 不熟 / 認識 / review lists, made once and kept until a word changes (a swipe used to sort every list
     /// again on each page that shows one, also on tabs not in view)
     private var listCache: [String: [Card]] = [:]
     private var dueMadeAt = 0.0
@@ -26,7 +26,9 @@ final class Store: ObservableObject {
     // counted once per change instead of on every screen redraw
     private(set) var seenCount = 0
     private(set) var unknownCount = 0
+    /// 認識 and 熟悉 together; familiarCount: how many of them are 熟悉
     private(set) var knownCount = 0
+    private(set) var familiarCount = 0
     private var newStart = 0          // every card before this index has been seen
     private var saveTask: Task<Void, Never>?
     @Published private(set) var canUndo = false
@@ -228,7 +230,7 @@ final class Store: ObservableObject {
 
     /// saves a moment later, off the main thread, so swiping never waits for the disk
     func save(syncChars: Bool = true) {
-        // (a swipe does its own word's characters only: going through every 熟悉 word each time was slow)
+        // (a swipe does its own word's characters only: going through every 認識 word each time was slow)
         if syncChars { syncCharCards() }
         saveTask?.cancel()
         saveTask = Task { [weak self] in
@@ -271,30 +273,33 @@ final class Store: ObservableObject {
     }
 
     private func recount() {
-        var s = 0, u = 0, k = 0
+        var s = 0, u = 0, k = 0, f = 0
         // only the language shown (台語 and 華語 words are counted apart)
         for (key, v) in progress.status where Lang.kind(key) == lang {
             if v != 0 { s += 1 }
-            if v == 1 { k += 1 } else if v == 2 { u += 1 }
+            if WordMark.knows(v) { k += 1 } else if v == 2 { u += 1 }
+            if v == WordMark.familiar { f += 1 }
         }
-        seenCount = s; unknownCount = u; knownCount = k
+        seenCount = s; unknownCount = u; knownCount = k; familiarCount = f
         newStart = 0
         listRecount()
     }
-    /// 新詞's line: of the words in the list chosen, how many seen, 熟悉, 不熟 (the counts above are of every word of
+    /// 新詞's line: of the words in the list chosen, how many seen, 認識, 不熟 (the counts above are of every word of
     /// the language, the ones from other lists, videos and the dictionary too, so 已看 could be more than the list)
     private(set) var listSeen = 0
     private(set) var listKnown = 0
+    private(set) var listFamiliar = 0
     private(set) var listUnknown = 0
     private func listRecount() {
-        var s = 0, k = 0, u = 0
+        var s = 0, k = 0, u = 0, f = 0
         let st = progress.status
         for c in cards {
             guard let v = st[c.k], v != 0 else { continue }
             s += 1
-            if v == 1 { k += 1 } else if v == 2 { u += 1 }
+            if WordMark.knows(v) { k += 1 } else if v == 2 { u += 1 }
+            if v == WordMark.familiar { f += 1 }
         }
-        listSeen = s; listKnown = k; listUnknown = u
+        listSeen = s; listKnown = k; listUnknown = u; listFamiliar = f
     }
 
     // MARK: lists
@@ -438,7 +443,7 @@ final class Store: ObservableObject {
         let first = zh == nil
         zh = d
         zhLoad = nil
-        // words already in 熟悉: their characters' cards too (and saved, so other devices get them)
+        // words already in 認識: their characters' cards too (and saved, so other devices get them)
         if first { save() }        // (save() first marks the character cards)
         if Lang.current == kind {
             let starting = startingIn == kind
@@ -655,7 +660,7 @@ final class Store: ObservableObject {
     }
 
     /// 客語: another accent was chosen. The dictionary is read again with that accent's readings (the words stay
-    /// the same, so 不熟 / 熟悉 don't change)
+    /// the same, so 不熟 / 認識 don't change)
     func hakAccentChanged() {
         guard lang == 3, !switching else { return }
         switching = true
@@ -714,7 +719,7 @@ final class Store: ObservableObject {
             Topic(id: t, name: t == Lang.moreChars ? "漢字・更多常用字"
                     : "漢字・" + (d.lang != 1 ? Lang.yueCharLevelName(t - Lang.charTopicBase) : Lang.levelName(list, t - Lang.charTopicBase)), count: ccounts[t]!)
         }
-        // rarer words you already have in 不熟 / 熟悉 / 收藏
+        // rarer words you already have in 不熟 / 認識 / 收藏
         for k in keys where deck.byKey[k] == nil {
             if let i = d.index[k] { deck.byKey[k] = d.card(i, list: list) }
         }
@@ -886,13 +891,13 @@ final class Store: ObservableObject {
         return c.cats?.first == t || (!c.isZh && c.cats?.contains(t) == true)
     }
 
-    /// many words at once to 熟悉 (or back to 新詞)
+    /// many words at once to 認識 (or back to 新詞)
     func markAll(_ list: [Card], known: Bool) {
         let now = Date().timeIntervalSince1970
         var p = progress        // changed on a copy and put back once (counted once, not once per word)
         for c in list {
             if known {
-                guard p.status[c.k] != 1 else { continue }
+                guard !WordMark.knows(p.status[c.k]) else { continue }
                 p.status[c.k] = 1; p.streak[c.k] = nil
             } else {
                 guard (p.status[c.k] ?? 0) != 0 else { continue }
@@ -906,62 +911,64 @@ final class Store: ObservableObject {
     }
 
     /// hskProgress for every topic at once (one pass over the cards)
-    func allTopicProgress() -> [Int: (total: Int, known: Int, unknown: Int)] {
-        var out: [Int: (total: Int, known: Int, unknown: Int)] = [:]
+    func allTopicProgress() -> [Int: MarkCount] {
+        var out: [Int: MarkCount] = [:]
         for c in cards {
             let t: Int
             if !c.isZh, let f = freqTopic[c.k] { t = f } else if let l = c.cats?.first { t = l } else { continue }
-            var p = out[t] ?? (0, 0, 0)
-            p.total += 1
-            switch progress.status[c.k] { case 1?: p.known += 1; case 2?: p.unknown += 1; default: break }
-            out[t] = p
+            out[t, default: MarkCount()].total += 1
+            out[t, default: MarkCount()].add(progress.status[c.k])
         }
         return out
     }
 
-    /// progress on a level of the word list (HSK / TOCFL): (words, 熟悉, 不熟)
-    func hskProgress(_ level: Int) -> (total: Int, known: Int, unknown: Int) {
-        var t = 0, k = 0, u = 0
+    /// progress on a level of the word list (HSK / TOCFL): (words, 認識, 不熟)
+    func hskProgress(_ level: Int) -> MarkCount {
+        var p = MarkCount()
         for c in cards where inTopic(c, level) {
-            t += 1
-            switch progress.status[c.k] { case 1?: k += 1; case 2?: u += 1; default: break }
+            p.total += 1
+            p.add(progress.status[c.k])
         }
-        return (t, k, u)
+        return p
     }
 
-    /// 華語 漢字 you know: every character of a word in 熟悉 is known (also when it's in a word that's still in
-    /// 不熟); the characters of 不熟 words that aren't in any 熟悉 word are 不熟. total = the characters of the
+    /// 華語 漢字 you know: every character of a word in 認識 is known (also when it's in a word that's still in
+    /// 不熟); the characters of 不熟 words that aren't in any 認識 word are 不熟. total = the characters of the
     /// word list's words, and of any other word you have marked
-    func zhCharProgress() -> (total: Int, known: Int, unknown: Int) {
+    func zhCharProgress() -> MarkCount {
         let c = zhCharSets()
-        return (c.all.count, c.known.count, c.unknown.count)
+        return MarkCount(total: c.all.count, known: c.known.count, familiar: c.familiar.count, unknown: c.unknown.count)
     }
 
     /// the characters for 認識的漢字: all of them in the order they come in the cards (the word list level by
-    /// level, then any other word you've marked), and which are 熟悉 / 不熟
-    func zhCharSets() -> (all: [String], known: Set<String>, unknown: Set<String>) {
+    /// level, then any other word you've marked), and which are 認識 / 不熟
+    /// (familiar: the known ones only 熟悉 words have)
+    func zhCharSets() -> (all: [String], known: Set<String>, unknown: Set<String>, familiar: Set<String>) {
         func hans(_ s: String) -> [String] { Array(s.unicodeScalars).filter { Zhuyin.isHan($0) }.map { String($0) } }
-        var known = Set<String>(), unknown = Set<String>(), seen = Set<String>(), all: [String] = []
+        var known = Set<String>(), familiar = Set<String>(), unknown = Set<String>(), seen = Set<String>(), all: [String] = []
         func add(_ cs: [String]) { for ch in cs where seen.insert(ch).inserted { all.append(ch) } }
         // every card you can swipe: the word list's words and all the character cards
         for c in cards { add(hans(c.h)) }
         for (k, v) in progress.status where v != 0 && Lang.kind(k) == lang {
             let cs = hans(String(k.split(separator: "\t", maxSplits: 1).first ?? ""))
             add(cs)
-            if v == 1 { known.formUnion(cs) } else if v == 2 { unknown.formUnion(cs) }
+            if v == 1 { known.formUnion(cs) } else if v == 2 { unknown.formUnion(cs) } else if v == WordMark.familiar { familiar.formUnion(cs) }
         }
+        familiar.subtract(known)
+        known.formUnion(familiar)
         unknown.subtract(known)
         // a character card marked 不熟 after its words were learned (held in 認識的漢字): 不熟 wins
         // (this language's character cards only: a 長 marked 不熟 in 台語 or 粵語 stayed orange here however often it
         // was marked known)
-        for (k, v) in progress.status where v == 2 && Lang.kind(k) == lang {
+        for (k, v) in progress.status where WordMark.learns(v) && Lang.kind(k) == lang {
             guard let ch = Lang.charOf(k) else { continue }
-            known.remove(ch); unknown.insert(ch)
+            if v == WordMark.familiar { known.insert(ch); familiar.insert(ch); unknown.remove(ch) }
+            else { known.remove(ch); familiar.remove(ch); unknown.insert(ch) }
         }
-        return (all, known, unknown)
+        return (all, known, unknown, familiar)
     }
 
-    /// 華語: every character of a 熟悉 word is known, so its character card is marked 熟悉 too (you don't have
+    /// 華語: every character of a 認識 word is known, so its character card is marked 認識 too (you don't have
     /// to mark it again in the character lists). Done in one go, so the counts are worked out once.
     func syncCharCards() {
         guard let d = zh, !d.chars.isEmpty else { return }
@@ -977,7 +984,8 @@ final class Store: ObservableObject {
                 switch progress.status[ck] {
                 case 1?: break
                 // marked 不熟 by hand after the word was learned: left as it is
-                case 2? where (progress.added[ck] ?? 0) >= (progress.added[k] ?? 0): break
+                case 2? where (progress.added[ck] ?? 0) >= (progress.added[k] ?? 0),
+                     WordMark.familiar? where (progress.added[ck] ?? 0) >= (progress.added[k] ?? 0): break
                 default: want.append(ck)
                 }
             }
@@ -989,13 +997,15 @@ final class Store: ObservableObject {
         progress = p
     }
 
-    /// 認識的漢字: hold a character to make it 熟悉 or 不熟 (its character card); false = it has no card
+    /// 認識的漢字: hold a character to make it 認識 or 不熟 (its character card); false = it has no card
     @discardableResult
-    func setCharKnown(_ ch: String, _ known: Bool) -> Bool {
+    func setCharKnown(_ ch: String, _ known: Bool) -> Bool { setCharMark(ch, known ? WordMark.known : WordMark.unknown) }
+    @discardableResult
+    func setCharMark(_ ch: String, _ to: Int) -> Bool {
         // (the character card of the language shown: 粵語's, 客語's, 日語's have keys of their own)
         let key = zh.map { Lang.charKey(ch, yue: $0.isYue, hak: $0.isHak, ja: $0.isJa) } ?? Lang.charKey(ch)
         guard let c = card(for: key) else { return false }
-        mark(c, known: known, undoable: false)
+        mark(c, to, undoable: false)
         return true
     }
 
@@ -1070,18 +1080,21 @@ final class Store: ObservableObject {
     }
 
     /// newest first
-    private func list(_ s: Int) -> [Card] {
+    private func list(_ s: [Int]) -> [Card] {
         let key = "s\(s)"
         if let c = listCache[key] { return c }
         let added = progress.added
-        let out = progress.status.compactMap { $0.value == s && isShownLanguage($0.key) ? card(for: $0.key) : nil }
+        let out = progress.status.compactMap { s.contains($0.value) && isShownLanguage($0.key) ? card(for: $0.key) : nil }
             .map { ($0, added[$0.k] ?? 0) }
             .sorted { $0.1 > $1.1 }
             .map { $0.0 }
         listCache[key] = out
         return out
     }
-    var unknownCards: [Card] { list(2) }
+    /// 不熟's words: the 不熟 ones and the 熟悉 ones (to be practised until they're 認識)
+    var unknownCards: [Card] { list([WordMark.unknown, WordMark.familiar]) }
+    /// how many words 不熟 has (熟悉 ones too)
+    var learnCount: Int { unknownCount + familiarCount }
 
     /// 不熟 → 練習範圍: practise only the 不熟 words of one level / group (-1 = all of 不熟).
     /// 華語: an HSK / TOCFL level (words) or 100 + level (characters); 台語: a 常用詞 / 常用字 group.
@@ -1111,7 +1124,7 @@ final class Store: ObservableObject {
     var practiceTopics: [Topic] { isZh ? topics : freqTopics }
     /// the 不熟 words to practise (練習範圍)
     var practiceCards: [Card] {
-        // (收藏: the words you saved, whatever they are: 不熟, 熟悉 or not swiped yet)
+        // (收藏: the words you saved, whatever they are: 不熟, 認識 or not swiped yet)
         if practiceGroup == Self.savedScope { return savedKeys.compactMap { card(for: $0) } }
         let u = unknownCards
         // (an 影片詞組 chosen: its 不熟 words)
@@ -1208,7 +1221,7 @@ final class Store: ObservableObject {
             .sorted { groupDate($0) > groupDate($1) }
     }
     /// Safari 查詞's words, all at once, with one change to progress and one save. One by one, each word redrew the
-    /// app and worked out the counts, the lists, the 熟悉 words' characters and the widgets again, which froze the app
+    /// app and worked out the counts, the lists, the 認識 words' characters and the widgets again, which froze the app
     /// for a while when many words came. (groupOps: the words of the videos' 影片詞組; ops: the words to put in.)
     /// Returns the ones that wait for their language.
     func applySafari(groupOps: [[String]], groups: [String: [String]], ops: [[String]]) -> [[String]] {
@@ -1250,9 +1263,9 @@ final class Store: ObservableObject {
                 if (p.saved[k] ?? -1) <= 0 { p.saved[k] = now + Double(ops.count - i) * 0.001; changed = true }
                 continue
             }
-            // 認識 → 熟悉, 加到不熟 → 不熟. A word of the language open now that isn't one of the cards is kept by its key
+            // 認識 → 認識, 熟悉 → 熟悉, 加到不熟 → 不熟. A word of the language open now that isn't one of the cards is kept by its key
             // all the same; another language's word waits for it.
-            let want = op[1] == "k" ? 1 : 2
+            let want = op[1] == "k" ? WordMark.known : op[1] == "f" ? WordMark.familiar : WordMark.unknown
             guard card(for: k) != nil || Lang.kind(k) == lang else { waiting.append(op); continue }
             guard (p.status[k] ?? 0) != want else { continue }
             p.status[k] = want
@@ -1348,12 +1361,20 @@ final class Store: ObservableObject {
     /// a 範圍's groups, the newest first
     func folderGroups(_ folder: String) -> [String] { groupIds.filter { groupFolderList($0).contains(folder) } }
     func isFolderRef(_ g: String) -> Bool { g.hasPrefix("folder:") && !folderGroups(String(g.dropFirst(7))).isEmpty }
-    var knownCards: [Card] { list(1) }
+    /// 認識's words: the 熟悉 ones too
+    var knownCards: [Card] { list([WordMark.known, WordMark.familiar]) }
+    /// only the 認識 / the 熟悉 / the 不熟 ones
+    var activeCards: [Card] { list([WordMark.known]) }
+    var familiarCards: [Card] { list([WordMark.familiar]) }
+    var newlyUnknownCards: [Card] { list([WordMark.unknown]) }
 
     // MARK: changes
 
     /// swipe: right = known, left = unknown
-    func mark(_ c: Card, known: Bool, undoable: Bool = true) {
+    func mark(_ c: Card, known: Bool, undoable: Bool = true) { mark(c, known ? WordMark.known : WordMark.unknown, undoable: undoable) }
+    /// a word marked 認識, 熟悉 or 不熟 (WordMark)
+    func mark(_ c: Card, _ to: Int, undoable: Bool = true) {
+        let known = to == WordMark.known
         if undoable {
             undoStack.append((c.k, progress.status[c.k], progress.added[c.k], progress.streak[c.k]))
             if undoStack.count > 50 { undoStack.removeFirst() }
@@ -1361,7 +1382,7 @@ final class Store: ObservableObject {
         }
         // one change to progress (so the counts are worked out, and the screen redrawn, once)
         var p = progress
-        p.status[c.k] = known ? 1 : 2
+        p.status[c.k] = to
         p.added[c.k] = Date().timeIntervalSince1970
         if known { p.streak[c.k] = nil } else if p.streak[c.k] == nil { p.streak[c.k] = 0 }
         if known { knowChars(of: c.k, in: &p) }
@@ -1370,7 +1391,7 @@ final class Store: ObservableObject {
         save(syncChars: false)
     }
 
-    /// 華語: a word marked 熟悉 makes its characters' cards 熟悉 too (what syncCharCards does, for one word)
+    /// 華語: a word marked 認識 makes its characters' cards 認識 too (what syncCharCards does, for one word)
     private func knowChars(of k: String, in p: inout Progress) {
         guard let d = zh, !d.chars.isEmpty, Lang.charOf(k) == nil, Lang.kind(k) == d.lang, let t = k.firstIndex(of: "\t") else { return }
         let now = Date().timeIntervalSince1970
@@ -1380,7 +1401,8 @@ final class Store: ObservableObject {
             let ck = Lang.charKey(ch, yue: d.isYue, hak: d.isHak, ja: d.isJa)
             switch p.status[ck] {
             case 1?: break
-            case 2? where (p.added[ck] ?? 0) >= (p.added[k] ?? 0): break
+            case 2? where (p.added[ck] ?? 0) >= (p.added[k] ?? 0),
+                 WordMark.familiar? where (p.added[ck] ?? 0) >= (p.added[k] ?? 0): break
             default: p.status[ck] = 1; p.added[ck] = now; p.streak[ck] = nil
             }
         }
@@ -1406,17 +1428,18 @@ final class Store: ObservableObject {
         save()
     }
 
-    /// study answer; returns true when the word is done for now: learned (moved to 熟悉, back for review in a
+    /// (熟悉 words are practised like the 不熟 ones: enough right answers and they're 認識; wrong ones don't take them back)
+    /// study answer; returns true when the word is done for now: learned (moved to 認識, back for review in a
     /// day), or reviewed right (back in a longer while).
     ///
     /// 複習 (spaced review, the way SM-2 does it): a word learned in practice comes back after 1 day, then 3, then
     /// each time about 2.5× longer (the "ease": a little less each time it's forgotten). Answered wrong when it's
-    /// back: it goes to 不熟 again, to be learned again. Words swiped to 熟悉 aren't scheduled.
+    /// back: it goes to 不熟 again, to be learned again. Words swiped to 認識 aren't scheduled.
     @discardableResult
     func answer(_ c: Card, correct: Bool, goal: Int) -> Bool {
         let st = progress.status[c.k]
         let review = st == 1 && isDue(c.k)
-        guard st == 2 || review else { return false }
+        guard WordMark.learns(st) || review else { return false }
         var p = progress
         let now = Date().timeIntervalSince1970
         var s = p.srs[c.k] ?? [0, 0, SRS.ease, 0, 0, 0]
@@ -1436,7 +1459,7 @@ final class Store: ObservableObject {
         } else if correct {
             let n = (p.streak[c.k] ?? 0) + 1
             if n >= goal {
-                // learned: to 熟悉, back for review tomorrow
+                // learned: to 認識, back for review tomorrow
                 p.status[c.k] = 1; p.added[c.k] = now; p.streak[c.k] = nil
                 s[1] = 1; s[3] += 1; s[0] = now + SRS.days(1)
                 knowChars(of: c.k, in: &p)
@@ -1523,7 +1546,7 @@ final class Store: ObservableObject {
             return l.isEmpty ? nil : l
         }
         guard kind == 1 || kind == 3, ZhMeaning.english(kind), let d = zh, !d.isYue, d.lang == kind else { return nil }
-        let l = (Lang.charOf(c.k).flatMap { d.entry(char: $0, zy: "") } ?? d.entry(c.k))?.enList ?? []
+        let l = (Lang.charOf(c.k).flatMap { d.entry(char: $0, zy: "") } ?? d.entry(c.k))?.foreign ?? []
         return l.isEmpty ? nil : l
     }
     /// the meaning practice shows for a card: the English (the first two) when that's chosen, or the first meaning
@@ -1708,13 +1731,12 @@ final class Store: ObservableObject {
         return progress.status[key] ?? 0
     }
 
-    /// a dictionary word's place (0 新詞, 1 熟悉, 2 不熟), also when it isn't one of the cards: kept by its key, so
+    /// a dictionary word's place (0 新詞, 1 認識, 2 不熟, 3 熟悉), also when it isn't one of the cards: kept by its key, so
     /// it counts when it becomes a card and goes to Safari 查詞 with the words you know
     func setWord(_ key: String, status: Int) {
         if let c = card(for: key) {
             switch status {
-            case 1: mark(c, known: true, undoable: false)
-            case 2: mark(c, known: false, undoable: false)
+            case WordMark.known, WordMark.unknown, WordMark.familiar: mark(c, status, undoable: false)
             default: forget(c)
             }
             return
@@ -1722,10 +1744,10 @@ final class Store: ObservableObject {
         var p = progress
         p.status[key] = status
         p.added[key] = Date().timeIntervalSince1970
-        if status == 2 { if p.streak[key] == nil { p.streak[key] = 0 } } else { p.streak[key] = nil }
+        if WordMark.learns(status) { if p.streak[key] == nil { p.streak[key] = 0 } } else { p.streak[key] = nil }
         if status == 0 { p.srs[key] = nil }
         progress = p
-        if status == 2 { attachContext(key) }
+        if WordMark.learns(status) { attachContext(key) }
         save()
     }
     func wordStatus(_ key: String) -> Int { progress.status[key] ?? 0 }
@@ -1823,7 +1845,7 @@ final class Store: ObservableObject {
         return Lang.kind(key) == 0 ? (rank[key] ?? Int.max) : Int.max
     }
 
-    /// words not yet seen go to 不熟 (words already in 不熟 / 熟悉 stay where they are)
+    /// words not yet seen go to 不熟 (words already in 不熟 / 認識 stay where they are)
     func addUnknown(_ keys: [String]) {
         let now = Date().timeIntervalSince1970
         var n = 0
@@ -2003,7 +2025,7 @@ final class Store: ObservableObject {
 
     /// nine columns, semicolon separated, one row per meaning (same as the website's 收藏 CSV)
     /// Anki: a file to import (File → Import): front = the word, back = its reading, meanings and a sentence (the one
-    /// you saved the word from first), tagged 不熟 / 熟悉 and the language; into the deck 方方詞卡::<language>
+    /// you saved the word from first), tagged 不熟 / 認識 and the language; into the deck 方方詞卡::<language>
     func ankiTSV(_ list: [Card], rom: Int, place: Int) -> String {
         func html(_ s: String) -> String {
             s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
@@ -2020,7 +2042,7 @@ final class Store: ObservableObject {
             } else if let x = c.d.flatMap(\.x).first {
                 back += "<br><div style=\"color:#888\">" + html(x.h) + (x.z.isEmpty ? "" : "<br>" + html(x.z)) + "</div>"
             }
-            let st = progress.status[c.k] == 1 ? "熟悉" : "不熟"
+            let st = progress.status[c.k] == 1 ? "認識" : progress.status[c.k] == WordMark.familiar ? "熟悉" : "不熟"
             rows.append([html(c.h), back, "方方 " + st + " " + langName].joined(separator: "\t"))
         }
         return rows.joined(separator: "\n") + "\n"
@@ -2153,8 +2175,8 @@ final class Store: ObservableObject {
                 if p.status[k] != s { n += 1 }
                 p.status[k] = s
                 p.added[k] = theirs
-                p.streak[k] = s == 2 ? max(streak[k] ?? 0, p.streak[k] ?? 0) : nil
-            } else if s == 2, p.status[k] == 2, let t = streak[k], t > (p.streak[k] ?? 0), theirs == mine {
+                p.streak[k] = WordMark.learns(s) ? max(streak[k] ?? 0, p.streak[k] ?? 0) : nil
+            } else if WordMark.learns(s), p.status[k] == s, let t = streak[k], t > (p.streak[k] ?? 0), theirs == mine {
                 p.streak[k] = t
             }
         }

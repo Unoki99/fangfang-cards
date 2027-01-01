@@ -91,7 +91,7 @@
         const by = new Map();
         for (const x of q) { const g = x.gn || ""; if (!by.has(g)) by.set(g, []); by.get(g).push(x); }
         for (const [g, xs] of by) {
-            words.appendChild(el("div", (g ? ffT("影片：") + g : ffT("其他")) + ffT("（") + xs.length + ffT("）：") + xs.map(x => x.h + (x.w === "saved" ? ffT("（收藏）") : x.w === "known" ? ffT("（認識）") : x.w === "group" ? ffT("（之前選的）") : "")).join(ffT("、")), "words"));
+            words.appendChild(el("div", (g ? ffT("影片：") + g : ffT("其他")) + ffT("（") + xs.length + ffT("）：") + xs.map(x => x.h + (x.w === "saved" ? ffT("（收藏）") : x.w === "known" ? ffT("（認識）") : x.w === "familiar" ? ffT("（熟悉）") : x.w === "group" ? ffT("（之前選的）") : "")).join(ffT("、")), "words"));
             // (each word's sentence, and under it the line in the second language)
             const seen = new Set();
             for (const x of xs) {

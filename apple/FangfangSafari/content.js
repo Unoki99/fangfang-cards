@@ -128,8 +128,8 @@
         // askLang: a video's language asked before it starts
         askLang: true,
         // keyNew / keySave / keyKnown: with the pointer on a word, the key that marks it 不熟 (with its sentence), the one
-        // that saves it (收藏, nothing more) and the one that marks it 認識; keys: on or off (keys2: see fixPrefs)
-        keys: true, keyNew: "a", keySave: "s", keyKnown: "d", keys2: true,
+        // that saves it (收藏, nothing more) and the ones that mark it 認識 and 熟悉 (keyFam: understood, not used yet); keys: on or off (keys2: see fixPrefs)
+        keys: true, keyNew: "a", keySave: "s", keyKnown: "d", keyFam: "f", keys2: true,
         // subsFont: the subtitles' size (its own, apart from the card's; A− / A+ on the panel)
         subsFont: 1,
         // subs2: a second language shown under each line, small and grey ("en", "zh-hant"…; "" none), when the video has it
@@ -152,12 +152,14 @@
     // subtitle panel marks the others and tells how much of a video you know
     let knownSet = null, learnSet = new Set();
     let localKnown = new Set();   // 認識 on the card here (sent to the app with 傳到 App, too)
-    let knownBy = {}, learnBy = {};   // the same, by language (tw, zh, yue, hak, …)
+    let knownBy = {}, learnBy = {}, famBy = {};   // the same, by language (tw, zh, yue, hak, …)
     // 認識 here is kept by language ("tw:食"): a word known in 華語 isn't known in 台語 (a word without "xx:", from
     // before, counts for 華語 only)
     const localHas = (w, l) => localKnown.has(l + ":" + w) || (l === "zh" && localKnown.has(w));
-    const localAdd = (w, l) => { localKnown.add(l + ":" + w); };
-    const localDel = (w, l) => { localKnown.delete(l + ":" + w); if (l === "zh") localKnown.delete(w); };
+    // (熟悉: known too, with a second entry "~zh:食")
+    const localAdd = (w, l) => { localKnown.add(l + ":" + w); localKnown.delete("~" + l + ":" + w); };
+    const localFam = (w, l) => { localKnown.add(l + ":" + w); localKnown.add("~" + l + ":" + w); };
+    const localDel = (w, l) => { localKnown.delete(l + ":" + w); localKnown.delete("~" + l + ":" + w); if (l === "zh") localKnown.delete(w); };
     /// which language a key is of (as the app tells them): after the tab 粵 / 客 / 日 / 瑞, 注音 (華語), or letters (台語)
     function keyLang(k) {
         const t = (k || "").split("\t")[1] || "";
@@ -172,6 +174,8 @@
     }
     // (a word of one language: known there; without the app's words by language, known in any)
     const isKnownIn = (w, l) => localHas(w, l) || (knownBy[l] ? knownBy[l].has(w) : !!(knownSet && knownSet.has(w)));
+    // (熟悉, here or in the app; 認識 chosen here wins over the app's 熟悉)
+    const famIn = (w, l) => localKnown.has("~" + l + ":" + w) || (!localHas(w, l) && !!famBy[l] && famBy[l].has(w));
     const learnIn = (w, l) => learnBy[l] ? learnBy[l].has(w) : learnSet.has(w);
     let watchTot = {};            // each day's whole time by language, {id, "2026-12-30|sv": minutes}: sent every time
     let vidLang = {}, vidLangRead = false;   // a video's (or a YouTube channel's) language as you told it
@@ -189,13 +193,14 @@
             if (!foundBy.has(n)) foundBy.set(n, []);
             if (!foundBy.get(n).includes(k)) foundBy.get(n).push(k);
         }
-        if (!o || !o.k) { knownSet = null; learnSet = new Set(); knownBy = {}; learnBy = {}; return; }
+        if (!o || !o.k) { knownSet = null; learnSet = new Set(); knownBy = {}; learnBy = {}; famBy = {}; return; }
         knownSet = new Set(Object.values(o.k).flat());
         learnSet = new Set(Object.values(o.u || {}).flat());
-        knownBy = {}; learnBy = {};
+        knownBy = {}; learnBy = {}; famBy = {};
         for (const l of ["tw", "zh", "yue", "hak", "ja", "sv", "eng"]) {
             knownBy[l] = new Set(o.k[l] || []);
             learnBy[l] = new Set((o.u || {})[l] || []);
+            famBy[l] = new Set((o.m || {})[l] || []);
         }
     }
     const store = browser.storage && browser.storage.local;
@@ -1808,8 +1813,9 @@
         button { all: unset; cursor: pointer; font-size: 13px; padding: 4px 10px; border-radius: 8px;
             background: #2b2b2d; border: 1px solid #4b4b4e; color: #f2f2f2; }
         button.small { font-size: 12px; padding: 2px 8px; }
-        button.on.u { background: #5b4136; border-color: #8b4a2d; color: #f3c9b2; }
-        button.on.s { background: #5a5238; border-color: #8c7a38; color: #f1e3ae; }
+        button.on.u { background: #5e3733; border-color: #a04a40; color: #ffcdc6; }
+        button.on.s { background: #413a63; border-color: #7a6bd0; color: #dcd5ff; }
+        button.on.f { background: #5a5026; border-color: #b0922a; color: #ffeeb0; }
         button.on.k { background: #2f5a3d; border-color: #3fae66; color: #c8f2d4; }
         button.send { background: #44503a; border-color: #4f6c32; color: #d4efc0; }
         .msg { font-size: 14px; color: #f2f2f2; }
@@ -1854,11 +1860,13 @@
             background: rgba(255, 255, 255, .05); border: 1.5px solid rgba(255, 255, 255, .18); color: #f4ece8;
             transition: box-shadow .2s ease, background-color .2s ease; }
         button.small { padding: 3px 10px; font-size: 12px; }
-        button.u { border-color: #ff8a5c; color: #ffc6ad; }
-        button.s { border-color: #ffd84d; color: #fff1a8; }
-        button.k { border-color: #b9aea9; color: #e8e0dc; }
-        button.on.u { background: rgba(255, 138, 92, .28); border-color: #ff8a5c; color: #fff; box-shadow: 0 0 12px rgba(255, 138, 92, .55); }
-        button.on.s { background: rgba(255, 216, 77, .30); border-color: #ffd84d; color: #fff; box-shadow: 0 0 12px rgba(255, 216, 77, .5); }
+        button.u { border-color: #ff7466; color: #ffc4bd; }
+        button.f { border-color: #e8c22c; color: #ffe89a; }
+        button.s { border-color: #a99cff; color: #ddd7ff; }
+        button.k { border-color: #4fbf75; color: #bff0cf; }
+        button.on.u { background: rgba(255, 116, 102, .28); border-color: #ff7466; color: #fff; box-shadow: 0 0 12px rgba(255, 116, 102, .55); }
+        button.on.s { background: rgba(169, 156, 255, .30); border-color: #a99cff; color: #fff; box-shadow: 0 0 12px rgba(169, 156, 255, .5); }
+        button.on.f { background: rgba(255, 216, 77, .30); border-color: #ffd84d; color: #fff; box-shadow: 0 0 12px rgba(255, 216, 77, .5); }
         button.on.k { background: rgba(63, 174, 102, .30); border-color: #5fd68a; color: #fff; box-shadow: 0 0 12px rgba(95, 214, 138, .5); }
         button.send { background: rgba(195, 155, 255, .22); border-color: #c39bff; color: #fff; box-shadow: 0 0 12px rgba(195, 155, 255, .45); }
         .msg { font-size: 15px; }
@@ -2013,15 +2021,19 @@
     }
 
     // 加到不熟 / 收藏: collected until 傳到 App
+    // (how well a word is known: one of these at a time)
+    const isMark = w => w === "unknown" || w === "known" || w === "familiar";
     function queued(k, w) { return queue.some(q => q.k === k && q.w === w); }
     function buttons(key, han, hanSegsList) {
         const row = el("div", "btns");
-        const u = el("button", "u"), sv = el("button", "s"), kn = el("button", "k");
+        const u = el("button", "u"), fa = el("button", "f"), sv = el("button", "s"), kn = el("button", "k");
         const paint = () => {
-            const qu = queued(key, "unknown"), qs = queued(key, "saved"), qk = queued(key, "known");
+            const qu = queued(key, "unknown"), qs = queued(key, "saved"), qk = queued(key, "known"), qf = queued(key, "familiar");
+            fa.textContent = qf ? ffT("已選：熟悉") : ffT("熟悉");
+            fa.classList.toggle("on", qf);
             kn.textContent = qk ? ffT("已選：認識") : ffT("認識");
             kn.classList.toggle("on", qk);
-            u.textContent = qu ? ffT("已選：加入不熟") : ffT("加到不熟");
+            u.textContent = qu ? ffT("已選：不熟") : ffT("不熟");
             u.classList.toggle("on", qu);
             sv.textContent = qs ? ffT("已選：收藏") : ffT("收藏");
             sv.classList.toggle("on", qs);
@@ -2031,11 +2043,12 @@
             ev.preventDefault(); ev.stopPropagation();
             if (queued(key, w)) {
                 queue = queue.filter(q => !(q.k === key && q.w === w));
-                if (w === "known") { localDel(han, keyLang(key)); saveKnownLocal(); }
+                if (w === "known" || w === "familiar") { localDel(han, keyLang(key)); saveKnownLocal(); }
             } else {
-                // (認識 and 加到不熟 don't go together)
-                if (w === "known") queue = queue.filter(q => !(q.k === key && q.w === "unknown"));
-                if (w === "unknown") { queue = queue.filter(q => !(q.k === key && q.w === "known")); localDel(han, keyLang(key)); saveKnownLocal(); }
+                // (認識, 熟悉 and 加到不熟 don't go together)
+                if (w !== "saved") queue = queue.filter(q => !(q.k === key && isMark(q.w)));
+                if (w === "unknown") { localDel(han, keyLang(key)); saveKnownLocal(); }
+                if (w === "familiar") { localFam(han, keyLang(key)); saveKnownLocal(); }
                 if (w === "known") { localAdd(han, keyLang(key)); saveKnownLocal(); }
                 queue.push(withGroup({ k: key, w, h: han, x: lastSentence || "", tr: lastSentence ? lastTrans : "", t: Date.now() }));
                 // (remembered here too: the rainbow and the colours on pages)
@@ -2053,7 +2066,8 @@
         u.addEventListener("click", go("unknown"));
         sv.addEventListener("click", go("saved"));
         kn.addEventListener("click", go("known"));
-        row.append(u, sv, kn);
+        fa.addEventListener("click", go("familiar"));
+        row.append(u, fa, kn, sv);
         return row;
     }
 
@@ -2070,7 +2084,7 @@
     // opens the app with the words (Safari asks first whether to open it)
     function sendToApp() {
         if (!queue.length) return;
-        const op = w => w === "saved" ? "s" : (w === "known" ? "k" : (w === "group" ? "g" : "u"));
+        const op = w => w === "saved" ? "s" : (w === "known" ? "k" : w === "familiar" ? "f" : (w === "group" ? "g" : "u"));
         const ops = queue.map(ffOp(op));
         const pack = o => btoa((b => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; })(new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         // (影片詞組: each word's video, its name and address)
@@ -2417,17 +2431,17 @@
         hoverSoon(e);
     }, { capture: true, passive: true });
 
-    // ── keys: the word under the pointer, 不熟 (A), 收藏 (S) or 認識 (D), without opening anything ──────
+    // ── keys: the word under the pointer, 不熟 (A), 收藏 (S), 認識 (D) or 熟悉 (F), without opening anything ──────
     document.addEventListener("keydown", async e => {
         if (!alive() || !prefs.keys || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
         let k = (e.key || "").toLowerCase();
         const is = (n, d) => k === String(prefs[n] || d).toLowerCase();
-        const which = () => is("keyKnown", "d") ? "known" : is("keyNew", "a") ? "new" : is("keySave", "s") ? "save" : "";
+        const which = () => is("keyKnown", "d") ? "known" : is("keyNew", "a") ? "new" : is("keySave", "s") ? "save" : is("keyFam", "f") ? "familiar" : "";
         let want = which();
-        // (the keyboard on 注音, ㄇ ㄋ ㄎ, or another input method: the letter on the same key)
+        // (the keyboard on 注音, ㄇ ㄋ ㄎ ㄑ, or another input method: the letter on the same key)
         if (!want && !/^[\x20-\x7e]$/.test(k)) {
             const m = /^(?:Key|Digit)(.)$/.exec(e.code || "");
-            k = m ? m[1].toLowerCase() : ({ "ㄇ": "a", "ㄋ": "s", "ㄎ": "d" })[k] || k;
+            k = m ? m[1].toLowerCase() : ({ "ㄇ": "a", "ㄋ": "s", "ㄎ": "d", "ㄑ": "f" })[k] || k;
             want = which();
         }
         if (!want) return;
@@ -2470,16 +2484,21 @@
         keyMark(want, pick.k, sentence, lang, sc ? sc.tr : "");
     }, true);
 
-    /// A / S / D on a word: 不熟 (with its sentence); 收藏 (with its sentence; how well it's known stays as it is); 認識
+    /// A / S / D / F on a word: 不熟 (with its sentence); 收藏 (with its sentence; how well it's known stays as it is);
+    /// 認識; 熟悉 (with its sentence: it's still practised)
     function keyMark(want, key, sentence, lang, trans) {
         const han = key.split("\t")[0];
         if (want === "known") {
-            queue = queue.filter(q => !(q.k === key && (q.w === "unknown" || q.w === "known")));
+            queue = queue.filter(q => !(q.k === key && isMark(q.w)));
             queue.push({ k: key, w: "known", h: han, t: Date.now() });
             localAdd(han, keyLang(key)); saveKnownLocal();
+        } else if (want === "familiar") {
+            queue = queue.filter(q => !(q.k === key && isMark(q.w)));
+            queue.push(withGroup({ k: key, w: "familiar", h: han, x: sentence, tr: trans || "", t: Date.now() }));
+            localFam(han, keyLang(key)); saveKnownLocal();
         } else if (want === "new") {
             // (only 不熟: not put in 收藏, so it isn't filled with every word met)
-            queue = queue.filter(q => !(q.k === key && (q.w === "known" || q.w === "unknown")));
+            queue = queue.filter(q => !(q.k === key && isMark(q.w)));
             queue.push(withGroup({ k: key, w: "unknown", h: han, x: sentence, tr: trans || "", t: Date.now() }));
             localDel(han, keyLang(key)); saveKnownLocal();
         } else {
@@ -2492,8 +2511,8 @@
         if (subs && subs.key) subsColour(subs.key);
         if (isOpen() && last && !card.querySelector(".set")) redraw();
         const NAMES = { zh: ffT("華語"), tw: ffT("台語"), yue: ffT("粵語"), hak: ffT("客語"), sv: ffT("瑞典語"), eng: ffT("英語") };
-        toast((want === "known" ? ffT("認識：") : want === "new" ? ffT("不熟：") : ffT("收藏：")) + han + ffT("（") + NAMES[lang] + ffT("）"),
-            want === "known" ? "#3fae66" : want === "new" ? "#e0803a" : "#c9a227");
+        toast((want === "known" ? ffT("認識：") : want === "familiar" ? ffT("熟悉：") : want === "new" ? ffT("不熟：") : ffT("收藏：")) + han + ffT("（") + NAMES[lang] + ffT("）"),
+            want === "known" ? "#3fae66" : want === "familiar" ? "#e8c22c" : want === "new" ? "#e0574a" : "#8a7bff");
         if (subs) subsDefs(true);
     }
 
@@ -3676,7 +3695,8 @@
   cursor: pointer; vertical-align: 2px; user-select: none; -webkit-user-select: none; }
 #ff-subs .tx { display: inline; }
 #ff-subs .new { text-decoration: underline dotted rgba(255,255,255,0.55); text-underline-offset: 5px; text-decoration-thickness: 2px; }
-#ff-subs .learn { text-decoration: underline solid rgba(255,214,102,0.85); text-underline-offset: 5px; text-decoration-thickness: 2px; }
+#ff-subs .learn { text-decoration: underline solid rgba(255,116,102,0.9); text-underline-offset: 5px; text-decoration-thickness: 2px; }
+#ff-subs .fam { text-decoration: underline solid rgba(255,214,102,0.85); text-underline-offset: 5px; text-decoration-thickness: 2px; }
 #ff-subs .h { text-shadow: 0 0 7px currentColor; }
 #ff-subs .w { display: inline-block; position: relative; vertical-align: baseline; line-height: 1.2; }
 #ff-subs .w.r { padding-top: calc(var(--ff-rd, .56em) * 1.25 + 1px); }
@@ -3766,7 +3786,7 @@
 #ff-defs.clear { background: transparent !important; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 #ff-defs.clear .dc { background: rgba(16,18,28,.88); }
 #ff-defs.clear .none { display: none; }
-#ff-defs .dc.learn { border-color: rgba(255,209,102,.45); }
+#ff-defs .dc.learn { border-color: rgba(255,116,102,.5); }
 #ff-defs .dc:hover { background: rgba(255,255,255,0.09); }
 #ff-defs .rd { font-size: 12.5px; white-space: nowrap; }
 #ff-defs .h { font-size: var(--ff-defs-font, 18px); font-weight: 600; line-height: 1.25; white-space: nowrap; text-shadow: 0 0 7px currentColor; }
@@ -4761,6 +4781,7 @@
                         // (for its card, tapped: this entry first)
                         if (got && got.e) (st.cues[li].svPick = st.cues[li].svPick || new Map()).set(got.w, got.e.k);
                         const known = !!hit && (isKnownIn(hit.w, "sv") || isKnownIn(head, "sv") || isKnownIn(head.toLowerCase(), "sv"));
+                        const fam = known && (famIn(hit.w, "sv") || famIn(head, "sv") || famIn(head.toLowerCase(), "sv"));
                         const rare = !!hit && (hit.e.f == null || hit.e.f >= (prefs.subsRare || 3000));
                         const mode = prefs.subsMark || "new";
                         if (hit && knownSet) { total++; if (known) knownN++; }
@@ -4770,9 +4791,9 @@
                             const g = prefs.subsGl ? hit.zh || subsSvGloss(hit.e) : "";
                             if (g) st.hasEn = true;
                             let box = g ? subsEnBox(frag, g) : annoOn ? subsAnnotate(frag, null, null) : frag;
-                            if (knownSet && !known) {
+                            if (knownSet && (!known || fam)) {
                                 const u = document.createElement("span");
-                                u.className = learn ? "learn" : "new";
+                                u.className = fam ? "fam" : learn ? "learn" : "new";
                                 box.appendChild(u); box = u;
                             }
                             box.appendChild(document.createTextNode(t));
@@ -4789,6 +4810,7 @@
                         if (hit) {
                             const head = hit.e.k.split("\t")[0];
                             const known = isKnownIn(hit.w, "eng") || isKnownIn(head, "eng") || isKnownIn(head.toLowerCase(), "eng");
+                            const fam = known && (famIn(hit.w, "eng") || famIn(head, "eng") || famIn(head.toLowerCase(), "eng"));
                             const rare = hit.e.f == null || hit.e.f >= (prefs.subsRare || 3000);
                             const mode = prefs.subsMark || "new";
                             const marked = mode === "rare" ? rare : mode === "both" ? (!known && rare) : !known;
@@ -4797,9 +4819,9 @@
                                 if (!unk.some(u => u.w === head)) unk.push({ w: head, e: hit.e, L: "eng", learn: learnIn(head, "eng") });
                                 st.hasEn = true;
                                 let box = subsEngBox(frag, subsEngZh(hit.e));
-                                if (knownSet && !known) {
+                                if (knownSet && (!known || fam)) {
                                     const u = document.createElement("span");
-                                    u.className = learnIn(head, "eng") ? "learn" : "new";
+                                    u.className = fam ? "fam" : learnIn(head, "eng") ? "learn" : "new";
                                     box.appendChild(u); box = u;
                                 }
                                 box.appendChild(document.createTextNode(t));
@@ -4834,7 +4856,7 @@
                     cols = pc.each.map(l => { try { return l ? ((subsParts(subsEntry(l, SL) || l[0], SL, meta).h || [])[0] || {}).c || null : null; } catch (err) { return null; } });
                 }
                 flush();
-                // (the word: 認識 → as it is; 不熟 → a line under it; never seen → a dotted line)
+                // (the word: 認識 → as it is; 熟悉 → a yellow line under it; 不熟 → a red one; never seen → a dotted line)
                 const word = chars.slice(wordStart, wordStart + len).join("");
                 let box = frag;
                 // (known as written, or as the dictionary writes it: 裡 / 裏, 台 / 臺…)
@@ -4851,10 +4873,11 @@
                 if (knownSet && !pc.name) {
                     total++;
                     const k = known;
+                    const fam = k && (famIn(word, SL) || (head !== word && famIn(head, SL)));
                     if (k) knownN++;
-                    else {
+                    if (!k || fam) {
                         const u = document.createElement("span");
-                        u.className = learnIn(word, SL) || learnIn(head, SL) ? "learn" : "new";
+                        u.className = fam ? "fam" : learnIn(word, SL) || learnIn(head, SL) ? "learn" : "new";
                         box.appendChild(u);
                         box = u;
                     }
@@ -5787,7 +5810,7 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
         // (not the ones known, already in 不熟, or already chosen here)
         // (not the ones known; the ones already marked 不熟, in the app or here, in a section of their own)
         const inQueue = w => new Set(queue.filter(q => q.w === w && keyLang(q.k) === SL).map(q => q.h));
-        const qKnown = inQueue("known"), qUnknown = inQueue("unknown");
+        const qKnown = new Set([...inQueue("known"), ...inQueue("familiar")]), qUnknown = inQueue("unknown");
         const head = o => o.k.split("\t")[0];
         const out = [];
         for (const o of words.values()) {
@@ -5840,8 +5863,8 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
 #ff-mine .t.on .ok { display: block; } #ff-mine .t.on .n { display: none; }
 #ff-mine .sec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; margin: 6px 2px -2px; font-size: 17px; font-weight: 700; }
 #ff-mine .sec small { font-size: 13px; font-weight: 400; color: #8b90a8; }
-#ff-mine .sec.learn { margin-top: 18px; padding-top: 16px; border-top: 1px solid #262833; color: #ffd166; }
-#ff-mine .t.learn { border-color: rgba(255,209,102,.35); }
+#ff-mine .sec.learn { margin-top: 18px; padding-top: 16px; border-top: 1px solid #262833; color: #ff9a8f; }
+#ff-mine .t.learn { border-color: rgba(255,116,102,.4); }
 #ff-mine .t.learn.on { border-color: #6fdc7f; }
 #ff-mine .empty { grid-column: 1 / -1; padding: 60px 0; text-align: center; color: #9a9eb0; font-size: 16px; }
 #ff-mine .ft { flex: none; padding: 14px 26px 18px; border-top: 1px solid #262833; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -5929,11 +5952,11 @@ label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #
             for (const o of list) {
                 const han = o.k.split("\t")[0];
                 if (known.has(o.w)) {
-                    queue = queue.filter(q => !(q.k === o.k && (q.w === "unknown" || q.w === "known")));
+                    queue = queue.filter(q => !(q.k === o.k && isMark(q.w)));
                     queue.push({ k: o.k, w: "known", h: han });
                     localAdd(o.w, o.L); localAdd(han, o.L);
                 } else if (restToo && !o.learn) {
-                    queue = queue.filter(q => !(q.k === o.k && (q.w === "unknown" || q.w === "known")));
+                    queue = queue.filter(q => !(q.k === o.k && isMark(q.w)));
                     queue.push(withGroup({ k: o.k, w: "unknown", h: han, x: subs.cues[o.li] ? subs.cues[o.li].t.replace(/\s+/g, " ").trim() : "" }));
                 }
             }

@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: how many words you know (every language), and what they're made of
 
 extension Store {
-    /// the 熟悉 words of every language (the whole dictionary's: swiped, marked in the dictionary, from lyrics,
+    /// the 認識 words of every language (the whole dictionary's: swiped, marked in the dictionary, from lyrics,
     /// videos or Safari 查詞; not the character cards): how many, per language (0 台語 … 6 英語)
     func knownWordsByLang() -> [Int: Int] {
         var out: [Int: Int] = [:]
@@ -12,47 +12,49 @@ extension Store {
         for (l, n) in c.known.enumerated() { out[l] = n }
         return out.filter { $0.value > 0 }
     }
-    /// every language's words, 熟悉 and 不熟: the character cards (漢字卡) counted as words too, since a character
+    /// every language's words, 認識 and 不熟: the character cards (漢字卡) counted as words too, since a character
     /// is a word of its own; but one only once: not when the same character is already one of your one-character
-    /// words (好 the word and 好 the character card are one word). `chars`: the 熟悉 characters counted that way
-    nonisolated static func wordCounts(_ status: [String: Int]) -> (known: [Int], unknown: [Int], chars: [Int]) {
+    /// words (好 the word and 好 the character card are one word). `chars`: the 認識 characters counted that way
+    nonisolated static func wordCounts(_ status: [String: Int]) -> (known: [Int], unknown: [Int], chars: [Int], familiar: [Int]) {
         let n = Lang.names.count
-        var known = Array(repeating: 0, count: n), unknown = known, chars = known
+        var known = Array(repeating: 0, count: n), unknown = known, chars = known, familiar = known
         var singles = Array(repeating: Set<String>(), count: n)
-        for (k, s) in status where s == 1 || s == 2 {
+        for (k, s) in status where s != 0 {
             guard Lang.charOf(k) == nil else { continue }
             let l = min(max(Lang.kind(k), 0), n - 1)
-            if s == 1 { known[l] += 1 } else { unknown[l] += 1 }
+            if WordMark.knows(s) { known[l] += 1 } else { unknown[l] += 1 }
+            if s == WordMark.familiar { familiar[l] += 1 }
             if let h = k.split(separator: "\t", maxSplits: 1).first, h.count == 1 { singles[l].insert(String(h)) }
         }
-        for (k, s) in status where s == 1 || s == 2 {
+        for (k, s) in status where s != 0 {
             guard let ch = Lang.charOf(k) else { continue }
             let l = min(max(Lang.kind(k), 0), n - 1)
             guard !singles[l].contains(ch) else { continue }
-            if s == 1 { known[l] += 1; chars[l] += 1 } else { unknown[l] += 1 }
+            if WordMark.knows(s) { known[l] += 1; chars[l] += 1 } else { unknown[l] += 1 }
+            if s == WordMark.familiar { familiar[l] += 1 }
         }
-        return (known, unknown, chars)
+        return (known, unknown, chars, familiar)
     }
-    /// the language shown: how many of its 熟悉 words are characters known only from the character cards
+    /// the language shown: how many of its 認識 words are characters known only from the character cards
     func knownCharCount() -> Int {
         let c = Store.wordCounts(progress.status).chars
         return lang < c.count ? c[lang] : 0
     }
-    /// the language shown: its 熟悉 words' keys, the character cards' too (a character you know already as a
+    /// the language shown: its 認識 words' keys, the character cards' too (a character you know already as a
     /// one-character word left out: VocabAnalysis counts each written form once)
     func knownWordKeys() -> [String] {
-        progress.status.compactMap { k, v in v == 1 && Lang.kind(k) == lang ? k : nil }
+        progress.status.compactMap { k, v in WordMark.knows(v) && Lang.kind(k) == lang ? k : nil }
     }
-    /// of the language shown's 熟悉 words, how many are on the word list chosen (HSK / TOCFL …)
+    /// of the language shown's 認識 words, how many are on the word list chosen (HSK / TOCFL …)
     func knownOnList() -> Int {
         let st = progress.status
         // (the list's character cards too, a character only once, as wordCounts does)
         var singles = Set<String>()
-        for (k, v) in st where v == 1 && Lang.charOf(k) == nil && Lang.kind(k) == lang {
+        for (k, v) in st where WordMark.knows(v) && Lang.charOf(k) == nil && Lang.kind(k) == lang {
             if let h = k.split(separator: "\t", maxSplits: 1).first, h.count == 1 { singles.insert(String(h)) }
         }
         return cards.reduce(0) { n, c in
-            guard st[c.k] == 1 else { return n }
+            guard WordMark.knows(st[c.k]) else { return n }
             if let ch = Lang.charOf(c.k), singles.contains(ch) { return n }
             return n + 1
         }
@@ -67,7 +69,7 @@ extension Store {
     }
 }
 
-/// the 熟悉 words, sorted out: single characters, words made of other words you know, and words of their own
+/// the 認識 words, sorted out: single characters, words made of other words you know, and words of their own
 struct VocabAnalysis: Sendable {
     struct Word: Sendable, Hashable {
         let key: String
@@ -200,6 +202,8 @@ struct KnownTotalCard: View {
     @State private var byLang: [Int: Int] = [:]
     @State private var onList = 0
     @State private var chars = 0
+    /// how well: 認識, 熟悉, and the 不熟 ones
+    @State private var marks = MarkCount()
     @State private var grown = false
 
     var body: some View {
@@ -207,10 +211,15 @@ struct KnownTotalCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
-                Text(tr("全部熟悉的詞")).ffFont(.headline).foregroundStyle(T.glyph)
+                Text(tr("全部認識的詞")).ffFont(.headline).foregroundStyle(T.glyph)
                 Spacer()
                 Text("\(total)").ffFont(.title, .bold).foregroundStyle(T.glyph)
                     .contentTransition(.numericText())
+            }
+            // how well you know them: 認識 and 熟悉 (and the ones in 不熟, for how many there are of each)
+            if marks.total > 0 {
+                SplitPotionBar(known: marks.k, familiar: marks.f, unknown: marks.u, height: 18, label: trs("全部認識的詞"))
+                MarkLegend(count: marks, new: false)
             }
             // (華語 / 英語: how many of them are on the word list chosen)
             if (store.lang == 1 || store.isEn) && total > 0 {
@@ -250,11 +259,13 @@ struct KnownTotalCard: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
         .contentShape(RoundedRectangle(cornerRadius: 16))
-        .task(id: "\(store.knownCount)-\(store.lang)-\(store.zhList)") {
+        .task(id: "\(store.knownCount)-\(store.familiarCount)-\(store.unknownCount)-\(store.lang)-\(store.zhList)") {
             let b = store.knownWordsByLang()
             let o = store.knownOnList()
             let c = store.knownCharCount()
-            withAnimation(.snappy) { byLang = b; onList = o; chars = c }
+            let w = Store.wordCounts(store.progress.status), l = min(store.lang, w.known.count - 1)
+            let m = MarkCount(total: w.known[l] + w.unknown[l], known: w.known[l], familiar: w.familiar[l], unknown: w.unknown[l])
+            withAnimation(.snappy) { byLang = b; onList = o; chars = c; marks = m }
             if !grown { withAnimation(.spring(response: 0.7, dampingFraction: 0.8).delay(0.1)) { grown = true } }
         }
     }
@@ -288,7 +299,7 @@ struct VocabInsightView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if let a {
                     if a.total == 0 {
-                        Text(tr("還沒有熟悉的詞"))
+                        Text(tr("還沒有認識的詞"))
                             .ffFont(.subheadline).foregroundStyle(T.muted)
                     } else {
                         summary(a)
@@ -339,7 +350,7 @@ struct VocabInsightView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(a.total)").ffFont(.largeTitle, .bold).foregroundStyle(T.glyph)
                     .contentTransition(.numericText())
-                Text(tr("個\(trs(Lang.names[store.lang]))詞是熟悉的")).ffFont(.subheadline).foregroundStyle(T.muted)
+                Text(tr("個\(trs(Lang.names[store.lang]))詞是認識的")).ffFont(.subheadline).foregroundStyle(T.muted)
             }
             GeometryReader { g in
                 HStack(spacing: 3) {
@@ -376,8 +387,8 @@ struct VocabInsightView: View {
                 }
             }
             HelpNote(han
-                 ? tr("組合詞：整個詞可以拆成兩個以上你已經熟悉的詞（像「電腦」＝「電」＋「腦」，前提是這兩個你都標成熟悉了）。獨立的詞：拆不成你熟悉的詞，要單獨記。單字詞：只有一個字的詞。")
-                 : tr("組合詞：整個詞可以拆成兩個以上你已經熟悉的詞（像 arbetsdag ＝ arbete ＋ dag 這種接起來的，瑞典語中間可以多一個 s）。獨立的詞：拆不成你熟悉的詞，要單獨記。"))
+                 ? tr("組合詞：整個詞可以拆成兩個以上你已經認識的詞（像「電腦」＝「電」＋「腦」，前提是這兩個你都標成認識了）。獨立的詞：拆不成你認識的詞，要單獨記。單字詞：只有一個字的詞。")
+                 : tr("組合詞：整個詞可以拆成兩個以上你已經認識的詞（像 arbetsdag ＝ arbete ＋ dag 這種接起來的，瑞典語中間可以多一個 s）。獨立的詞：拆不成你認識的詞，要單獨記。"))
                 .ffFont(.caption).foregroundStyle(T.muted)
         }
         .padding(14)
@@ -391,7 +402,7 @@ struct VocabInsightView: View {
             let top = a.parts.first?.uses ?? 1
             VStack(alignment: .leading, spacing: 10) {
                 Text(tr("常用構詞成分")).ffFont(.headline).foregroundStyle(T.glyph)
-                HelpNote(tr("你熟悉的詞裡，哪些詞當作組成的部分用得最多；旁邊是它在這個語言裡常不常用（第幾常用的詞）。點一個看用到它的詞。"))
+                HelpNote(tr("你認識的詞裡，哪些詞當作組成的部分用得最多；旁邊是它在這個語言裡常不常用（第幾常用的詞）。點一個看用到它的詞。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
                 ForEach(a.parts.prefix(partsShown), id: \.head) { p in
                     partRow(p, top: top)
@@ -666,7 +677,7 @@ struct RelatedWordsPanel<Tile: View>: View {
     let status: (Int) -> Int
     let length: (Int) -> Int
     @ViewBuilder let tile: (Int) -> Tile
-    /// 0 全部, 1 還不熟悉的, 2 熟悉的
+    /// 0 全部, 1 還不認識的, 2 認識的 (熟悉 ones too)
     @State private var filter = 0
     @State private var shown = 40
 
@@ -682,17 +693,18 @@ struct RelatedWordsPanel<Tile: View>: View {
                     Text(tr("沒有其他含「\(head)」的詞")).ffFont(.subheadline).foregroundStyle(T.muted)
                 } else {
                     let st = found.map { status($0) }
-                    let known = st.filter { $0 == 1 }.count, learning = st.filter { $0 == 2 }.count
-                    let list = zip(found, st).filter { filter == 0 || (filter == 1 ? $0.1 != 1 : $0.1 == 1) }.map(\.0)
+                    let known = st.filter { $0 == 1 }.count, passive = st.filter { $0 == WordMark.familiar }.count, learning = st.filter { $0 == 2 }.count
+                    let list = zip(found, st).filter { filter == 0 || (filter == 1 ? !WordMark.knows($0.1) : WordMark.knows($0.1)) }.map(\.0)
                     FitRow(spacing: 12) {
-                        dot(Color(hex: 0x6eaaff), tr("熟悉 \(known)"))
-                        dot(Color(hex: 0xffa94d), tr("不熟 \(learning)"))
-                        dot(T.muted, tr("未看 \(found.count - known - learning)"))
+                        dot(T.knownInk, tr("認識 \(known)"))
+                        dot(T.familiarInk, tr("熟悉 \(passive)"))
+                        dot(T.unknownInk, tr("不熟 \(learning)"))
+                        dot(T.muted, tr("未看 \(found.count - known - passive - learning)"))
                     }
                     Picker("", selection: Binding(get: { filter }, set: { v in withAnimation(.snappy) { filter = v; shown = 40 } })) {
                         Text(tr("全部")).tag(0)
-                        Text(tr("未熟悉")).tag(1)
-                        Text(tr("熟悉的")).tag(2)
+                        Text(tr("未認識")).tag(1)
+                        Text(tr("認識的")).tag(2)
                     }.tip("#篩選")
                     .fitSegments()
                     // the words in tiles: one square per character (its reading over it), the 2-character words
@@ -717,7 +729,7 @@ struct RelatedWordsPanel<Tile: View>: View {
                         }.tip("顯示更多（{0}／{1}）")
                         .softButton()
                     }
-                    HelpNote(tr("短的詞在前，一樣長的常用的在前。藍色 = 熟悉，橘色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
+                    HelpNote(tr("短的詞在前，一樣長的常用的在前。綠色 = 認識，黃色 = 熟悉，紅色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
                         .ffFont(.caption2).foregroundStyle(T.muted)
                 }
             } else {
@@ -751,10 +763,10 @@ struct RelatedTileFace: View {
     let chars: [String]
     let readings: [AttributedString?]
     let marked: Set<Int>
-    /// 1 熟悉, 2 不熟, 0 not seen yet
+    /// WordMark
     let status: Int
     var body: some View {
-        let ink = status == 1 ? Color(hex: 0x6eaaff) : (status == 2 ? Color(hex: 0xffa94d) : T.glyph)
+        let ink = T.markInk(status) ?? T.glyph
         FlowLayout(spacing: 0, lineSpacing: 0) {
             ForEach(chars.indices, id: \.self) { x in
                 VStack(spacing: 0) {
@@ -774,7 +786,7 @@ struct RelatedTileFace: View {
         }
         .padding(RelatedTile.pad)
         .background(RoundedRectangle(cornerRadius: 11).fill(T.fn.opacity(0.85)))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(status == 1 ? ink.opacity(0.5) : T.fnEdge.opacity(0.6), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(WordMark.knows(status) ? ink.opacity(0.5) : T.fnEdge.opacity(0.6), lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 }

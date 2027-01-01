@@ -4,7 +4,7 @@ import SwiftUI
 // never marked), as Safari 查詞 / the add-on sends them with 傳到 App, each with the subtitle line it was in. Kept in a
 // file of their own (videoWords.json), not in your progress, and read only when a video's words are looked at or synced.
 // 備份與同步 takes the newest videos' lists along: a video watched on the iPad has its words on the iPhone too (they only
-// were on the device the add-on sent them to). 清掉 empties the lists only: what's 熟悉 and 不熟 stays as it is; it's
+// were on the device the add-on sent them to). 清掉 empties the lists only: what's 認識 and 不熟 stays as it is; it's
 // remembered when a list was cleared, so another device doesn't bring it back.
 
 @MainActor
@@ -67,9 +67,9 @@ final class VideoWords: ObservableObject {
         Store.shared.syncSoon()
     }
 
-    /// one video's list taken away (its words stay 熟悉 / 不熟 as they are)
+    /// one video's list taken away (its words stay 認識 / 不熟 as they are)
     func clear(_ id: String) { load(); lists[id] = nil; cleared([id]); save() }
-    /// every list taken away (the words' 熟悉 / 不熟 untouched)
+    /// every list taken away (the words' 認識 / 不熟 untouched)
     func clearAll() { load(); cleared(Array(lists.keys)); lists = [:]; save() }
 
     // MARK: 備份與同步
@@ -125,7 +125,7 @@ final class VideoWords: ObservableObject {
     }
 }
 
-/// a video's words: tap one to mark it 熟悉 (tapped again: 不熟), or swipe; 完成 puts the ones not marked into 不熟
+/// a video's words: tap one to mark it 認識 (tapped again: 不熟), or swipe; 完成 puts the ones not marked into 不熟
 struct VideoWordsView: View {
     let id: String
     let name: String
@@ -134,7 +134,7 @@ struct VideoWordsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
-    /// which words: 0 not 熟悉 yet (沒標 and 不熟), 1 沒標, 2 不熟, 3 熟悉, 4 all
+    /// which words: 0 not 認識 yet (沒標 and 不熟), 1 沒標, 2 不熟, 3 認識, 4 all
     @AppStorage("videoWordsShow") private var show = 0
     /// marked here while their language isn't the one open (they go in when it is): shown as marked meanwhile
     @State private var local: [String: Int] = [:]
@@ -152,10 +152,11 @@ struct VideoWordsView: View {
         let shown = all.filter { w in
             let s = status(w[0])
             switch show {
-            case 0: return s != 1
+            case 0: return !WordMark.knows(s)
             case 1: return s == 0
             case 2: return s == 2
             case 3: return s == 1
+            case 5: return s == WordMark.familiar
             default: return true
             }
         }
@@ -165,19 +166,21 @@ struct VideoWordsView: View {
                 HStack(spacing: 14) {
                     count(all.filter { status($0[0]) == 0 }.count, tr("沒標"), T.muted)
                     count(all.filter { status($0[0]) == 2 }.count, tr("不熟"), T.unknownInk)
-                    count(all.filter { status($0[0]) == 1 }.count, tr("熟悉"), T.greenInk)
+                    count(all.filter { status($0[0]) == WordMark.familiar }.count, tr("熟悉"), T.familiarInk)
+                    count(all.filter { status($0[0]) == 1 }.count, tr("認識"), T.greenInk)
                 }
                 .frame(maxWidth: .infinity)
                 Picker(tr("顯示"), selection: $show.animation(.snappy)) {
-                    Text(tr("未熟悉")).tag(0)
+                    Text(tr("未認識")).tag(0)
                     Text(tr("沒標")).tag(1)
                     Text(tr("不熟")).tag(2)
-                    Text(tr("熟悉")).tag(3)
+                    Text(tr("熟悉")).tag(5)
+                    Text(tr("認識")).tag(3)
                     Text(tr("全部")).tag(4)
                 }.tip("顯示")
                 .fitSegments()
             } footer: {
-                HelpNote(tr("點一個詞：熟悉（再點一下：不熟）。往右滑：熟悉，往左滑：不熟。看完了按「其餘加入不熟」。"))
+                HelpNote(tr("點一個詞：認識（再點一下：不熟）。往右滑：認識或熟悉，往左滑：不熟。看完了按「其餘加入不熟」。"))
             }
             Section {
                 ForEach(shown, id: \.self) { w in row(w[0], w.count > 1 ? w[1] : "") }
@@ -214,7 +217,7 @@ struct VideoWordsView: View {
         .confirmationDialog(tr("清除此影片的詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
             Button(tr("清掉"), role: .destructive) { vw.clear(id); dismiss() }
         } message: {
-            Text(tr("不影響熟悉與不熟"))
+            Text(tr("不影響認識與不熟"))
         }
         .sheet(item: $entry) { e in
             if store.isZh, let z = store.zh { ZhEntrySheet(dict: z, key: e.id).environmentObject(store) }
@@ -253,7 +256,8 @@ struct VideoWordsView: View {
         }.tip("#標記詞")
         .buttonStyle(.fangPlain)
         .swipeActions(edge: .leading) {
-            Button { mark([k], 1) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.greenInk)
+            Button { mark([k], 1) } label: { Label(tr("認識"), systemImage: "checkmark") }.tint(T.greenInk)
+            Button { mark([k], WordMark.familiar) } label: { Label(tr("熟悉"), systemImage: "eye") }.tint(T.familiarInk)
         }
         .swipeActions(edge: .trailing) {
             Button { mark([k], 2) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.unknownInk)
@@ -262,7 +266,8 @@ struct VideoWordsView: View {
             if here {
                 Button { entry = VideoWordEntry(id: k) } label: { Label(tr("看詞典"), systemImage: "book") }
             }
-            Button { mark([k], 1) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
+            Button { mark([k], 1) } label: { Label(tr("認識"), systemImage: "checkmark") }
+            Button { mark([k], WordMark.familiar) } label: { Label(tr("熟悉"), systemImage: "eye") }
             Button { mark([k], 2) } label: { Label(tr("不熟"), systemImage: "star") }
         }
     }
@@ -270,7 +275,8 @@ struct VideoWordsView: View {
     @ViewBuilder private func badge(_ s: Int) -> some View {
         Group {
             switch s {
-            case 1: Label(tr("熟悉"), systemImage: "checkmark.circle.fill").foregroundStyle(T.greenInk)
+            case 1: Label(tr("認識"), systemImage: "checkmark.circle.fill").foregroundStyle(T.greenInk)
+            case WordMark.familiar: Label(tr("熟悉"), systemImage: "eye.fill").foregroundStyle(T.familiarInk)
             case 2: Label(tr("不熟"), systemImage: "star.fill").foregroundStyle(T.unknownInk)
             default: Label(tr("沒標"), systemImage: "circle.dashed").foregroundStyle(T.muted)
             }
@@ -287,7 +293,7 @@ struct VideoWordsView: View {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
             for k in ks { local[k] = st }
         }
-        SafariImport.queue(ks.map { [$0, st == 1 ? "k" : "u"] }, store)
+        SafariImport.queue(ks.map { [$0, st == 1 ? "k" : st == WordMark.familiar ? "f" : "u"] }, store)
         // (put in now: shown from the words' own status again)
         for k in ks where store.progress.status[k] == st { local[k] = nil }
     }

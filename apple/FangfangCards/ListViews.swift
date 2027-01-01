@@ -6,7 +6,7 @@ private func matches(_ c: Card, _ q: String) -> Bool {
     return c.h.contains(q) || c.r.contains { $0.lowercased().contains(l) } || c.d.contains { $0.t.contains(q) }
 }
 
-/// the search at the top of a list's page (不熟, 熟悉, 練習中): a row of the list, in the theme's own fill
+/// the search at the top of a list's page (不熟, 認識, 練習中): a row of the list, in the theme's own fill
 private struct SearchSection: View {
     @Binding var query: String
     var body: some View {
@@ -101,8 +101,8 @@ struct UnknownView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
             if query.isEmpty { CourseLearningSection(shown: $coursePoint) }
-            Section(store.practiceName == trs("全部不熟的詞") ? tr("不熟的詞（\(store.unknownCount)）")
-                    : tr("\(store.practiceName)・不熟的詞（\(list.count)／\(store.unknownCount)）")) {
+            Section(store.practiceName == trs("全部不熟的詞") ? tr("不熟的詞（\(store.learnCount)）")
+                    : tr("\(store.practiceName)・不熟的詞（\(list.count)／\(store.learnCount)）")) {
                 if list.isEmpty {
                     Text(query.isEmpty ? trs("還沒有不熟的詞") : trs("找不到。"))
                         .foregroundStyle(T.muted)
@@ -118,8 +118,11 @@ struct UnknownView: View {
                     }.tip("#詞條")
                         .buttonStyle(.fangPlain)
                         .swipeActions(edge: .leading) {
-                            Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
-                                .tint(T.btnEdge)
+                            Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("認識"), systemImage: "checkmark") }
+                                .tint(T.knownEdge)
+                            if store.status(c) != WordMark.familiar {
+                                Button { store.mark(c, WordMark.familiar, undoable: false) } label: { Label(tr("熟悉"), systemImage: "eye") }.tint(T.familiarEdge)
+                            }
                         }
                         .swipeActions(edge: .trailing) {
                             Button { store.forget(c) } label: { Label(tr("移回新詞"), systemImage: "arrow.uturn.backward") }
@@ -196,27 +199,29 @@ struct UnknownView: View {
     }
 }
 
-/// 熟悉: known words (a list, or reviewed as cards: swiping left sends a word back to 不熟); 練習中: the words learned in
+/// 認識: known words (a list, or reviewed as cards: swiping left sends a word back to 不熟); 練習中: the words learned in
 /// practice that their reviews haven't made sure of yet; 學習進度.
 struct KnownView: View {
     @EnvironmentObject var store: Store
-    /// 0 熟悉, 1 練習中, 2 學習進度, 3 語法 (華語, 日語, 瑞典語: the course's points)
+    /// 0 認識, 1 練習中, 2 學習進度, 3 語法 (華語, 日語, 瑞典語: the course's points)
     @State private var mode = 0
-    /// 熟悉: 0 列表, 1 卡片複習
+    /// 認識: 0 列表, 1 卡片複習
     @State private var knownSub = 0
     @State private var reviewKeys: [String] = []
     @State private var pos = 0
     @State private var detail: Card?
     @State private var query = ""
+    /// 列表: 0 全部, 1 認識, 3 熟悉
+    @State private var which = 0
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $mode) {
-                Text(tr("熟悉")).tag(0)
+                Text(tr("認識")).tag(0)
                 Text(tr("練習中")).tag(1)
                 if store.isZh ? !store.topics.isEmpty : !store.freqTopics.isEmpty { Text(tr("學習進度")).tag(2) }
                 if GrammarCourse.has(store.lang) { Text(tr("語法")).tag(3) }
-            }.tip("#熟悉分頁")
+            }.tip("#認識分頁")
             .fitSegments()
             .padding(.horizontal).padding(.top, 8)
             if mode == 0 {
@@ -242,7 +247,7 @@ struct KnownView: View {
         guard pos < reviewKeys.count else { return [] }
         var out: [Card] = []
         for k in reviewKeys[pos...] {
-            if let c = store.byKey[k], store.status(c) == 1, !store.isLearning(c.k) { out.append(c) }
+            if let c = store.byKey[k], WordMark.knows(store.status(c)), !store.isLearning(c.k) { out.append(c) }
             if out.count == 4 { break }
         }
         return out
@@ -255,7 +260,7 @@ struct KnownView: View {
                 .ffFont(.footnote).foregroundStyle(T.muted)
             if cards.isEmpty {
                 Spacer()
-                Text(store.knownCount == 0 ? trs("還沒有熟悉的詞") : trs("複習完成！"))
+                Text(store.knownCount == 0 ? trs("還沒有認識的詞") : trs("複習完成！"))
                     .foregroundStyle(T.muted)
                 if store.knownCount > 0 {
                     Button(tr("再複習一次")) { shuffle() }.tip("再複習一次").prominentButton(T.btnEdge)
@@ -273,24 +278,44 @@ struct KnownView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// 熟悉's words: not the ones still 練習中
+    /// 認識's words: not the ones still 練習中
     private var knownOnly: [Card] { store.knownCards.filter { !store.isLearning($0.k) } }
 
     private var list: some View {
         let all = knownOnly
-        let cards = all.filter { matches($0, query) }
+        let n3 = all.filter { store.status($0) == WordMark.familiar }.count
+        let cards = all.filter { (which == 0 || store.status($0) == which) && matches($0, query) }
         return List {
             // the search under 卡片複習 / 列表 (not above them, where .searchable puts it)
             SearchSection(query: $query)
-            Section(tr("熟悉的詞（\(all.count)）")) {
+            if n3 > 0 {
+                Section {
+                    Picker("", selection: $which.animation(.snappy)) {
+                        Text(tr("全部 \(all.count)", en: "All \(all.count)")).tag(0)
+                        Text(tr("認識 \(all.count - n3)")).tag(WordMark.known)
+                        Text(tr("熟悉 \(n3)")).tag(WordMark.familiar)
+                    }.tip("#篩選")
+                    .fitSegments()
+                }
+                .listRowBackground(Color.clear)
+            }
+            Section(tr("認識的詞（\(cards.count)）")) {
                 LongRows(cards) { c in
                     Button { detail = c } label: {
                         WordRow(card: c).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.tip("#詞條")
                         .buttonStyle(.fangPlain)
+                        .swipeActions(edge: .leading) {
+                            if store.status(c) == WordMark.familiar {
+                                Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("認識"), systemImage: "checkmark") }.tint(T.knownEdge)
+                            }
+                        }
                         .swipeActions(edge: .trailing) {
                             Button { store.mark(c, known: false, undoable: false) } label: { Label(tr("不熟"), systemImage: "xmark") }
                                 .tint(T.rustEdge)
+                            if store.status(c) != WordMark.familiar {
+                                Button { store.mark(c, WordMark.familiar, undoable: false) } label: { Label(tr("熟悉"), systemImage: "eye") }.tint(T.familiarEdge)
+                            }
                         }
                 }
             }
@@ -512,9 +537,9 @@ struct PracticeScopeMenu: View {
                     store.practiceGroup = nil; store.practiceTopic = -1
                 } label: {
                     if store.practiceGroup == nil && store.practiceTopic < 0 {
-                        Label(tr("全部不熟的詞（\(store.unknownCount)）"), systemImage: "checkmark")
+                        Label(tr("全部不熟的詞（\(store.learnCount)）"), systemImage: "checkmark")
                     } else {
-                        Text(tr("全部不熟的詞（\(store.unknownCount)）"))
+                        Text(tr("全部不熟的詞（\(store.learnCount)）"))
                     }
                 }
                 // 收藏: the words you saved
@@ -619,7 +644,7 @@ struct PracticeHelp: View {
         if store.lang == 5 {
             return [
                 ("calendar", trs("今天要學的詞"), trs("App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。")),
-                ("graduationcap.fill", trs("練習"), tr("新的詞先認意思、聽發音、看它在句子裡的樣子；答對以後要自己選、自己拼出來。中間會問 en 或 ett 和詞的變化（這些不算在會不會裡）。連續答對 \(goal) 次，詞就會移到「熟悉」。")),
+                ("graduationcap.fill", trs("練習"), tr("新的詞先認意思、聽發音、看它在句子裡的樣子；答對以後要自己選、自己拼出來。中間會問 en 或 ett 和詞的變化（這些不算在會不會裡）。連續答對 \(goal) 次，詞就會移到「認識」。")),
                 ("keyboard", trs("拼寫"), trs("聽發音或看意思，把詞打出來。差一個字母可以再試一次。")),
                 ("arrow.triangle.branch", trs("變化"), trs("動詞的現在式、過去式和完成式，名詞的定形和複數，形容詞的 ett 形、複數形和比較級。先選，再自己打。")),
                 ("arrow.left.arrow.right", trs("en 或 ett"), trs("給不熟的名詞選 en 或 ett。")),
@@ -628,8 +653,8 @@ struct PracticeHelp: View {
         }
         var a: [(String, String, String)] = [
             ("calendar", trs("今天要學的詞"), trs("App 每天從練習範圍選詞給你學：昨天沒學會的和學到一半的先，再來是常用的。右上角選每天幾個新詞，或不限。看詞的列表往左滑可以換一個。")),
-            ("graduationcap.fill", trs("開始練習"), tr("各種題目混在一起練。連續答對 \(goal) 次，詞就會移到「熟悉」；在列表往右滑可以直接移過去。")),
-            ("hand.draw", trs("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會、往左是不會。不會直接放到「熟悉」，而是和其他練習一樣算答對／答錯；連續答對 \(goal) 次才到「熟悉」，過幾天再出來複習。")),
+            ("graduationcap.fill", trs("開始練習"), tr("各種題目混在一起練。連續答對 \(goal) 次，詞就會移到「認識」；在列表往右滑可以直接移過去。")),
+            ("hand.draw", trs("滑卡練習"), tr("像「新詞」一樣滑卡片：往右是會、往左是不會。不會直接放到「認識」，而是和其他練習一樣算答對／答錯；連續答對 \(goal) 次才到「認識」，過幾天再出來複習。")),
             ("text.badge.checkmark", trs("例句填空"), trs("只做例句填空題。")),
             ("pencil.line", trs("寫字題"), trs("開始練習和今天要學的詞裡也有寫字題：看意思和讀音，一個字一個字把整個詞寫出來，按「對答案」以後自己說寫對了沒有。可以在「設定 → 卡片與練習」關掉。")),
             ("rectangle.3.group", trs("排句子"), trs("例句被打亂了，照華語的意思把詞排回去。")),
@@ -639,7 +664,7 @@ struct PracticeHelp: View {
             ("square.grid.2x2", trs("翻牌配對"), trs("不熟的詞做成牌，一半是漢字，一半是讀音；一次翻兩張，把漢字和它的讀音配起來。")),
         ]
         do {
-            a.append(("pencil.and.scribble", trs("手寫練習"), store.isZh ? trs("選要寫的字（不熟的漢字、HSK／TOCFL 的漢字等級、認識的漢字或自己打的字），看字、讀音和意思，用手指或 Apple Pencil 在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。") : trs("選要寫的字（不熟的詞的字、熟悉的詞的字或自己打的字），看字、讀音和意思，用手指或 Apple Pencil 在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。")))
+            a.append(("pencil.and.scribble", trs("手寫練習"), store.isZh ? trs("選要寫的字（不熟的漢字、HSK／TOCFL 的漢字等級、認識的漢字或自己打的字），看字、讀音和意思，用手指或 Apple Pencil 在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。") : trs("選要寫的字（不熟的詞的字、認識的詞的字或自己打的字），看字、讀音和意思，用手指或 Apple Pencil 在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。")))
         }
         if store.lang == 1 {
             a.append(("square.grid.2x2.fill", trs("四字格手寫"), trs("看一個四字格（成語）的意思和讀音，把四個字寫出來，寫完對答案、自己說寫對了沒有。寫錯的在這一輪最後再出現一次，寫錯的可以加到不熟。可以選常見的成語、所有成語，或練習範圍裡四個字的詞。")))

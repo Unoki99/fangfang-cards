@@ -10,13 +10,31 @@ enum ZhMeaning {
     static let twKey = "twMainEnglish"
     static let hakKey = "hakMainEnglish"
     static var english: Bool { UserDefaults.standard.bool(forKey: key) }
-    /// a language's main meaning is the English one (粵語's meanings are English already)
+    /// 華語's two languages: 0 中文 and English, 1 中文 and Swedish, 2 Swedish and English. `key` is which of the two comes
+    /// first (on the cards, in practice and in lists): false the first, true the second
+    static let pairKey = "zhMeaningPair"
+    static var pair: Int { UserDefaults.standard.integer(forKey: pairKey) }
+    static var showZh: Bool { pair != 2 }
+    static var showEn: Bool { pair != 1 }
+    static var showSv: Bool { pair != 0 }
+    /// 華語's main meaning is the Swedish one
+    static var swedish: Bool { let p = pair; return p == 1 ? english : p == 2 && !english }
+    /// a pair's two languages, as the switches name them
+    static func names(_ pair: Int) -> (String, String) {
+        switch pair {
+        case 1: return (trs("中文"), trs("瑞典文"))
+        case 2: return (trs("瑞典文"), trs("英文"))
+        default: return (trs("中文"), trs("英文"))
+        }
+    }
+    /// a language's main meaning is the English one, or 華語's Swedish one: not the 中文 one (粵語's meanings are English
+    /// already). ZhEntry.foreign gives it
     static func english(_ lang: Int) -> Bool {
         switch lang {
         case 0: return UserDefaults.standard.bool(forKey: twKey)
         case 2: return true
         case 3: return UserDefaults.standard.bool(forKey: hakKey)
-        default: return english
+        default: return english || pair == 2
         }
     }
 }
@@ -140,6 +158,9 @@ struct MeaningsOverview: View {
     var enNote: String? = nil
     /// 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     var sv: [String] = []
+    var svLabel: String = trs("瑞")
+    /// (華語, Swedish and English with Swedish first)
+    var svFirst = false
     /// 瑞典語: more Chinese words, shown after 更多 is pressed
     var more: [String] = []
     /// (in an entry: the numbers of the boxes each meaning belongs to: MeaningLinks)
@@ -167,8 +188,9 @@ struct MeaningsOverview: View {
             } else {
                 HStack(alignment: .top, spacing: 12) {
                     if !zh.isEmpty { zhPart.frame(maxWidth: .infinity, alignment: .leading) }
+                    if !sv.isEmpty && svFirst { svPart.frame(maxWidth: .infinity, alignment: .leading) }
                     if !en.isEmpty { enPart.frame(maxWidth: .infinity, alignment: .leading) }
-                    if !sv.isEmpty { svPart.frame(maxWidth: .infinity, alignment: .leading) }
+                    if !sv.isEmpty && !svFirst { svPart.frame(maxWidth: .infinity, alignment: .leading) }
                 }
             } }
             .sourcesGoHere()
@@ -177,7 +199,7 @@ struct MeaningsOverview: View {
 
     private var svPart: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Chip(text: tr("瑞"), fill: T.svFill, edge: T.svEdge, ink: T.svInk)
+            Chip(text: svLabel, fill: T.svFill, edge: T.svEdge, ink: T.svInk)
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(Array(sv.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {

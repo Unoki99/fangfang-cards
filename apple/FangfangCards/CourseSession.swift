@@ -541,12 +541,12 @@ struct CourseSessionView: View {
     }
 }
 
-/// how far a point is: three dots to 熟悉, then a check
+/// how far a point is: three dots to 認識, then a check
 struct CourseDots: View {
     let state: CourseState
     var body: some View {
         if state.known {
-            Image(systemName: "checkmark.seal.fill").foregroundStyle(T.knownInk).accessibilityLabel(tr("熟悉"))
+            Image(systemName: "checkmark.seal.fill").foregroundStyle(T.knownInk).accessibilityLabel(tr("認識"))
         } else {
             HStack(spacing: 4) {
                 ForEach(0..<GrammarCourse.knownLevel, id: \.self) { i in

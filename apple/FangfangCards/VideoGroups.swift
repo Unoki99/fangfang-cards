@@ -101,7 +101,7 @@ struct VideoGroupsView: View {
 
     private func header(_ g: String) -> some View {
         let keys = store.groupKeys(g).filter { Lang.kind($0) == store.lang }
-        let unknown = keys.filter { store.wordStatus($0) == 2 }.count
+        let unknown = keys.filter { WordMark.learns(store.wordStatus($0)) }.count
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "film").foregroundStyle(T.btnInk)

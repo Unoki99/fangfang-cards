@@ -78,7 +78,7 @@ struct ZhCharBody: View {
                 HStack(spacing: 8) {
                     CardMarkButtons(key: key)
                     let known = store.zhCharSets().known.contains(char.h)
-                    if known { Chip(text: tr("在熟悉的詞裡"), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
+                    if known { Chip(text: tr("在認識的詞裡"), fill: T.knownFill, edge: T.knownEdge, ink: T.knownInk) }
                 }
                 FitRow(spacing: 6) {
                     if char.hsk > 0 { Chip(text: tr("漢字 ") + Lang.hskName(char.hsk), fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
@@ -151,15 +151,11 @@ struct ZhCharBody: View {
     }
 
     private func statusInk(_ c: Card) -> Color {
-        switch store.status(c) {
-        case 1?: return Color(hex: 0x6eaaff)
-        case 2?: return Color(hex: 0xffa94d)
-        default: return T.glyph
-        }
+        T.markInk(store.status(c)) ?? T.glyph
     }
 }
 
-/// a character's card (漢字卡): 加到「不熟」/ 在「不熟」/ 熟悉, and its 部首 and strokes; in its dictionary entry
+/// a character's card (漢字卡): 加到「不熟」/ 在「不熟」/ 認識, and its 部首 and strokes; in its dictionary entry
 struct ZhCharCardRow: View {
     let dict: ZhDict
     let ch: String
@@ -185,7 +181,7 @@ struct ZhCharCardRow: View {
 
 struct ZhCharListView: View {
     @EnvironmentObject var store: Store
-    @State private var filter = 0        // 0 all, 1 熟悉, 2 不熟, 3 not seen
+    @State private var filter = 0        // 0 all, 1 認識, 2 不熟, 3 not seen, 4 熟悉
     @State private var game = false
     @State private var open: CharRef?
     @State private var query = ""
@@ -196,7 +192,8 @@ struct ZhCharListView: View {
         let sets = store.zhCharSets()
         let shown = sets.all.filter { ch in
             switch filter {
-            case 1: return sets.known.contains(ch)
+            case 1: return sets.known.contains(ch) && !sets.familiar.contains(ch)
+            case 4: return sets.familiar.contains(ch)
             case 2: return sets.unknown.contains(ch)
             case 3: return !sets.known.contains(ch) && !sets.unknown.contains(ch)
             default: return true
@@ -204,11 +201,12 @@ struct ZhCharListView: View {
         }.filter { query.isEmpty || query.contains($0) }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SplitPotionBar(known: sets.all.isEmpty ? 0 : Double(sets.known.count) / Double(sets.all.count),
-                               unknown: sets.all.isEmpty ? 0 : Double(sets.unknown.count) / Double(sets.all.count), label: trs("認識的漢字"))
+                let p = MarkCount(total: sets.all.count, known: sets.known.count, familiar: sets.familiar.count, unknown: sets.unknown.count)
+                SplitPotionBar(known: p.k, familiar: p.f, unknown: p.u, label: trs("認識的漢字"))
                 Picker("", selection: $filter) {
                     Text(tr("全部 \(sets.all.count)", en: "All")).tag(0)
-                    Text(tr("熟悉 \(sets.known.count)")).tag(1)
+                    Text(tr("認識 \(p.active)")).tag(1)
+                    Text(tr("熟悉 \(p.familiar)")).tag(4)
                     Text(tr("不熟 \(sets.unknown.count)", en: "Learning \(sets.unknown.count)")).tag(2)
                     Text(tr("沒看過", en: "New")).tag(3)
                 }.tip("#篩選")
@@ -228,38 +226,39 @@ struct ZhCharListView: View {
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 6)], spacing: 6) {
                     ForEach(shown, id: \.self) { ch in
-                        let k = sets.known.contains(ch), u = sets.unknown.contains(ch)
+                        let f = sets.familiar.contains(ch), k = sets.known.contains(ch) && !f, u = sets.unknown.contains(ch)
+                        let st = f ? WordMark.familiar : k ? WordMark.known : u ? WordMark.unknown : WordMark.new
                         Text(ch).scaledFont(24)
-                            .foregroundStyle(k ? Color(hex: 0xcfe2ff) : (u ? Color(hex: 0xffe1c2) : T.glyph))
-                            .frame(width: 46, height: 46)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(k ? Color(hex: 0x4f7dff).opacity(0.35)
-                                                                               : (u ? Color(hex: 0xffa94d).opacity(0.3) : T.fn.opacity(0.7))))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(k ? Color(hex: 0x6eaaff) : (u ? Color(hex: 0xffa94d) : T.fnEdge), lineWidth: 1))
-                            .contentShape(RoundedRectangle(cornerRadius: 10))
+                            .modifier(CharMarkTile(mark: st))
                             // tap: its dictionary entry (only that: a tap held a moment too long used to mark it
-                            // 熟悉); 熟悉 / 不熟 from the menu that holding it opens
+                            // 認識); 認識 / 不熟 from the menu that holding it opens
                             .onTapGesture { open = CharRef(ch: ch) }
                             .contextMenu {
                                 Button { open = CharRef(ch: ch) } label: { Label(tr("看詞典"), systemImage: "character.book.closed") }
                                 if !k {
                                     Button { withAnimation(.snappy) { _ = store.setCharKnown(ch, true) } } label: {
-                                        Label(tr("標為熟悉"), systemImage: "checkmark")
+                                        Label(tr("標為認識"), systemImage: "checkmark")
                                     }
                                 }
-                                if k || !u {
+                                if !f {
+                                    Button { withAnimation(.snappy) { _ = store.setCharMark(ch, WordMark.familiar) } } label: {
+                                        Label(tr("標為熟悉"), systemImage: "eye")
+                                    }
+                                }
+                                if !u {
                                     Button { withAnimation(.snappy) { _ = store.setCharKnown(ch, false) } } label: {
                                         Label(tr("標成不熟"), systemImage: "questionmark")
                                     }
                                 }
                             }
                             .accessibilityElement()
-                            .accessibilityLabel(ch + (k ? trs("，熟悉") : (u ? trs("，不熟") : "")))
+                            .accessibilityLabel(ch + (st == 0 ? "" : "，" + WordMark.name(st)))
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { open = CharRef(ch: ch) }
-                            .accessibilityAction(named: k ? trs("標成不熟") : trs("標為熟悉")) { _ = store.setCharKnown(ch, !k) }
+                            .accessibilityAction(named: k ? trs("標成不熟") : trs("標為認識")) { _ = store.setCharKnown(ch, !k) }
                     }
                 }
-                HelpNote(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成熟悉或不熟。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
+                HelpNote(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成認識或不熟。綠色 = 認識（在認識的詞裡，或漢字卡往右滑；認識的詞裡的字，漢字卡也會自動標成認識）；黃色 = 熟悉；紅色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
             .padding()
@@ -301,7 +300,7 @@ struct ZhCharOrWordSheet: View {
 }
 
 
-// MARK: - 猜字義: a character, which meaning is it? (for fun: nothing is marked 熟悉 or 不熟)
+// MARK: - 猜字義: a character, which meaning is it? (for fun: nothing is marked 認識 or 不熟)
 
 struct CharMeaningGame: View {
     let dict: ZhDict
@@ -351,7 +350,7 @@ struct CharMeaningGame: View {
                         }.tip("下一題")
                         .buttonStyle(.fangPlain)
                     }
-                    HelpNote(tr("好玩的：答對答錯都不會改字是熟悉還是不熟。常用的字出現得比較多。")).ffFont(.caption).foregroundStyle(T.muted)
+                    HelpNote(tr("好玩的：答對答錯都不會改字是認識還是不熟。常用的字出現得比較多。")).ffFont(.caption).foregroundStyle(T.muted)
                 }
                 .padding()
                 .frame(maxWidth: 620)

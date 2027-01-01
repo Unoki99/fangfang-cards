@@ -7,7 +7,7 @@ import Foundation
 // dictionary you have installed: none of them are in the app.
 //
 // A point is learned like a word: its lesson passed puts it on the ladder (level 1), and each review passed when it's
-// due takes it up a step. From level 3 it's 熟悉; a review failed brings it back to 不熟.
+// due takes it up a step. From level 3 it's 認識; a review failed brings it back to 不熟.
 
 struct CoursePoint: Identifiable, Hashable {
     struct Example { let text: String; let en: String }
@@ -95,7 +95,7 @@ struct CourseUnit: Identifiable, Hashable {
 
 enum GrammarCourse {
     static let levels = ["A1", "A2", "B1", "B2", "C1", "C2"]
-    /// days to the next review at each level, and the level a point is 熟悉 from
+    /// days to the next review at each level, and the level a point is 認識 from
     static let steps: [Double] = [0, 1, 3, 7, 16, 35, 80]
     static let knownLevel = 3
 
@@ -332,7 +332,7 @@ enum CourseMarks {
 
 /// where you are with one point
 struct CourseState {
-    /// 0–6 (3 and up: 熟悉)
+    /// 0–6 (3 and up: 認識)
     var level = 0
     var due = 0.0
     /// when it was last answered (0: never)
@@ -384,7 +384,7 @@ extension Store {
         keepCourse(Store.courseKey(id), s.kept)
     }
 
-    /// moved by hand, as a word: to 熟悉, or back to 不熟
+    /// moved by hand, as a word: to 認識, or back to 不熟
     func setCourse(_ id: String, known: Bool) {
         var s = courseState(id)
         let now = Date().timeIntervalSince1970
@@ -394,7 +394,7 @@ extension Store {
         keepCourse(Store.courseKey(id), s.kept)
     }
 
-    /// a whole unit marked 熟悉, or back to 不熟; what they were before, for 復原
+    /// a whole unit marked 認識, or back to 不熟; what they were before, for 復原
     @discardableResult
     func setCourse(_ points: [CoursePoint], known: Bool) -> [String: [Double]] {
         let now = Date().timeIntervalSince1970

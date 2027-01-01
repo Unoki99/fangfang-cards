@@ -649,7 +649,7 @@ struct DictDataSettings: View {
             Section {
                 ForEach(DictPack.all) { p in row(p) }
             } footer: {
-                HelpNote(tr("詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、熟悉和收藏的詞不會因為移除詞典而不見。"))
+                HelpNote(tr("詞典的授權不允許分享改過的版本，所以 App 從原本發布的地方下載檔案，在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、認識和收藏的詞不會因為移除詞典而不見。"))
             }
             Section {
             } footer: {

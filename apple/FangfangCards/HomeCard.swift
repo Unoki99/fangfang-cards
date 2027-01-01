@@ -25,7 +25,8 @@ struct HomeWordCard: View {
         ZStack {
             if !cards.isEmpty {
                 // (one card: none showing behind it)
-                SwipeStack(cards: Array(cards.prefix(1)), onSwipe: swiped, face: { AnyView(HomeCardFace(card: $0, height: height)) })
+                SwipeStack(cards: Array(cards.prefix(1)), onSwipe: { swiped($0, $1 ? WordMark.known : WordMark.unknown) },
+                           onDown: { swiped($0, WordMark.familiar) }, face: { AnyView(HomeCardFace(card: $0, height: height)) })
             }
         }
         .frame(height: max(0, height))
@@ -71,8 +72,8 @@ struct HomeWordCard: View {
         return out
     }
 
-    private func swiped(_ card: Card, _ right: Bool) {
-        store.mark(card, known: right)
+    private func swiped(_ card: Card, _ to: Int) {
+        store.mark(card, to)
         let next = topUp(keys.filter { $0 != card.k })
         keys = next
         Self.kept[store.lang] = (next, Self.kept[store.lang]?.at ?? Date())

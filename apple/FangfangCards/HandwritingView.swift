@@ -277,11 +277,11 @@ private struct HandwritingSetup: View {
     private var sources: [Source] { [scopeSource] + listSources }
 
     private var listSources: [Source] {
-        // 台語: the characters of your 不熟 / 熟悉 words
+        // 台語: the characters of your 不熟 / 認識 words
         if !store.isZh {
             let sets = store.twCharSets()
             var out = [Source(id: "unknown", name: trs("不熟的詞的字"), chars: sets.unknown),
-                       Source(id: "known", name: trs("熟悉的詞的字"), chars: sets.known)]
+                       Source(id: "known", name: trs("認識的詞的字"), chars: sets.known)]
             var seen = Set<String>()
             let mine = own.unicodeScalars.filter { Zhuyin.isHan($0) }.map { String($0) }.filter { seen.insert($0).inserted }
             out.append(Source(id: "own", name: trs("自選漢字"), chars: mine))
@@ -570,9 +570,9 @@ private struct HandwritingPad: View {
     /// what the character is like: reading, meaning, recording
     private func info(_ ch: String) -> (reading: AttributedString, defs: [(p: String, t: String)], audio: String?) {
         // English: the dictionary's English for the character (when it has one)
-        if english, store.isZh, let d = store.zh, let e = d.entry(char: ch, zy: ""), e.en != nil {
+        if ZhMeaning.english(1), store.isZh, let d = store.zh, let e = d.entry(char: ch, zy: ""), e.en != nil {
             let reading = store.card(for: Lang.charKey(ch)).map { store.cardRom($0, 0, -1) } ?? d.reading(e.syl(Lang.zhPlace), Lang.zhRom)
-            return (reading, e.enList.prefix(2).map { ("", $0) }, store.card(for: Lang.charKey(ch))?.audio ?? "tts:" + ch)
+            return (reading, e.foreign.prefix(2).map { ("", $0) }, store.card(for: Lang.charKey(ch))?.audio ?? "tts:" + ch)
         }
         if !store.isZh, let c = charCard(ch) {
             return (store.cardRom(c, rom, place), c.d.prefix(2).map { ($0.p, $0.t) }, c.audio)
@@ -617,7 +617,7 @@ private struct HandwritingPad: View {
             VStack(spacing: 8) {
                 if let a = i.audio { PlayButton(path: a, size: 40) }
                 // 華語: the meanings in 華語 or English (the same switch as 設定 → 主要解釋, so the words follow it too)
-                // 我會了: the character is known (its card 熟悉); tap again: 不熟
+                // 我會了: the character is known (its card 認識); tap again: 不熟
                 if let c = charCard(ch) { KnowCharButton(card: c) }
             }
         }
@@ -1273,7 +1273,7 @@ struct CharWordsList: View {
         }
         .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Text(tr("右滑熟悉・左滑不熟"))
+            Text(tr("右滑認識・左滑不熟"))
                 .ffFont(.caption).foregroundStyle(T.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 4)
         }
@@ -1299,27 +1299,27 @@ struct CharWordsList: View {
 }
 
 extension CharWordsList {
-    /// the word's status as a thin bar at the row's edge: blue 熟悉, orange 不熟, none not yet seen
+    /// the word's status as a thin bar at the row's edge: green 認識, yellow 熟悉, red 不熟, none not yet seen
     @ViewBuilder func statusBar(_ k: String) -> some View {
         let s = store.wordStatus(k)
-        if s == 1 || s == 2 {
+        if let c = T.markEdge(s) {
             RoundedRectangle(cornerRadius: 2)
-                .fill(s == 1 ? Color(hex: 0x6eaaff) : Color(hex: 0xffa94d))
+                .fill(c)
                 .frame(width: 4)
                 .padding(.vertical, 2)
                 .offset(x: -14)
                 .transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .leading)))
         }
     }
-    /// swipe right: 熟悉
+    /// swipe right: 認識
     func knowButton(_ k: String) -> some View {
-        Button { set(k, known: true) } label: { Label(tr("熟悉"), systemImage: "checkmark") }
-            .tint(Color(hex: 0x4f8fe8))
+        Button { set(k, known: true) } label: { Label(tr("認識"), systemImage: "checkmark") }
+            .tint(T.knownEdge)
     }
     /// swipe left: 不熟
     func unknownButton(_ k: String) -> some View {
         Button { set(k, known: false) } label: { Label(tr("不熟"), systemImage: "questionmark") }
-            .tint(Color(hex: 0xe8913a))
+            .tint(T.unknownEdge)
     }
     private func set(_ k: String, known: Bool) {
         guard let c = store.card(for: k) else { return }
@@ -1385,11 +1385,13 @@ struct CharWordsSheet: View {
 struct MeaningSwitch: View {
     var vertical = false
     @AppStorage(ZhMeaning.key) private var english = false
+    @AppStorage(ZhMeaning.pairKey) private var pair = 0
     var body: some View {
+        let name = ZhMeaning.names(pair)
         Button { withAnimation(.snappy) { english.toggle() } } label: {
             let parts = ForEach([false, true], id: \.self) { en in
                 let on = english == en
-                Text(en ? trs("英") : trs("中")).ffFont(.caption, on ? Font.Weight.bold : Font.Weight.regular)
+                Text(short(en ? name.1 : name.0)).ffFont(.caption, on ? Font.Weight.bold : Font.Weight.regular)
                     .foregroundStyle(on ? T.btnInk : T.muted)
                     .frame(width: 24)
                     .frame(minHeight: 22, maxHeight: vertical ? .infinity : 22)
@@ -1404,11 +1406,13 @@ struct MeaningSwitch: View {
             .contentShape(Capsule())
         }.tip("解釋：英文")
         .buttonStyle(.fangPlain)
-        .accessibilityLabel(english ? trs("解釋：英文") : trs("解釋：華語"))
+        .accessibilityLabel(tr("解釋") + "：" + (english ? name.1 : name.0))
     }
+
+    private func short(_ n: String) -> String { n == trs("中文") ? trs("中") : n == trs("英文") ? trs("英") : trs("瑞") }
 }
 
-/// 手寫練習: 我會了. Tap: the character is known (its card 熟悉), yellow with little rainbow rays around it;
+/// 手寫練習: 我會了. Tap: the character is known (its card 認識), yellow with little rainbow rays around it;
 /// tap again: 不熟.
 struct KnowCharButton: View {
     /// 華語: the character card; 台語: the character's own word
@@ -1451,9 +1455,9 @@ struct KnowCharButton: View {
             .frame(width: 58, height: 58)
             .scaleEffect(pop ? 1.12 : 1)
             .contentShape(Circle())
-        }.tip("標為熟悉")
+        }.tip("標為認識")
         .buttonStyle(.fangPlain)
-        .accessibilityLabel(known ? trs("標為熟悉") : trs("標為熟悉"))
+        .accessibilityLabel(known ? trs("標為認識") : trs("標為認識"))
         .accessibilityAddTraits(known ? .isSelected : [])
     }
 }

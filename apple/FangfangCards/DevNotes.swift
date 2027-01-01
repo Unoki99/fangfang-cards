@@ -129,7 +129,7 @@ final class DevNotes: ObservableObject {
     /// a new note about what's on the screen now
     static func here() -> (note: DevNote, picture: UIImage?) {
         let store = Store.shared
-        let tabs = [0: trs("新詞"), 1: trs("不熟"), 2: trs("熟悉"), 3: trs("轉換"), 4: trs("詞典")]
+        let tabs = [0: trs("新詞"), 1: trs("不熟"), 2: trs("認識"), 3: trs("轉換"), 4: trs("詞典")]
         var path = [tabs[Router.shared.tab] ?? ""]
         for (i, w) in windows().enumerated() {
             guard let root = w.rootViewController else { continue }

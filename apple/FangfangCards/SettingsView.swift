@@ -550,7 +550,7 @@ private struct LanguageSettings: View {
                     ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
                 }.tip("詞表")
                 .fitSegments()
-                MainMeaningPicker(key: ZhMeaning.key)
+                ZhMeaningPicker()
             }
             Section {
                 Picker(tr("拼寫"), selection: $yueRomSaved) {
@@ -678,7 +678,7 @@ private struct PracticeSettings: View {
             }
             CoopSettingsSection()
         }
-        .confirmationDialog(tr("將清除所有熟悉與不熟的紀錄"), isPresented: $confirmReset, titleVisibility: .visible) {
+        .confirmationDialog(tr("將清除所有認識與不熟的紀錄"), isPresented: $confirmReset, titleVisibility: .visible) {
             Button(tr("全部重來"), role: .destructive) { store.resetAll() }
         }
     }
@@ -872,15 +872,16 @@ private struct ExportSettings: View {
     var body: some View {
         SettingsPage(title: tr("匯出與匯入")) {
             Section {
-                Button(tr("不熟（CSV）")) { share(Data(store.csv(store.unknownCards).utf8), "方方-不熟.csv") }.tip("不熟（CSV）")
-                Button(tr("熟悉（CSV）")) { share(Data(store.csv(store.knownCards).utf8), "方方-熟悉.csv") }.tip("熟悉（CSV）")
+                Button(tr("不熟（CSV）")) { share(Data(store.csv(store.newlyUnknownCards).utf8), "方方-不熟.csv") }.tip("不熟（CSV）")
+                Button(tr("熟悉（CSV）")) { share(Data(store.csv(store.familiarCards).utf8), "方方-熟悉.csv") }.tip("熟悉（CSV）")
+                Button(tr("認識（CSV）")) { share(Data(store.csv(store.activeCards).utf8), "方方-認識.csv") }.tip("認識（CSV）")
             }
             // Safari 查詞: the words you know, to it (and how to turn it on)
             SafariLookupSection()
             Section {
                 Button(tr("匯出到 Anki")) {
                     let r = UserDefaults.standard.integer(forKey: "rom"), pl = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
-                    share(Data(store.ankiTSV(store.unknownCards + store.knownCards, rom: r, place: pl).utf8), "方方-Anki-\(Lang.names[store.lang]).txt")
+                    share(Data(store.ankiTSV(store.unknownCards + store.activeCards, rom: r, place: pl).utf8), "方方-Anki-\(Lang.names[store.lang]).txt")
                 }.tip("匯出到 Anki")
             } header: {
                 Text(tr("Anki"))
@@ -998,6 +999,7 @@ private struct AboutSettings: View {
                     credit(tr("漢字卡的字義"), "教育部《重編國語辭典修訂本》（創用CC 姓名標示-禁止改作 3.0 臺灣），g0v 萌典整理。解釋和用例照錄，引用的古書省略。")
                     credit(tr("漢字等級"), "HSK 3.0 漢字表、TOCFL（TBCL）漢字表")
                     credit(tr("英文解釋"), "CC-CEDICT（CC BY-SA 4.0）")
+                    credit(tr("瑞典文解釋"), "翻譯自 CC-CEDICT 的英文解釋（AI 翻譯），以 CC BY-SA 4.0 授權")
                     credit(tr("詞表"), "HSK 3.0（ivankra/hsk30，MIT）、TOCFL 華語八千詞（ivankra/tocfl）")
                     credit(tr("部首組合"), "字的組成：cjkvi-ids（CHISE IDS，GPLv2）")
                     credit(tr("四川話讀音"), "維基詞典（Wiktionary，經 kaikki.org wiktextract 整理，CC BY-SA 4.0）：成都話的四川話拼音，漢字一樣、普通話讀音也一樣的詞。另外存，不改辭典的內容。")
@@ -1069,13 +1071,13 @@ private struct SafariLookupSection: View {
             Button {
                 if let p = SafariKnownSync.payload(store) { openURL(p.url) }
             } label: {
-                Label(tr("傳送熟悉的詞到 Safari"), systemImage: "arrow.up.forward.app")
-            }.tip("傳送熟悉的詞到 Safari")
+                Label(tr("傳送認識的詞到 Safari"), systemImage: "arrow.up.forward.app")
+            }.tip("傳送認識的詞到 Safari")
             // (when Safari 查詞 isn't allowed on example.com: copy, then 貼上 on its settings page)
             Button {
                 if let p = SafariKnownSync.payload(store) { UIPasteboard.general.string = p.text; copiedKnown = p.known + p.unknown }
             } label: {
-                Label(copiedKnown > 0 ? tr("已複製 \(copiedKnown) 個詞") : tr("複製熟悉的詞"),
+                Label(copiedKnown > 0 ? tr("已複製 \(copiedKnown) 個詞") : tr("複製認識的詞"),
                       systemImage: copiedKnown > 0 ? "checkmark" : "doc.on.doc")
             }.tip("已複製 {0} 個詞")
             HelpNote(tr("在 Safari 用 Apple Pencil 停在一個中文字上面（不要碰到螢幕），就會跳出那個詞的華語和台語解釋。沒有懸停功能的 iPad 可以用手指選取一個詞，觸控板的游標也可以。卡片右上角的「設定」可以選拼寫、腔口、聲調顏色和要顯示的語言。按「加入不熟」或「收藏」選好詞以後，按「傳到 App」就會打開方方詞卡把詞加進來。"))
@@ -1087,7 +1089,7 @@ private struct SafariLookupSection: View {
         } header: {
             Text(tr("Safari 查詞"))
         } footer: {
-HelpNote(tr("開啟：設定 → App → Safari → 延伸功能 → 方方詞卡 查詞，打開並允許「所有網站」。查詞的資料在安裝的時候放進延伸功能裡，所以重新執行安裝以後才會有新的詞。「傳送熟悉的詞到 Safari」會在 Safari 打開 example.com，詞放在網址的 # 後面，不會傳到網路上；之後影片字幕裡沒學過的詞會有底線，面板上會顯示你懂多少。學了新詞以後可以再傳一次。"))
+HelpNote(tr("開啟：設定 → App → Safari → 延伸功能 → 方方詞卡 查詞，打開並允許「所有網站」。查詞的資料在安裝的時候放進延伸功能裡，所以重新執行安裝以後才會有新的詞。「傳送認識的詞到 Safari」會在 Safari 打開 example.com，詞放在網址的 # 後面，不會傳到網路上；之後影片字幕裡沒學過的詞會有底線，面板上會顯示你懂多少。學了新詞以後可以再傳一次。"))
         }
     }
 }
@@ -1107,6 +1109,24 @@ struct MainMeaningPicker: View {
             Text(tr("華語")).tag(false)
             Text(tr("英文")).tag(true)
         }.tip("解釋")
+    }
+}
+
+/// 華語: which two languages its meanings are shown in, and which comes first on the cards, in practice and in lists
+struct ZhMeaningPicker: View {
+    @EnvironmentObject var store: Store
+    @AppStorage(ZhMeaning.pairKey) private var pair = 0
+    @AppStorage(ZhMeaning.key) private var second = false
+    var body: some View {
+        Picker(tr("解釋"), selection: $pair) {
+            ForEach([0, 1, 2], id: \.self) { p in Text(ZhMeaning.names(p).0 + "・" + ZhMeaning.names(p).1).tag(p) }
+        }.tip("解釋語言")
+        .onChange(of: pair) { second = false; store.objectWillChange.send() }
+        Picker(tr("優先顯示"), selection: $second) {
+            Text(ZhMeaning.names(pair).0).tag(false)
+            Text(ZhMeaning.names(pair).1).tag(true)
+        }.tip("優先顯示")
+        .onChange(of: second) { store.objectWillChange.send() }
     }
 }
 

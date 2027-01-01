@@ -228,10 +228,31 @@ enum T {
         if let v = CustomColors.map[id + "." + part] { return Color(hex: v) }
         return base
     }
-    /// 熟悉 / 認識: the button, the stamp and the glow when swiping, its label
-    static var knownFill: Color { role("known", "f", blue) }
-    static var knownEdge: Color { role("known", "e", blueEdge) }
-    static var knownInk: Color { role("known", "i", blueInk) }
+    /// 認識: the button, the stamp and the glow when swiping, its label
+    static var knownFill: Color { role("known", "f", green) }
+    static var knownEdge: Color { role("known", "e", greenEdge) }
+    static var knownInk: Color { role("known", "i", greenInk) }
+    /// 熟悉: the button, the stamp and the glow when swiping down, its label
+    static var familiarFill: Color { role("familiar", "f", olive) }
+    static var familiarEdge: Color { role("familiar", "e", oliveEdge) }
+    static var familiarInk: Color { role("familiar", "i", oliveInk) }
+    /// a word by its mark (WordMark) where it's a letter on the page: green 認識, yellow 熟悉, red 不熟
+    static func markInk(_ s: Int?) -> Color? {
+        switch s {
+        case WordMark.known?: return knownInk
+        case WordMark.familiar?: return familiarInk
+        case WordMark.unknown?: return unknownInk
+        default: return nil
+        }
+    }
+    static func markEdge(_ s: Int?) -> Color? {
+        switch s {
+        case WordMark.known?: return knownEdge
+        case WordMark.familiar?: return familiarEdge
+        case WordMark.unknown?: return unknownEdge
+        default: return nil
+        }
+    }
     /// 不熟: the button, the stamp and the glow when swiping, its label
     static var unknownFill: Color { role("unknown", "f", rust) }
     static var unknownEdge: Color { role("unknown", "e", rustEdge) }
@@ -917,7 +938,7 @@ struct TextSizeCommands: Commands {
             Button(tr("新詞")) { Task { @MainActor in Router.shared.tab = 0 } }.keyboardShortcut("1", modifiers: .command)
             Button(tr("不熟")) { Task { @MainActor in Router.shared.tab = 1 } }.keyboardShortcut("2", modifiers: .command)
             Button(tr("詞典")) { Task { @MainActor in Router.shared.tab = 4 } }.keyboardShortcut("3", modifiers: .command)
-            Button(tr("熟悉")) { Task { @MainActor in Router.shared.tab = 2 } }.keyboardShortcut("4", modifiers: .command)
+            Button(tr("認識")) { Task { @MainActor in Router.shared.tab = 2 } }.keyboardShortcut("4", modifiers: .command)
             Button(tr("轉換")) { Task { @MainActor in Router.shared.tab = 3 } }.keyboardShortcut("5", modifiers: .command)
             Divider()
             Button(tr("搜尋")) { NotificationCenter.default.post(name: ClearButton.focusSearch, object: nil) }

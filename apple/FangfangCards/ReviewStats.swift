@@ -77,7 +77,7 @@ struct ReviewStatsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
-    private struct Counts { var unknown = 0, learning = 0, young = 0, mature = 0, due = 0, swiped = 0 }
+    private struct Counts { var unknown = 0, learning = 0, young = 0, mature = 0, due = 0, swiped = 0, familiar = 0 }
 
     private var counts: Counts {
         var c = Counts()
@@ -85,6 +85,7 @@ struct ReviewStatsView: View {
         let p = store.progress
         for (k, st) in p.status where Lang.kind(k) == store.lang {
             if st == 2 { if (p.streak[k] ?? 0) > 0 { c.learning += 1 } else { c.unknown += 1 } }
+            else if st == WordMark.familiar { c.familiar += 1 }
             else if st == 1 {
                 if let s = p.srs[k], s.count >= 2, s[1] >= 1 {
                     if s[1] >= SRS.matureDays { c.mature += 1 } else { c.young += 1 }
@@ -132,12 +133,13 @@ struct ReviewStatsView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     tile(tr("要複習"), c.due, T.btnInk)
                     tile(tr("不熟"), c.unknown, T.rustInk)
-                    tile(tr("學習中"), c.learning, T.oliveInk)
+                    tile(tr("學習中"), c.learning, T.pinkInk)
+                    tile(tr("熟悉"), c.familiar, T.familiarInk)
                     tile(tr("複習中"), c.young, T.blueInk)
                     tile(tr("記熟了"), c.mature, T.greenInk)
-                    tile(tr("滑過去的熟悉"), c.swiped, T.muted)
+                    tile(tr("直接滑過去的"), c.swiped, T.muted)
                 }
-                HelpNote(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。滑過去的熟悉：在「新詞」往右滑的詞，不會回來複習。"))
+                HelpNote(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。直接滑過去的：在「新詞」往右滑的詞，不會回來複習。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
 
                 section(tr("今天")) {
@@ -342,7 +344,7 @@ struct ProfileView: View {
     /// (影片懂多少's language: the tile drawn again when it's changed)
     @AppStorage(VideoLangMenu.key) private var videoLang = ""
     @Environment(\.dismiss) private var dismiss
-    /// 選擇 (the levels' tile): levels being picked, to mark their words 熟悉 all at once
+    /// 選擇 (the levels' tile): levels being picked, to mark their words 認識 all at once
     @State private var picking = false
     @State private var picked: Set<Int> = []
     @State private var confirming = false
@@ -431,12 +433,13 @@ struct ProfileView: View {
     // ── 認識的詞, by language ──
     private var wordsTile: some View {
         // (the character cards (漢字卡) count as words too, but a character only once: not when it's one of your
-        // one-character words already; the same count as 學習進度's 全部熟悉的詞)
-        let (known, unknown, chars) = Store.wordCounts(store.progress.status)
+        // one-character words already; the same count as 學習進度's 全部認識的詞)
+        let (known, unknown, chars, familiar) = Store.wordCounts(store.progress.status)
         return VStack(alignment: .leading, spacing: 10) {
             FitRow {
-                big("\(known.reduce(0, +))", trs("熟悉"))
-                big("\(unknown.reduce(0, +))", trs("不熟"), T.oliveInk)
+                big("\(known.reduce(0, +) - familiar.reduce(0, +))", trs("認識"))
+                big("\(familiar.reduce(0, +))", trs("熟悉"), T.familiarInk)
+                big("\(unknown.reduce(0, +))", trs("不熟"), T.unknownInk)
                 big("\(store.progress.saved.values.filter { $0 > 0 }.count)", trs("收藏"), T.blueInk)
             }
             ForEach(Lang.names.indices, id: \.self) { l in
@@ -448,13 +451,13 @@ struct ProfileView: View {
                         Text(trs(Lang.names[l])).ffFont(.subheadline, .semibold).frame(width: UILang.english ? 82 : 60, alignment: .leading)
                             .padding(.top, 7)
                         VStack(alignment: .leading, spacing: 0) {
-                            SplitPotionBar(known: Double(known[l]) / Double(all), unknown: Double(unknown[l]) / Double(all),
+                            SplitPotionBar(known: Double(known[l]) / Double(all), familiar: Double(familiar[l]) / Double(all), unknown: Double(unknown[l]) / Double(all),
                                            label: Lang.names[l], tint: levelColor(l + 1))
-                            Text(chars[l] > 0 ? tr("熟悉 \(known[l])（含漢字 \(chars[l])）・不熟 \(unknown[l])")
-                                              : tr("熟悉 \(known[l])・不熟 \(unknown[l])"))
+                            Text(chars[l] > 0 ? tr("認識 \(known[l] - familiar[l])・熟悉 \(familiar[l])（含漢字 \(chars[l])）・不熟 \(unknown[l])")
+                                              : tr("認識 \(known[l] - familiar[l])・熟悉 \(familiar[l])・不熟 \(unknown[l])"))
                                 .ffFont(.caption2).monospacedDigit().foregroundStyle(T.muted)
                         }
-                        // (熟悉 of the words you've met: 熟悉 + 不熟)
+                        // (認識 and 熟悉 of the words you've met)
                         Text("\(Int((Double(known[l]) / Double(all) * 100).rounded()))%").ffFont(.subheadline, .semibold).monospacedDigit()
                             .frame(width: 48, alignment: .trailing)
                             .padding(.top, 7)
@@ -478,28 +481,26 @@ struct ProfileView: View {
         func reached(_ ts: [Topic]) -> String? {
             var last: String?
             for t in ts {
-                let p = all[t.id] ?? (0, 0, 0)
-                guard p.total > 0, Double(p.known) / Double(p.total) >= 0.8 else { break }
+                let p = all[t.id] ?? MarkCount()
+                guard p.total > 0, p.k >= 0.8 else { break }
                 last = t.name
             }
             return last
         }
-        // (the words of the levels picked that aren't 熟悉 yet)
-        let toMark = picked.isEmpty ? [] : store.cards.filter { c in store.progress.status[c.k] != 1 && picked.contains { store.inTopic(c, $0) } }
+        // (the words of the levels picked that aren't 認識 yet)
+        let toMark = picked.isEmpty ? [] : store.cards.filter { c in !WordMark.knows(store.progress.status[c.k]) && picked.contains { store.inTopic(c, $0) } }
         return VStack(alignment: .leading, spacing: 8) {
             FitRow(alignment: .top) {
                 big(reached(words) ?? "—", trs("詞的等級"))
                 if !chars.isEmpty { big(reached(chars) ?? "—", trs("字的等級"), T.blueInk) }
-                // 選擇: pick levels (several), then mark all their words 熟悉
+                // 選擇: pick levels (several), then mark all their words 認識
                 Button(picking ? tr("取消") : tr("選擇")) {
                     picking.toggle(); picked = []; confirming = false; doneNote = nil
                 }.tip("取消")
                 .softButton()
             }
             ForEach(words + chars) { t in
-                let p = all[t.id] ?? (0, 0, 0)
-                let k = p.total > 0 ? Double(p.known) / Double(p.total) : 0
-                let u = p.total > 0 ? Double(p.unknown) / Double(p.total) : 0
+                let p = all[t.id] ?? MarkCount()
                 HStack(spacing: 10) {
                     if picking {
                         Image(systemName: picked.contains(t.id) ? "checkmark.circle.fill" : "circle")
@@ -509,9 +510,9 @@ struct ProfileView: View {
                         HStack {
                             Text(t.name).ffFont(.caption, .semibold)
                             Spacer()
-                            Text("\(Int((k * 100).rounded()))%").ffFont(.caption).monospacedDigit().foregroundStyle(levelColor(t.id))
+                            Text("\(Int((p.k * 100).rounded()))%").ffFont(.caption).monospacedDigit().foregroundStyle(levelColor(t.id))
                         }
-                        SplitPotionBar(known: k, unknown: u, label: t.name, tint: levelColor(t.id))
+                        SplitPotionBar(known: p.k, familiar: p.f, unknown: p.u, label: t.name, tint: levelColor(t.id))
                     }
                 }
                 .contentShape(Rectangle())
@@ -525,20 +526,20 @@ struct ProfileView: View {
             if picking {
                 if confirming {
                     // (asked here, on the page: the words of the levels picked, how many)
-                    Text(tr("將 \(toMark.count) 個詞標為熟悉？")).ffFont(.subheadline).foregroundStyle(T.glyph)
+                    Text(tr("將 \(toMark.count) 個詞標為認識？")).ffFont(.subheadline).foregroundStyle(T.glyph)
                     FitRow {
                         Button(tr("取消")) { confirming = false }.tip("取消").softButton()
-                        Button(tr("標為熟悉")) {
+                        Button(tr("標為認識")) {
                             let n = toMark.count
                             store.markAll(toMark, known: true)
                             doneNote = tr("已標記 \(n) 個詞")
                             picking = false; picked = []; confirming = false
-                        }.tip("標為熟悉")
+                        }.tip("標為認識")
                         .prominentButton(T.greenEdge)
                     }
                 } else {
                     Button { confirming = true } label: {
-                        Text(picked.isEmpty ? tr("選擇等級") : tr("標為熟悉（\(picked.count) 級・\(toMark.count) 詞）"))
+                        Text(picked.isEmpty ? tr("選擇等級") : tr("標為認識（\(picked.count) 級・\(toMark.count) 詞）"))
                             .frame(maxWidth: .infinity, minHeight: 30)
                     }.tip("選擇等級")
                     .prominentButton(T.greenEdge)
@@ -546,7 +547,7 @@ struct ProfileView: View {
                 }
             }
             if let doneNote { Text(doneNote).ffFont(.caption).foregroundStyle(T.greenInk) }
-            HelpNote(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成熟悉。")).ffFont(.caption2).foregroundStyle(T.muted)
+            HelpNote(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成認識。")).ffFont(.caption2).foregroundStyle(T.muted)
         }
     }
 
@@ -646,7 +647,7 @@ struct ProfileView: View {
         if !videoLang.isEmpty { ids = ids.filter { store.seenLang($0) == videoLang } }
         let rows = ids.map { id -> (name: String, pct: Double?, k: Int, n: Int, date: Date) in
             let ws = words[id] ?? []
-            let k = ws.filter { store.progress.status[$0] == 1 }.count
+            let k = ws.filter { WordMark.knows(store.progress.status[$0]) }.count
             let t = seen[id]?[1] ?? abs(store.progress.groupTime[id] ?? 0)
             // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
             return (store.groupName(id), seen[id].flatMap { $0[0] > 0 ? $0[0] / 100 : nil }, k, ws.count, Date(timeIntervalSince1970: t))
@@ -820,7 +821,7 @@ struct VideoDaysView: View {
         .confirmationDialog(tr("清除所有影片詞清單？"), isPresented: $askClear, titleVisibility: .visible) {
             Button(tr("清掉"), role: .destructive) { withAnimation { vw.clearAll() } }
         } message: {
-            Text(tr("不影響熟悉與不熟"))
+            Text(tr("不影響認識與不熟"))
         }
     }
 
@@ -862,7 +863,7 @@ struct VideoDaysView: View {
                         .softButton()
                         // (its words you didn't know, if they were sent)
                         // (always there: with none sent, the words picked from it, or how to get them)
-                        let n = VideoWords.words(v.id, store).filter { store.progress.status[$0[0]] != 1 }.count
+                        let n = VideoWords.words(v.id, store).filter { !WordMark.knows(store.progress.status[$0[0]]) }.count
                         NavigationLink { VideoWordsView(id: v.id, name: v.name).environmentObject(store) } label: {
                             Label(n > 0 ? tr("生詞 \(n)") : tr("生詞"), systemImage: "list.bullet").ffFont(.caption, .semibold)
                         }.tip("詞 {0}")

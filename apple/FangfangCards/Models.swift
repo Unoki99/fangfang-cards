@@ -127,7 +127,45 @@ struct DeckFile: Decodable {
     let topics: [Topic]?
 }
 
-/// Saved progress. status: 1 = 熟悉 (known), 2 = 不熟 (unknown)
+/// how well a word is known, as Progress.status keeps it. 熟悉 (passive: understood when it's seen or heard, not yet used)
+/// counts as known everywhere, and is in 不熟 too, to be practised until it's 認識
+enum WordMark {
+    static let new = 0, known = 1, unknown = 2, familiar = 3
+    /// 認識 or 熟悉
+    static func knows(_ s: Int?) -> Bool { s == known || s == familiar }
+    /// in 不熟 to be practised: 不熟 or 熟悉
+    static func learns(_ s: Int?) -> Bool { s == unknown || s == familiar }
+    static func name(_ s: Int?) -> String {
+        switch s {
+        case known?: return trs("認識")
+        case familiar?: return trs("熟悉")
+        case unknown?: return trs("不熟")
+        default: return trs("未看過")
+        }
+    }
+}
+
+/// how much of a list of words is known: `known` counts the 熟悉 ones too, `familiar` is how many of them those are
+struct MarkCount {
+    var total = 0, known = 0, familiar = 0, unknown = 0
+    mutating func add(_ s: Int?) {
+        switch s {
+        case WordMark.known?: known += 1
+        case WordMark.familiar?: known += 1; familiar += 1
+        case WordMark.unknown?: unknown += 1
+        default: break
+        }
+    }
+    var new: Int { total - known - unknown }
+    /// known well (認識, not only 熟悉)
+    var active: Int { known - familiar }
+    private func part(_ n: Int) -> Double { total > 0 ? Double(n) / Double(total) : 0 }
+    var k: Double { part(known) }
+    var f: Double { part(familiar) }
+    var u: Double { part(unknown) }
+}
+
+/// Saved progress. status: 1 = 認識 (known), 2 = 不熟 (unknown), 3 = 熟悉 (known passively): WordMark
 struct Progress: Codable {
     var status: [String: Int] = [:]
     var added: [String: Double] = [:]
@@ -145,7 +183,7 @@ struct Progress: Codable {
     /// (when the week of 本週學習, before 今天要學的詞, started; kept for the Android app)
     var weekStart: [String: Double] = [:]
     /// 複習: the words learned in practice, when they come back. key -> [due (time), interval (days), ease,
-    /// times reviewed, times forgotten, last answered (time)]. (Words swiped to 熟悉 have none: they don't come back.)
+    /// times reviewed, times forgotten, last answered (time)]. (Words swiped to 認識 have none: they don't come back.)
     var srs: [String: [Double]] = [:]
     /// 練習統計: answers per day, "台語|2026-11-08" -> [right, wrong, learned]
     var log: [String: [Int]] = [:]

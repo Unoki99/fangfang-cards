@@ -162,58 +162,68 @@ enum PotionPalette { case rainbow, blue }
 
 // MARK: - two potions in one tube (HSK progress)
 
-/// One glass tube with two potions: blue from the left (熟悉), orange from the right (不熟); the glass
-/// between them is what hasn't been seen yet.
+/// One glass tube with the potions: 認識 from the left (green) and 熟悉 after it (yellow), 不熟 from the right (red); the
+/// glass between them is what hasn't been seen yet.
 struct SplitPotionBar: View {
-    let known: Double                  // 0–1
+    let known: Double                  // 0–1 (the 熟悉 ones too)
+    var familiar: Double = 0           // 0–1, of the known ones
     let unknown: Double                // 0–1
     var height: CGFloat = 24
     var label = trs("進度")
-    /// one colour for the bar (a level's colour): 熟悉 in it, 不熟 in a pale version of it; nil = blue and orange
+    /// one colour for the bar (a level's colour): 認識 in it, 不熟 in a pale version of it, 熟悉 halfway between them;
+    /// nil = green, yellow and red
     var tint: Color? = nil
     @State private var shownK = 0.0
     @State private var shownU = 0.0
+    @State private var shownF = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 設定 → 主題動畫 off: the potions stand still too
     @AppStorage(ThemeMotion.key) private var motion = true
 
     var body: some View {
-        SplitPotionLiquid(known: shownK, unknown: shownU, moving: !reduceMotion && motion, tint: tint)
+        SplitPotionLiquid(known: shownK, familiar: shownF, unknown: shownU, moving: !reduceMotion && motion, tint: tint)
             .frame(height: height)
             .padding(.vertical, 5)
             .onAppear {
-                shownK = 0; shownU = 0
-                withAnimation(.spring(response: 1.2, dampingFraction: 0.62).delay(0.1)) { shownK = known; shownU = unknown }
+                shownK = 0; shownU = 0; shownF = 0
+                withAnimation(.spring(response: 1.2, dampingFraction: 0.62).delay(0.1)) { shownK = known; shownU = unknown; shownF = familiar }
             }
             .onChange(of: known) { withAnimation(.spring(response: 0.9, dampingFraction: 0.62)) { shownK = known } }
+            .onChange(of: familiar) { withAnimation(.spring(response: 0.9, dampingFraction: 0.62)) { shownF = familiar } }
             .onChange(of: unknown) { withAnimation(.spring(response: 0.9, dampingFraction: 0.62)) { shownU = unknown } }
             .accessibilityElement()
             .accessibilityLabel(label)
-            .accessibilityValue(tr("熟悉 \(Int((known * 100).rounded()))%，不熟 \(Int((unknown * 100).rounded()))%"))
+            .accessibilityValue(tr("認識 \(Int(((known - familiar) * 100).rounded()))%，熟悉 \(Int((familiar * 100).rounded()))%，不熟 \(Int((unknown * 100).rounded()))%"))
     }
 }
 
 private struct SplitPotionLiquid: View, Animatable {
     var known: Double
+    var familiar: Double
     var unknown: Double
     let moving: Bool
     var tint: Color? = nil
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(known, unknown) }
-        set { known = newValue.first; unknown = newValue.second }
+    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(known, AnimatablePair(familiar, unknown)) }
+        set { known = newValue.first; familiar = newValue.second.first; unknown = newValue.second.second }
     }
 
-    static let blue = Gradient(stops: [
-        .init(color: Color(hex: 0x3a3fd8), location: 0),
-        .init(color: Color(hex: 0x4f7dff), location: 0.45),
-        .init(color: Color(hex: 0x6eaaff), location: 0.8),
-        .init(color: Color(hex: 0x9ad8ff), location: 1.0),
+    static let green = Gradient(stops: [
+        .init(color: Color(hex: 0x138a4c), location: 0),
+        .init(color: Color(hex: 0x2fbf6b), location: 0.45),
+        .init(color: Color(hex: 0x5fe08f), location: 0.8),
+        .init(color: Color(hex: 0xa4f5bd), location: 1.0),
     ])
-    static let orange = Gradient(stops: [
-        .init(color: Color(hex: 0xffd27a), location: 0),
-        .init(color: Color(hex: 0xffa94d), location: 0.25),
-        .init(color: Color(hex: 0xff7a2e), location: 0.65),
-        .init(color: Color(hex: 0xe8551c), location: 1.0),
+    static let yellow = Gradient(stops: [
+        .init(color: Color(hex: 0xf0b429), location: 0),
+        .init(color: Color(hex: 0xffd24d), location: 0.5),
+        .init(color: Color(hex: 0xffe88a), location: 1.0),
+    ])
+    static let red = Gradient(stops: [
+        .init(color: Color(hex: 0xffb3a0), location: 0),
+        .init(color: Color(hex: 0xff7d6b), location: 0.3),
+        .init(color: Color(hex: 0xf0524a), location: 0.65),
+        .init(color: Color(hex: 0xc93038), location: 1.0),
     ])
 
     var body: some View {
@@ -239,11 +249,12 @@ private struct SplitPotionLiquid: View, Animatable {
     }
 
     private func liquids(_ t: Double, bubbles: Bool) -> some View {
-        let k = min(max(known, 0), 1.05), u = min(max(unknown, 0), 1.05)
+        let k = min(max(known - familiar, 0), 1.05), both = min(max(known, 0), 1.05), u = min(max(unknown, 0), 1.05)
         return Canvas { ctx, size in
             let w = size.width, h = size.height
-            // blue from the left, orange from the right; they never overlap
+            // 認識 from the left (熟悉 behind it, so it shows after it), 不熟 from the right
             let kEdge = k > 0.001 ? max(w * min(k, 1), 8) : 0
+            let fEdge = familiar > 0.001 ? max(w * min(both, 1), kEdge + 6) : 0
             let uEdge = u > 0.001 ? max(w * min(u, 1), 8) : 0
             func side(_ g: GraphicsContext, _ edge: CGFloat, fromLeft: Bool, gradient: Gradient, seed: Double) {
                 guard edge > 0 else { return }
@@ -281,17 +292,21 @@ private struct SplitPotionLiquid: View, Animatable {
                 }
             }
             if let tint {
+                side(ctx, fEdge, fromLeft: true, gradient: Gradient(colors: [tint.opacity(0.6), tint.opacity(0.52)]), seed: 0.8)
+                // (熟悉 isn't seen through the colour over it)
+                if fEdge > 0 { side(ctx, kEdge, fromLeft: true, gradient: Gradient(colors: [Color.black.opacity(0.45), Color.black.opacity(0.2)]), seed: 0) }
                 side(ctx, kEdge, fromLeft: true, gradient: Gradient(colors: [tint.opacity(0.7), tint]), seed: 0)
                 side(ctx, uEdge, fromLeft: false, gradient: Gradient(colors: [tint.opacity(0.35), tint.opacity(0.22)]), seed: 1.7)
             } else {
-                side(ctx, kEdge, fromLeft: true, gradient: SplitPotionLiquid.blue, seed: 0)
-                side(ctx, uEdge, fromLeft: false, gradient: SplitPotionLiquid.orange, seed: 1.7)
+                side(ctx, fEdge, fromLeft: true, gradient: SplitPotionLiquid.yellow, seed: 0.8)
+                side(ctx, kEdge, fromLeft: true, gradient: SplitPotionLiquid.green, seed: 0)
+                side(ctx, uEdge, fromLeft: false, gradient: SplitPotionLiquid.red, seed: 1.7)
             }
         }
     }
 }
 
-/// 熟悉 → 學習進度: for each level of the word list, how much of it you know (blue) and don't know yet (orange)
+/// 認識 → 學習進度: for each level of the word list, how much of it you know, and how well
 /// a level's word list, or 認識的漢字, opened from 學習進度: links that only carry this, with the page they open
 /// attached outside the lazy list (a link that holds its page itself is dropped when the list is made again, as
 /// it is when a word's status changes, and you were sent back to the list)
@@ -304,17 +319,17 @@ enum LevelRoute: Hashable {
 
 struct HSKProgressView: View {
     @EnvironmentObject var store: Store
-    /// 選擇: several levels picked, then all their words marked 熟悉 at once
+    /// 選擇: several levels picked, then all their words marked 認識 at once
     @State private var picking = false
     @State private var picked: Set<Int> = []
     @State private var confirming = false
     @State private var doneNote: String?
     var body: some View {
-        // (the words of the levels picked that aren't 熟悉 yet)
-        let toMark = picked.isEmpty ? [] : picked.sorted().flatMap { store.levelCards($0) }.filter { store.status($0) != 1 }
+        // (the words of the levels picked that aren't 認識 yet)
+        let toMark = picked.isEmpty ? [] : picked.sorted().flatMap { store.levelCards($0) }.filter { !WordMark.knows(store.status($0)) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                // 選擇: tap levels to pick them (instead of opening them), then mark them all 熟悉
+                // 選擇: tap levels to pick them (instead of opening them), then mark them all 認識
                 FitRow {
                     if picking {
                         Text(picked.isEmpty ? tr("選擇等級") : tr("已選 \(picked.count) 級（\(toMark.count) 詞）"))
@@ -328,20 +343,20 @@ struct HSKProgressView: View {
                 }
                 if picking {
                     if confirming {
-                        Text(tr("將 \(toMark.count) 個詞標為熟悉？")).ffFont(.subheadline).foregroundStyle(T.glyph)
+                        Text(tr("將 \(toMark.count) 個詞標為認識？")).ffFont(.subheadline).foregroundStyle(T.glyph)
                         FitRow {
                             Button(tr("取消")) { confirming = false }.tip("取消").softButton()
-                            Button(tr("標為熟悉")) {
+                            Button(tr("標為認識")) {
                                 let n = toMark.count
                                 store.markAll(toMark, known: true)
                                 doneNote = tr("已標記 \(n) 個詞")
                                 picking = false; picked = []; confirming = false
-                            }.tip("標為熟悉")
+                            }.tip("標為認識")
                             .prominentButton(T.greenEdge)
                         }
                     } else {
                         Button { confirming = true } label: {
-                            Text(picked.isEmpty ? tr("選擇等級") : tr("標為熟悉（\(picked.count) 級・\(toMark.count) 詞）"))
+                            Text(picked.isEmpty ? tr("選擇等級") : tr("標為認識（\(picked.count) 級・\(toMark.count) 詞）"))
                                 .frame(maxWidth: .infinity, minHeight: 30)
                         }.tip("選擇等級")
                         .prominentButton(T.greenEdge)
@@ -351,7 +366,7 @@ struct HSKProgressView: View {
                 if let doneNote { Text(doneNote).ffFont(.caption).foregroundStyle(T.greenInk) }
                 // every word you know (the whole dictionary's, not only the list's); tap: 詞彙分析
                 if !picking {
-                    NavigationLink(value: LevelRoute.insight) { KnownTotalCard() }.tip("#熟悉總數")
+                    NavigationLink(value: LevelRoute.insight) { KnownTotalCard() }.tip("#認識總數")
                         .buttonStyle(.fangPlain)
                 }
                 // 華語: the word list switched right here too (HSK 3.0 ⇄ TOCFL), not only in 新詞
@@ -378,9 +393,7 @@ struct HSKProgressView: View {
                     if !store.isZh && (t.id == Lang.freqWordBase || t.id == Lang.freqCharBase) {
                         Text(t.id == Lang.freqWordBase ? trs("常用詞") : trs("常用字")).ffFont(.headline).foregroundStyle(T.muted).padding(.top, 6)
                     }
-                    let p = all[t.id] ?? (0, 0, 0)
-                    let k = p.total > 0 ? Double(p.known) / Double(p.total) : 0
-                    let u = p.total > 0 ? Double(p.unknown) / Double(p.total) : 0
+                    let p = all[t.id] ?? MarkCount()
                     let row = Group {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline) {
@@ -393,12 +406,11 @@ struct HSKProgressView: View {
                             Text(t.name).ffFont(.headline).foregroundStyle(T.glyph)
                             Text("\(p.total) \((t.id > Lang.charTopicBase && t.id < Lang.freqWordBase) || t.id >= Lang.freqCharBase ? "字" : "詞")").ffFont(.caption).foregroundStyle(T.muted)
                             Spacer()
-                            Text(tr("熟悉 \(pct(k))")).ffFont(.subheadline, .semibold).foregroundStyle(levelColor(t.id))
-                            Text(tr("不熟 \(pct(u))")).ffFont(.subheadline, .semibold).foregroundStyle(levelColor(t.id).opacity(0.6))
+                            Text(tr("懂 \(Int((p.k * 100).rounded()))%")).ffFont(.subheadline, .semibold).foregroundStyle(levelColor(t.id))
+                            Text(tr("不熟 \(pct(p.u))")).ffFont(.subheadline, .semibold).foregroundStyle(levelColor(t.id).opacity(0.6))
                         }
-                        SplitPotionBar(known: k, unknown: u, label: t.name, tint: levelColor(t.id))
-                        Text(tr("熟悉 \(p.known)　不熟 \(p.unknown)　未看 \(p.total - p.known - p.unknown)"))
-                            .ffFont(.caption).foregroundStyle(T.muted)
+                        SplitPotionBar(known: p.k, familiar: p.f, unknown: p.u, label: t.name, tint: levelColor(t.id))
+                        MarkLegend(count: p, tint: levelColor(t.id))
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
@@ -417,10 +429,10 @@ struct HSKProgressView: View {
                     }
                 }
                 if !store.isZh {
-                    HelpNote(tr("台語的詞照常用的程度分組，每組 \(Lang.freqSize) 個：最常用的在「常用詞 1–\(Lang.freqSize)」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成熟悉。"))
+                    HelpNote(tr("台語的詞照常用的程度分組，每組 \(Lang.freqSize) 個：最常用的在「常用詞 1–\(Lang.freqSize)」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成認識。"))
                         .ffFont(.caption).foregroundStyle(T.muted)
                 } else {
-                HelpNote(tr("每個等級一個顏色：從左邊來的濃色 = 熟悉（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成熟悉；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的「漢字」選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：\(store.zhList == 1 ? trs("TOCFL 華語八千詞（2023）") : "HSK 3.0（2021）")。"))
+                HelpNote(tr("每個等級一個顏色：從左邊來的濃色 = 認識（往右滑或練習學會的詞），接著淡一點的 = 熟悉（往下滑：看得懂、還用不出來），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成認識；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的「漢字」選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：\(store.zhList == 1 ? trs("TOCFL 華語八千詞（2023）") : "HSK 3.0（2021）")。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
                 }
             }
@@ -438,27 +450,77 @@ struct HSKProgressView: View {
     }
     private func pct(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
 
-    /// how many single 漢字 you know (from the words you've swiped): a character in any 熟悉 word is known
+    /// how many single 漢字 you know (from the words you've swiped): a character in any 認識 word is known
     private var charMeter: some View {
         let p = store.zhCharProgress()
-        let k = p.total > 0 ? Double(p.known) / Double(p.total) : 0
-        let u = p.total > 0 ? Double(p.unknown) / Double(p.total) : 0
         return VStack(alignment: .leading, spacing: 2) {
             FitRow(alignment: .firstTextBaseline) {
                 Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
                 Text(tr("認識的漢字")).ffFont(.headline).foregroundStyle(T.glyph)
                 Text(tr("\(p.total) 字")).ffFont(.caption).foregroundStyle(T.muted)
                 Spacer()
-                Text(tr("熟悉 \(p.known)")).ffFont(.subheadline, .semibold).foregroundStyle(Color(hex: 0x6eaaff))
-                Text(tr("不熟 \(p.unknown)")).ffFont(.subheadline, .semibold).foregroundStyle(Color(hex: 0xffa94d))
+                Text("\(p.known)").ffFont(.subheadline, .semibold).foregroundStyle(T.knownInk)
             }
-            SplitPotionBar(known: k, unknown: u, label: trs("認識的漢字"))
-            HelpNote(tr("熟悉的詞裡的字都算認識（就算它也在不熟的詞裡）；只在不熟的詞裡出現的字算不熟。還沒看 \(p.total - p.known - p.unknown) 字（所有詞卡和漢字卡裡的字，每個字只算一次）。"))
+            SplitPotionBar(known: p.k, familiar: p.f, unknown: p.u, label: trs("認識的漢字"))
+            MarkLegend(count: p)
+            HelpNote(tr("認識的詞裡的字都算認識（就算它也在不熟的詞裡）；只在不熟的詞裡出現的字算不熟。還沒看 \(p.total - p.known - p.unknown) 字（所有詞卡和漢字卡裡的字，每個字只算一次）。"))
                 .ffFont(.caption).foregroundStyle(T.muted)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(T.fn.opacity(0.55)))
         .contentShape(RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// a character's square in a grid of them: green 認識, yellow 熟悉, red 不熟, plain not seen
+struct CharMarkTile: ViewModifier {
+    let mark: Int?
+    func body(content: Content) -> some View {
+        let edge = T.markEdge(mark)
+        content
+            .foregroundStyle(T.markInk(mark) ?? T.glyph)
+            .frame(width: 46, height: 46)
+            .background(RoundedRectangle(cornerRadius: 10).fill(edge?.opacity(0.28) ?? T.fn.opacity(0.7)))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(edge ?? T.fnEdge, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// a word's mark at the end of its row
+struct MarkIcon: View {
+    let mark: Int?
+    /// the circle of a word not seen yet too
+    var empty = false
+    var body: some View {
+        switch mark {
+        case WordMark.known?: Image(systemName: "checkmark.circle.fill").foregroundStyle(T.knownEdge).accessibilityLabel(tr("認識"))
+        case WordMark.familiar?: Image(systemName: "eye.circle.fill").foregroundStyle(T.familiarEdge).accessibilityLabel(tr("熟悉"))
+        case WordMark.unknown?: Image(systemName: "star.circle.fill").foregroundStyle(T.unknownEdge).accessibilityLabel(tr("不熟"))
+        default: if empty { Image(systemName: "circle").foregroundStyle(T.muted) }
+        }
+    }
+}
+
+/// under a bar: how many 認識, 熟悉, 不熟 and not seen, each with its colour in the bar (`tint`: a level's own colour)
+struct MarkLegend: View {
+    let count: MarkCount
+    var tint: Color? = nil
+    /// the ones not seen too (nil: the whole isn't a list)
+    var new = true
+    var body: some View {
+        FlowLayout(spacing: 12, lineSpacing: 2) {
+            dot(tint ?? T.knownInk, tr("認識 \(count.active)"))
+            dot(tint.map { $0.opacity(0.56) } ?? T.familiarInk, tr("熟悉 \(count.familiar)"))
+            dot(tint.map { $0.opacity(0.28) } ?? T.unknownInk, tr("不熟 \(count.unknown)"))
+            if new { dot(nil, tr("未看 \(count.new)")) }
+        }
+    }
+    private func dot(_ c: Color?, _ t: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(c ?? .clear).overlay(Circle().stroke(c == nil ? T.muted.opacity(0.6) : .clear, lineWidth: 1)).frame(width: 7, height: 7)
+            Text(t).ffFont(.caption).monospacedDigit().foregroundStyle(T.muted)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

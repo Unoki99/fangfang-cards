@@ -1,14 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// A stack of cards: drag right = 認識 (known), drag left = 不熟 (unknown). A card swiped away falls apart into
-/// little squares: blue ones floating up on the right (認識), red ones dropping down on the left (不熟).
+/// A stack of cards: drag right = 認識 (known), drag left = 不熟 (unknown), and down = 熟悉 where there's `onDown`. A
+/// card swiped away falls apart into little squares: green ones floating up on the right (認識), red ones dropping down
+/// on the left (不熟), yellow ones sinking (熟悉).
 struct SwipeStack: View {
     let cards: [Card]                       // top card first
     let onSwipe: (Card, Bool) -> Void       // true = right (known)
-    /// the ✕ / ✓ buttons (and ← →): swipe the top card that way
+    /// swiped down: 熟悉 (nil: only left and right)
+    var onDown: ((Card) -> Void)? = nil
+    /// the buttons (and ← → ↓): swipe the top card that way
     var fling: Fling? = nil
-    struct Fling: Equatable { let right: Bool; let id = UUID() }
+    enum Way { case left, right, down }
+    struct Fling: Equatable { let way: Way; let id = UUID() }
     /// the cards' look (詞典's card: its own; nil = 新詞's)
     var face: ((Card) -> AnyView)? = nil
     @EnvironmentObject var store: Store
@@ -26,7 +30,7 @@ struct SwipeStack: View {
                         if let face { face(card) } else { WordCard(card: card, isTop: i == 0) }
                     }
                         .overlay {
-                            if i == 0 { CardLight(swipe: max(-1, min(1, offset.width / 140)), touch: touch) }
+                            if i == 0 { CardLight(swipe: max(-1, min(1, offset.width / 140)), down: goingDown ? min(1, offset.height / 140) : 0, touch: touch) }
                         }
                         .overlay(alignment: .top) { if i == 0 { stamp } }
                         .scaleEffect(i == 0 ? 1 : 1 - CGFloat(i) * 0.04)
@@ -52,7 +56,7 @@ struct SwipeStack: View {
                 }
             }
             .onChange(of: fling) { _, f in
-                if let f, let top = cards.first { fly(top, right: f.right, size: g.size) }
+                if let f, let top = cards.first { fly(top, f.way, size: g.size) }
             }
             // the top card's picture, once the last one has finished falling apart (so nothing stutters)
             .task(id: cards.first.map { "\($0.k)|\(Int(g.size.width))x\(Int(g.size.height))|\(ToneColors.system)" }) {
@@ -72,19 +76,22 @@ struct SwipeStack: View {
     }
 
     private var stamp: some View {
-        let right = offset.width > 0
-        let amount = min(abs(offset.width) / 110, 1)
-        return Text(right ? trs("認識") : trs("不熟"))
+        let right = offset.width > 0, low = goingDown
+        let amount = min((low ? offset.height : abs(offset.width)) / 110, 1)
+        return Text(low ? trs("熟悉") : right ? trs("認識") : trs("不熟"))
             .ffFont(.title, .heavy)
             .padding(.horizontal, 16).padding(.vertical, 6)
-            .foregroundStyle(right ? T.knownInk : T.unknownInk)
-            .background(RoundedRectangle(cornerRadius: 12).fill((right ? T.knownFill : T.unknownFill).opacity(0.9)))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(right ? T.knownEdge : T.unknownEdge, lineWidth: 3))
-            .rotationEffect(.degrees(right ? -10 : 10))
+            .foregroundStyle(low ? T.familiarInk : right ? T.knownInk : T.unknownInk)
+            .background(RoundedRectangle(cornerRadius: 12).fill((low ? T.familiarFill : right ? T.knownFill : T.unknownFill).opacity(0.9)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(low ? T.familiarEdge : right ? T.knownEdge : T.unknownEdge, lineWidth: 3))
+            .rotationEffect(.degrees(low ? 0 : right ? -10 : 10))
             .padding(.top, 24)
             .opacity(amount)
             .allowsHitTesting(false)
     }
+
+    /// pulled down more than sideways
+    private var goingDown: Bool { onDown != nil && offset.height > abs(offset.width) * 1.2 }
 
     private func drag(_ card: Card, size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 12)
@@ -92,21 +99,25 @@ struct SwipeStack: View {
             .onEnded { v in
                 touch = nil
                 let w = v.translation.width + v.predictedEndTranslation.width * 0.25
-                if abs(w) > 120 { fly(card, right: w > 0, size: size) }
+                let h = v.translation.height + v.predictedEndTranslation.height * 0.25
+                if goingDown {
+                    if h > 130 { fly(card, .down, size: size) }
+                    else { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { offset = .zero } }
+                } else if abs(w) > 120 { fly(card, w > 0 ? .right : .left, size: size) }
                 else { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { offset = .zero } }
             }
     }
 
     /// the card falls apart where it is, and the next one comes up right away
-    private func fly(_ card: Card, right: Bool, size: CGSize) {
+    private func fly(_ card: Card, _ way: Way, size: CGSize) {
         let key = "\(card.k)|\(Int(size.width))x\(Int(size.height))|\(ToneColors.system)"
         let pic = picture?.key == key ? picture!.pic : CardPicture.plain(card, size, store)
-        let b = CardBurst(pic, right: right, offset: offset, angle: Double(offset.width / 18) * .pi / 180)
+        let b = CardBurst(pic, way, offset: offset, angle: Double(offset.width / 18) * .pi / 180)
         bursts.append(b)
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { offset = .zero; touch = nil }
-        onSwipe(card, right)
+        if way == .down { onDown?(card) } else { onSwipe(card, way == .right) }
         let id = b.id
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(CardBurst.life * 1_000_000_000) + 100_000_000)
@@ -122,7 +133,7 @@ struct CardPicture {
     let cell: CGFloat
     let cols: Int, rows: Int
     let colors: [SIMD4<Float>]
-    /// 聲調顏色: the word's tone colours; empty = blue / red
+    /// 聲調顏色: the word's tone colours; empty = green / yellow / red
     let tones: [SIMD3<Float>]
 
     private static func grid(_ size: CGSize) -> (CGFloat, Int, Int) {
@@ -208,7 +219,7 @@ struct CardPicture {
 struct CardBurst: Identifiable {
     let id = UUID()
     let start = Date()
-    let right: Bool
+    let way: SwipeStack.Way
     let offset: CGSize
     let angle: Double
     let pic: CardPicture
@@ -216,8 +227,8 @@ struct CardBurst: Identifiable {
     static let life: Double = 1.1
     var size: CGSize { pic.size }
 
-    init(_ pic: CardPicture, right: Bool, offset: CGSize, angle: Double) {
-        self.pic = pic; self.right = right; self.offset = offset; self.angle = angle
+    init(_ pic: CardPicture, _ way: SwipeStack.Way, offset: CGSize, angle: Double) {
+        self.pic = pic; self.way = way; self.offset = offset; self.angle = angle
         rnd = (0..<(pic.cols * pic.rows)).map { _ in
             SIMD4<Float>(Float.random(in: 0...1), Float.random(in: 0...1), Float.random(in: 0...1), Float.random(in: 0...1))
         }
@@ -230,8 +241,9 @@ struct CardDust: View {
     /// how far past the stack it draws
     var pad: CGFloat = 0
     static let pad: CGFloat = 700
-    // 認識: blue; 不熟: red
-    private static let blue = SIMD3<Float>(0.43, 0.66, 1.0)
+    // 認識: green; 熟悉: yellow; 不熟: red
+    private static let green = SIMD3<Float>(0.36, 0.86, 0.52)
+    private static let yellow = SIMD3<Float>(1.0, 0.83, 0.30)
     private static let red = SIMD3<Float>(1.0, 0.42, 0.40)
 
     var body: some View {
@@ -253,7 +265,7 @@ struct CardDust: View {
         let ox = Double(b.offset.width), oy = Double(b.offset.height)
         let bw = Double(b.size.width), bh = Double(b.size.height)
         let ca = cos(b.angle), sa = sin(b.angle)
-        let tint = b.right ? Self.blue : Self.red
+        let tint = b.way == .right ? Self.green : b.way == .down ? Self.yellow : Self.red
         let tones = b.pic.tones
         let c = Double(b.pic.cell)
         let cols = b.pic.cols, rows = b.pic.rows
@@ -264,19 +276,24 @@ struct CardDust: View {
                 if col.w == 0 { continue }
                 let r = b.rnd[i]
                 let u = (Double(x) + 0.5) / Double(cols)          // 0 = left, 1 = right
+                let v = (Double(y) + 0.5) / Double(rows)          // 0 = top, 1 = bottom
                 // the side it's going to goes first, like a wind blowing it away
-                let delay = (b.right ? (1 - u) : u) * 0.28 + Double(r.x) * 0.12
+                let delay = (b.way == .down ? (1 - v) : b.way == .right ? (1 - u) : u) * 0.28 + Double(r.x) * 0.12
                 let s = t - delay
                 // the square's place on the card (turned and moved like the card)
                 let lx = (Double(x) + 0.5) * c - bw / 2 + ox, ly = (Double(y) + 0.5) * c - bh / 2 + oy
                 var px = cx + lx * ca - ly * sa, py = cy + lx * sa + ly * ca
                 var alpha = 1.0, k: Float = 0, sc = 1.0
                 if s > 0 {
-                    k = Float(min(s / 0.22, 1))                         // the colour turns blue / red
+                    k = Float(min(s / 0.22, 1))                         // the colour turns green / yellow / red
                     let left = CardBurst.life - delay
                     alpha = max(0, 1 - s / max(left, 0.3))
                     sc = 1 - 0.45 * s / max(left, 0.3)
-                    if b.right {
+                    if b.way == .down {
+                        // down, spreading a little, like sand
+                        px += (Double(r.y) - 0.5) * 120 * s + sin(s * 6 + Double(r.z) * 6) * 5
+                        py += (70 + Double(r.w) * 130) * s + 360 * s * s
+                    } else if b.way == .right {
                         // up and away to the right, faster and faster, swaying a little
                         px += (40 + Double(r.y) * 110) * s + sin(s * 7 + Double(r.z) * 6) * 6
                         py -= (60 + Double(r.w) * 120) * s + 260 * s * s
@@ -297,7 +314,7 @@ struct CardDust: View {
     }
 }
 
-/// ✕ / ↺ / ✓ buttons under a stack
+/// ✕ / ↺ / 熟悉 / ✓ buttons under a stack
 struct SwipeButtons: View {
     var leftLabel = trs("不熟")
     var rightLabel = trs("認識")
@@ -305,11 +322,13 @@ struct SwipeButtons: View {
     var onLeft: () -> Void
     var onRight: () -> Void
     var onUndo: (() -> Void)? = nil
+    /// 熟悉, between ↺ and ✓ (nil: none)
+    var onDown: (() -> Void)? = nil
     /// 卷軸: the arrows of moving a word up (認識) or down (不熟)
     var scroll = false
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: onDown == nil ? 22 : 16) {
             // (← → on a keyboard: ArrowKeys on the deck, which comes before iPadOS's own use of the arrows)
             round(scroll ? "arrow.down" : "xmark", leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
             if let onUndo {
@@ -323,6 +342,17 @@ struct SwipeButtons: View {
                 .disabled(!canUndo)
                 .keyboardShortcut("z", modifiers: .command)
                 .accessibilityLabel(tr("復原"))
+            }
+            if let onDown {
+                // (as small as ↺)
+                Button(action: onDown) {
+                    Image(systemName: "eye")
+                        .scaledFont(18, weight: .bold)
+                        .frame(width: 46, height: 46)
+                        .foregroundStyle(T.familiarInk)
+                        .glassSurface(Circle(), tint: T.familiarEdge.opacity(0.55), interactive: true, fallback: T.familiarFill, edge: T.familiarEdge)
+                }.tip("熟悉")
+                .accessibilityLabel(tr("熟悉"))
             }
             round(scroll ? "arrow.up" : "checkmark", rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
         }
@@ -377,9 +407,9 @@ struct NewDeckView: View {
             // (a phone on its side: no counts, no buttons, no tab bar; just the cards)
             if !sideways {
                 // (華語 / 英語: the word list's name first: these are its words and character cards, not all the
-                // words you know (我的進度 counts those, so its 熟悉 is bigger))
+                // words you know (我的進度 counts those, so its 認識 is bigger))
                 let list = (store.lang == 1 || store.isEn) && store.zhList < Lang.listNames.count ? Lang.listNames[store.zhList] + "　" : ""
-                Text(list + tr("已看 \(store.listSeen) / \(store.cards.count)　熟悉 \(store.listKnown)　不熟 \(store.listUnknown)"))
+                Text(list + tr("已看 \(store.listSeen) / \(store.cards.count)　認識 \(store.listKnown - store.listFamiliar)　熟悉 \(store.listFamiliar)　不熟 \(store.listUnknown)"))
                     .ffFont(.footnote).foregroundStyle(T.muted)
             }
             if queue.isEmpty {
@@ -408,7 +438,8 @@ struct NewDeckView: View {
                     }, undo: {
                         store.undo()
                     }, buttons: !sideways || sideButtons,
-                    remark: { card, known in store.mark(card, known: known) })
+                    remark: { card, to in store.mark(card, to) },
+                    onDown: { card in store.mark(card, WordMark.familiar) })
                     .frame(maxWidth: AppTheme.current == .scroll ? .infinity : 560)
                     .environment(\.compactCard, sideways)
                     // (the big card goes over the side cards when it's swiped)
@@ -524,7 +555,9 @@ struct DeckArea: View {
     /// the ✕ ↺ ✓ buttons (not on a phone on its side: there's no room)
     var buttons = true
     /// 卷軸: a word marked before changed with a tap (nil: it can only be looked at)
-    var remark: ((Card, Bool) -> Void)? = nil
+    var remark: ((Card, Int) -> Void)? = nil
+    /// swiped down, or the button between ↺ and ✓: 熟悉 (nil: there's none)
+    var onDown: ((Card) -> Void)? = nil
     @EnvironmentObject var store: Store
 
     @State private var fling: SwipeStack.Fling?
@@ -537,18 +570,19 @@ struct DeckArea: View {
         VStack(spacing: 18) {
             if AppTheme.current == .scroll {
                 // 卷軸: the words as a scroll's columns, marked by moving them up (認識) or down (不熟)
-                ScrollDeck(cards: cards, onSwipe: onSwipe, fling: fling, remark: remark, undoTick: undoTick,
+                ScrollDeck(cards: cards, onSwipe: onSwipe, fling: fling, onDown: onDown, remark: remark, undoTick: undoTick,
                            upLabel: rightLabel, downLabel: leftLabel)
                     .frame(maxHeight: 720).frame(maxHeight: .infinity)
             } else {
-                SwipeStack(cards: cards, onSwipe: onSwipe, fling: fling).frame(maxHeight: 680).frame(maxHeight: .infinity)
+                SwipeStack(cards: cards, onSwipe: onSwipe, onDown: onDown, fling: fling).frame(maxHeight: 680).frame(maxHeight: .infinity)
             }
             if !cards.isEmpty && buttons {
                 // the buttons swipe the card too (so it falls apart the same way)
                 SwipeButtons(leftLabel: leftLabel, rightLabel: rightLabel, canUndo: store.canUndo,
-                             onLeft: { fling = .init(right: false) },
-                             onRight: { fling = .init(right: true) },
+                             onLeft: { fling = .init(way: .left) },
+                             onRight: { fling = .init(way: .right) },
                              onUndo: undo.map { u in { u(); undoTick += 1 } },
+                             onDown: onDown == nil ? nil : { fling = .init(way: .down) },
                              scroll: AppTheme.current == .scroll)
             }
         }
@@ -556,7 +590,8 @@ struct DeckArea: View {
         // (open / closed); ⌫ undoes the last card
         .background {
             ArrowKeys(active: !cards.isEmpty, top: cards.first?.k ?? "",
-                      onArrow: { right in fling = .init(right: right) },
+                      onArrow: { right in fling = .init(way: right ? .right : .left) },
+                      onDown: onDown == nil ? nil : { fling = .init(way: .down) },
                       onShift: {
                           if detail != nil { detail = nil }
                           else if !ArrowKeys.closeSheet() { detail = cards.first }
@@ -578,6 +613,8 @@ struct ArrowKeys: UIViewRepresentable {
     var active: Bool
     var top: String                     // (the card on top: a new one, the keyboard taken back if it was lost)
     var onArrow: (Bool) -> Void
+    /// ↓ (熟悉)
+    var onDown: (() -> Void)? = nil
     /// ⇧ pressed and let go by itself (not with another key)
     var onShift: (() -> Void)? = nil
     /// ⌫
@@ -588,6 +625,7 @@ struct ArrowKeys: UIViewRepresentable {
     func makeUIView(context: Context) -> KeyView { KeyView() }
     func updateUIView(_ v: KeyView, context: Context) {
         v.onArrow = onArrow
+        v.onDown = onDown
         v.onShift = onShift
         v.onBack = onBack
         v.onPlay = onPlay
@@ -606,6 +644,7 @@ struct ArrowKeys: UIViewRepresentable {
 
     final class KeyView: UIView {
         var onArrow: (Bool) -> Void = { _ in }
+        var onDown: (() -> Void)?
         var onShift: (() -> Void)?
         var onBack: (() -> Void)?
         var onPlay: (() -> Void)?
@@ -630,7 +669,7 @@ struct ArrowKeys: UIViewRepresentable {
         }
         override var keyCommands: [UIKeyCommand]? {
             guard active, onTop else { return nil }
-            return [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow].map { input in
+            return ([UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow] + (onDown == nil ? [] : [UIKeyCommand.inputDownArrow])).map { input in
                 let c = UIKeyCommand(input: input, modifierFlags: [], action: #selector(arrow(_:)))
                 c.wantsPriorityOverSystemBehavior = true
                 return c
@@ -663,6 +702,7 @@ struct ArrowKeys: UIViewRepresentable {
         }
         @objc private func arrow(_ c: UIKeyCommand) {
             guard active, onTop else { return }
+            if c.input == UIKeyCommand.inputDownArrow { onDown?(); return }
             onArrow(c.input == UIKeyCommand.inputRightArrow)
         }
 
@@ -707,13 +747,14 @@ struct CharSideCard: View {
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
     @AppStorage(ZhMeaning.key) private var zhEnglish = false
+    @AppStorage(ZhMeaning.pairKey) private var pair = 0
 
     private var ch: String { Lang.charOf(card.k) ?? card.h }
     private var english: [String]? {
         // (the English of the reading on the card: 中 ㄓㄨㄥˋ "to hit (the mark)", not 中 ㄓㄨㄥ "China")
-        guard card.isZh, zhEnglish, let d = store.zh,
+        guard card.isZh, zhEnglish || pair == 2, let d = store.zh,
               let e = card.zs?.first.flatMap({ d.entry(char: ch, zy: $0) }) ?? ZhCharSheet.entry(d, ch) else { return nil }
-        return e.enList.isEmpty ? nil : e.enList
+        return e.enList.isEmpty ? nil : e.foreign
     }
 
     var body: some View {
@@ -727,7 +768,8 @@ struct CharSideCard: View {
                     .lineLimit(1).minimumScaleFactor(0.5)
                 // the character card's place now
                 switch store.status(card) {
-                case 1?: Chip(text: tr("熟悉"), fill: T.knownFill, edge: T.knownEdge, ink: T.knownInk)
+                case 1?: Chip(text: tr("認識"), fill: T.knownFill, edge: T.knownEdge, ink: T.knownInk)
+                case WordMark.familiar?: Chip(text: tr("熟悉"), fill: T.familiarFill, edge: T.familiarEdge, ink: T.familiarInk)
                 case 2?: Chip(text: tr("不熟"), fill: T.unknownFill, edge: T.unknownEdge, ink: T.unknownInk)
                 default: EmptyView()
                 }
@@ -759,7 +801,7 @@ struct CharSideCard: View {
     }
 }
 
-/// a side card you can swipe: right = 認識, left = 不熟 (the character card); then it comes back
+/// a side card you can swipe: right = 認識, down = 熟悉, left = 不熟 (the character card); then it comes back
 struct CharSideSwipe: View {
     let card: Card
     var small = false
@@ -775,7 +817,7 @@ struct CharSideSwipe: View {
             ZStack {
                 if !gone {
                     CharSideCard(card: card, small: small)
-                        .overlay { CardLight(swipe: max(-1, min(1, offset.width / 110)), touch: nil) }
+                        .overlay { CardLight(swipe: max(-1, min(1, offset.width / 110)), down: goingDown ? min(1, offset.height / 90) : 0, touch: nil) }
                         // write this character (手寫練習), then back to the cards
                         .overlay(alignment: .bottomTrailing) {
                             Button { writing = true } label: {
@@ -799,7 +841,9 @@ struct CharSideSwipe: View {
                                 .onChanged { offset = $0.translation }
                                 .onEnded { v in
                                     let w = v.translation.width + v.predictedEndTranslation.width * 0.25
-                                    if abs(w) > 90 { fly(right: w > 0, size: g.size) }
+                                    let h = v.translation.height + v.predictedEndTranslation.height * 0.25
+                                    if goingDown && h > 90 { fly(.down, size: g.size) }
+                                    else if !goingDown && abs(w) > 90 { fly(w > 0 ? .right : .left, size: g.size) }
                                     else { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { offset = .zero } }
                                 })
                         .transition(.asymmetric(insertion: .scale(scale: 0.85).combined(with: .opacity), removal: .identity))
@@ -823,15 +867,19 @@ struct CharSideSwipe: View {
         }
     }
 
-    private func fly(right: Bool, size: CGSize) {
+    /// pulled down more than sideways: 熟悉
+    private var goingDown: Bool { offset.height > abs(offset.width) * 1.2 }
+
+    private func fly(_ way: SwipeStack.Way, size: CGSize) {
+        let to = way == .down ? WordMark.familiar : way == .right ? WordMark.known : WordMark.unknown
         let pic = picture?.pic.size == size ? picture!.pic : CardPicture.plain(card, size, store)
-        let b = CardBurst(pic, right: right, offset: offset, angle: Double(offset.width / 22) * .pi / 180)
+        let b = CardBurst(pic, way, offset: offset, angle: Double(offset.width / 22) * .pi / 180)
         bursts.append(b)
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { gone = true; offset = .zero }
         // 華語: the character card; 台語: the character's own dictionary word (read as in the big card's word)
-        if Lang.charOf(card.k) != nil { store.setCharKnown(Lang.charOf(card.k) ?? card.h, right) }
-        else { store.mark(card, known: right, undoable: false) }
+        if Lang.charOf(card.k) != nil { store.setCharMark(Lang.charOf(card.k) ?? card.h, to) }
+        else { store.mark(card, to, undoable: false) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let id = b.id
         Task { @MainActor in
@@ -876,7 +924,7 @@ extension Store {
         return twCharCache.map[ch]
     }
 
-    /// 台語 手寫練習: the characters of your 不熟 and 熟悉 words (that have a word of their own), in the order learned
+    /// 台語 手寫練習: the characters of your 不熟 and 認識 words (that have a word of their own), in the order learned
     func twCharSets() -> (unknown: [String], known: [String]) {
         var unknown: [String] = [], known: [String] = []
         var su = Set<String>(), sk = Set<String>()
@@ -885,7 +933,7 @@ extension Store {
         for (k, v) in keys {
             for ch in Dict.hanOf(k).map(String.init) where Zhuyin.isHan(ch.unicodeScalars.first!) && twCharCard(ch) != nil {
                 if v == 2, su.insert(ch).inserted { unknown.append(ch) }
-                if v == 1, sk.insert(ch).inserted { known.append(ch) }
+                if WordMark.knows(v), sk.insert(ch).inserted { known.append(ch) }
             }
         }
         return (unknown.filter { !sk.contains($0) }, known.filter { !su.contains($0) })

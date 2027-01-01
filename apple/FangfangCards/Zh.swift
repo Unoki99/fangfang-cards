@@ -666,6 +666,16 @@ struct ZhEntry {
         (en ?? "").components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
+    /// 華語: its Swedish meanings (none: not written yet)
+    var svList: [String] { ZhSwedish.meanings(k) }
+    /// what's shown where the main meaning isn't the 中文 one: the Swedish when 設定 says so (the English when the word
+    /// has no Swedish), else the English
+    var foreign: [String] {
+        guard ZhMeaning.swedish, Lang.kind(k) == 1 else { return enList }
+        let l = svList
+        return l.isEmpty ? enList : l
+    }
+
     /// syllables for 國語 (0), 普通話 (1) or 四川話 (2: 普通話's when there's no 四川話 reading)
     func syl(_ place: Int) -> [String] { place == 2 ? (sc ?? lu ?? tw) : (place == 1 ? (lu ?? tw) : tw) }
 }

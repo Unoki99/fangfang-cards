@@ -201,9 +201,9 @@
         i.addEventListener("input", () => {
             const c = i.value.trim().slice(-1).toLowerCase();
             if (!c) return;
-            // (not a key already used by one of the other two)
-            const others = ["keyKnown", "keyNew", "keySave"].filter(n => n !== name);
-            if (others.some(n => c === String(prefs[n] || { keyKnown: "d", keyNew: "a", keySave: "s" }[n]).toLowerCase())) {
+            // (not a key already used by one of the others)
+            const others = ["keyKnown", "keyNew", "keySave", "keyFam"].filter(n => n !== name);
+            if (others.some(n => c === String(prefs[n] || { keyKnown: "d", keyNew: "a", keySave: "s", keyFam: "f" }[n]).toLowerCase())) {
                 i.value = String(prefs[name] || "").toUpperCase(); return;
             }
             prefs[name] = c; i.value = c.toUpperCase(); ffSave(prefs);
@@ -213,8 +213,9 @@
     tile(kbG, ffT("不熟"), "", keyBox("keyNew"));
     tile(kbG, ffT("收藏"), "", keyBox("keySave"));
     tile(kbG, ffT("認識"), "", keyBox("keyKnown"));
+    tile(kbG, ffT("熟悉"), "", keyBox("keyFam"));
     tip(kb, "how", ffT("按「傳到 App」時一起傳送"));
-    tip(kb, "warn", ffT("預設是 A、S 和 D（注音鍵盤：ㄇ、ㄋ、ㄎ），因為 YouTube 用 K、J、L 和數字鍵。游標不在詞上時，按鍵照網站原本的用法。"));
+    tip(kb, "warn", ffT("預設是 A、S、D 和 F（注音鍵盤：ㄇ、ㄋ、ㄎ、ㄑ），因為 YouTube 用 K、J、L 和數字鍵。游標不在詞上時，按鍵照網站原本的用法。"));
 
     // ── 影片字幕 ──
     const subPart = part("subs", ffT("影片字幕"), v("--subs"), ffT("YouTube、Viki、Disney+ 等"));
@@ -315,14 +316,15 @@
     paintNeeds();
 
     // ── 認識的詞 ──
-    const kn = part("known", ffT("認識的詞"), v("--known"), ffT("虛線：未學過　黃線：不熟"));
+    const kn = part("known", ffT("認識的詞"), v("--known"), ffT("虛線：未學過　紅線：不熟　黃線：熟悉"));
     const k = d.known;
     const st = el("div", null, "stats");
     const count = o => Object.values(o || {}).reduce((a, x) => a + x.length, 0);
     const s1 = el("div"); s1.append(el("div", String(k ? count(k.k) : 0), "big"), el("small", ffT("認識的詞")));
     const s2 = el("div"); s2.append(el("div", String(k ? count(k.u) : 0), "big"), el("small", ffT("不熟的詞")));
+    const sf = el("div"); sf.append(el("div", String(k ? count(k.m) : 0), "big"), el("small", ffT("其中熟悉")));
     const s3 = el("div"); s3.append(el("div", k && k.at ? new Date(k.at).toLocaleDateString() : "—", "big"), el("small", ffT("上次傳過來")));
-    st.append(s1, s2, s3);
+    st.append(s1, sf, s2, s3);
     kn.appendChild(st);
     // 貼上: the words copied in the app (設定 → Safari 查詞 → 複製認識的詞)
     const pasteRow = el("div", null, "btns"); pasteRow.style.marginTop = "12px";
@@ -335,7 +337,7 @@
             const n = Object.values(o.k || {}).reduce((a, x) => a + x.length, 0), u = Object.values(o.u || {}).reduce((a, x) => a + x.length, 0);
             msg.textContent = ffT("收到了：認識的詞 ") + n + ffT(" 個、不熟的詞 ") + u + ffT(" 個。");
             setTimeout(() => location.reload(), 1200);
-        } catch (e) { msg.textContent = ffT("剪貼簿沒有 App 的詞，請先在 App 複製熟悉的詞"); }
+        } catch (e) { msg.textContent = ffT("剪貼簿沒有 App 的詞，請先在 App 複製認識的詞"); }
     };
     paste.addEventListener("click", async () => {
         try { await take(await navigator.clipboard.readText()); }
@@ -362,7 +364,10 @@
             : ffT("請先安裝華語詞典"), "lead"));
     } else {
         const local = (await ffStore.get(["ffKnownLocal"]).catch(() => ({}))).ffKnownLocal || [];
-        const knownZh = new Set([...((k && k.k && k.k.zh) || []), ...local.filter(x => !/^[a-z]+:/.test(x) || x.startsWith("zh:")).map(x => x.replace(/^zh:/, ""))]);
+        const knownZh = new Set([...((k && k.k && k.k.zh) || []), ...local.filter(x => !/^~?[a-z]+:/.test(x) || x.startsWith("zh:")).map(x => x.replace(/^zh:/, ""))]);
+        // (熟悉, in the app or here: "~zh:食")
+        const here = new Set(local.filter(x => x.startsWith("zh:") || !x.includes(":")).map(x => x.replace(/^zh:/, "")));
+        const famZh = new Set([...((k && k.m && k.m.zh) || []).filter(x => !here.has(x)), ...local.filter(x => x.startsWith("~zh:")).map(x => x.slice(4))]);
         const learnZh = new Set((k && k.u && k.u.zh) || []);
         const box = el("div");
         if (prefs.levelList !== "y") prefs.levelList = "x";
@@ -376,15 +381,16 @@
             const by = new Map();
             for (const [h, l0] of Object.entries(lv[which] || {})) {
                 const l = which === "x" ? Math.min(l0, 7) : l0;
-                if (!by.has(l)) by.set(l, [0, 0, 0]);
+                if (!by.has(l)) by.set(l, [0, 0, 0, 0]);
                 const c = by.get(l);
                 c[0]++;
-                if (knownZh.has(h)) c[1]++; else if (learnZh.has(h)) c[2]++;
+                if (famZh.has(h)) c[3]++;
+                if (knownZh.has(h) || famZh.has(h)) c[1]++; else if (learnZh.has(h)) c[2]++;
             }
             const g = el("div", null, "grid");
             let all = [0, 0, 0];
             for (const l of [...by.keys()].sort((a, b) => a - b)) {
-                const [n, kk, uu] = by.get(l);
+                const [n, kk, uu, ff] = by.get(l);
                 all = [all[0] + n, all[1] + kk, all[2] + uu];
                 const t = el("div", null, "tile");
                 const hd = el("div", null, "head");
@@ -392,10 +398,11 @@
                 w.append(el("b", ffT(names[which](l))), el("small", n + ffT(" 個詞")));
                 hd.append(w, el("b", Math.round(100 * kk / Math.max(1, n)) + "%"));
                 const bar = el("div"); bar.style.cssText = "display:flex;height:10px;border-radius:5px;overflow:hidden;background:#2e3039";
-                const a = el("div"); a.style.cssText = "background:var(--known);width:" + (100 * kk / Math.max(1, n)) + "%";
-                const b = el("div"); b.style.cssText = "background:#e8c547;opacity:.75;width:" + (100 * uu / Math.max(1, n)) + "%";
-                bar.append(a, b);
-                t.append(hd, bar, el("small", ffT("認識 ") + kk + ffT("　不熟 ") + uu + ffT("　還沒學 ") + (n - kk - uu)));
+                const a = el("div"); a.style.cssText = "background:var(--known);width:" + (100 * (kk - ff) / Math.max(1, n)) + "%";
+                const m = el("div"); m.style.cssText = "background:#f2cf3a;width:" + (100 * ff / Math.max(1, n)) + "%";
+                const b = el("div"); b.style.cssText = "margin-left:auto;background:#ff7466;opacity:.8;width:" + (100 * uu / Math.max(1, n)) + "%";
+                bar.append(a, m, b);
+                t.append(hd, bar, el("small", ffT("認識 ") + (kk - ff) + ffT("　熟悉 ") + ff + ffT("　不熟 ") + uu + ffT("　還沒學 ") + (n - kk - uu)));
                 g.appendChild(t);
             }
             box.append(el("p", ffT("全部：認識 ") + all[1] + " / " + all[0] + "（" + Math.round(100 * all[1] / Math.max(1, all[0])) + "%）", "lead"), g);
@@ -443,7 +450,7 @@
         for (const [g, xs] of by) {
             sd.appendChild(el("p", (g ? ffT("影片：") + g : ffT("其他")) + ffT("（") + xs.length + ffT("）"), "lead"));
             const w = el("div", null, "words");
-            for (const x of xs) w.appendChild(el("span", x.h + (x.w === "saved" ? ffT("・收藏") : x.w === "known" ? ffT("・認識") : x.w === "group" ? ffT("・之前選的") : ""), x.w === "saved" ? "s" : ""));
+            for (const x of xs) w.appendChild(el("span", x.h + (x.w === "saved" ? ffT("・收藏") : x.w === "known" ? ffT("・認識") : x.w === "familiar" ? ffT("・熟悉") : x.w === "group" ? ffT("・之前選的") : ""), x.w === "saved" ? "s" : ""));
             sd.appendChild(w);
             // (the sentences that go with them: the line, and under it the line in the second language)
             const seen = new Set();

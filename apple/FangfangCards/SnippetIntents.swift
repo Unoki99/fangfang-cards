@@ -48,7 +48,7 @@ struct SnippetRow: Identifiable {
     let gloss: String
     let audio: String?
     let saved: Bool
-    let status: Int?            // nil = not a card, 0 new, 1 熟悉, 2 不熟
+    let status: Int?            // nil = not a card, 0 new, 1 認識, 2 不熟, 3 熟悉
     var id: String { key }
 }
 
@@ -142,7 +142,7 @@ struct LookUpSnippetIntent: SnippetIntent {
                 let e = d.entries[i]
                 let syl = e.syl(place)
                 let gloss = (ZhMeaning.english(lang) || e.senses.isEmpty) && e.en != nil
-                    ? e.enList.prefix(3).joined(separator: "; ") : (e.senses.first?.text ?? "")
+                    ? e.foreign.prefix(3).joined(separator: "; ") : (e.senses.first?.text ?? "")
                 return SnippetRow(key: e.k, han: e.h, rom: d.reading(syl, rom),
                                   zy: lang == 1 ? d.reading(syl, rom == 0 ? 1 : 0) : AttributedString(), gloss: gloss,
                                   audio: lang == 1 ? "tts:" + e.h : e.audio,
@@ -275,8 +275,8 @@ struct LookUpSnippetView: View {
             }
             .buttonStyle(.plain)
             if let st = row.status {
-                if st == 1 {
-                    Label(tr("熟悉"), systemImage: "checkmark").foregroundStyle(.secondary)
+                if WordMark.knows(st) {
+                    Label(WordMark.name(st), systemImage: st == 1 ? "checkmark" : "eye").foregroundStyle(.secondary)
                 } else {
                     Button(intent: ToggleUnknownIntent(key: row.key)) {
                         Label(st == 2 ? tr("學習中", en: "Learning") : tr("加入不熟", en: "Learn"), systemImage: st == 2 ? "star.fill" : "star")

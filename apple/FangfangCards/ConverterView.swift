@@ -3512,7 +3512,7 @@ struct CategoryWordsView: View {
     }
 }
 
-/// one word in a list: 漢字, readings, a short meaning, and whether it's in 不熟 / 熟悉 / 收藏
+/// one word in a list: 漢字, readings, a short meaning, and whether it's in 不熟 / 認識 / 收藏
 struct DictRow: View {
     let dict: Dict
     let key: String
@@ -3552,11 +3552,7 @@ struct DictRow: View {
     }
     @ViewBuilder private var status: some View {
         if store.isSaved(key) { Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.oliveInk) }
-        switch store.cardStatus(key) {
-        case 2: Image(systemName: "star.fill").ffFont(.caption).foregroundStyle(T.rustInk)
-        case 1: Image(systemName: "checkmark.circle.fill").ffFont(.caption).foregroundStyle(T.greenInk)
-        default: EmptyView()
-        }
+        MarkIcon(mark: store.cardStatus(key)).ffFont(.caption)
     }
     private var rowText: some View {
         VStack(alignment: .leading, spacing: 2) {

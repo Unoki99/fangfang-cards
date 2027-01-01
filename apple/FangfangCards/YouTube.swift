@@ -369,7 +369,7 @@ final class YtPlayer: ObservableObject {
             }.value
             // (too few words to say)
             guard keys.count >= 10, now?.id == n.id else { return }
-            let known = keys.filter { store.wordStatus($0) == 1 }.count
+            let known = keys.filter { WordMark.knows(store.wordStatus($0)) }.count
             store.noteSeen(id, name: name, url: url, pct: (100 * Double(known) / Double(keys.count)).rounded(),
                            at: Date().timeIntervalSince1970, lang: code)
         }

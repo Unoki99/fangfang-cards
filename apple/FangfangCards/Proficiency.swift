@@ -5,7 +5,7 @@ import Charts
 //
 // It's meant to be strict. The words, the characters and the grammar are each measured, and the weakest weighs most.
 // What hasn't been seen isn't given: without tested grammar, listening and recent answers it stops at B1, and the page
-// says what it needs to see to go on. A word only swiped to 熟悉 counts for less than one that has held in reviews.
+// says what it needs to see to go on. A word only swiped to 認識 counts for less than one that has held in reviews.
 // Listening counts by 聽力測驗 (ListeningTest.swift): hours only say how far it may go, not what was understood.
 // Speaking and writing aren't measured at all.
 //
@@ -106,6 +106,8 @@ struct Proficiency {
             if st == 2 { if let c = charCard { notChars.insert(c) }; continue }
             var w = trust, practised = false
             if let s = p.srs[k], s.count >= 2, s[1] >= 1 { w = s[1] >= SRS.matureDays ? 1 : 0.85; practised = true }
+            // (熟悉: only understood, so it says less)
+            if st == WordMark.familiar { w *= 0.8; practised = false }
             if charCard == nil {
                 weight[k] = w
                 if practised { held += 1 } else { swiped += 1 }
@@ -169,7 +171,7 @@ struct Proficiency {
             break
         }
         if grammarLevel == 6 { out.grammar = 6 }
-        // (what the points marked 熟悉 come to, answered or not: shown, while the estimate waits for some answers)
+        // (what the points marked 認識 come to, answered or not: shown, while the estimate waits for some answers)
         out.claimed = 6
         for l in 0..<6 where points[l].all > 0 {
             let part = Double(points[l].claimed) / (grammarShare * Double(points[l].all))
@@ -363,7 +365,7 @@ struct ProficiencyView: View {
         .fullScreenCover(isPresented: $listen, onDismiss: { Task { await refresh() } }) { ListeningTestView().environmentObject(store) }
     }
 
-    /// a level's points marked 熟悉 but never answered: tested
+    /// a level's points marked 認識 but never answered: tested
     private func prove(_ n: Proficiency.Need) {
         let l = GrammarCourse.levels.firstIndex(of: n.text) ?? 0
         let ps = GrammarCourse.points(1).filter { p in let s = store.courseState(p.id); return p.level == l && s.known && s.unproven }.shuffled()
@@ -504,7 +506,7 @@ struct ProficiencyView: View {
         case .verify: return tr("練習只滑過的詞（現在只算 \(n.text)）")
         case .chars: return tr("再認識約 \(more) 個漢字")
         case .grammar: return tr("學會 \(n.text) 的語法")
-        case .prove: return tr("答對標為熟悉的 \(n.text) 語法題")
+        case .prove: return tr("答對標為認識的 \(n.text) 語法題")
         case .listening: return n.text.isEmpty ? tr("做一輪聽力測驗") : tr("聽力測驗達到 \(n.text)")
         case .hours: return tr("多聽、多看華語")
         case .videos: return tr("看得懂更多影片裡的詞")

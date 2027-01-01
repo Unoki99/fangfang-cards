@@ -284,7 +284,7 @@ struct StudyView: View {
     }
 
     private func kinds(for c: Card) -> [QuizKind] {
-        QuizKind.allCases.filter {
+        let all = QuizKind.allCases.filter {
             switch $0 {
             case .listen: return c.audio != nil
             case .fillBlank: return !store.blanks(c).isEmpty
@@ -292,6 +292,10 @@ struct StudyView: View {
             default: return !c.d.isEmpty
             }
         }
+        // 熟悉: understood already, so asked the other way round: the word from its meaning, in a sentence, written
+        guard store.status(c) == WordMark.familiar else { return all }
+        let active = all.filter { $0 == .meaningToWord || $0 == .fillBlank || $0 == .write }
+        return active.isEmpty ? all : active
     }
 
     private func make(_ c: Card, _ k: QuizKind) -> Question {
@@ -418,7 +422,7 @@ struct StudyView: View {
     /// word learned before, back for review) only the meaning.
     private func writeClues(_ c: Card) -> (meaning: Bool, reading: Bool, audio: Bool) {
         let g = max(1, goal), n = store.streak(c)
-        let stage = store.isDue(c.k) || store.progress.status[c.k] == 1 ? 3 : min(3, (n * 3 + g - 1) / g)
+        let stage = store.isDue(c.k) || WordMark.knows(store.status(c)) ? 3 : min(3, (n * 3 + g - 1) / g)
         switch stage {
         case 0: return (true, true, true)
         case 1: return (true, false, true)

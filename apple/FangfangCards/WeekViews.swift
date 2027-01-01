@@ -96,7 +96,7 @@ extension View {
     }
 }
 
-/// 看詞: today's words (不限: the next round's); right: 熟悉, left: another one instead
+/// 看詞: today's words (不限: the next round's); right: 認識, left: another one instead
 struct TodayList: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -122,7 +122,7 @@ struct TodayList: View {
                     .buttonStyle(.fangPlain)
                     .swipeActions(edge: .leading) {
                         if !known {
-                            Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.btnEdge)
+                            Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("認識"), systemImage: "checkmark") }.tint(T.btnEdge)
                         }
                     }
                     .swipeActions(edge: .trailing) {
@@ -150,8 +150,8 @@ struct LevelWordsView: View {
     let name: String
     @EnvironmentObject var store: Store
     @State private var detail: Card?
-    @State private var confirm: Int?          // 1 = all to 熟悉, 2 = the unseen ones to 熟悉, 3 = all back to 新詞
-    @State private var filter = 0             // 0 all, 1 not seen, 2 熟悉, 3 不熟
+    @State private var confirm: Int?          // 1 = all to 認識, 2 = the unseen ones to 認識, 3 = all back to 新詞
+    @State private var filter = 0             // 0 all, 1 not seen, 2 認識, 3 不熟, 4 熟悉
 
     var body: some View {
         let all = store.levelCards(level)
@@ -160,18 +160,22 @@ struct LevelWordsView: View {
             case 1: return (store.status(c) ?? 0) == 0
             case 2: return store.status(c) == 1
             case 3: return store.status(c) == 2
+            case 4: return store.status(c) == WordMark.familiar
             default: return true
             }
         }
         List {
             Section {
                 let p = store.hskProgress(level)
-                SplitPotionBar(known: p.total > 0 ? Double(p.known) / Double(p.total) : 0,
-                               unknown: p.total > 0 ? Double(p.unknown) / Double(p.total) : 0, label: name, tint: levelColor(level))
+                VStack(alignment: .leading, spacing: 2) {
+                    SplitPotionBar(known: p.k, familiar: p.f, unknown: p.u, label: name, tint: levelColor(level))
+                    MarkLegend(count: p, tint: levelColor(level))
+                }
                 Picker("", selection: $filter) {
                     Text(tr("全部")).tag(0)
                     Text(tr("沒看過")).tag(1)
-                    Text(tr("熟悉")).tag(2)
+                    Text(tr("認識")).tag(2)
+                    Text(tr("熟悉")).tag(4)
                     Text(tr("不熟")).tag(3)
                 }.tip("#篩選")
                 .fitSegments()
@@ -182,7 +186,7 @@ struct LevelWordsView: View {
                 Section {
                     CharLevelGrid(cards: shown) { detail = $0 }
                 } footer: {
-                    HelpNote(tr("按住一個字可以在熟悉和不熟之間換。藍色 = 熟悉，橘色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。")).ffFont(.caption)
+                    HelpNote(tr("按住一個字可以在認識和不熟之間換。綠色 = 認識，黃色 = 熟悉，紅色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。")).ffFont(.caption)
                 }
                 .listRowBackground(Color.clear)
             } else {
@@ -198,7 +202,8 @@ struct LevelWordsView: View {
                     }.tip("#詞條")
                     .buttonStyle(.fangPlain)
                     .swipeActions(edge: .leading) {
-                        Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("熟悉"), systemImage: "checkmark") }.tint(T.btnEdge)
+                        Button { store.mark(c, known: true, undoable: false) } label: { Label(tr("認識"), systemImage: "checkmark") }.tint(T.knownEdge)
+                        Button { store.mark(c, WordMark.familiar, undoable: false) } label: { Label(tr("熟悉"), systemImage: "eye") }.tint(T.familiarEdge)
                     }
                     .swipeActions(edge: .trailing) {
                         Button { store.mark(c, known: false, undoable: false) } label: { Label(tr("不熟"), systemImage: "xmark") }.tint(T.rustEdge)
@@ -215,15 +220,15 @@ struct LevelWordsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button { confirm = 1 } label: { Label(tr("全部標為熟悉"), systemImage: "checkmark.circle") }
-                    Button { confirm = 2 } label: { Label(tr("未看的標為熟悉"), systemImage: "checkmark.circle.badge.questionmark") }
+                    Button { confirm = 1 } label: { Label(tr("全部標為認識"), systemImage: "checkmark.circle") }
+                    Button { confirm = 2 } label: { Label(tr("未看的標為認識"), systemImage: "checkmark.circle.badge.questionmark") }
                     Button(role: .destructive) { confirm = 3 } label: { Label(tr("全部移回新詞"), systemImage: "arrow.uturn.backward") }
                 } label: { Image(systemName: "checklist.checked") }.barTip("整個等級")
                 .accessibilityLabel(tr("整個等級"))
             }
         }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
-            Button(confirm == 3 ? trs("移回新詞") : trs("標為熟悉"), role: confirm == 3 ? .destructive : nil) {
+            Button(confirm == 3 ? trs("移回新詞") : trs("標為認識"), role: confirm == 3 ? .destructive : nil) {
                 switch confirm {
                 case 1: store.markAll(all, known: true)
                 case 2: store.markAll(all.filter { (store.status($0) ?? 0) == 0 }, known: true)
@@ -242,25 +247,21 @@ struct LevelWordsView: View {
 
     private var confirmTitle: String {
         switch confirm {
-        case 1: return tr("將 \(name) 全部標為熟悉？")
-        case 2: return tr("將 \(name) 未看的詞標為熟悉？")
+        case 1: return tr("將 \(name) 全部標為認識？")
+        case 2: return tr("將 \(name) 未看的詞標為認識？")
         case 3: return tr("將 \(name) 全部移回新詞？")
         default: return ""
         }
     }
 
     @ViewBuilder private func statusIcon(_ c: Card) -> some View {
-        switch store.status(c) {
-        case 1?: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: 0x6eaaff))
-        case 2?: Image(systemName: "questionmark.circle.fill").foregroundStyle(Color(hex: 0xffa94d))
-        default: Image(systemName: "circle").foregroundStyle(T.muted)
-        }
+        MarkIcon(mark: store.status(c), empty: true)
     }
 }
 
 
-/// a level's characters as a grid (the same look as 認識的漢字): blue 熟悉, orange 不熟, plain not seen; tap opens,
-/// hold switches 熟悉 ⇄ 不熟
+/// a level's characters as a grid (the same look as 認識的漢字): green 認識, yellow 熟悉, red 不熟, plain not seen;
+/// tap opens, hold switches 認識 ⇄ 不熟
 struct CharLevelGrid: View {
     let cards: [Card]
     let open: (Card) -> Void
@@ -269,21 +270,16 @@ struct CharLevelGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 6)], spacing: 6) {
             ForEach(cards) { c in
                 let st = store.status(c)
-                let k = st == 1, u = st == 2
+                let k = st == 1
                 Text(c.h).scaledFont(24)
-                    .foregroundStyle(k ? Color(hex: 0xcfe2ff) : (u ? Color(hex: 0xffe1c2) : T.glyph))
-                    .frame(width: 46, height: 46)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(k ? Color(hex: 0x4f7dff).opacity(0.35)
-                                                                       : (u ? Color(hex: 0xffa94d).opacity(0.3) : T.fn.opacity(0.7))))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(k ? Color(hex: 0x6eaaff) : (u ? Color(hex: 0xffa94d) : T.fnEdge), lineWidth: 1))
-                    .contentShape(RoundedRectangle(cornerRadius: 10))
+                    .modifier(CharMarkTile(mark: st))
                     .onLongPressGesture(minimumDuration: 0.4) {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                         withAnimation(.snappy) { store.mark(c, known: !k, undoable: false) }
                     }
                     .onTapGesture { open(c) }
                     .accessibilityElement()
-                    .accessibilityLabel(c.h + (k ? trs("，熟悉") : (u ? trs("，不熟") : "")))
+                    .accessibilityLabel(c.h + ((st ?? 0) == 0 ? "" : "，" + WordMark.name(st)))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { open(c) }
             }

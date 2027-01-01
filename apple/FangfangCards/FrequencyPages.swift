@@ -1,8 +1,8 @@
 import SwiftUI
 
 // 依常用度列出: a dictionary's words by how common they are, in five steps by how full the ring beside each word is
-// (很常用, 常用, 一般, 不常用, 少見), like 依詞類列出. Each step shows how many of its words are 熟悉 / 不熟; inside,
-// the words, the most common first, and 全部 / 新詞 / 不熟 / 熟悉 to see only some.
+// (很常用, 常用, 一般, 不常用, 少見), like 依詞類列出. Each step shows how many of its words are 認識 / 不熟; inside,
+// the words, the most common first, and 全部 / 新詞 / 不熟 / 認識 to see only some.
 
 /// the bars' five steps (FrequencyBadge.level): 5 很常用 … 1 少見
 enum FreqLevels {
@@ -53,12 +53,12 @@ struct FreqLevelBars: View {
     }
 }
 
-/// the steps' words and their 熟悉 / 不熟 counts, worked out away from the screen: the 華語 dictionary has 190 000 words
+/// the steps' words and their 認識 / 不熟 counts, worked out away from the screen: the 華語 dictionary has 190 000 words
 /// to sort, and a page waiting for that opened a second late. Worked out again each time the list of steps comes back
 /// (the counts change as words are learnt), the last ones shown meanwhile
 @MainActor final class FreqCache: ObservableObject {
     static let shared = FreqCache()
-    struct Bands { var words: [Int: [String]] = [:]; var known: [Int: Int] = [:]; var unknown: [Int: Int] = [:] }
+    struct Bands { var words: [Int: [String]] = [:]; var known: [Int: Int] = [:]; var unknown: [Int: Int] = [:]; var familiar: [Int: Int] = [:] }
     @Published private(set) var bands: [String: Bands] = [:]
     private var running: Set<String> = []
 
@@ -92,6 +92,7 @@ struct FreqLevelBars: View {
             switch status[k] ?? 0 {
             case 1: b.known[l, default: 0] += 1
             case 2: b.unknown[l, default: 0] += 1
+            case WordMark.familiar: b.familiar[l, default: 0] += 1
             default: break
             }
         }
@@ -143,7 +144,7 @@ struct FreqBandsPage: View {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
                 }
             } footer: {
-                HelpNote(tr("照每個詞旁邊常用度圓圈有多滿分五級。綠色是熟悉的詞，紅色是不熟的詞。"))
+                HelpNote(tr("照每個詞旁邊常用度圓圈有多滿分五級。綠色是認識的詞，黃色是熟悉的詞，紅色是不熟的詞。"))
             }
             .listRowBackground(T.fn.opacity(0.7))
         }
@@ -155,7 +156,7 @@ struct FreqBandsPage: View {
     }
 
     private func label(_ l: Int, _ count: Int, _ bands: FreqCache.Bands) -> some View {
-        let known = bands.known[l] ?? 0, unknown = bands.unknown[l] ?? 0
+        let known = bands.known[l] ?? 0, unknown = bands.unknown[l] ?? 0, familiar = bands.familiar[l] ?? 0
         let n = max(count, 1)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
@@ -167,14 +168,15 @@ struct FreqBandsPage: View {
             }
             GeometryReader { g in
                 HStack(spacing: 0) {
-                    Rectangle().fill(T.greenEdge).frame(width: g.size.width * CGFloat(known) / CGFloat(n))
-                    Rectangle().fill(T.rustEdge).frame(width: g.size.width * CGFloat(unknown) / CGFloat(n))
+                    Rectangle().fill(T.knownEdge).frame(width: g.size.width * CGFloat(known) / CGFloat(n))
+                    Rectangle().fill(T.familiarEdge).frame(width: g.size.width * CGFloat(familiar) / CGFloat(n))
+                    Rectangle().fill(T.unknownEdge).frame(width: g.size.width * CGFloat(unknown) / CGFloat(n))
                     Rectangle().fill(T.fnEdge.opacity(0.5))
                 }
                 .clipShape(Capsule())
             }
             .frame(height: 6)
-            Text(tr("熟悉 \(known)・不熟 \(unknown)")).ffFont(.caption2).foregroundStyle(T.muted)
+            Text(tr("認識 \(known)・熟悉 \(familiar)・不熟 \(unknown)")).ffFont(.caption2).foregroundStyle(T.muted)
         }
         .padding(.vertical, 4)
     }
@@ -192,9 +194,9 @@ struct FreqBandPage: View {
     let face: (String) -> AnyView
     @EnvironmentObject var store: Store
     @ObservedObject private var cache = FreqCache.shared
-    /// -1 全部, 0 新詞, 2 不熟, 1 熟悉
+    /// -1 全部, 0 新詞, 2 不熟, 3 熟悉, 1 認識
     @State private var show = -1
-    /// the words of 新詞 / 不熟 / 熟悉, picked out away from the screen
+    /// the words of 新詞 / 不熟 / 認識, picked out away from the screen
     @State private var only: [String]?
 
     var body: some View {
@@ -206,7 +208,8 @@ struct FreqBandPage: View {
                     Text(tr("全部")).tag(-1)
                     Text(tr("新詞", en: "New")).tag(0)
                     Text(tr("不熟")).tag(2)
-                    Text(tr("熟悉")).tag(1)
+                    Text(tr("熟悉")).tag(WordMark.familiar)
+                    Text(tr("認識")).tag(1)
                 }.tip("顯示")
                 .fitSegments()
             }

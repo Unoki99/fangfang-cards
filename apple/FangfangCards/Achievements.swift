@@ -80,7 +80,7 @@ enum Achievements {
         // the words
         let counts = Store.wordCounts(p.status)
         var mature = 0, back = 0, rare = 0, common = 0
-        for (k, st) in p.status where st == 1 && Lang.kind(k) == lang {
+        for (k, st) in p.status where WordMark.knows(st) && Lang.kind(k) == lang {
             if let s = p.srs[k], s.count >= 5 {
                 if s[1] >= SRS.matureDays { mature += 1 }
                 if s[4] >= 1 { back += 1 }
@@ -129,14 +129,14 @@ enum Achievements {
             Achievement(id: id, group: g, name: name, what: what, icon: icon, steps: steps, value: v)
         }
         var out = [
-            a("known", .words, trs("詞彙王"), trs("熟悉的詞"), "checkmark.seal.fill", [50, 200, 500, 1000, 2500, 5000, 10_000, 20_000], counts.known[lang]),
+            a("known", .words, trs("詞彙王"), trs("認識的詞"), "checkmark.seal.fill", [50, 200, 500, 1000, 2500, 5000, 10_000, 20_000], counts.known[lang]),
         ]
         if commonAll >= 100 {
             let steps = [5, 15, 30, 45, 60, 75, 90, 100].map { max(1, commonAll * $0 / 100) }
-            out.append(a("common", .words, trs("打好基礎"), tr("熟悉最常用的 \(commonAll) 個詞"), "square.stack.3d.up.fill", steps, common))
+            out.append(a("common", .words, trs("打好基礎"), tr("認識最常用的 \(commonAll) 個詞"), "square.stack.3d.up.fill", steps, common))
         }
         if rare > 0 || store.cards.count > 5000 {
-            out.append(a("rare", .words, trs("冷門詞收藏家"), trs("熟悉的冷門詞（常用度 5000 名以後）"), "sparkle.magnifyingglass", [10, 50, 150, 400, 1000, 2000, 4000, 8000], rare))
+            out.append(a("rare", .words, trs("冷門詞收藏家"), trs("認識的冷門詞（常用度 5000 名以後）"), "sparkle.magnifyingglass", [10, 50, 150, 400, 1000, 2000, 4000, 8000], rare))
         }
         // (漢字: the same count as 學習進度's 認識的漢字: the characters of the words you know, and the character cards)
         if lang <= 4 {
@@ -183,7 +183,7 @@ enum Achievements {
             a("own", .making, trs("造詞者"), trs("自己加的詞"), "plus.square.fill", [1, 5, 15, 40, 100, 200, 400, 800], own),
             // (a language with a course: its own steps, up to every point of it, counted anew)
             GrammarCourse.has(lang)
-                ? a("course", .making, trs("語法通"), trs("語法課程裡熟悉的語法點"), "text.book.closed.fill",
+                ? a("course", .making, trs("語法通"), trs("語法課程裡認識的語法點"), "text.book.closed.fill",
                     courseSteps(GrammarCourse.points(lang).count), store.courseKnown.count)
                 : a("grammar", .making, trs("語法通"), trs("練到第 3 級的語法點"), "text.book.closed.fill", [1, 3, 8, 15, 30, 50, 80, 120], grammar.filter { $0.level >= 3 }.count),
         ]

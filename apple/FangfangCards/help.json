@@ -1,19 +1,15 @@
 {
  "新詞": {
-  "t": "一張一張滑詞卡：往右放到「熟悉」，往左放到「不熟」去練習。",
-  "e": "Swipe word cards one by one: right puts a word in Known, left in Learning."
+  "t": "一張一張滑詞卡：往右放到「認識」，往左放到「不熟」去練習，往下是「熟悉」。",
+  "e": "Swipe word cards one by one: right puts a word in Known, left in Learning, down marks it Familiar."
  },
  "不熟": {
   "t": "還在學的詞和所有的練習。在詞上按這個，就把詞放進來。",
   "e": "The words you're learning and every way to practise them. On a word, it puts that word there."
  },
- "熟悉": {
+ "認識": {
   "t": "已經學會的詞，也可以在這裡複習和看進度。在詞上按這個，就把詞標成已經會了。",
   "e": "The words you know, with reviews and progress. On a word, it marks that word as known."
- },
- "認識": {
-  "t": "這個詞你會了：放到「熟悉」。",
-  "e": "You know this word: it goes to Known."
  },
  "轉換": {
   "t": "把一段文字變成有讀音的文字，再點詞來查。歌詞也在這裡。",
@@ -394,7 +390,7 @@
   "e": "Downloads the dictionary again for the newest data."
  },
  "移除": {
-  "t": "刪掉這個詞典，空出空間。不熟、熟悉和收藏的詞都會留著。",
+  "t": "刪掉這個詞典，空出空間。不熟、認識和收藏的詞都會留著。",
   "e": "Removes this dictionary to free space. Your words stay."
  },
  "安裝（下載{0}）": {
@@ -407,7 +403,7 @@
   "n": "加入漢字卡",
   "m": "Learn this character"
  },
- "漢字卡：熟悉": {
+ "漢字卡：認識": {
   "t": "把這個漢字標成已經會了。",
   "e": "Marks this character as known."
  },
@@ -638,7 +634,7 @@
   "e": "Mixes up the order."
  },
  "要寫的字": {
-  "t": "要寫的字從哪裡來：不熟的、熟悉的、等級或自己打的。",
+  "t": "要寫的字從哪裡來：不熟的、認識的、等級或自己打的。",
   "e": "Where the characters come from: learning, known, a level or your own."
  },
  "描字": {
@@ -691,7 +687,7 @@
   "n": "解釋的語言",
   "m": "Meaning language"
  },
- "標為熟悉": {
+ "標為認識": {
   "t": "把它標成已經會了。",
   "e": "Marks it as known."
  },
@@ -902,7 +898,7 @@
   "e": "What each way of practising does."
  },
  "再複習一次": {
-  "t": "把熟悉的詞再滑一次。",
+  "t": "把認識的詞再滑一次。",
   "e": "Goes through your known words again."
  },
  "今天複習": {
@@ -1430,7 +1426,7 @@
   "e": "Saves the words here as a CSV file."
  },
  "選擇等級": {
-  "t": "可以一次選好幾個等級，把詞標成熟悉。",
+  "t": "可以一次選好幾個等級，把詞標成認識。",
   "e": "Pick several levels at once and mark their words as known."
  },
  "詞表": {
@@ -1626,7 +1622,7 @@
   "e": "Adds handwriting questions to practice."
  },
  "全部重來": {
-  "t": "清掉所有不熟和熟悉的紀錄，從頭開始。不能復原。",
+  "t": "清掉所有不熟和認識的紀錄，從頭開始。不能復原。",
   "e": "Clears all your Learning and Known progress. This can't be undone."
  },
  "雙欄顯示": {
@@ -1693,12 +1689,12 @@
   "t": "把不熟的詞存成 CSV 檔。",
   "e": "Saves the words you're learning as a CSV file."
  },
- "熟悉（CSV）": {
-  "t": "把熟悉的詞存成 CSV 檔。",
+ "認識（CSV）": {
+  "t": "把認識的詞存成 CSV 檔。",
   "e": "Saves the words you know as a CSV file."
  },
  "匯出到 Anki": {
-  "t": "把不熟和熟悉的詞做成 Anki 可以讀的檔案。",
+  "t": "把不熟和認識的詞做成 Anki 可以讀的檔案。",
   "e": "Makes a file Anki can read, with learning and known words."
  },
  "匯出備份檔": {
@@ -1709,14 +1705,14 @@
   "t": "從備份檔帶回進度，也可以讀方方的收藏。",
   "e": "Brings back progress from a backup file. It also reads 方方's saved words."
  },
- "傳送熟悉的詞到 Safari": {
+ "傳送認識的詞到 Safari": {
   "t": "讓 Safari 查詞知道你會哪些詞，影片字幕就只標不會的。",
   "e": "Tells the Safari add-on which words you know, so subtitles mark only the others."
  },
  "已複製 {0} 個詞": {
-  "t": "複製熟悉的詞，再到 Safari 查詞的「認識的詞」貼上。",
+  "t": "複製認識的詞，再到 Safari 查詞的「認識的詞」貼上。",
   "e": "Copies your known words, to paste under Known words in the Safari add-on.",
-  "n": "複製熟悉的詞",
+  "n": "複製認識的詞",
   "m": "Copy known words"
  },
  "顯示方音": {
@@ -1808,7 +1804,7 @@
   "e": "How many new words you learn each day."
  },
  "整個等級": {
-  "t": "把整個等級的詞一次標成熟悉，或移回新詞。",
+  "t": "把整個等級的詞一次標成認識，或移回新詞。",
   "e": "Marks a whole level as known, or moves it back to New."
  },
  "認輸": {
@@ -1888,7 +1884,7 @@
   "e": "Write sentences with today's words, corrected by AI."
  },
  "開始練習": {
-  "t": "各種題目混在一起練。連續答對幾次就會移到「熟悉」。",
+  "t": "各種題目混在一起練。連續答對幾次就會移到「認識」。",
   "e": "A mix of questions. Enough right answers in a row moves a word to Known."
  },
  "手寫練習": {
@@ -2269,8 +2265,8 @@
   "n": "歌詞",
   "m": "Lyrics"
  },
- "#熟悉分頁": {
-  "t": "熟悉的詞、正在複習的詞和進度。",
+ "#認識分頁": {
+  "t": "認識的詞、正在複習的詞和進度。",
   "e": "Known words, words in review and progress.",
   "n": "分頁",
   "m": "Tabs"
@@ -2443,7 +2439,7 @@
   "n": "範圍",
   "m": "Range"
  },
- "#熟悉總數": {
+ "#認識總數": {
   "t": "看你認識的詞可以怎麼分析。",
   "e": "A closer look at the words you know.",
   "n": "詞彙分析",
@@ -2558,7 +2554,7 @@
   "m": "Word list"
  },
  "#標記詞": {
-  "t": "點一下標成熟悉，再點一下標成不熟。",
+  "t": "點一下標成認識，再點一下標成不熟。",
   "e": "Tap to mark it known, again for learning.",
   "n": "標記",
   "m": "Mark"
@@ -2610,122 +2606,122 @@
   "e": "Cards hide the reading until you tap."
  },
  "成就": {
-   "t": "這個語言的獎章，和離下一個還有多遠。",
-   "e": "This language's medals, and how far the next ones are."
+  "t": "這個語言的獎章，和離下一個還有多遠。",
+  "e": "This language's medals, and how far the next ones are."
  },
  "#獎章": {
-   "t": "看這個成就的每一級，和還差多少。",
-   "e": "Shows every step of this achievement and what's left.",
-   "n": "獎章",
-   "m": "Medal"
+  "t": "看這個成就的每一級，和還差多少。",
+  "e": "Shows every step of this achievement and what's left.",
+  "n": "獎章",
+  "m": "Medal"
  },
  "語法課程": {
-   "t": "從 A1 到 C2 的語法課程：說明、例句和練習。",
-   "e": "A grammar course from A1 to C2, with explanations, sentences and exercises."
+  "t": "從 A1 到 C2 的語法課程：說明、例句和練習。",
+  "e": "A grammar course from A1 to C2, with explanations, sentences and exercises."
  },
  "看說明": {
-   "t": "打開這個語法點的說明和例句。",
-   "e": "Opens this point's explanation and sentences."
+  "t": "打開這個語法點的說明和例句。",
+  "e": "Opens this point's explanation and sentences."
  },
  "再練錯的": {
-   "t": "只練這次答錯的語法點。",
-   "e": "Practises only the points you got wrong."
+  "t": "只練這次答錯的語法點。",
+  "e": "Practises only the points you got wrong."
  },
  "程度": {
-   "t": "估計你的華語程度（A1 到 C2），還有要再加強什麼。",
-   "e": "Estimates your Mandarin level, A1 to C2, and shows what to work on."
+  "t": "估計你的華語程度（A1 到 C2），還有要再加強什麼。",
+  "e": "Estimates your Mandarin level, A1 to C2, and shows what to work on."
  },
  "#繼續課程": {
-   "t": "打開下一個還沒學的語法點。",
-   "e": "Opens the next point you haven't started.",
-   "n": "開始・繼續",
-   "m": "Start or Continue"
+  "t": "打開下一個還沒學的語法點。",
+  "e": "Opens the next point you haven't started.",
+  "n": "開始・繼續",
+  "m": "Start or Continue"
  },
  "#複習語法": {
-   "t": "複習時間到了的語法點，一次最多 12 個。",
-   "e": "Reviews the points that are due, up to 12 at a time.",
-   "n": "複習語法",
-   "m": "Review grammar"
+  "t": "複習時間到了的語法點，一次最多 12 個。",
+  "e": "Reviews the points that are due, up to 12 at a time.",
+  "n": "複習語法",
+  "m": "Review grammar"
  },
  "#課程單元": {
-   "t": "打開或收起這個單元。",
-   "e": "Opens or closes this unit.",
-   "n": "單元",
-   "m": "Unit"
+  "t": "打開或收起這個單元。",
+  "e": "Opens or closes this unit.",
+  "n": "單元",
+  "m": "Unit"
  },
  "#單元測驗": {
-   "t": "每個還不熟的語法點考兩題，兩題都對就直接到「熟悉」。開了 AI，其中一題是自己造句。",
-   "e": "Two questions on each point you don't know yet. Get both right and it goes straight to Known. With AI on, one of them is writing your own sentence.",
-   "n": "測驗",
-   "m": "Test"
+  "t": "每個還不熟的語法點考兩題，兩題都對就直接到「認識」。開了 AI，其中一題是自己造句。",
+  "e": "Two questions on each point you don't know yet. Get both right and it goes straight to Known. With AI on, one of them is writing your own sentence.",
+  "n": "測驗",
+  "m": "Test"
  },
  "#練習語法點": {
-   "t": "做這個語法點的練習題。全對就升一級，三級算熟悉。",
-   "e": "Does this point's exercises. All right moves it up a step; at step three it's known.",
-   "n": "練習",
-   "m": "Practise"
+  "t": "做這個語法點的練習題。全對就升一級，三級算認識。",
+  "e": "Does this point's exercises. All right moves it up a step; at step three it's known.",
+  "n": "練習",
+  "m": "Practise"
  },
  "#選項": {
-   "t": "選你覺得對的答案。",
-   "e": "Choose the answer you think is right.",
-   "n": "選項",
-   "m": "Choice"
+  "t": "選你覺得對的答案。",
+  "e": "Choose the answer you think is right.",
+  "n": "選項",
+  "m": "Choice"
  },
  "#句子的一塊": {
-   "t": "點了就排進句子；再點一次拿回來。",
-   "e": "Tap to add it to the sentence, and tap again to take it back.",
-   "n": "句子的一塊",
-   "m": "Piece of the sentence"
+  "t": "點了就排進句子；再點一次拿回來。",
+  "e": "Tap to add it to the sentence, and tap again to take it back.",
+  "n": "句子的一塊",
+  "m": "Piece of the sentence"
  },
  "#課程語法點": {
-   "t": "打開說明、例句和練習。圓點是學到第幾級。",
-   "e": "Opens the explanation, sentences and practice. The dots show how far you've got.",
-   "n": "語法點",
-   "m": "Grammar point"
+  "t": "打開說明、例句和練習。圓點是學到第幾級。",
+  "e": "Opens the explanation, sentences and practice. The dots show how far you've got.",
+  "n": "語法點",
+  "m": "Grammar point"
  },
  "全部移回不熟": {
-   "t": "把這個單元的語法點都移回「不熟」。",
-   "e": "Moves this unit's points back to Learning."
+  "t": "把這個單元的語法點都移回「不熟」。",
+  "e": "Moves this unit's points back to Learning."
  },
- "#單元標為熟悉": {
-   "t": "這個單元都會了：全部放到「熟悉」，之後還是會分開來複習。",
-   "e": "You know this whole unit: moves every point to Known. They still come back for review, a few at a time.",
-   "n": "全部標為熟悉",
-   "m": "Mark all known"
+ "#單元標為認識": {
+  "t": "這個單元都會了：全部放到「認識」，之後還是會分開來複習。",
+  "e": "You know this whole unit: moves every point to Known. They still come back for review, a few at a time.",
+  "n": "全部標為認識",
+  "m": "Mark all known"
  },
  "標出不熟的語法": {
-   "t": "詞典的例句裡有還不熟的語法點就畫底線，句子下面寫出是哪一個。點它看說明。",
-   "e": "Underlines grammar points you don't know yet in dictionary examples and names them under the sentence. Tap a name for its explanation."
+  "t": "詞典的例句裡有還不熟的語法點就畫底線，句子下面寫出是哪一個。點它看說明。",
+  "e": "Underlines grammar points you don't know yet in dictionary examples and names them under the sentence. Tap a name for its explanation."
  },
  "#句中語法": {
-   "t": "這個語法點還不熟：打開它的說明和練習。",
-   "e": "You don't know this grammar point yet: opens its explanation and practice.",
-   "n": "句子裡的語法",
-   "m": "Grammar in the sentence"
+  "t": "這個語法點還不熟：打開它的說明和練習。",
+  "e": "You don't know this grammar point yet: opens its explanation and practice.",
+  "n": "句子裡的語法",
+  "m": "Grammar in the sentence"
  },
  "#終極測驗": {
-   "t": "20 題選出正確的語法。每個選項的空格數都一樣，答完會說明為什麼是這個、別的差在哪裡。",
-   "e": "20 questions on choosing the right structure. Every choice has as many parts as there are gaps, and afterwards you see why it's this one and how the others differ.",
-   "n": "終極測驗",
-   "m": "Ultimate test"
+  "t": "20 題選出正確的語法。每個選項的空格數都一樣，答完會說明為什麼是這個、別的差在哪裡。",
+  "e": "20 questions on choosing the right structure. Every choice has as many parts as there are gaps, and afterwards you see why it's this one and how the others differ.",
+  "n": "終極測驗",
+  "m": "Ultimate test"
  },
  "#再來一輪": {
-   "t": "再做 20 題，還沒答對過的先出。",
-   "e": "Another 20 questions, the ones you haven't got right yet first.",
-   "n": "再來一次",
-   "m": "Another round"
+  "t": "再做 20 題，還沒答對過的先出。",
+  "e": "Another 20 questions, the ones you haven't got right yet first.",
+  "n": "再來一次",
+  "m": "Another round"
  },
  "#驗證語法": {
-   "t": "考幾個你標為熟悉、但還沒答過題的語法點。",
-   "e": "Tests some points you marked known but haven't answered yet.",
-   "n": "驗證語法",
-   "m": "Confirm grammar"
+  "t": "考幾個你標為認識、但還沒答過題的語法點。",
+  "e": "Tests some points you marked known but haven't answered yet.",
+  "n": "驗證語法",
+  "m": "Confirm grammar"
  },
  "#影片的語言": {
-   "t": "語言不對的話，在這裡改。",
-   "e": "Change the language here if it's wrong.",
-   "n": "影片的語言",
-   "m": "Video language"
+  "t": "語言不對的話，在這裡改。",
+  "e": "Change the language here if it's wrong.",
+  "n": "影片的語言",
+  "m": "Video language"
  },
  "聽力測驗": {
   "t": "12 題：先聽，再選答案。題目會跟著你的程度變難或變簡單，結果算進「程度」。",
@@ -2742,5 +2738,25 @@
   "e": "Another 12 listening questions, starting from your level now.",
   "n": "再來一次",
   "m": "Another round"
+ },
+ "熟悉": {
+  "t": "看到、聽到會懂，但是自己還用不出來的詞。算是認識的詞，也會留在「不熟」繼續練。",
+  "e": "Words you understand when you see or hear them but can't use yet. They count as known, and stay in Learning to practise."
+ },
+ "熟悉（CSV）": {
+  "t": "把熟悉的詞存成 CSV 檔。",
+  "e": "Saves the familiar words as a CSV file."
+ },
+ "標為熟悉": {
+  "t": "看得懂，但是自己還用不出來：標成熟悉。",
+  "e": "You understand it but can’t use it yet: marks it as familiar."
+ },
+ "解釋語言": {
+  "t": "華語的解釋用哪兩種語言顯示。",
+  "e": "Which two languages Mandarin meanings are shown in."
+ },
+ "優先顯示": {
+  "t": "卡片、練習和列表先用哪一種語言。",
+  "e": "The language used on cards, in practice and in lists."
  }
 }

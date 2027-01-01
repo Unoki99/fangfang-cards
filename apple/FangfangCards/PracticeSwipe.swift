@@ -1,8 +1,8 @@
 import SwiftUI
 
 // 滑卡練習: the 新詞 cards, but for practising the 練習範圍's words (and the ones due to be reviewed).
-// A swipe doesn't put a word in 熟悉 straight away: right (會) counts as a right answer, left (不會) as a wrong one,
-// the same as in the other ways of practising. So a word goes to 熟悉 after enough right answers in a row
+// A swipe doesn't put a word in 認識 straight away: right (會) counts as a right answer, left (不會) as a wrong one,
+// the same as in the other ways of practising. So a word goes to 認識 after enough right answers in a row
 // (設定 → 答對幾次算學會), and comes back to be reviewed a few days later.
 
 struct PracticeSwipeView: View {

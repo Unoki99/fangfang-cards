@@ -3,7 +3,7 @@
 const FF_DEFAULTS = { pcLink: false, pageAnno: false, on: true, zhPlace: 0, zhRom: 1, twRom: 1, twPlace: -1, colours: true, en: false, zh: true, tw: false,
     yue: false, hak: false, hakAcc: 0, hakRom: 0, sv: false, svGuess: true, eng: false, engRom: 0, engEn: true, engZh: true, engSv: false, font: 1, face: "", pageFace: "", ring: false, tint: false, pos: "word", w: 0, h: 0,
     subs: true, subsPause: true, subsHideVideo: true, subsFlow: false, subsFlowStyle: "scroll", subsSwell: false, subsLight: true, subsSwapNext: true, subsOffset: 0, subsFlowH: 0, subsY: 0, subs2: "", subsColours: true, subsBar: true, subsBarFlow: "", subsBarSide: "", subsFont: 1, subsRd: true, subsGl: true, subsRdSize: 0.56, subsGlSize: 0.5, subsEnZh: true, subsLang: "auto", subsTrad: true, subsDefs: false, subsBg: "dark", subsMark: "new", subsRare: 3000, onlyNew: false,
-    keys: true, keyNew: "a", keySave: "s", keyKnown: "d", keys2: true, uiLang: "zh" };
+    keys: true, keyNew: "a", keySave: "s", keyKnown: "d", keyFam: "f", keys2: true, uiLang: "zh" };
 const FF_SIZES = [[0.85, "小"], [1, "中"], [1.15, "大"], [1.3, "更大"], [1.5, "很大"], [1.8, "特大"], [2.2, "超大"], [2.7, "最大"]];
 const ffStore = browser.storage.local;
 /// 介面語言: the add-on's own words in 中文 or English (ui-en.js); set from the settings when they're loaded
@@ -270,7 +270,7 @@ function ffVidFit(lists) {
 /// the words chosen (加到不熟 / 收藏) and the minutes watched with the subtitle panel, to the app
 async function ffSend(queue, watch, seen) {
     const pack = o => btoa((b => { let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; })(new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    const op = w => w === "saved" ? "s" : (w === "known" ? "k" : (w === "group" ? "g" : "u"));
+    const op = w => w === "saved" ? "s" : (w === "known" ? "k" : w === "familiar" ? "f" : (w === "group" ? "g" : "u"));
     // (影片詞組: each word's group as a fourth, the groups' names and addresses in gr)
     const groups = {};
     for (const x of queue) if (x.g) groups[x.g] = [x.gn || x.g, x.gu || ""];
@@ -358,7 +358,7 @@ function ffKeyLang(k) {
 }
 
 /// every word marked in this add-on (認識, 不熟, 收藏), with when, kept for its file in the sync folder also after
-/// the words have gone to the app (ffMine: s key → [1 認識 / 2 不熟, seconds], v key → seconds 收藏)
+/// the words have gone to the app (ffMine: s key → [1 認識 / 2 不熟 / 3 熟悉, seconds], v key → seconds 收藏)
 async function ffKeepMine(queue) {
     const r = await ffStore.get(["ffMine"]).catch(() => ({}));
     const m = r.ffMine || { s: {}, v: {} };
@@ -374,7 +374,7 @@ async function ffKeepMine(queue) {
             if (x.tr || x.g) m.fi[sx] = [x.tr || "", x.g || ""];
             if (x.g) m.gi[x.g] = [x.gn || x.g, x.gu || "", ""];
         }
-        if (x.w === "known" || x.w === "unknown") { if (!m.s[x.k] || m.s[x.k][1] <= t) m.s[x.k] = [x.w === "known" ? 1 : 2, t]; }
+        if (x.w === "known" || x.w === "unknown" || x.w === "familiar") { if (!m.s[x.k] || m.s[x.k][1] <= t) m.s[x.k] = [x.w === "known" ? 1 : x.w === "familiar" ? 3 : 2, t]; }
         else if (x.w === "saved") { if (!(m.v[x.k] >= t)) m.v[x.k] = t; }
     }
     // (the lines of sentences no longer kept: let go)
@@ -414,17 +414,19 @@ async function ffReadFolder(files) {
         const b = best.get(key);
         if (!b || t > b[1]) best.set(key, [st, t]);
     }
-    const k = {}, u = {};
+    const k = {}, u = {}, m = {};
     for (const [key, [st]] of best) {
-        if (st !== 1 && st !== 2) continue;
+        if (st !== 1 && st !== 2 && st !== 3) continue;
         const head = key.split("\t")[0];
         if (!head) continue;
-        const l = ffKeyLang(key), to = st === 1 ? k : u;
+        const l = ffKeyLang(key), to = st === 2 ? u : k;
         (to[l] = to[l] || new Set()).add(head);
+        // (熟悉: known, and by itself)
+        if (st === 3) (m[l] = m[l] || new Set()).add(head);
     }
-    const arr = m => Object.fromEntries(Object.entries(m).map(([l, s]) => [l, [...s]]));
+    const arr = x => Object.fromEntries(Object.entries(x).map(([l, s]) => [l, [...s]]));
     const r = await ffStore.get(["ffKnown"]).catch(() => ({}));
-    const o = { v: 1, k: arr(k), u: arr(u), f: (r.ffKnown && r.ffKnown.f) || [], at: Date.now(), from: "folder" };
+    const o = { v: 1, k: arr(k), u: arr(u), m: arr(m), f: (r.ffKnown && r.ffKnown.f) || [], at: Date.now(), from: "folder" };
     await ffStore.set({ ffKnown: o });
     const n = x => Object.values(x).reduce((a, s) => a + s.size, 0);
     return { files: read, known: n(k), unknown: n(u) };

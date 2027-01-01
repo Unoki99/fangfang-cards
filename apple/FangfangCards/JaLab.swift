@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - 日語's own pages, in the app's look: 活用 and 漢字 in a word's entry, 助詞, 助詞練習, 實驗室, 顏色
 //
-// Everything else of 日語 is the same pages as the other languages (新詞, 不熟, 詞典, 熟悉, 練習).
+// Everything else of 日語 is the same pages as the other languages (新詞, 不熟, 詞典, 認識, 練習).
 
 // MARK: the colours (設定 → 顏色與外觀 → 選日語的顏色)
 
@@ -103,8 +103,7 @@ struct JaKanjiRow: View {
                     }
                     Spacer(minLength: 0)
                     let st = store.cardStatus(Lang.charKey(ch)) ?? 0
-                    if st == 1 { Image(systemName: "checkmark.circle.fill").foregroundStyle(T.greenInk) }
-                    else if st == 2 { Image(systemName: "star.fill").foregroundStyle(T.rustInk) }
+                    MarkIcon(mark: st)
                     Image(systemName: "chevron.right").ffFont(.caption).foregroundStyle(T.muted)
                 }
                 .padding(12)

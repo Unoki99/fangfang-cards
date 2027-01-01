@@ -264,7 +264,7 @@ struct SvStudyView: View {
             var asides = max(2, size / 2)
             for c in sorted.prefix(size) {
                 guard let w = bank.item(key: c.k, sentences: true) else { continue }
-                let level = store.isDue(c.k) ? 3 : store.streak(c)
+                let level = store.isDue(c.k) ? 3 : max(store.streak(c), store.status(c) == WordMark.familiar ? 2 : 0)      // (熟悉: asked to use it)
                 let ladder = steps(w, level)
                 if let q = ladder.0.shuffled().lazy.compactMap({ make(w, $0, bank, level) }).first { first.append(q) }
                 if let q = ladder.1.shuffled().lazy.compactMap({ make(w, $0, bank, level) }).first(where: { q in q.kind != first.last?.kind }) { second.append(q) }

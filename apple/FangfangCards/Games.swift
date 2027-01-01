@@ -132,7 +132,7 @@ struct FallingGameView: View {
     private let timer = Timer.publish(every: 1.0 / 30, on: .main, in: .common).autoconnect()
 
     private var cards: [Card] {
-        let p = store.practiceCards + store.knownCards.prefix(200)
+        let p = store.practiceCards + store.activeCards.prefix(200)
         // (words of 1–4 characters, so they fit as they fall)
         // (瑞典語: words that fit on a phone, with a short meaning; its two sides are the word and what it means)
         if store.lang == 5 { return Array(p.filter { $0.h.count <= 12 && (1...14).contains(store.svShort($0.k).count) }.prefix(300)) }

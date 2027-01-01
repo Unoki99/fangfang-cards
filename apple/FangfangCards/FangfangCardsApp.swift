@@ -119,8 +119,8 @@ struct RootView: View {
                 .tabItem { Label(tr("不熟"), systemImage: "questionmark.circle") }.tag(1)
             EntryBoxStack { DictionaryView().rootPage(tr("詞典")) }
                 .tabItem { Label(tr("詞典"), systemImage: "character.book.closed") }.tag(4)
-            NavigationStack { KnownView().rootPage(tr("熟悉")) }
-                .tabItem { Label(tr("熟悉"), systemImage: "checkmark.circle") }.tag(2)
+            NavigationStack { KnownView().rootPage(tr("認識")) }
+                .tabItem { Label(tr("認識"), systemImage: "checkmark.circle") }.tag(2)
             NavigationStack { ConverterView().rootPage(tr("轉換")) }
                 .tabItem { Label(tr("轉換"), systemImage: "arrow.left.arrow.right") }.tag(3)
         }
@@ -144,11 +144,11 @@ struct RootView: View {
                 if #available(iOS 18.0, *) {
                     // iPad and Mac: the tabs can become a sidebar
                     TabView(selection: $router.tab) {
-                        // order: 新詞 不熟 詞典 熟悉 轉換 (the values stay the same for Shortcuts)
+                        // order: 新詞 不熟 詞典 認識 轉換 (the values stay the same for Shortcuts)
                         Tab(tr("新詞"), systemImage: "rectangle.stack", value: 0) { NavigationStack { NewDeckView() } }
                         Tab(tr("不熟"), systemImage: "questionmark.circle", value: 1) { NavigationStack { UnknownView().rootPage(tr("不熟")) } }
                         Tab(tr("詞典"), systemImage: "character.book.closed", value: 4) { EntryBoxStack { DictionaryView().rootPage(tr("詞典")) } }
-                        Tab(tr("熟悉"), systemImage: "checkmark.circle", value: 2) { NavigationStack { KnownView().rootPage(tr("熟悉")) } }
+                        Tab(tr("認識"), systemImage: "checkmark.circle", value: 2) { NavigationStack { KnownView().rootPage(tr("認識")) } }
                         Tab(tr("轉換"), systemImage: "arrow.left.arrow.right", value: 3) { NavigationStack { ConverterView().rootPage(tr("轉換")) } }
                     }
                     .tabViewStyle(.sidebarAdaptable)

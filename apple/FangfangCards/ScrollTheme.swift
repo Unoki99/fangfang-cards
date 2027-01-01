@@ -149,14 +149,16 @@ struct ScrollDeck: View {
     let onSwipe: (Card, Bool) -> Void
     var fling: SwipeStack.Fling? = nil
     /// a word marked before changed (nil: they can only be looked at)
-    var remark: ((Card, Bool) -> Void)? = nil
+    /// the 熟悉 button (nil: none)
+    var onDown: ((Card) -> Void)? = nil
+    var remark: ((Card, Int) -> Void)? = nil
     /// 復原 pressed: the last marked one goes back
     var undoTick = 0
     var upLabel = trs("認識")
     var downLabel = trs("不熟")
     @EnvironmentObject var store: Store
 
-    struct Marked: Identifiable { let card: Card; var known: Bool; var id: String { card.k } }
+    struct Marked: Identifiable { let card: Card; var mark: Int; var id: String { card.k } }
     @State private var marked: [Marked] = []
     @State private var lift: CGFloat = 0
     @State private var pan: CGFloat = 0
@@ -187,7 +189,7 @@ struct ScrollDeck: View {
                 }
                 // the ones marked: to the right, the latest nearest
                 ForEach(Array(marked.reversed().prefix(30).enumerated()), id: \.element.id) { i, m in
-                    ScrollColumn(card: m.card, state: m.known ? .known : .unknown, height: g.size.height, width: w, revealed: false)
+                    ScrollColumn(card: m.card, state: m.mark == WordMark.known ? .known : m.mark == WordMark.familiar ? .familiar : .unknown, height: g.size.height, width: w, revealed: false)
                         .opacity(max(0.35, 0.95 - Double(i) * 0.08))
                         .position(x: anchor + w * CGFloat(i + 1) + pan, y: g.size.height / 2)
                         .onTapGesture { change(m) }
@@ -198,9 +200,9 @@ struct ScrollDeck: View {
             .contentShape(Rectangle())
             .gesture(drag(w: w, size: g.size))
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: cards.first?.k)
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: marked.map(\.known))
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: marked.map(\.mark))
         }
-        .onChange(of: fling) { _, f in if let f { mark(known: f.right) } }
+        .onChange(of: fling) { _, f in if let f { mark(f.way == .right ? WordMark.known : f.way == .down ? WordMark.familiar : WordMark.unknown) } }
         .onChange(of: undoTick) { _, _ in if !marked.isEmpty { withAnimation(.snappy) { _ = marked.removeLast() } } }
         .sheet(item: $detail) { c in CardSheet(card: c).environmentObject(store) }
     }
@@ -226,7 +228,7 @@ struct ScrollDeck: View {
                 defer { axis = 0 }
                 if axis == 2 {
                     let h = v.translation.height + v.predictedEndTranslation.height * 0.2
-                    if abs(h) > 80 { mark(known: h < 0) }
+                    if abs(h) > 80 { mark(h < 0 ? WordMark.known : WordMark.unknown) }
                     else { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { lift = 0 } }
                 } else {
                     panBase = pan
@@ -242,32 +244,36 @@ struct ScrollDeck: View {
     }
     @State private var panBase: CGFloat = 0
 
-    private func mark(known: Bool) {
+    private func mark(_ to: Int) {
         guard let top = cards.first else { return }
         backJob?.cancel()
         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
             lift = 0; pan = 0
             marked.removeAll { $0.card.k == top.k }
-            marked.append(Marked(card: top, known: known))
+            marked.append(Marked(card: top, mark: to))
             if marked.count > 60 { marked.removeFirst(marked.count - 60) }
         }
         panBase = 0
         revealed = nil
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        onSwipe(top, known)
+        if to == WordMark.familiar { onDown?(top) } else { onSwipe(top, to == WordMark.known) }
     }
 
     private func change(_ m: Marked) {
         guard let remark, let i = marked.firstIndex(where: { $0.id == m.id }) else { return }
-        withAnimation(.snappy) { marked[i].known.toggle() }
+        withAnimation(.snappy) {
+            // (認識 → 熟悉 → 不熟 → 認識; where there's no 熟悉, 認識 ⇄ 不熟)
+            let m = marked[i].mark
+            marked[i].mark = m == WordMark.known ? (onDown == nil ? WordMark.unknown : WordMark.familiar) : m == WordMark.familiar ? WordMark.unknown : WordMark.known
+        }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        remark(m.card, marked[i].known)
+        remark(m.card, marked[i].mark)
     }
 }
 
 /// one word of the scroll: its reading to the right of the characters, its meaning to the left (as a scroll's notes)
 struct ScrollColumn: View {
-    enum Kind { case current, coming, known, unknown }
+    enum Kind { case current, coming, known, familiar, unknown }
     let card: Card
     let state: Kind
     let height: CGFloat
@@ -286,8 +292,8 @@ struct ScrollColumn: View {
     @AppStorage(ZhMeaning.twKey) private var twEnglish = false
     @EnvironmentObject var store: Store
 
-    private var marked: Bool { state == .known || state == .unknown }
-    private var ink: Color? { state == .known ? T.knownInk : state == .unknown ? T.unknownInk : nil }
+    private var marked: Bool { state == .known || state == .familiar || state == .unknown }
+    private var ink: Color? { state == .known ? T.knownInk : state == .familiar ? T.familiarInk : state == .unknown ? T.unknownInk : nil }
 
     var body: some View {
         let hanA = store.cardHan(card, place, base: T.glyph)
