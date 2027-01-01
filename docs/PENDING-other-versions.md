@@ -65,3 +65,6 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 - The old 熟悉 is called 認識 everywhere (help.json and ui_en.json have their keys renamed on iOS only: not identical to Android's until this is ported)
 - Colours: marks (buttons, stamps, labels) 認識 green, 熟悉 yellow, 不熟 red; the progress bars, grids and lists stay blue and orange, 熟悉 yellow (T.progressInk); bars with 熟悉 between the two (SplitPotionBar familiar:), MarkLegend under them
 - 華語 meanings in two of 中文, Swedish and English (ZhMeaning.pair, ZhSwedish.swift, zh_sv.txt), AI for the words without Swedish
+
+## From iOS 2.51
+- 練習範圍 → 熟悉的詞 (Store.familiarScope, as practiceGroup): only the words with status 3, without the 認識 words due for review. A practice left half way is kept with its range (practiceSaveScope)

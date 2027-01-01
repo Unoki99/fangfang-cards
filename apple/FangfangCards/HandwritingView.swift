@@ -2287,7 +2287,7 @@ struct IdiomWriteView: View {
                     .ffFont(.subheadline).foregroundStyle(T.muted)
                 Picker(tr("要寫的四字格"), selection: $source) {
                     // (the 不熟 page's chosen words: an 影片詞組 of words marked in a show's subtitles, say)
-                    Text(tr("不熟：\(store.practiceName)（\(mine.count)）")).tag("mine")
+                    Text(store.practiceGroup == Store.familiarScope ? tr("熟悉的詞（\(mine.count)）") : tr("不熟：\(store.practiceName)（\(mine.count)）")).tag("mine")
                     Text(tr("常見的成語（\(commonKeys.count)）")).tag("common")
                     Text(tr("所有成語（\(allKeys.count)）")).tag("all")
                 }.tip("要寫的四字格")

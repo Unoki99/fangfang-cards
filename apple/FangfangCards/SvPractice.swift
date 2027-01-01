@@ -231,7 +231,7 @@ struct SvStudyView: View {
         let learned: [String]; let missed: [String]; let retried: [String]
     }
     private var saveName: String { "sv." + (saveAs ?? mode.rawValue) }
-    private var saveScope: Int { words != nil ? -1 : store.practiceTopic }
+    private var saveScope: Int { words != nil ? -1 : store.practiceSaveScope }
     private func saveNow(next: Bool = false) {
         let at = idx + (next ? 1 : 0)
         guard at < queue.count else { PracticeSave.clear(saveName, zh: true); return }

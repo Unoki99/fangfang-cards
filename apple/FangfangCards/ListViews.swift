@@ -102,9 +102,10 @@ struct UnknownView: View {
             }
             if query.isEmpty { CourseLearningSection(shown: $coursePoint) }
             Section(store.practiceName == trs("全部不熟的詞") ? tr("不熟的詞（\(store.learnCount)）")
+                    : store.practiceGroup == Store.familiarScope ? tr("熟悉的詞（\(list.count)）")
                     : tr("\(store.practiceName)・不熟的詞（\(list.count)／\(store.learnCount)）")) {
                 if list.isEmpty {
-                    Text(query.isEmpty ? trs("還沒有不熟的詞") : trs("找不到。"))
+                    Text(query.isEmpty ? (store.practiceGroup == Store.familiarScope ? trs("還沒有熟悉的詞") : trs("還沒有不熟的詞")) : trs("找不到。"))
                         .foregroundStyle(T.muted)
                 }
                 LongRows(list) { c in
@@ -542,6 +543,10 @@ struct PracticeScopeMenu: View {
                         Text(tr("全部不熟的詞（\(store.learnCount)）"))
                     }
                 }
+                // 熟悉: only the words marked so
+                Button { store.practiceGroup = Store.familiarScope } label: {
+                    Label(tr("熟悉的詞（\(store.familiarCount)）"), systemImage: store.practiceGroup == Store.familiarScope ? "checkmark" : "eye")
+                }
                 // 收藏: the words you saved
                 let nSaved = store.savedKeys.count
                 if nSaved > 0 {
@@ -601,7 +606,7 @@ struct PracticeScopeMenu: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: store.practiceGroup.map { $0 == Store.savedScope ? "bookmark" : ($0.hasPrefix("folder:") ? "square.stack" : "film") } ?? "scope").foregroundStyle(T.btnInk)
+                    Image(systemName: store.practiceGroup.map { $0 == Store.savedScope ? "bookmark" : $0 == Store.familiarScope ? "eye" : ($0.hasPrefix("folder:") ? "square.stack" : "film") } ?? "scope").foregroundStyle(T.btnInk)
                     Text(tr("練習範圍")).foregroundStyle(T.muted)
                     Text(store.practiceName).foregroundStyle(T.glyph).lineLimit(1)
                     Spacer(minLength: 4)
@@ -648,7 +653,7 @@ struct PracticeHelp: View {
                 ("keyboard", trs("拼寫"), trs("聽發音或看意思，把詞打出來。差一個字母可以再試一次。")),
                 ("arrow.triangle.branch", trs("變化"), trs("動詞的現在式、過去式和完成式，名詞的定形和複數，形容詞的 ett 形、複數形和比較級。先選，再自己打。")),
                 ("arrow.left.arrow.right", trs("en 或 ett"), trs("給不熟的名詞選 en 或 ett。")),
-                ("scope", trs("練習範圍"), trs("只練一個等級（或一組）的不熟的詞或字，或收藏的詞；也可以把範圍匯出成 CSV。")),
+                ("scope", trs("練習範圍"), trs("只練一個等級（或一組）的不熟的詞或字，或熟悉、收藏的詞；也可以把範圍匯出成 CSV。")),
             ]
         }
         var a: [(String, String, String)] = [
@@ -672,7 +677,7 @@ struct PracticeHelp: View {
         if store.lang == 0 {
             a.append(("number", trs("數字練習"), trs("台語的數字有白、文兩套讀音。算數：用拼音寫出算式的答案（聲調符號可有可無）。白還是文：一個數字在一個場合（量詞、電話、年紀、算數），選它在那裡怎麼講。")))
         }
-        a.append(("scope", trs("練習範圍"), trs("只練一個等級（或一組）的不熟的詞或字，或收藏的詞；也可以把範圍匯出成 CSV。")))
+        a.append(("scope", trs("練習範圍"), trs("只練一個等級（或一組）的不熟的詞或字，或熟悉、收藏的詞；也可以把範圍匯出成 CSV。")))
         return a
     }
 

@@ -140,7 +140,7 @@ struct StudyView: View {
         let learned: [String]; let retried: [String]
     }
     private var saveName: String { saveAs ?? (blanksOnly ? "blanks" : (writeOnly ? "write" : (words != nil ? "words" : "study"))) }
-    private var saveScope: Int { words != nil ? -1 : store.practiceTopic }
+    private var saveScope: Int { words != nil ? -1 : store.practiceSaveScope }
 
     /// next: the question on show has been answered (it isn't asked again when the round is picked up)
     private func saveNow(next: Bool = false) {

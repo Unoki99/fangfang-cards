@@ -828,7 +828,7 @@ final class Store: ObservableObject {
         let n = dailyNew
         guard loaded, n > 0 else { return }
         let scope = Set(practiceCards.map { $0.k })
-        guard !scope.isEmpty else { return }
+        guard !scope.isEmpty || practiceGroup == Self.familiarScope else { return }
         let picks = todayCards
         let done = picks.filter { status($0) == 1 }.count
         var keep = picks.filter { status($0) != 1 && scope.contains($0.k) }
@@ -1126,6 +1126,8 @@ final class Store: ObservableObject {
     var practiceCards: [Card] {
         // (收藏: the words you saved, whatever they are: 不熟, 認識 or not swiped yet)
         if practiceGroup == Self.savedScope { return savedKeys.compactMap { card(for: $0) } }
+        // (熟悉: only the words marked so)
+        if practiceGroup == Self.familiarScope { return familiarCards }
         let u = unknownCards
         // (an 影片詞組 chosen: its 不熟 words)
         if let g = practiceGroup, isGroup(g) || isFolderRef(g) {
@@ -1142,8 +1144,16 @@ final class Store: ObservableObject {
     }
     /// 練習範圍 = 收藏 (as practiceGroup)
     static let savedScope = "saved:"
+    /// 練習範圍 = the words marked 熟悉 (as practiceGroup)
+    static let familiarScope = "familiar:"
+    /// the 練習範圍 as a number, for a practice left half way (so one from another range isn't carried on with)
+    var practiceSaveScope: Int {
+        guard let g = practiceGroup else { return practiceTopic }
+        return -2 - g.utf8.reduce(0) { ($0 * 31 + Int($1)) % 1_000_000_007 }
+    }
     var practiceName: String {
         if practiceGroup == Self.savedScope { return trs("收藏的詞") }
+        if practiceGroup == Self.familiarScope { return trs("熟悉的詞") }
         if let g = practiceGroup, isGroup(g) { return groupName(g) }
         if let g = practiceGroup, isFolderRef(g) { return String(g.dropFirst(7)) }
         return practiceTopics.first(where: { $0.id == practiceTopic })?.name ?? trs("全部不熟的詞")
@@ -1516,6 +1526,8 @@ final class Store: ObservableObject {
     var allDueCards: [Card] { due(scoped: false) }
     private func due(scoped wantScope: Bool) -> [Card] {
         let now = Date().timeIntervalSince1970
+        // (練習範圍 熟悉: reviews are 認識 words, so none)
+        if wantScope && practiceGroup == Self.familiarScope { return [] }
         let t = wantScope ? practiceTopic : -1
         // (kept for a minute: words come due by the hour or day, not by the second)
         let key = "d\(wantScope ? t : -99)"

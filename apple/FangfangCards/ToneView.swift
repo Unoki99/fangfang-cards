@@ -93,10 +93,10 @@ struct ToneView: View {
         let at = idx + (next ? 1 : 0)
         guard at < queue.count else { PracticeSave.clear("tone", zh: store.isZh); return }
         PracticeSave.save(Saved(keys: queue.map(\.card.k), idx: at, right: right, wrong: wrong),
-                          "tone", zh: store.isZh, scope: store.practiceTopic)
+                          "tone", zh: store.isZh, scope: store.practiceSaveScope)
     }
     private func restore() -> Bool {
-        guard let s = PracticeSave.load(Saved.self, "tone", zh: store.isZh, scope: store.practiceTopic) else { return false }
+        guard let s = PracticeSave.load(Saved.self, "tone", zh: store.isZh, scope: store.practiceSaveScope) else { return false }
         var qs: [ToneQuestion] = []
         var at = 0
         for (i, k) in s.keys.enumerated() {

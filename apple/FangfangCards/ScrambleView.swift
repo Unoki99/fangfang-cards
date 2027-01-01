@@ -52,11 +52,11 @@ struct ScrambleView: View {
     private func saveNow() {
         guard idx < puzzles.count else { PracticeSave.clear(saveName, zh: store.isZh); return }
         PracticeSave.save(Saved(items: puzzles.map { [$0.card.k, $0.example.h] }, idx: idx, solved: solved),
-                          saveName, zh: store.isZh, scope: store.practiceTopic)
+                          saveName, zh: store.isZh, scope: store.practiceSaveScope)
     }
     /// the round left last time, if there is one
     private func restore() -> Bool {
-        guard let s = PracticeSave.load(Saved.self, saveName, zh: store.isZh, scope: store.practiceTopic) else { return false }
+        guard let s = PracticeSave.load(Saved.self, saveName, zh: store.isZh, scope: store.practiceSaveScope) else { return false }
         var out: [Puzzle] = []
         for it in s.items where it.count == 2 {
             guard let c = store.card(for: it[0]), let x = c.d.flatMap({ $0.x }).first(where: { $0.h == it[1] }),

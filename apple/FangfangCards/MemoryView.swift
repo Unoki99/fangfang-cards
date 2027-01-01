@@ -31,10 +31,10 @@ struct MemoryView: View {
     private func saveNow() {
         guard !tiles.isEmpty, !done else { PracticeSave.clear("memory", zh: store.isZh); return }
         PracticeSave.save(Saved(keys: cards.map(\.k), order: tiles.map(\.id), matched: Array(matched), moves: moves),
-                          "memory", zh: store.isZh, scope: store.practiceTopic)
+                          "memory", zh: store.isZh, scope: store.practiceSaveScope)
     }
     private func restore() -> Bool {
-        guard let s = PracticeSave.load(Saved.self, "memory", zh: store.isZh, scope: store.practiceTopic) else { return false }
+        guard let s = PracticeSave.load(Saved.self, "memory", zh: store.isZh, scope: store.practiceSaveScope) else { return false }
         let cs = s.keys.compactMap { store.card(for: $0) }
         guard cs.count == s.keys.count, cs.count >= 2, s.order.count == cs.count * 2 else { return false }
         var byID: [Int: Tile] = [:]

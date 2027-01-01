@@ -910,8 +910,14 @@
   "e": "Reviews the words due today."
  },
  "練習範圍": {
-  "t": "選要練哪些詞：全部、一個等級、收藏或一部影片的詞。",
-  "e": "Choose which words to practise: all, a level, saved ones or a video's."
+  "t": "選要練哪些詞：全部、熟悉、一個等級、收藏或一部影片的詞。",
+  "e": "Choose which words to practise: all, familiar ones, a level, saved ones or a video's."
+ },
+ "熟悉的詞（{0}）": {
+  "t": "只練標為「熟悉」的詞。",
+  "e": "Practises only the words marked Familiar.",
+  "n": "練習範圍",
+  "m": "Practice scope"
  },
  "{0}（不熟 {1}）": {
   "t": "用這一組詞來練習。",
