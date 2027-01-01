@@ -68,3 +68,8 @@ used here.
 Desk.kt: on Windows only (Desk.on), sizes at 84 % (介面大小, Ctrl + / −), pages and lists at most 900 wide in the middle, plain solid
 buttons and cards instead of glass, tabs in one low row. The Mac, tablets and phones are as before. There, a
 `.fillMaxSize().widthIn(max = …)` still does nothing on a wide screen (`.within(…)` is what works): not changed without asking.
+
+## From iOS 2.66 (todo on Android and desktop)
+
+- 遊戲 → 量詞練習 (華語): MeasureQuiz.swift, measure_zh.txt (own sentences; the file can be shared as it is), help.json's 量詞練習.
+- 查詞's boxes, 台語: the word and its reading on the first line when they fit, 方音 always on the second (EntryBoxLayout.lines).

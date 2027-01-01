@@ -3531,7 +3531,8 @@ struct DictRow: View {
     @AppStorage("place") private var place = -1
     var body: some View {
         if box {
-            EntryBoxLayout(key: key) { head } meaning: { meaning } marks: { chips; status }
+            EntryBoxLayout(key: key, head: { head }, meaning: { meaning }, marks: { chips; status },
+                           lines: (first: AnyView(headWord), second: AnyView(headHongim)))
         } else {
             // (how common it is: on the right, in the middle of the row)
             HStack(alignment: .center, spacing: 10) {
@@ -3540,9 +3541,12 @@ struct DictRow: View {
             }
         }
     }
-    @ViewBuilder private var head: some View {
+    @ViewBuilder private var head: some View { headWord; headHongim }
+    @ViewBuilder private var headWord: some View {
         Text(dict.hanText(key, place, base: dict.isUser(key) ? T.ownInk : T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
         Text(dict.wordText(key, rom, place) + AttributedString(dict.otherSpellings(key, rom, place))).toneGlow().latFont(16).foregroundStyle(T.readingInk)
+    }
+    private var headHongim: some View {
         Text(dict.wordText(key, 3, place) + AttributedString(dict.otherSpellings(key, 3, place))).toneGlow().ffFont(.footnote).foregroundStyle(T.purpleInk).hongimLine()
     }
     @ViewBuilder private var chips: some View {

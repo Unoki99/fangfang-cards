@@ -1,0 +1,307 @@
+# 華語 量詞練習: the sentences and notes were written for this app. "# 量詞|what it counts|in English", then its sentences:
+# the measure word in [ ], three that can't stand there, the sentence in English
+#條|細長的東西、分項的事，還有狗、魚、蛇|long, thin things; items of news or rules; dogs, fish and snakes
+他今天穿了一[條]黑色的褲子。|張,雙,把|He's wearing black trousers today.
+這[條]路晚上很暗，要小心。|張,座,面|This road is dark at night, so be careful.
+我家附近有一[條]小河。|片,顆,把|There's a small river near my home.
+外面很冷，記得圍一[條]圍巾。|雙,頂,張|It's cold outside, remember to wear a scarf.
+洗完澡才發現沒有一[條]乾的毛巾。|本,雙,頂|I got out of the shower and found there wasn't a single dry towel.
+奶奶從市場買了一[條]魚回來。|頭,匹,朵|Grandma bought a fish at the market.
+草叢裡有一[條]蛇，別過去！|頭,匹,把|There's a snake in the grass, don't go there!
+我剛剛看到一[條]很奇怪的新聞。|張,首,封|I just saw a very strange piece of news.
+消防員救了三[條]人命。|頂,張,把|The firefighter saved three lives.
+#隻|動物，和成對的東西裡的一個|animals; one of a pair
+她養了兩[隻]貓。|把,張,棵|She has two cats.
+樹上停著一[隻]小鳥。|朵,條,架|A little bird is sitting in the tree.
+我怎麼只找到一[隻]襪子？|件,張,套|Why can I only find one sock?
+他一[隻]手拿著傘，一隻手拿著手機。|頂,把,根|He's holding an umbrella in one hand and his phone in the other.
+房間裡有一[隻]蚊子，害我睡不著。|把,頂,朵|There's a mosquito in the room and I can't sleep.
+農場裡養了幾十[隻]雞。|把,棵,張|They keep dozens of chickens on the farm.
+那[隻]老虎在睡覺，我們小聲一點。|匹,把,朵|The tiger is sleeping, let's be quiet.
+她的一[隻]耳朵聽不太清楚。|把,張,朵|She doesn't hear very well in one ear.
+#本|書和簿子|books, magazines and notebooks
+這[本]小說我看了三遍。|張,首,件|I've read this novel three times.
+我想買一[本]漢語詞典。|張,棵,把|I want to buy a Chinese dictionary.
+他把每天的事都寫在一[本]日記裡。|首,張,件|He writes down every day in a diary.
+桌上放著幾[本]雜誌。|件,朵,張|There are a few magazines on the table.
+老師發給每個人一[本]作業簿。|首,雙,件|The teacher gave everyone an exercise book.
+這[本]相簿裡都是我小時候的照片。|張,首,件|This album is full of photos from when I was little.
+#張|平的、可以打開的東西：紙、票、桌子、床、臉|flat things and things with a flat top: paper, tickets, tables, beds, faces
+請給我一[張]紙。|本,把,條|Please give me a sheet of paper.
+我買了兩[張]電影票。|本,把,件|I bought two cinema tickets.
+這[張]桌子太小了，坐不下六個人。|把,件,座|This table is too small for six people.
+房間裡只有一[張]床。|把,件,條|There's only one bed in the room.
+這[張]照片是在海邊拍的。|本,首,把|This photo was taken by the sea.
+她有一[張]圓圓的臉。|頂,顆,朵|She has a round face.
+牆上貼著一[張]世界地圖。|本,把,件|There's a map of the world on the wall.
+他用一[張]信用卡付了錢。|本,把,件|He paid with a credit card.
+寄明信片以前，要貼一[張]郵票。|本,把,封|Before you send a postcard, you need to put a stamp on it.
+#把|有柄的、手拿的東西，和椅子|things with a handle, and chairs
+下雨了，你有沒有多一[把]傘？|張,件,雙|It's raining, do you have an extra umbrella?
+切水果要用這[把]小刀。|張,件,顆|Use this small knife to cut fruit.
+我把一[把]鑰匙交給鄰居。|張,件,本|I gave a key to the neighbour.
+他背著一[把]吉他來了。|張,件,本|He came carrying a guitar.
+櫃子上放著一[把]舊茶壺。|張,件,輛|There's an old teapot on the cupboard.
+廚房裡少了一[把]剪刀。|張,件,雙|There's a pair of scissors missing from the kitchen.
+爺爺拿著一[把]扇子坐在門口。|張,件,頂|Grandpa is sitting at the door with a fan in his hand.
+#件|衣服和事情|clothes (worn on the upper body) and matters
+這[件]襯衫太大了。|條,雙,頂|This shirt is too big.
+我有一[件]事想跟你說。|本,張,顆|There's something I want to tell you.
+天氣變冷了，多穿一[件]外套吧。|條,雙,頂|It's getting cold, put on a jacket as well.
+她收到三[件]生日禮物。|張,條,封|She got three birthday presents.
+上飛機前，他托運了兩[件]行李。|張,條,輛|He checked in two pieces of luggage before boarding.
+這[件]毛衣是媽媽織的。|條,雙,頂|Mum knitted this sweater.
+那[件]案子到現在還沒破。|張,本,顆|That case still hasn't been solved.
+#雙|成對的東西：鞋子、筷子、手|pairs: shoes, chopsticks, hands
+這[雙]鞋子穿起來很舒服。|件,把,頂|These shoes are very comfortable.
+請再給我們一[雙]筷子。|張,把,件|Please give us another pair of chopsticks.
+她有一[雙]大眼睛。|張,件,把|She has big eyes.
+冬天爬山要多帶一[雙]襪子。|件,頂,把|Bring an extra pair of socks when hiking in winter.
+外面下雪了，戴上這[雙]手套吧。|件,頂,條|It's snowing outside, put on these gloves.
+#頂|帽子、帳篷|hats and tents
+爸爸戴著一[頂]草帽。|件,雙,條|Dad is wearing a straw hat.
+我們在山上搭了一[頂]帳篷。|件,雙,輛|We put up a tent on the mountain.
+騎車一定要戴一[頂]安全帽。|件,雙,張|You must wear a helmet when you ride.
+這[頂]帽子是在日本買的。|件,雙,把|I bought this hat in Japan.
+#副|成套的東西：眼鏡、牌、對聯；表情|sets: glasses, cards, couplets; also an expression
+他新配了一[副]眼鏡。|件,頂,條|He got a new pair of glasses.
+我們用一[副]撲克牌玩了一個晚上。|本,件,頂|We played all evening with one deck of cards.
+他總是一[副]很累的樣子。|件,張,把|He always looks very tired.
+門口貼著一[副]春聯。|本,件,把|There's a pair of New Year couplets on the door.
+#套|成組的東西：西裝、家具、方法|sets: suits, furniture, a method
+他為了面試買了一[套]西裝。|雙,頂,條|He bought a suit for the interview.
+搬家以後，我們換了一[套]新沙發。|雙,本,頂|After moving, we got a new sofa set.
+他有一[套]自己的學習方法。|本,張,把|He has his own way of studying.
+這[套]漫畫一共有二十本。|張,首,封|This comic series has twenty volumes altogether.
+#位|人，比較客氣|people, politely
+請問幾[位]？|件,把,張|How many people are you? (in a restaurant)
+那[位]老師教得很好。|件,張,頭|That teacher teaches very well.
+今天來了兩[位]客人。|張,隻,件|Two guests came today.
+這[位]先生，您的皮夾掉了。|隻,家,件|Sir, you dropped your wallet.
+各[位]同學，請坐下。|件,隻,張|Everyone, please sit down.
+#名|有身分的人，和名次|people in a role; places in a ranking
+這次活動需要十[名]志工。|件,張,家|Ten volunteers are needed for this event.
+她跑步得了第一[名]。|家,件,張|She came first in the race.
+一[名]警察站在路口指揮交通。|件,家,張|A police officer is directing traffic at the junction.
+車上有三[名]乘客受傷。|件,家,輛|Three passengers in the car were injured.
+#家|商店、公司、餐廳、醫院|shops, companies, restaurants, hospitals
+這[家]餐廳的牛肉麵很有名。|件,張,臺|This restaurant is famous for its beef noodles.
+他在一[家]電腦公司上班。|件,張,臺|He works at a computer company.
+轉角新開了一[家]咖啡店。|件,張,層|A new café has opened on the corner.
+附近有沒有一[家]便宜的飯店？|件,張,層|Is there a cheap hotel nearby?
+這兩[家]銀行星期六都休息。|件,張,名|Both of these banks are closed on Saturdays.
+#間|房間|rooms
+我們租了一[間]小套房。|件,張,臺|We rented a small studio flat.
+這[間]教室有冷氣。|件,張,臺|This classroom has air conditioning.
+你要訂幾[間]房間？|張,件,臺|How many rooms would you like to book?
+他們家有三[間]臥室。|張,件,輛|Their home has three bedrooms.
+#所|學校、醫院|schools and other institutions
+她考上了一[所]很好的大學。|件,張,層|She got into a very good university.
+這個城市有三[所]小學。|件,張,層|There are three primary schools in this town.
+#棟|房子、大樓|buildings
+那[棟]大樓有三十層。|層,件,張|That building has thirty floors.
+他們在鄉下買了一[棟]房子。|條,件,輛|They bought a house in the countryside.
+這[棟]房子已經一百多年了。|本,件,輛|This house is over a hundred years old.
+#座|大的、不動的東西：山、橋、城市|big things that stay put: mountains, bridges, cities
+那[座]山很高，山上還有雪。|棵,張,條|That mountain is high, and there's still snow on it.
+過了這[座]橋就到了。|棵,張,件|It's just across this bridge.
+臺南是一[座]很老的城市。|棵,張,件|Tainan is a very old city.
+公園中間有一[座]塔。|條,張,件|There's a tower in the middle of the park.
+太平洋上有很多[座]小島。|條,張,朵|There are many small islands in the Pacific.
+#層|樓、疊起來的東西|floors and layers
+我住在五樓，這棟樓一共有七[層]。|棟,張,座|I live on the fifth floor; this building has seven floors.
+桌上積了一[層]灰塵。|條,顆,件|There's a layer of dust on the table.
+生日蛋糕有三[層]。|條,件,棟|The birthday cake has three layers.
+湖面上結了一[層]薄薄的冰。|條,顆,件|A thin layer of ice formed on the lake.
+#輛|車子|vehicles
+他騎一[輛]腳踏車上學。|條,件,艘|He rides a bicycle to school.
+路邊停了三[輛]汽車。|條,件,艘|Three cars are parked by the roadside.
+這[輛]公車到火車站嗎？|本,件,艘|Does this bus go to the railway station?
+後面有一[輛]救護車，快讓路！|條,艘,件|There's an ambulance behind us, make way!
+#架|飛機、鋼琴|aeroplanes, pianos
+一[架]飛機從我們頭上飛過。|輛,艘,條|An aeroplane flew over our heads.
+客廳裡放著一[架]鋼琴。|輛,把,件|There's a piano in the living room.
+這[架]直升機是用來救人的。|輛,艘,條|This helicopter is used for rescues.
+#艘|船|ships and boats
+港口裡停著一[艘]大船。|輛,架,座|There's a big ship in the harbour.
+那[艘]漁船天還沒亮就出海了。|輛,架,座|The fishing boat went out to sea before dawn.
+他們坐一[艘]郵輪去旅行。|輛,架,座|They went travelling on a cruise ship.
+#臺|機器、電器|machines and appliances
+我的這[臺]電腦太慢了。|張,件,本|This computer of mine is too slow.
+家裡的那[臺]冰箱壞了。|張,件,間|The fridge at home has broken down.
+他買了一[臺]新相機。|張,件,本|He bought a new camera.
+一樓有兩[臺]洗衣機。|張,件,間|There are two washing machines on the first floor.
+#部|電影|films
+這[部]電影你看過了嗎？|件,首,張|Have you seen this film?
+他拍了一[部]關於海洋的紀錄片。|件,首,張|He made a documentary about the sea.
+那[部]電視劇一共有四十集。|件,首,張|That TV series has forty episodes.
+#支|筆、手機、隊伍、歌舞|pens, phones, teams, dances
+可以借我一[支]筆嗎？|張,件,本|Can I borrow a pen?
+她換了一[支]新手機。|張,件,本|She got a new phone.
+這[支]球隊今年還沒輸過。|件,張,家|This team hasn't lost yet this year.
+她們要表演一[支]舞。|件,張,首|They're going to perform a dance.
+#根|細長的東西：頭髮、香蕉、蠟燭|thin, stick-like things: hair, bananas, candles
+湯裡有一[根]頭髮！|張,顆,把|There's a hair in the soup!
+早餐我只吃了一[根]香蕉。|張,顆,件|I only had a banana for breakfast.
+停電了，快點一[根]蠟燭。|張,顆,件|The power's out, quick, light a candle.
+她拔了一[根]白頭髮。|片,顆,件|She pulled out a grey hair.
+狗在院子裡啃一[根]骨頭。|張,顆,本|The dog is chewing a bone in the yard.
+#棵|樹和植物|trees and plants
+院子裡有一[棵]大樹。|朵,座,張|There's a big tree in the yard.
+爺爺種了兩[棵]芒果樹。|朵,座,張|Grandpa planted two mango trees.
+這[棵]白菜只要二十塊錢。|朵,張,條|This Chinese cabbage is only twenty dollars.
+那[棵]櫻花樹每年三月開花。|朵,座,張|That cherry tree blooms in March every year.
+#朵|花和雲|flowers and clouds
+她頭髮上插著一[朵]花。|棵,片,張|She has a flower in her hair.
+天上一[朵]雲都沒有。|棵,顆,張|There isn't a single cloud in the sky.
+那[朵]玫瑰開得真漂亮。|條,片,張|That rose is blooming beautifully.
+#束|紮在一起的花、光線|bunches and beams
+他送給媽媽一[束]花。|本,片,張|He gave his mum a bunch of flowers.
+一[束]光從窗戶照進來。|件,張,顆|A beam of light came in through the window.
+#片|薄的、平的東西，和大的一面|thin, flat pieces; a stretch of land or sea
+一[片]葉子掉在我肩膀上。|棵,顆,條|A leaf fell on my shoulder.
+早上我吃了兩[片]吐司。|顆,杯,根|I had two slices of toast this morning.
+山下是一[片]草原。|棵,座,顆|Below the mountain is a stretch of grassland.
+眼前是一[片]藍色的大海。|條,座,顆|In front of us was a stretch of blue sea.
+火鍋裡再放幾[片]肉。|顆,根,棵|Put a few more slices of meat in the hotpot.
+#塊|一塊一塊的東西，和錢|lumps and pieces; money
+他吃了一[塊]蛋糕。|張,杯,把|He ate a piece of cake.
+這杯咖啡八十[塊]錢。|張,件,顆|This coffee is eighty dollars.
+他搬來一[塊]大石頭。|張,件,根|He carried over a big stone.
+洗手臺上有一[塊]肥皂。|張,根,把|There's a bar of soap by the sink.
+我想買一[塊]豆腐。|張,把,杯|I want to buy a block of tofu.
+#顆|圓的、小的東西：糖、星星、蛋、牙齒|small, round things: sweets, stars, eggs, teeth
+孩子手裡拿著一[顆]糖。|張,件,棵|The child is holding a sweet.
+今晚天上一[顆]星星也看不到。|朵,張,條|You can't see a single star tonight.
+他掉了一[顆]牙齒。|張,條,片|He lost a tooth.
+早餐要加一[顆]蛋嗎？|張,條,片|Do you want an egg with your breakfast?
+她買了五[顆]蘋果。|張,條,杯|She bought five apples.
+他有一[顆]善良的心。|朵,張,條|He has a kind heart.
+#粒|很小的東西：米、沙|tiny grains: rice, sand
+碗裡一[粒]米都不剩。|張,片,根|There isn't a grain of rice left in the bowl.
+一[粒]沙子跑進我眼睛裡了。|張,片,根|A grain of sand got into my eye.
+#滴|液體的一點|drops
+瓶子裡一[滴]水也沒有了。|顆,塊,片|There isn't a drop of water left in the bottle.
+一[滴]眼淚從她臉上流下來。|塊,片,根|A tear ran down her face.
+#杯|杯子裝的|cups and glasses
+我想喝一[杯]熱茶。|盤,張,塊|I'd like a cup of hot tea.
+請給我兩[杯]咖啡。|盤,張,塊|Two coffees, please.
+他喝了三[杯]啤酒。|盤,張,塊|He drank three glasses of beer.
+#瓶|瓶子裝的|bottles
+我去便利商店買一[瓶]水。|盤,塊,張|I'm going to the convenience store to buy a bottle of water.
+他帶了一[瓶]紅酒來。|盤,塊,張|He brought a bottle of red wine.
+#碗|碗裝的：飯、麵、湯|bowls: rice, noodles, soup
+老闆，一[碗]牛肉麵！|瓶,塊,張|One beef noodle soup, please!
+他一口氣吃了三[碗]飯。|瓶,塊,根|He ate three bowls of rice in one go.
+感冒的時候喝一[碗]熱湯最舒服。|張,塊,根|When you have a cold, nothing beats a bowl of hot soup.
+#盤|盤子裝的菜|plates and dishes
+我們點了一[盤]炒青菜。|瓶,杯,塊|We ordered a plate of stir-fried greens.
+桌上有一[盤]水果。|瓶,杯,張|There's a plate of fruit on the table.
+#包|袋子、盒子裝的|packets and bags
+他買了一[包]餅乾。|杯,瓶,件|He bought a packet of biscuits.
+可以給我一[包]衛生紙嗎？|杯,瓶,碗|Could I have a packet of tissues?
+#盒|盒子裝的|boxes
+她帶了一[盒]巧克力來。|張,件,棵|She brought a box of chocolates.
+冰箱裡還有一[盒]雞蛋。|張,件,本|There's still a box of eggs in the fridge.
+#首|歌和詩|songs and poems
+這[首]歌是誰唱的？|本,張,件|Who sings this song?
+她會背很多[首]唐詩。|把,張,件|She knows many Tang poems by heart.
+他為女朋友寫了一[首]歌。|本,張,件|He wrote a song for his girlfriend.
+#篇|文章|essays and articles
+老師要我們寫一[篇]作文。|首,張,件|The teacher wants us to write an essay.
+這[篇]文章寫得很有意思。|首,張,件|This article is very interesting.
+他在網路上發表了一[篇]小說。|首,張,件|He published a story online.
+#封|信|letters and e-mails
+我收到一[封]從瑞典寄來的信。|張,本,首|I got a letter from Sweden.
+請把那[封]電子郵件轉寄給我。|張,本,首|Please forward me that e-mail.
+#句|話|sentences and spoken lines
+他一[句]話也沒說就走了。|首,件,張|He left without saying a word.
+請把這[句]話翻成中文。|首,件,張|Please translate this sentence into Chinese.
+她只會說幾[句]日語。|首,件,張|She can only say a few sentences in Japanese.
+#段|時間、路、文章的一部分|a stretch of time or road, a part of a text
+我在臺北住過一[段]時間。|塊,件,首|I lived in Taipei for a while.
+這[段]路不好走。|座,件,顆|This stretch of road is hard going.
+請念第二[段]課文。|張,件,封|Please read the second paragraph of the text.
+#幅|畫|paintings
+牆上掛著一[幅]山水畫。|本,首,件|A landscape painting hangs on the wall.
+這[幅]畫是我妹妹畫的。|本,首,件|My little sister painted this picture.
+#份|報紙、工作、一人份的東西|a share or portion; newspapers, jobs, documents
+他找到了一[份]新工作。|張,顆,條|He found a new job.
+我要一[份]雞排。|頓,本,封|I'd like one portion of fried chicken.
+爺爺每天早上買一[份]報紙。|本,件,封|Grandpa buys a newspaper every morning.
+請把這[份]文件影印兩次。|首,顆,雙|Please copy this document twice.
+#項|分項的事：工作、規定、運動|items: tasks, rules, sports
+這是一[項]很重要的任務。|張,首,顆|This is a very important task.
+游泳是一[項]很好的運動。|張,首,把|Swimming is a very good sport.
+公司有一[項]新規定。|張,首,顆|The company has a new rule.
+#場|比賽、電影、雨、病|games, shows, a spell of rain or illness
+昨天的那[場]比賽真精彩。|頓,件,張|That game yesterday was really exciting.
+下午下了一[場]大雨。|頓,件,片|There was heavy rain in the afternoon.
+我們看晚上七點那[場]電影吧。|頓,件,本|Let's go to the seven o'clock showing.
+他去年生了一[場]大病。|頓,件,張|He was seriously ill last year.
+#陣|一會兒的風、雨、聲音|a short spell: wind, rain, applause
+忽然吹來一[陣]風。|頓,件,顆|Suddenly there was a gust of wind.
+她一唱完，就響起一[陣]掌聲。|頓,件,張|As soon as she finished singing, there was a round of applause.
+#頓|飯，和罵、打|meals; a scolding or beating
+我們好久沒一起吃一[頓]飯了。|片,陣,件|We haven't had a meal together for a long time.
+他遲到，被老師罵了一[頓]。|張,件,趟|He was late and got a scolding from the teacher.
+晚上我請你吃一[頓]大餐。|片,陣,件|I'll treat you to a big dinner tonight.
+#次|做了幾回|how many times
+我去過日本三[次]。|件,頓,張|I've been to Japan three times.
+這是我第一[次]吃臭豆腐。|件,張,場|This is the first time I've eaten stinky tofu.
+這種藥一天吃兩[次]。|件,趟,場|Take this medicine twice a day.
+#遍|從頭到尾做一回|from beginning to end
+請你再說一[遍]。|趟,頓,場|Please say it once more.
+這本書我從頭到尾看了兩[遍]。|趟,頓,場|I've read this book from cover to cover twice.
+#趟|去了又回來|trips there and back
+我下午要去一[趟]銀行。|遍,頓,場|I have to go to the bank this afternoon.
+這個週末我想回一[趟]老家。|遍,頓,場|I want to go back to my hometown this weekend.
+#節|課、車廂|lessons, train carriages
+今天下午有兩[節]中文課。|張,件,本|There are two Chinese lessons this afternoon.
+我們的座位在第三[節]車廂。|輛,張,件|Our seats are in the third carriage.
+#門|課程、學問|courses and subjects
+這學期我選了五[門]課。|張,件,本|I'm taking five courses this term.
+做菜也是一[門]學問。|張,件,本|Cooking is an art, too.
+#扇|門和窗|doors and windows
+風太大了，請關上那[扇]窗戶。|把,件,條|It's too windy, please close that window.
+他輕輕推開了那[扇]門。|把,件,條|He gently pushed the door open.
+#面|鏡子、牆、旗子|mirrors, walls, flags
+浴室裡有一[面]大鏡子。|本,條,件|There's a big mirror in the bathroom.
+學校門口掛著一[面]國旗。|把,本,件|A national flag hangs at the school gate.
+他把那[面]牆漆成白色的。|把,本,件|He painted that wall white.
+#盞|燈|lamps
+睡覺前把那[盞]燈關掉。|把,張,件|Turn off that lamp before you go to sleep.
+書桌上有一[盞]檯燈。|把,張,件|There's a lamp on the desk.
+#頭|牛、羊、豬、大象|cattle, sheep, pigs, elephants
+農夫養了五[頭]牛。|朵,張,棵|The farmer keeps five cows.
+動物園裡有一[頭]大象。|朵,張,輛|There's an elephant in the zoo.
+#匹|馬|horses
+他騎著一[匹]白馬。|輛,張,朵|He's riding a white horse.
+草原上跑著幾十[匹]馬。|輛,張,朵|Dozens of horses are running on the grassland.
+#群|很多在一起的人、動物|groups, flocks, herds
+一[群]學生在門口等老師。|片,雙,件|A group of students are waiting for the teacher at the door.
+一[群]鳥往南方飛去。|張,雙,朵|A flock of birds flew south.
+#排|排成一行的|rows
+我們坐在第三[排]。|群,堆,雙|We're sitting in the third row.
+路邊種了一[排]樹。|雙,堆,層|A row of trees is planted along the road.
+#堆|放在一起的很多東西|piles
+桌上有一[堆]書。|群,雙,條|There's a pile of books on the table.
+他把髒衣服丟成一[堆]。|群,雙,條|He threw the dirty clothes in a pile.
+#串|串在一起的：葡萄、鑰匙|strings and bunches: grapes, keys
+我買了一[串]葡萄。|雙,張,條|I bought a bunch of grapes.
+他腰上掛著一[串]鑰匙。|雙,張,頂|A bunch of keys hangs from his belt.
+#種|類|kinds
+這[種]水果我沒吃過。|張,雙,件|I've never had this kind of fruit.
+他會說五[種]語言。|張,件,把|He speaks five languages.
+#班|定時的車、飛機|scheduled buses, trains and flights
+最後一[班]公車是十一點。|座,艘,條|The last bus is at eleven.
+我搭早上八點的那[班]飛機。|艘,條,座|I'm taking the eight o'clock flight.
+#屆|定期辦的活動、畢業生|sessions of something held regularly; graduating classes
+這是第十[屆]電影節。|頓,張,件|This is the tenth film festival.
+他們是這所學校第一[屆]畢業生。|頓,張,家|They were the school's first graduating class.
+#筆|錢|sums of money
+他存了一[筆]錢，打算去旅行。|件,本,首|He's saved up a sum of money and plans to travel.
+這[筆]生意讓公司賺了很多錢。|首,張,本|This deal made the company a lot of money.
+#股|氣味、力氣|smells, currents, surges of strength
+廚房裡有一[股]奇怪的味道。|顆,張,件|There's a strange smell in the kitchen.
+一[股]熱氣從鍋子裡冒出來。|顆,張,件|A wave of hot steam came out of the pot.

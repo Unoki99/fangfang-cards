@@ -34,6 +34,7 @@ struct UnknownView: View {
     @State private var toning = false
     @State private var toneGame = false
     @State private var particles = false
+    @State private var measures = false
     @State private var scrambling = false
     @State private var readingOrder = false
     @State private var blanks = false
@@ -150,6 +151,7 @@ struct UnknownView: View {
         .fullScreenCover(isPresented: $toning) { ToneView().environmentObject(store) }
         .fullScreenCover(isPresented: $toneGame) { ToneGameView().environmentObject(store) }
         .fullScreenCover(isPresented: $particles) { JaParticleQuiz().environmentObject(store) }
+        .fullScreenCover(isPresented: $measures) { MeasureQuiz().environmentObject(store) }
         .fullScreenCover(isPresented: $scrambling) { ScrambleView().environmentObject(store) }
         .fullScreenCover(isPresented: $memory) { MemoryView().environmentObject(store) }
         .fullScreenCover(isPresented: $swiping) { PracticeSwipeView().environmentObject(store) }
@@ -377,7 +379,7 @@ struct KnownView: View {
 
 
 /// 遊戲: every game, chosen from a grid with what each does
-enum PracticeGame: String, Identifiable { case gender, build, swipe, blanks, scramble, readingOrder, tones, toneBalls, particles, memory, falling, dragon, coop
+enum PracticeGame: String, Identifiable { case gender, build, swipe, blanks, scramble, readingOrder, tones, toneBalls, particles, measures, memory, falling, dragon, coop
     var id: String { rawValue } }
 
 extension UnknownView {
@@ -405,6 +407,8 @@ extension UnknownView {
             (.scramble, "rectangle.3.group", trs("排句子"), trs("依意思排列例句"), !pool.isEmpty),
             (.readingOrder, "character.book.closed", trs("看字排讀音"), trs("依漢字排列讀音"), !pool.isEmpty && !store.isSv),
         ]
+        // (華語: which measure word fits the sentence)
+        if store.lang == 1 { a.append((.measures, "shippingbox", trs("量詞練習"), trs("選出缺少的量詞"), store.zh != nil)) }
         if store.isJa {
             a.append((.particles, "puzzlepiece", trs("助詞練習"), trs("選出缺少的助詞"), true))
         } else {
@@ -431,6 +435,7 @@ extension UnknownView {
         case .tones: toning = true
         case .toneBalls: toneGame = true
         case .particles: particles = true
+        case .measures: measures = true
         case .memory: memory = true
         case .falling: gaming = true
         case .dragon: dragon = true
@@ -672,6 +677,7 @@ struct PracticeHelp: View {
             a.append(("pencil.and.scribble", trs("手寫練習"), store.isZh ? trs("選要寫的字（不熟的漢字、HSK／TOCFL 的漢字等級、認識的漢字或自己打的字），看字、讀音和意思，用手指或 Apple Pencil 在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。") : trs("選要寫的字（不熟的詞的字、認識的詞的字或自己打的字），看字、讀音和意思，用手指或 Apple Pencil 在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。")))
         }
         if store.lang == 1 {
+            a.append(("shippingbox", trs("量詞練習"), trs("句子裡少了量詞（一＿褲子），選出對的。答錯的過幾題再問一次。")))
             a.append(("square.grid.2x2.fill", trs("四字格手寫"), trs("看一個四字格（成語）的意思和讀音，把四個字寫出來，寫完對答案、自己說寫對了沒有。寫錯的在這一輪最後再出現一次，寫錯的可以加到不熟。可以選常見的成語、所有成語，或練習範圍裡四個字的詞。")))
         }
         if store.lang == 0 {

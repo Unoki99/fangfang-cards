@@ -93,12 +93,21 @@ struct EntryBoxLayout<Head: View, Meaning: View, Marks: View>: View {
     @ViewBuilder let head: Head
     @ViewBuilder let meaning: Meaning
     @ViewBuilder let marks: Marks
+    /// (台語: the word and its reading on the first line when they fit, its 方音 always on the next)
+    var lines: (first: AnyView, second: AnyView)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 6) {
                 // (a long word: its reading under it)
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) { head }.lineLimit(1)
+                    if let lines {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) { lines.first }.lineLimit(1)
+                            lines.second
+                        }
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { head }.lineLimit(1)
+                    }
                     VStack(alignment: .leading, spacing: 2) { head }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

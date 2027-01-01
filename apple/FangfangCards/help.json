@@ -2768,5 +2768,9 @@
  "對調": {
   "t": "左右兩種語言交換。",
   "e": "Swaps the two languages."
+ },
+ "量詞練習": {
+  "t": "句子裡少了一個量詞，選出對的。",
+  "e": "Choose the measure word missing from a sentence."
  }
 }

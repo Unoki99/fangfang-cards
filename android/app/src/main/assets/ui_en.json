@@ -3049,5 +3049,8 @@
  "用你自己的 Google Gemini API 金鑰（在 Google AI Studio 免費申請）。打開以後：查詞找不到的時候，會問 Gemini 你可能要找的詞，再用詞典找出來；華語可以把它認得的詞加到「自訂」；今天要學的詞多一個「造句」練習，Gemini 改你的句子；詞典的例句旁邊多一個黃色的「譯」，按了把例句翻成你選的語言。只有用到的時候才會把你查的字或寫的句子送給 Google。金鑰只存在這台裝置上。": "Uses your own Google Gemini API key (free from Google AI Studio). When on: a search that finds nothing asks Gemini which words you probably meant and looks them up; for Mandarin, a term it knows can be added to Own words; Today's words gets a Write a sentence practice that Gemini corrects; dictionary example sentences get a yellow 譯 button that translates them into the language you choose. What you searched or wrote is sent to Google only when it's used. The key stays on this device.",
  "開始練習和今天要學的詞裡，看意思和讀音把整個詞寫出來，寫完自己對答案。": "In Start practice and Today's words, write the whole word from its meaning and reading, then check it yourself.",
  "App 每天幫你選的詞。": "The words the app picks for you each day.",
- "介面大小": "Interface size"
+ "介面大小": "Interface size",
+ "量詞練習": "Measure words",
+ "選出缺少的量詞": "Pick the missing measure word",
+ "句子裡少了量詞（一＿褲子），選出對的。答錯的過幾題再問一次。": "A sentence is missing its measure word (一＿褲子): pick the right one. Ones you miss are asked again a few questions later."
 }
