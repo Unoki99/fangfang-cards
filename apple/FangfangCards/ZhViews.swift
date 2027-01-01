@@ -418,11 +418,8 @@ struct ZhWordRow: View {
                 }
             }
         } else if dict.isSv && !(query != nil && english) {
-            // (瑞典語: the meaning in the language 設定 says; both: 中文 · English)
-            // (your own word: its meaning once, not as both 中文 and English)
-            let enFirst = (entry.enList.first ?? entry.senses.first?.text).flatMap { $0 == entry.svZh.first ? nil : $0 }
-            let m = dict.isEn ? [entry.svZh.first, entry.enSv.isEmpty ? nil : entry.enSv.prefix(3).joined(separator: "、"), Lang.enShow.en || (entry.svZh.isEmpty && entry.enSv.isEmpty) ? enFirst : nil].compactMap { $0 }.joined(separator: " · ")
-                : SvGuess.show == 0 ? [entry.svZh.first, enFirst].compactMap { $0 }.joined(separator: " · ") : dict.svGloss(entry)
+            // (瑞典語, 英語: the meaning in the language 設定 puts first)
+            let m = entry.firstLine
             if !m.isEmpty { Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
         } else if let q = query, swedish {
             // found by its Swedish: the Swedish (the meanings with the word first), then the other meaning
@@ -904,7 +901,7 @@ struct ZhEntryBody: View {
         let svs = dict.isEn ? entry.enSv : swedish
         if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
             let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
-            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.lang == 1 && ZhMeaning.swedish, zhLast: dict.lang == 1 && pair != 2 && ZhMeaning.english, more: dict.isSv ? entry.svZhMore : [], links: to,
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.isEn ? MeaningOrder.langs(en: true).first == 1 : dict.lang == 1 && ZhMeaning.swedish, zhLast: dict.isSv ? MeaningOrder.langs(en: dict.isEn).first != 0 : dict.lang == 1 && pair != 2 && ZhMeaning.english, more: dict.isSv ? entry.svZhMore : [], links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
         }
     }

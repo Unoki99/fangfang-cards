@@ -77,3 +77,4 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 ## From iOS 2.70 (todo on Android and desktop)
 
 - 查詞, 華語: Swedish is searched too (allvarlig, allvarligt → 嚴重), from zh_sv.txt: ZhSwedish.Look (ZhSwedish.swift), Found.swedish and swedishPlace (Zh.swift), the 瑞典文「…」 section (ZhViews.swift).
+- 設定 → 語言與讀音: sample cards for 台語 (糜, its 腔口 chosen on the card), 瑞典語 and 英語 as 華語's (ZhMeaningSample.swift); their first language is the one in lists and practice (MeaningOrder, SvMorphology.swift: svEnglishFirst, enFirstMeaning); 字形 moved into 華語 and 粵語.

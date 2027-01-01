@@ -451,8 +451,6 @@ private struct LookSettings: View {
 private struct LanguageSettings: View {
     @EnvironmentObject var store: Store
     @AppStorage("rom") private var rom = 0
-    @AppStorage("place") private var place = -1
-
     @AppStorage(UILang.key) private var uiLang = 0
     // each of 華語 and 粵語 has its own spelling (the one shown now is also store.zhRom, so the pages redraw)
     @AppStorage("zhRom") private var zhRomSaved = 0
@@ -461,17 +459,22 @@ private struct LanguageSettings: View {
     @AppStorage(Lang.jaRomKey) private var jaRomSaved = 1
     @AppStorage(Lang.svRomKey) private var svRomSaved = 0
     @AppStorage(SvGuess.key) private var svGuess = true
-    @AppStorage(SvGuess.showKey) private var svMeanings = 0
     @AppStorage(Lang.enRomKey) private var enRomSaved = 0
-    @AppStorage(Lang.enShowEnKey) private var enShowEn = true
-    @AppStorage(Lang.enShowZhKey) private var enShowZh = true
-    @AppStorage(Lang.enShowSvKey) private var enShowSv = false
     @AppStorage(Simp.key) private var simplified = false
     @AppStorage(HongimTone1.key) private var hongimTone1 = true
     @AppStorage(HongimTone1.spaceKey) private var hongimTone1Space = false
     @AppStorage(HongimTone1.allKey) private var hongimAll = false
     @AppStorage(HongimTone1.lightKeepKey) private var hongimLightKeep = true
     @AppStorage(HongimLine.showKey) private var showHongim = true
+
+    /// 字形, in 華語 and in 粵語 (one setting for both)
+    private var script: some View {
+        Picker(tr("字形"), selection: $simplified) {
+            Text(tr("正體字")).tag(false)
+            Text(tr("簡體字")).tag(true)
+        }.tip("字形")
+        .fitSegments()
+    }
 
     var body: some View {
         SettingsPage(title: tr("語言與讀音")) {
@@ -499,18 +502,14 @@ private struct LanguageSettings: View {
             } header: {
                 Text(tr("介面語言"))
             }
+            .onChange(of: simplified) { store.simplifiedChanged() }
             Section(tr("台語")) {
+                // (a card as the settings here make it look: its 腔口 and which language comes first are chosen on it)
+                TwMeaningSample()
                 Picker(tr("拼寫"), selection: $rom) {
                     ForEach(0..<ROM_NAMES.count, id: \.self) { Text(trs(ROM_NAMES[$0])).tag($0) }
                 }.tip("拼寫")
                 .fitSegments()
-                Picker(tr("腔口"), selection: $place) {
-                    Text(tr("通行")).tag(-1)
-                    ForEach(Array(PLACE_NAMES.enumerated()), id: \.offset) { i, p in Text(trs(p)).tag(i) }
-                }.tip("腔口")
-                .onChange(of: place) { if place >= 0 { store.loadDict() } }
-                // (the words' meanings shown first: 華語 or English)
-                MainMeaningPicker(key: ZhMeaning.twKey)
                 // 方音: its settings on a page of their own
                 NavigationLink { HongimSettings().environmentObject(store) } label: {
                     HStack {
@@ -520,19 +519,10 @@ private struct LanguageSettings: View {
                     }
                 }.tip("方音")
             }
-            Section {
-                Picker(tr("字形"), selection: $simplified) {
-                    Text(tr("正體字")).tag(false)
-                    Text(tr("簡體字")).tag(true)
-                }.tip("字形")
-                .fitSegments()
-                .onChange(of: simplified) { store.simplifiedChanged() }
-            } header: {
-                Text(tr("字形"))
-            }
             Section(tr("華語")) {
                 // (a card as the settings here make it look; which languages its meanings are in is chosen on it)
                 ZhMeaningSample()
+                script
                 Picker(tr("拼寫"), selection: $zhRomSaved) {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
@@ -555,6 +545,7 @@ private struct LanguageSettings: View {
                 .fitSegments()
             }
             Section {
+                script
                 Picker(tr("拼寫"), selection: $yueRomSaved) {
                     Text(trs("粵拼")).tag(0)
                     Text(trs("耶魯")).tag(1)
@@ -589,24 +580,19 @@ private struct LanguageSettings: View {
                 Text(tr("日語"))
             }
             Section {
+                SvMeaningSample(en: false)
                 Picker(tr("詞下面"), selection: $svRomSaved) {
                     Text(trs("詞素")).tag(0)
                     Text(trs("不顯示")).tag(1)
                 }.tip("詞下面")
                 .fitSegments()
                 .onChange(of: svRomSaved) { if store.lang == 5 { store.zhRom = svRomSaved } }
-                // 瑞典語的意思: Chinese, English or both
-                Picker(tr("意思"), selection: $svMeanings) {
-                    Text(tr("中文和英文", en: "Both")).tag(0)
-                    Text(tr("中文")).tag(1)
-                    Text(tr("英文")).tag(2)
-                }.tip("意思")
-                .fitSegments()
                 Toggle(tr("顯示推測的中文"), isOn: $svGuess).tip("顯示推測的中文")
             } header: {
                 Text(tr("瑞典語"))
             }
             Section {
+                SvMeaningSample(en: true)
                 Picker(tr("讀音"), selection: $enRomSaved) {
                     Text(trs("英式＋美式")).tag(0)
                     Text(trs("美式")).tag(1)
@@ -615,10 +601,6 @@ private struct LanguageSettings: View {
                 }.tip("讀音")
                 .fitSegments()
                 .onChange(of: enRomSaved) { if store.lang == 6 { store.zhRom = enRomSaved } }
-                // 英語的解釋: any of English, Chinese and Swedish (at least one)
-                Toggle(tr("英文解釋"), isOn: $enShowEn).tip("英文解釋").disabled(enShowEn && !enShowZh && !enShowSv)
-                Toggle(tr("中文解釋"), isOn: $enShowZh).tip("中文解釋").disabled(enShowZh && !enShowEn && !enShowSv)
-                Toggle(tr("瑞典文"), isOn: $enShowSv).tip("瑞典文").disabled(enShowSv && !enShowEn && !enShowZh)
                 if store.isEn {
                     Picker(tr("詞表"), selection: $store.zhList) {
                         ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
@@ -628,9 +610,6 @@ private struct LanguageSettings: View {
             } header: {
                 Text(tr("英語"))
             }
-            .onChange(of: enShowEn) { if store.isEn { store.simplifiedChanged() } }
-            .onChange(of: enShowZh) { if store.isEn { store.simplifiedChanged() } }
-            .onChange(of: enShowSv) { if store.isEn { store.simplifiedChanged() } }
         }
     }
 }

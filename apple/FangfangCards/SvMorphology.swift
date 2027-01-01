@@ -1535,7 +1535,8 @@ extension ZhDict {
 
     /// a short meaning of an entry: its first Chinese one, else its first English one
     func svGloss(_ e: ZhEntry) -> String {
-        e.svZh.first ?? e.en?.components(separatedBy: ";").first?.trimmingCharacters(in: .whitespaces) ?? e.senses.first?.text ?? ""
+        if let l = e.firstLang, l != 0, let m = e.meanings(in: l).first { return m }
+        return e.svZh.first ?? e.en?.components(separatedBy: ";").first?.trimmingCharacters(in: .whitespaces) ?? e.senses.first?.text ?? ""
     }
 
     /// 瑞典語: a word's morphemes ("text:kind" each): its own, or for a word the dictionary has without them
@@ -1913,7 +1914,45 @@ enum SvGuess {
     static var show: Int { UserDefaults.standard.integer(forKey: showKey) }
 }
 
+/// 瑞典語's and 英語's meanings: the languages shown, the first one first (設定 → 語言與讀音). The first is on the left in the
+/// entries and the only one in lists and practice, as 華語's (ZhMeaning)
+enum MeaningOrder {
+    /// 瑞典語: English before Chinese
+    static let svKey = "svEnglishFirst"
+    /// 英語: the first language, 0 中文, 1 瑞典文, 2 英文
+    static let enKey = "enFirstMeaning"
+    /// 0 中文, 1 瑞典文, 2 英文
+    static func langs(en: Bool) -> [Int] {
+        let d = UserDefaults.standard
+        if en {
+            let s = Lang.enShow, f = d.integer(forKey: enKey)
+            let on = [s.zh ? 0 : nil, s.sv ? 1 : nil, s.en ? 2 : nil].compactMap { $0 }
+            return on.filter { $0 == f } + on.filter { $0 != f }
+        }
+        switch SvGuess.show {
+        case 1: return [0]
+        case 2: return [2]
+        default: return d.bool(forKey: svKey) ? [2, 0] : [0, 2]
+        }
+    }
+}
+
 extension ZhEntry {
+    /// 瑞典語, 英語: the meanings in one language
+    func meanings(in l: Int) -> [String] { l == 0 ? svZh : l == 1 ? enSv : enList }
+    /// 瑞典語, 英語: the first language (that the word has)
+    var firstLang: Int? { MeaningOrder.langs(en: isEnWord).first { !meanings(in: $0).isEmpty } }
+    /// … its meanings on one line, for lists
+    var firstLine: String {
+        guard let l = firstLang else { return enList.first ?? senses.first?.text ?? "" }
+        var m = meanings(in: l)
+        if l == 0 {
+            // (the guessed ones after the real ones: only when there are no others)
+            let real = m.filter { !$0.hasPrefix("≈") }
+            m = real.isEmpty ? m.map { $0.replacingOccurrences(of: "≈", with: "") } : real
+        }
+        return l == 2 ? m.prefix(3).joined(separator: "; ") : isEnWord && l == 0 ? m[0] : m.prefix(3).joined(separator: "、")
+    }
     /// 瑞典語: the Chinese meanings (the guessed ones only when 設定 says), searched whether shown or not
     var svZhAll: [String] {
         let g = SvGuess.on

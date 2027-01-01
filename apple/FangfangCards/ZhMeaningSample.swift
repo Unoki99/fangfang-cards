@@ -1,9 +1,130 @@
 import SwiftUI
 
-// 設定 → 語言與讀音 → 華語: a card of a word as the settings under it make it look (字形, 拼寫, 讀音, 詞表), with its two
+// 設定 → 語言與讀音: a card of a word as the settings under it make it look (字形, 拼寫, 讀音, 詞表), with its two
 // languages' names over their meanings: tap one to choose another, or swap them. The first is on the left on the cards and
 // in the entries, and the only one in lists and practice, as in the row at the bottom.
 
+/// the card itself: the word, its reading, the two languages and their meanings, a list's row
+/// (languages: 0 中文, 1 瑞典文, 2 英文)
+struct MeaningSampleCard<Corner: View>: View {
+    let word: AttributedString
+    let reading: AttributedString
+    /// 台語: the 方音 line
+    var under: AttributedString? = nil
+    /// the ones shown, the first one first (one only: the other is 不顯示)
+    let langs: [Int]
+    /// the ones that can be chosen
+    let all: [Int]
+    /// the second place can be left empty
+    var canHide = false
+    let name: (Int) -> String
+    let meanings: (Int) -> [String]
+    /// between the meanings in a list's row
+    var joint: (Int) -> String = { $0 == 2 ? "; " : "、" }
+    let choose: ([Int]) -> Void
+    @ViewBuilder let corner: () -> Corner
+
+    /// another language in a place (nil: nothing); the one in the other place already: they change places
+    private func put(_ lang: Int?, _ place: Int) {
+        var l = langs
+        guard let lang else { choose([l[0]]); return }
+        if place >= l.count { if l[0] != lang { choose([l[0], lang]) }; return }
+        guard l[place] != lang else { return }
+        if l.count == 2, l[1 - place] == lang { l.swapAt(0, 1) } else { l[place] = lang }
+        choose(l)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(word).toneGlow().scaledFont(46, weight: .medium)
+                    if !reading.characters.isEmpty { Text(reading).latFont(20).toneGlow().foregroundStyle(T.readingInk) }
+                    if let under, !under.characters.isEmpty { Text(under).latFont(17).toneGlow().foregroundStyle(T.readingInk) }
+                }
+                Spacer(minLength: 0)
+                corner()
+            }
+            Rectangle().fill(T.fnEdge).frame(height: 2)
+            // the two languages: the buttons over their columns
+            HStack(spacing: 8) {
+                picker(0).frame(maxWidth: .infinity)
+                Button { if langs.count == 2 { choose([langs[1], langs[0]]) } } label: {
+                    Image(systemName: "arrow.left.arrow.right").ffFont(.footnote, .semibold).frame(width: 24, height: 24)
+                }.tip("對調")
+                .softButton().buttonBorderShape(.circle)
+                .disabled(langs.count < 2)
+                .accessibilityLabel(tr("對調"))
+                picker(1).frame(maxWidth: .infinity)
+            }
+            HStack(alignment: .top, spacing: 16) {
+                column(langs[0])
+                if langs.count > 1 { column(langs[1]) }
+            }
+            Rectangle().fill(T.fnEdge).frame(height: 1)
+            // a list's row: only the first language
+            VStack(alignment: .leading, spacing: 4) {
+                Text(tr("列表與練習")).ffFont(.caption2).foregroundStyle(T.muted)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(word).ffFont(.body, .semibold)
+                    Text(meanings(langs[0]).joined(separator: joint(langs[0]))).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.fn.opacity(0.6)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(T.fnEdge, lineWidth: 1.5))
+        .padding(.vertical, 6)
+    }
+
+    private func picker(_ place: Int) -> some View {
+        let now: Int? = place < langs.count ? langs[place] : nil
+        return Menu {
+            ForEach(all, id: \.self) { i in
+                Button { put(i, place) } label: {
+                    if now == i { Label(name(i), systemImage: "checkmark") } else { Text(name(i)) }
+                }
+            }
+            if canHide && place == 1 {
+                Button { put(nil, place) } label: {
+                    if now == nil { Label(tr("不顯示"), systemImage: "checkmark") } else { Text(tr("不顯示")) }
+                }
+            }
+        } label: { SampleMenuLabel(text: now.map(name) ?? tr("不顯示"), wide: true) }
+        .tip(place == 0 ? "優先顯示" : "解釋語言")
+        .softButton()
+    }
+
+    private func column(_ lang: Int) -> some View {
+        let c: (fill: Color, edge: Color, ink: Color) = lang == 0 ? (T.olive, T.oliveEdge, T.oliveInk) : lang == 1 ? (T.svFill, T.svEdge, T.svInk) : (T.blue, T.blueEdge, T.blueInk)
+        return VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(meanings(lang).enumerated()), id: \.offset) { i, t in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Chip(text: "\(i + 1)", fill: c.fill, edge: c.edge, ink: c.ink).monospacedDigit()
+                    Text(t).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// a menu's button on a sample card
+private struct SampleMenuLabel: View {
+    let text: String
+    var wide = false
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text).lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: "chevron.down").ffFont(.caption2, .semibold)
+        }
+        .ffFont(.subheadline, .semibold)
+        .frame(maxWidth: wide ? .infinity : nil, minHeight: 24)
+    }
+}
+
+/// 華語's
 struct ZhMeaningSample: View {
     @EnvironmentObject var store: Store
     @AppStorage(ZhMeaning.pairKey) private var pair = 0
@@ -22,13 +143,6 @@ struct ZhMeaningSample: View {
         guard let p = Self.pairs.firstIndex(where: { Set($0) == Set(l) }) else { return }
         withAnimation(.snappy) { pair = p; second = Self.pairs[p][1] == l[0] }
         store.objectWillChange.send()
-    }
-    /// another language in a place; the one in the other place already: they change places
-    private func put(_ lang: Int, _ place: Int) {
-        var l = langs
-        guard l[place] != lang else { return }
-        if l[1 - place] == lang { l.swapAt(0, 1) } else { l[place] = lang }
-        choose(l)
     }
     private func name(_ l: Int) -> String { [trs("中文"), trs("瑞典文"), trs("英文")][l] }
 
@@ -55,76 +169,112 @@ struct ZhMeaningSample: View {
     }
 
     var body: some View {
-        let l = langs
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(word).toneGlow().scaledFont(46, weight: .medium)
-                    Text(reading).latFont(20).toneGlow().foregroundStyle(T.readingInk)
-                }
-                Spacer(minLength: 0)
-                if let level { Chip(text: level, fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
-            }
-            Rectangle().fill(T.fnEdge).frame(height: 2)
-            // the two languages: the buttons over their columns
-            HStack(spacing: 8) {
-                picker(0, l).frame(maxWidth: .infinity)
-                Button { choose([l[1], l[0]]) } label: {
-                    Image(systemName: "arrow.left.arrow.right").ffFont(.footnote, .semibold).frame(width: 24, height: 24)
-                }.tip("對調")
-                .softButton().buttonBorderShape(.circle)
-                .accessibilityLabel(tr("對調"))
-                picker(1, l).frame(maxWidth: .infinity)
-            }
-            HStack(alignment: .top, spacing: 16) {
-                column(l[0])
-                column(l[1])
-            }
-            Rectangle().fill(T.fnEdge).frame(height: 1)
-            // a list's row: only the first language
-            VStack(alignment: .leading, spacing: 4) {
-                Text(tr("列表與練習")).ffFont(.caption2).foregroundStyle(T.muted)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(word).ffFont(.body, .semibold)
-                    Text(meaning(l[0]).joined(separator: l[0] == 0 ? "" : "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1)
-                }
-            }
+        MeaningSampleCard(word: word, reading: reading, langs: langs, all: [0, 1, 2], name: name, meanings: meaning,
+                          joint: { $0 == 0 ? "" : "; " }, choose: choose) {
+            if let level { Chip(text: level, fill: T.blue, edge: T.blueEdge, ink: T.blueInk) }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.fn.opacity(0.6)))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(T.fnEdge, lineWidth: 1.5))
-        .padding(.vertical, 6)
+    }
+}
+
+/// 台語's: 糜, said very differently from place to place (muê, muâi, bê, bêr), with the 腔口 chosen on the card: each
+/// place with its reading in the menu. The readings are the dictionary's own.
+struct TwMeaningSample: View {
+    @EnvironmentObject var store: Store
+    @AppStorage(ZhMeaning.twKey) private var english = false
+    @AppStorage("rom") private var rom = 0
+    @AppStorage("place") private var place = -1
+    @AppStorage(HongimLine.showKey) private var showHongim = true
+    @AppStorage(HongimTone1.key) private var tone1 = true
+    @AppStorage(ToneColors.key) private var toneSys = 0
+
+    private static let han = "糜"
+    private static let meanings = [0: ["稀飯、粥。"], 2: ["rice porridge, congee"]]
+    private var key: String? { store.dict?.hanMap[Self.han]?.first.map { Self.han + "\t" + $0 } }
+    private func reading(_ sys: Int, _ p: Int) -> AttributedString {
+        guard let d = store.dict, let key else { return AttributedString() }
+        return d.wordText(key, sys, p)
+    }
+    private func label(_ p: Int) -> String {
+        let n = p < 0 ? tr("通行") : trs(PLACE_NAMES[p])
+        let r = String(reading(TwRom.lat(rom), p).characters)
+        return r.isEmpty ? n : n + "　" + r
     }
 
-    private func picker(_ place: Int, _ l: [Int]) -> some View {
-        Menu {
-            ForEach(0..<3, id: \.self) { i in
-                Button { put(i, place) } label: {
-                    if l[place] == i { Label(name(i), systemImage: "checkmark") } else { Text(name(i)) }
+    var body: some View {
+        MeaningSampleCard(word: word, reading: reading(TwRom.lat(rom), place),
+                          under: rom != 3 && showHongim ? reading(3, place) : nil,
+                          langs: english ? [2, 0] : [0, 2], all: [0, 2],
+                          name: { $0 == 0 ? trs("華語") : trs("英文") }, meanings: { Self.meanings[$0] ?? [] },
+                          choose: { l in withAnimation(.snappy) { english = l[0] == 2 }; store.objectWillChange.send() }) {
+            Menu {
+                ForEach(Array(-1..<PLACE_NAMES.count), id: \.self) { p in
+                    Button { place = p } label: {
+                        if place == p { Label(label(p), systemImage: "checkmark") } else { Text(label(p)) }
+                    }
                 }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(name(l[place])).lineLimit(1).minimumScaleFactor(0.7)
-                Image(systemName: "chevron.down").ffFont(.caption2, .semibold)
-            }
-            .ffFont(.subheadline, .semibold)
-            .frame(maxWidth: .infinity, minHeight: 24)
-        }.tip(place == 0 ? "優先顯示" : "解釋語言")
-        .softButton()
+            } label: {
+                SampleMenuLabel(text: place >= 0 && place < PLACE_NAMES.count ? trs(String(PLACE_NAMES[place].prefix(2))) : tr("通行"))
+            }.tip("腔口")
+            .softButton()
+        }
+        // (the readings are in the dictionary: read now when it hasn't been)
+        .onAppear { store.loadDict() }
     }
+    private var word: AttributedString {
+        if let d = store.dict, let key { return d.hanText(key, place, base: T.linkInk) }
+        var a = AttributedString(Self.han)
+        a.foregroundColor = T.linkInk
+        return a
+    }
+}
 
-    private func column(_ lang: Int) -> some View {
-        let c: (fill: Color, edge: Color, ink: Color) = lang == 0 ? (T.olive, T.oliveEdge, T.oliveInk) : lang == 1 ? (T.svFill, T.svEdge, T.svInk) : (T.blue, T.blueEdge, T.blueInk)
-        return VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(meaning(lang).enumerated()), id: \.offset) { i, t in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Chip(text: "\(i + 1)", fill: c.fill, edge: c.edge, ink: c.ink).monospacedDigit()
-                    Text(t).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
-                }
+/// 瑞典語's (betala) and 英語's (answer: its British and American readings differ)
+struct SvMeaningSample: View {
+    let en: Bool
+    @EnvironmentObject var store: Store
+    @AppStorage(SvGuess.showKey) private var svShow = 0
+    @AppStorage(MeaningOrder.svKey) private var svEnglishFirst = false
+    @AppStorage(MeaningOrder.enKey) private var enFirst = 0
+    @AppStorage(Lang.enShowEnKey) private var enShowEn = true
+    @AppStorage(Lang.enShowZhKey) private var enShowZh = true
+    @AppStorage(Lang.enShowSvKey) private var enShowSv = false
+    @AppStorage(Lang.svRomKey) private var svRom = 0
+    @AppStorage(Lang.enRomKey) private var enRom = 0
+    @AppStorage(ToneColors.key) private var toneSys = 0
+
+    private var langs: [Int] { Array(MeaningOrder.langs(en: en).prefix(2)) }
+    private func choose(_ l: [Int]) {
+        withAnimation(.snappy) {
+            if en {
+                enFirst = l[0]
+                enShowZh = l.contains(0); enShowSv = l.contains(1); enShowEn = l.contains(2)
+            } else {
+                svShow = l.count == 2 ? 0 : l[0] == 0 ? 1 : 2
+                svEnglishFirst = l[0] == 2
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // (the cards are made with their meanings in this order)
+        if store.lang == (en ? 6 : 5) { store.simplifiedChanged() } else { store.objectWillChange.send() }
+    }
+    private static let sv = [0: ["付錢、付款", "償還"], 2: ["to pay", "to pay back"]]
+    private static let english = [0: ["回答", "答案"], 1: ["svara", "svar"], 2: ["to reply", "a reply; a solution"]]
+    private var text: String { en ? "answer" : "betala" }
+    private var card: Card? { store.lang == (en ? 6 : 5) ? store.card(for: text + (en ? "\t英" : "\t瑞")) : nil }
+    private var word: AttributedString {
+        if let card { return store.cardHan(card, -1, base: T.linkInk) }
+        var a = AttributedString(text)
+        a.foregroundColor = T.linkInk
+        return a
+    }
+    private var reading: AttributedString {
+        if let card { return store.cardRom(card, 0, -1) }
+        if en { return AttributedString(ZhDict.enIpa(["ˈɑːnsə", "ˈænsɚ"])) }
+        return AttributedString(svRom == 0 ? "be-tal-a" : "")
+    }
+
+    var body: some View {
+        MeaningSampleCard(word: word, reading: reading, langs: langs, all: en ? [0, 1, 2] : [0, 2], canHide: true,
+                          name: { [trs("中文"), trs("瑞典文"), trs("英文")][$0] },
+                          meanings: { (en ? Self.english : Self.sv)[$0] ?? [] }, choose: choose) { EmptyView() }
     }
 }

@@ -424,8 +424,8 @@
   "e": "Traditional Chinese, simplified Chinese or English for the buttons and menus. It doesn't change what you're learning."
  },
  "字形": {
-  "t": "漢字用正體字還是簡體字。",
-  "e": "Traditional or simplified characters."
+  "t": "漢字用正體字還是簡體字。華語和粵語用同一個設定。",
+  "e": "Traditional or simplified characters. Mandarin and Cantonese share this setting."
  },
  "解釋": {
   "t": "先顯示中文還是英文的解釋。",

@@ -1637,9 +1637,16 @@ final class ZhDict: @unchecked Sendable {
         let zh = isSv ? e.svZh : []
         // (只有中文: the English meanings' sentences kept, without the English)
         let defs1 = isSv && e.svHideEnglish ? defs0.map { Def(p: $0.p, t: "", x: $0.x, sy: nil, an: nil) }.filter { !$0.x.isEmpty } : defs0
-        var defs = !zh.isEmpty ? [Def(p: e.svZhGuessed ? "中≈" : "中", t: zh.joined(separator: isEn ? "；" : "、"), x: [], sy: nil, an: nil)] + defs1 : defs1
-        // 英語: the Swedish words after the Chinese
-        if isEn, !e.enSv.isEmpty { defs.insert(Def(p: "瑞", t: e.enSv.joined(separator: "、"), x: [], sy: nil, an: nil), at: zh.isEmpty ? 0 : 1) }
+        var defs = defs1
+        if isSv {
+            // (瑞典語, 英語: the languages in the order 設定 says; 英語's Swedish words too)
+            let parts: [(Int, [Def])] = [
+                (0, zh.isEmpty ? [] : [Def(p: e.svZhGuessed ? "中≈" : "中", t: zh.joined(separator: isEn ? "；" : "、"), x: [], sy: nil, an: nil)]),
+                (1, e.enSv.isEmpty ? [] : [Def(p: "瑞", t: e.enSv.joined(separator: "、"), x: [], sy: nil, an: nil)]),
+                (2, defs1)]
+            let first = e.firstLang
+            defs = parts.filter { $0.0 == first }.flatMap { $0.1 } + parts.filter { $0.0 != first }.flatMap { $0.1 }
+        }
         if defs.isEmpty { defs = defs0 }
         let variant: [String: Variant]? = e.lu.map { lu in
             ["1": Variant(r: [readingPlain(lu, 0)], z: readingPlain(lu, 1))]

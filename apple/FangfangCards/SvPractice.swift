@@ -116,8 +116,10 @@ extension Store {
     /// a Swedish word's meaning as practice shows it (設定 says which languages): Chinese, English
     func svMeaning(_ k: String) -> (zh: String, en: String) {
         guard let e = zh?.entry(k) else { return ("", "") }
+        // (only the language 設定 puts first, as 華語's practice)
+        if let l = e.firstLang, l != 0 { return l == 1 ? (e.firstLine, "") : ("", e.firstLine) }
         let zh = e.svZh.prefix(3).map { $0.replacingOccurrences(of: "≈", with: "") }.joined(separator: "、")
-        let en = e.svHideEnglish ? "" : e.enList.prefix(3).joined(separator: "; ")
+        let en = e.svHideEnglish || !zh.isEmpty ? "" : e.enList.prefix(3).joined(separator: "; ")
         if zh.isEmpty && en.isEmpty { return ("", e.senseTexts.first ?? "") }
         return (zh, en)
     }
