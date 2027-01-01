@@ -74,6 +74,11 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 - 遊戲 → 量詞練習 (華語): MeasureQuiz.swift, measure_zh.txt (own sentences) and measure_dict.txt (which of the dictionary's sentences; no text of theirs); both can be shared as they are, help.json's 量詞練習.
 - 查詞's boxes, 台語: the word and its reading on the first line when they fit, 方音 always on the second (EntryBoxLayout.lines).
 
+## From iOS 2.72 (todo on Android and desktop)
+
+- 瑞典語: IPA after the morphemes on cards, in lists and entries (SvIpa.swift, sv_ipa.txt from tools/build_sv_ipa.py; licenses/sv-ipa-data.txt), 設定 → 語言與讀音 → 瑞典語 → IPA (on at first).
+- 設定 → 語言與讀音: 客語's sample card (食飯), its 腔 chosen on the card (HakMeaningSample).
+
 ## From iOS 2.70 (todo on Android and desktop)
 
 - 查詞, 華語: Swedish is searched too (allvarlig, allvarligt → 嚴重), from zh_sv.txt: ZhSwedish.Look (ZhSwedish.swift), Found.swedish and swedishPlace (Zh.swift), the 瑞典文「…」 section (ZhViews.swift).

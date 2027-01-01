@@ -1263,8 +1263,9 @@ final class ZhDict: @unchecked Sendable {
     // MARK: readings
 
     /// 客語: each syllable's colour as the word says it (變調: every syllable but the last one by its accent's rules)
-    private func hakTints(_ syl: [String], _ colours: Int) -> [String: Color]? {
-        guard isHak, colours != 0 else { return nil }
+    private func hakTints(_ syl: [String], _ colours: Int) -> [String: Color]? { isHak ? Self.hakTints(syl, colours) : nil }
+    static func hakTints(_ syl: [String], _ colours: Int) -> [String: Color]? {
+        guard colours != 0 else { return nil }
         let idx = syl.indices.filter { Zhuyin.isHak(syl[$0]) }
         guard let firstIdx = idx.first else { return nil }
         let accent = Zhuyin.hakParts(syl[firstIdx]).accent
@@ -1279,6 +1280,12 @@ final class ZhDict: @unchecked Sendable {
             if let p = ps[n], let c = ToneColors.hakPitchColor(p.pitch, short: p.short, seven: colours != 5) { out["\(i)"] = c }
         }
         return out
+    }
+
+    /// an entry's reading as it's shown with the word (瑞典語: with its IPA after the morphemes)
+    func reading(of e: ZhEntry, _ place: Int, _ mode: Int) -> AttributedString {
+        let r = reading(e.syl(place), mode)
+        return isSv && !isEn ? SvIpa.after(r, e.k) : r
     }
 
     /// a word's reading: 0 = 拼音, 1 = 注音; in tone colours when they're on

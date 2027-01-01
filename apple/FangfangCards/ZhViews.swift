@@ -374,7 +374,7 @@ struct ZhWordRow: View {
     }
     @ViewBuilder private var head: some View {
         Text(dict.headText(entry, entry.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-        Text(dict.reading(entry.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
+        Text(dict.reading(of: entry, store.zhPlace, store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
     }
     @ViewBuilder private var chips: some View {
         if entry.spec != 0 { ZhSpecChip(spec: entry.spec) }
@@ -568,7 +568,7 @@ struct ZhEntryBody: View {
 
     private var scrollModel: ScrollEntryModel {
         let syl = entry.syl(store.zhPlace)
-        var m = ScrollEntryModel(head: dict.headText(entry, syl, base: T.glyph), reading: dict.reading(syl, store.zhRom))
+        var m = ScrollEntryModel(head: dict.headText(entry, syl, base: T.glyph), reading: dict.reading(of: entry, store.zhPlace, store.zhRom))
         m.audio = entry.audio ?? "tts:" + entry.h
         m.tags = classTags
         m.senses = shown.map { no, s in
@@ -640,7 +640,7 @@ struct ZhEntryBody: View {
                             }
                         }
                     }
-                    let r = dict.reading(syl, store.zhRom)
+                    let r = dict.reading(of: entry, store.zhPlace, store.zhRom)
                     if !r.characters.isEmpty {
                         Text(r).toneGlow().latFont(22).foregroundStyle(T.readingInk).textSelection(.enabled)
                     }
@@ -1256,7 +1256,7 @@ struct ZhSavedPane: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(dict.headText(e, e.syl(store.zhPlace), base: T.glyph)).scaledFont(20, weight: .semibold).toneGlow()
-                Text(dict.reading(e.syl(store.zhPlace), store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
+                Text(dict.reading(of: e, store.zhPlace, store.zhRom)).latFont(16).toneGlow().foregroundStyle(T.readingInk)
                 Spacer(minLength: 0)
                 Image(systemName: "bookmark.fill").ffFont(.caption).foregroundStyle(T.blueInk)
             }

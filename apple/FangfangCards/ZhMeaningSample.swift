@@ -228,6 +228,65 @@ struct TwMeaningSample: View {
     }
 }
 
+/// 客語's: 食飯, its 腔 chosen on the card, each with its reading in the menu
+struct HakMeaningSample: View {
+    @EnvironmentObject var store: Store
+    @AppStorage(ZhMeaning.hakKey) private var english = false
+    @AppStorage(Lang.hakRomKey) private var rom = 0
+    @AppStorage(ToneColors.key) private var toneSys = 0
+
+    private static let han = ["食", "飯"]
+    private static let meanings = [0: ["吃飯。", "維持生活。"], 2: ["to eat, to have a meal", "to make a living"]]
+    /// (written for the sample: another 腔 or language's dictionary doesn't have to be open) each 腔's letters and tone marks
+    private static let said: [[(letters: String, tone: Int, mark: String)]] = [
+        [("siid", 8, ""), ("fan", 3, "")], [("shid", 8, "ˋ"), ("pon", 7, "＋")], [("shid", 8, "ˋ"), ("pon", 3, "ˋ")],
+        [("shed", 8, ""), ("pon", 7, "ˊ")], [("shied", 8, "ˋ"), ("pon", 7, "")], [("siid", 8, ""), ("fan", 3, "")],
+    ]
+    private var accent: Int { min(max(store.hakAccent, 0), Self.said.count - 1) }
+    /// the syllables as the dictionary writes them ("siid⁸₀"), for their colours
+    private func code(_ a: Int) -> [String] {
+        let up = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸"], down = ["₀", "₁", "₂", "₃", "₄", "₅"]
+        return Self.said[a].map { $0.letters + up[$0.tone] + down[a] }
+    }
+    private func reading(_ a: Int) -> AttributedString {
+        let tints = ZhDict.hakTints(code(a), toneSys) ?? [:]
+        var out = AttributedString()
+        for (i, s) in Self.said[a].enumerated() {
+            let t = rom == 1 ? ZhDict.hakZhuyin(s.letters, tone: s.tone) ?? s.letters : s.letters
+            var x = AttributedString((i == 0 ? "" : " ") + t + s.mark)
+            if let c = tints["\(i)"] { x.swiftUI.foregroundColor = c }
+            out += x
+        }
+        return out
+    }
+    private var word: AttributedString {
+        let tints = ZhDict.hakTints(code(accent), toneSys) ?? [:]
+        var out = AttributedString()
+        for (i, h) in Self.han.enumerated() {
+            var x = AttributedString(h)
+            x.swiftUI.foregroundColor = tints["\(i)"] ?? T.linkInk
+            out += x
+        }
+        return out
+    }
+    private func label(_ a: Int) -> String { trs(Lang.hakAccents[a]) + "　" + String(reading(a).characters) }
+
+    var body: some View {
+        MeaningSampleCard(word: word, reading: reading(accent), langs: english ? [2, 0] : [0, 2], all: [0, 2],
+                          name: { $0 == 0 ? trs("華語") : trs("英文") }, meanings: { Self.meanings[$0] ?? [] },
+                          choose: { l in withAnimation(.snappy) { english = l[0] == 2 }; store.objectWillChange.send() }) {
+            Menu {
+                ForEach(Array(Self.said.indices), id: \.self) { a in
+                    Button { store.hakAccent = a } label: {
+                        if accent == a { Label(label(a), systemImage: "checkmark") } else { Text(label(a)) }
+                    }
+                }
+            } label: { SampleMenuLabel(text: trs(Lang.hakAccents[accent])) }.tip("腔")
+            .softButton()
+        }
+    }
+}
+
 /// 瑞典語's (betala) and 英語's (answer: its British and American readings differ)
 struct SvMeaningSample: View {
     let en: Bool
@@ -239,6 +298,7 @@ struct SvMeaningSample: View {
     @AppStorage(Lang.enShowZhKey) private var enShowZh = true
     @AppStorage(Lang.enShowSvKey) private var enShowSv = false
     @AppStorage(Lang.svRomKey) private var svRom = 0
+    @AppStorage(SvIpa.key) private var svIpa = true
     @AppStorage(Lang.enRomKey) private var enRom = 0
     @AppStorage(ToneColors.key) private var toneSys = 0
 
@@ -269,7 +329,7 @@ struct SvMeaningSample: View {
     private var reading: AttributedString {
         if let card { return store.cardRom(card, 0, -1) }
         if en { return AttributedString(ZhDict.enIpa(["ˈɑːnsə", "ˈænsɚ"])) }
-        return AttributedString(svRom == 0 ? "be-tal-a" : "")
+        return SvIpa.after(AttributedString(svRom == 0 ? "be-tal-a" : ""), "betala\t瑞vb")
     }
 
     var body: some View {

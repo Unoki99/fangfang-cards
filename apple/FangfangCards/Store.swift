@@ -1661,7 +1661,10 @@ final class Store: ObservableObject {
 
     /// a card's reading, with syllables guessed for the place in red
     func cardRom(_ card: Card, _ rom: Int, _ place: Int) -> AttributedString {
-        if let s = card.zhSyl(Lang.zhPlace), let d = zh { return d.reading(s, Lang.zhRom) }
+        if let s = card.zhSyl(Lang.zhPlace), let d = zh {
+            let r = d.reading(s, Lang.zhRom)
+            return d.isSv && !d.isEn ? SvIpa.after(r, card.k) : r
+        }
         let r = TwRom.lat(rom)
         if r == 3 { if let d = dict { return d.wordText(card.k, 3, place) }; return AttributedString(card.zy(place)) }   // 只用方音
         if ToneColors.system != 0, let d = dict { return d.wordText(card.k, r, place) }      // 聲調顏色

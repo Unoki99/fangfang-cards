@@ -1,0 +1,15 @@
+瑞典語 words' IPA (FangfangCards/sv_ipa.txt)
+
+Made by tools/build_sv_ipa.py for the words of the app's Swedish dictionary, from two pronunciation lexicons. Changed
+from the originals: written in IPA, the base form's reading chosen for each word class, the stress put before its
+syllable (ˈ accent 1, ² accent 2), the second stress kept only where a compound or a long vowel has it.
+
+1. Braxen 1.0 (most of the words), https://github.com/sprakbankental/braxen
+   Copyright 2025 Swedish Agency for Accessible Media (MTM)
+   Copyright 2025 Språkbanken Tal
+   Licensed under the Apache License, Version 2.0 (Braxen-Apache-2.0.txt).
+   Christina Tånnander & Jens Edlund (2025): Braxen 1.0. NoDaLiDa/Baltic-HLT 2025, pages 709-713.
+
+2. NST Pronunciation Lexicon for Swedish (the words Braxen doesn't have), Nordisk språkteknologi, published by
+   Språkbanken, Nasjonalbiblioteket: https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-22/
+   CC0 (from the copy in https://github.com/stts-se/wikispeech-lexdata).

@@ -2772,5 +2772,9 @@
  "量詞練習": {
   "t": "句子裡少了一個量詞，選出對的。",
   "e": "Choose the measure word missing from a sentence."
+ },
+ "IPA": {
+  "t": "在瑞典語的詞旁邊顯示國際音標。ˈ 是第一聲調（anden 鴨子），² 是第二聲調（anden 精神），ˌ 是複合詞後面那個重音。",
+  "e": "Shows a Swedish word's pronunciation in IPA. ˈ is accent 1 (anden, the duck), ² accent 2 (anden, the spirit), and ˌ the second stress of a compound."
  }
 }

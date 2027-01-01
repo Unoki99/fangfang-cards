@@ -458,6 +458,7 @@ private struct LanguageSettings: View {
     @AppStorage(Lang.hakRomKey) private var hakRomSaved = 0
     @AppStorage(Lang.jaRomKey) private var jaRomSaved = 1
     @AppStorage(Lang.svRomKey) private var svRomSaved = 0
+    @AppStorage(SvIpa.key) private var svIpa = true
     @AppStorage(SvGuess.key) private var svGuess = true
     @AppStorage(Lang.enRomKey) private var enRomSaved = 0
     @AppStorage(Simp.key) private var simplified = false
@@ -556,16 +557,13 @@ private struct LanguageSettings: View {
                 Text(tr("粵語"))
             }
             Section {
+                HakMeaningSample()
                 Picker(tr("拼寫"), selection: $hakRomSaved) {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
                 }.tip("拼寫")
                 .fitSegments()
                 .onChange(of: hakRomSaved) { if store.lang == 3 { store.zhRom = hakRomSaved } }
-                Picker(tr("腔"), selection: $store.hakAccent) {
-                    ForEach(0..<Lang.hakAccents.count, id: \.self) { Text(trs(Lang.hakAccents[$0])).tag($0) }
-                }.tip("腔")
-                MainMeaningPicker(key: ZhMeaning.hakKey)
             } header: {
                 Text(tr("客語"))
             }
@@ -587,6 +585,8 @@ private struct LanguageSettings: View {
                 }.tip("詞下面")
                 .fitSegments()
                 .onChange(of: svRomSaved) { if store.lang == 5 { store.zhRom = svRomSaved } }
+                Toggle("IPA", isOn: $svIpa).tip("IPA")
+                    .onChange(of: svIpa) { store.objectWillChange.send() }
                 Toggle(tr("顯示推測的中文"), isOn: $svGuess).tip("顯示推測的中文")
             } header: {
                 Text(tr("瑞典語"))
@@ -1011,6 +1011,10 @@ private struct AboutSettings: View {
                     credit(tr("英文解釋"), "CC-CEDICT（CC BY-SA 4.0）：華語寫法相同的詞的英文解釋，客語的意思可能不完全一樣")
                     credit(tr("注音"), "照臺灣客家語拼音方案由拼音轉寫")
                 }
+                InfoGrid(title: tr("資料來源・瑞典語"), icon: "s.circle", tint: T.muted) {
+                    credit(tr("詞條、英文解釋、例句"), "Folkets lexikon（KTH，CC BY-SA 2.5）")
+                    credit("IPA", "Braxen 1.0（© 2025 Myndigheten för tillgängliga medier、Språkbanken Tal，Apache 2.0）、NST（Språkbanken, Nasjonalbiblioteket，CC0），轉寫成 IPA")
+                }
                 InfoGrid(title: tr("資料來源・電台與音樂"), icon: "radio", tint: T.muted) {
                     credit(tr("電台目錄"), "Radio Browser（radio-browser.info，公眾領域）。App 只在播放、搜尋時查詢電台的網址；廣播內容屬於各電台。")
                     credit(tr("歌詞"), "LRCLIB（lrclib.net）。App 只在聽歌時查詢並顯示歌詞，不收錄也不散布；歌詞的著作權屬於原作者。")
@@ -1085,23 +1089,6 @@ HelpNote(tr("開啟：設定 → App → Safari → 延伸功能 → 方方詞�
     }
 }
 
-
-/// 設定 → 語言與讀音, in a language's own part: its words' meanings shown first on the cards, in practice and in the
-/// lists, in 華語 or English (opening a word shows both)
-struct MainMeaningPicker: View {
-    let key: String
-    @AppStorage private var english: Bool
-    init(key: String) {
-        self.key = key
-        _english = AppStorage(wrappedValue: false, key)
-    }
-    var body: some View {
-        Picker(tr("解釋"), selection: $english) {
-            Text(tr("華語")).tag(false)
-            Text(tr("英文")).tag(true)
-        }.tip("解釋")
-    }
-}
 
 /// 設定 → 語言與讀音 → 台語 → 方音: how 方音 is written, on a page of its own
 private struct HongimSettings: View {

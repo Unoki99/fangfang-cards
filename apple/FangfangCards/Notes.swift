@@ -1341,7 +1341,7 @@ struct NoteEntryView: View {
     }
 
     private func headReading(_ b: NoteBlock) -> AttributedString? {
-        if store.isZh, let z = store.zh, let e = z.entry(b.key) { return z.reading(e.syl(store.zhPlace), store.zhRom) }
+        if store.isZh, let z = store.zh, let e = z.entry(b.key) { return z.reading(of: e, store.zhPlace, store.zhRom) }
         if !store.isZh, let d = store.dict, b.key.contains("\t") {
             let rom = UserDefaults.standard.integer(forKey: "rom")
             let place = UserDefaults.standard.object(forKey: "place") as? Int ?? -1
@@ -2299,7 +2299,7 @@ struct NoteMeaningPicker: View {
                     Sense(n: s.n, pos: s.pos, text: s.text, ex: s.ex.map { NoteExample(text: $0.h, codes: $0.code, trans: $0.src) })
                 }
                 out.append(Hit(key: e.k, word: e.h, head: z.hanText(e.h, e.syl(store.zhPlace), base: T.glyph),
-                               reading: z.reading(e.syl(store.zhPlace), store.zhRom), senses: ss))
+                               reading: z.reading(of: e, store.zhPlace, store.zhRom), senses: ss))
             }
         } else if let d = store.dict {
             var keys = (d.hanMap[q] ?? []).map { q + "\t" + $0 }.filter { d.baseKeys.contains($0) || d.isUser($0) }

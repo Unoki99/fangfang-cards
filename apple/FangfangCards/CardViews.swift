@@ -88,7 +88,8 @@ struct WordCard: View {
                     Text(tr("顯示讀音")).ffFont(.subheadline).foregroundStyle(T.muted)
                 } else {
                     Text(store.cardRom(card, rom, place)).latFont(compact ? 22 : 34).toneGlow().foregroundStyle(T.readingInk)
-                        .lineLimit(1).minimumScaleFactor(0.5)
+                        // (瑞典語: a long word's morphemes and IPA on two lines)
+                        .lineLimit(store.lang == 5 ? 2 : 1).multilineTextAlignment(.center).minimumScaleFactor(0.5)
                     if !card.isZh {
                         Text(store.cardZy(card, place)).scaledFont(20).toneGlow().foregroundStyle(T.purpleInk).hongimLine()
                             .lineLimit(1).minimumScaleFactor(0.5)
