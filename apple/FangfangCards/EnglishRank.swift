@@ -73,7 +73,7 @@ enum EnglishZh {
     }
 }
 
-enum EnglishMatch {
+enum EnglishCloseness {
     /// How close English meanings (separated by ";") are to a search: `tier` under 10 a meaning that's just the word, under 20
     /// nearly, from 20 on the word inside something longer, 99 not at all; `pos` which meaning (0 the first). "To park" (a
     /// verb) before "park" (a noun) and the other way round; each word more that the meaning says a little lower
@@ -124,13 +124,13 @@ enum EnglishMatch {
 extension TwEnglish {
     /// the words for an English search, the one people would use first
     static func search(_ q0: String, in d: Dict, limit: Int = 200) -> [String] {
-        guard let q = EnglishMatch.Query(q0) else { return [] }
+        guard let q = EnglishCloseness.Query(q0) else { return [] }
         let to = EnglishZh.find(q0)
         // what the words' own English says (and that of the word it's a form of: "dogs" is "dog")
         var hits: [String: (tier: Int, pos: Int)] = [:]
         var qs = [q]
-        if let w = to?.word, w != q.bare, let b = EnglishMatch.Query(q.wantVerb ? "to " + w : w) { qs.append(b) }
-        for (k, en) in folded { for x in qs { let m = EnglishMatch.of(en, x); if m.tier < 90, m.tier < hits[k]?.tier ?? 99 { hits[k] = m } } }
+        if let w = to?.word, w != q.bare, let b = EnglishCloseness.Query(q.wantVerb ? "to " + w : w) { qs.append(b) }
+        for (k, en) in folded { for x in qs { let m = EnglishCloseness.of(en, x); if m.tier < 90, m.tier < hits[k]?.tier ?? 99 { hits[k] = m } } }
         // what their 華語 meanings say
         var near: [String: Double] = [:]
         if let to {
@@ -220,14 +220,14 @@ extension ZhDict {
     /// close and early the English is, how common the word is and whether it's on the HSK list. `best`: 0 = a meaning that's
     /// exactly the words
     func mandarinHits(_ q0: String, _ texts: [String]) -> (list: [Int], best: Int) {
-        guard let q = EnglishMatch.Query(q0) else { return ([], 9) }
+        guard let q = EnglishCloseness.Query(q0) else { return ([], 9) }
         let to = EnglishZh.find(q0)
         var qs = [q]
-        if let w = to?.word, w != q.bare, let b = EnglishMatch.Query(q.wantVerb ? "to " + w : w) { qs.append(b) }
+        if let w = to?.word, w != q.bare, let b = EnglishCloseness.Query(q.wantVerb ? "to " + w : w) { qs.append(b) }
         var hits: [(s: Double, i: Int)] = [], best = 9
         for i in texts.indices where !texts[i].isEmpty {
             var m = (tier: 99, pos: 9)
-            for x in qs { let y = EnglishMatch.of(texts[i], x); if y.tier < m.tier { m = y } }
+            for x in qs { let y = EnglishCloseness.of(texts[i], x); if y.tier < m.tier { m = y } }
             guard m.tier < 90 else { continue }
             best = min(best, m.tier / 10)
             let e = entries[i]
