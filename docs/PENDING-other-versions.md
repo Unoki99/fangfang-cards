@@ -91,3 +91,6 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 - 台語 searched in English: the usual word first (TwEnglish.ranked: closeness, how common, used in the dictionary's sentences, the shared 華語 meaning; 文 and characters without a meaning of their own later)
 - 合音 in tone colours: each 漢字 in the full form's tone, the syllable going from one colour to the other (Dict.contraction)
 - 各地讀音 in English: 泉, 混, 漳 as capsules, the places' names translated, never on two lines; 調號標變調 off unless turned on
+
+## From iOS 2.59
+- 台語 and 華語 searched in English: EnglishRank.swift and en_zh.txt (English → 華語 → the words with that meaning, with how common they are); apple/tools/english_rank has the words to check with

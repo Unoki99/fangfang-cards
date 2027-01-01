@@ -1747,7 +1747,7 @@ final class ZhDict: @unchecked Sendable {
             }
             f.words = SearchOrder.sort(f.words, keys, m); f.starts = SearchOrder.sort(f.starts, keys, m)
             f.contains = SearchOrder.sort(f.contains, keys, m); f.defs = SearchOrder.sort(f.defs, keys, m)
-            f.english = SearchOrder.sort(f.english, keys, m); f.mandarin = SearchOrder.sort(f.mandarin, keys, m)
+            f.english = SearchOrder.sort(f.english, lang == 1 ? keys.filter { $0 != "freq" } : keys, m); f.mandarin = SearchOrder.sort(f.mandarin, keys, m)
         }
         guard lang == 1, place != 2 else { return f }
         let keep: (Int) -> Bool = { self.entries[$0].spec != Self.sichuanSpec }
@@ -2075,6 +2075,8 @@ final class ZhDict: @unchecked Sendable {
     func englishHits(_ q0: String) -> (list: [Int], best: Int) {
         let q = q0.enFold.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2 || q == "i" || q == "a" else { return ([], 9) }
+        // (華語: the usual word first, EnglishRank.swift)
+        if lang == 1 { return mandarinHits(q, englishTexts) }
         var hits: [(tier: Int, later: Int, i: Int)] = []
         let wantVerb = q.hasPrefix("to ")
         let bare = wantVerb ? String(q.dropFirst(3)) : q
