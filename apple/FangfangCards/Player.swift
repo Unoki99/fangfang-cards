@@ -45,7 +45,9 @@ final class Player: ObservableObject {
                 self.player = p
                 p.play()
                 let length = p.duration
-                try? await Task.sleep(nanoseconds: UInt64((length + 0.1) * 1_000_000_000))
+                try? await Task.sleep(nanoseconds: UInt64(length * 1_000_000_000))
+                // (it can start a little late: till it's really done)
+                while my == self.token && p.isPlaying { try? await Task.sleep(nanoseconds: 50_000_000) }
                 if my == self.token { self.playing = nil; AudioMix.wordEnds() }
             } catch {
                 AudioMix.wordEnds()
@@ -56,7 +58,7 @@ final class Player: ObservableObject {
         }
     }
 
-    /// 新卡片自動播放: a card's sound n times, one after the other (stopped when another sound starts, or by
+    /// 新卡片自動播放: a card's sound n times, each half a second after the one before is done (stopped when another sound starts, or by
     /// cancelRepeat when the card is swiped)
     private var repeatTask: Task<Void, Never>?
     func playTimes(_ path: String, _ n: Int) {
@@ -64,14 +66,14 @@ final class Player: ObservableObject {
         let times = min(max(n, 1), 10)
         repeatTask = Task { @MainActor in
             for i in 0..<times {
-                if i > 0 { try? await Task.sleep(nanoseconds: 350_000_000) }
+                if i > 0 { try? await Task.sleep(nanoseconds: 500_000_000) }
                 if Task.isCancelled { return }
                 self.play(path)
                 let my = self.token
                 // (till it has finished: at most a minute)
                 var waited = 0
-                while self.playing == path && self.token == my && waited < 600 {
-                    try? await Task.sleep(nanoseconds: 100_000_000)
+                while self.playing == path && self.token == my && waited < 1200 {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
                     waited += 1
                 }
                 if Task.isCancelled || self.token != my || self.failed == path { return }

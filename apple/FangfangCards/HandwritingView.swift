@@ -1623,6 +1623,11 @@ struct WordWriteArea: View {
     var practiceOnly = false
     /// 不會寫: shows the answer, and the word is written again a little later (only then)
     var dontKnow: (() -> Void)? = nil
+    /// an iPad, once it's answered: what goes beside the squares (the sentences). The squares move to the left then, one under
+    /// the other, and the buttons stay at the bottom
+    var beside: AnyView? = nil
+    /// how high the place for the squares is then
+    @State private var room: CGFloat = 0
     @State private var drawings: [PKDrawing]
     /// 格子大小: the squares stay this size (only the slider changes it; smaller only when they don't fit)
     @AppStorage("handwritingTestPadSize") private var fixedSize = 300.0
@@ -1636,8 +1641,8 @@ struct WordWriteArea: View {
     @AppStorage(Kaiti.styleKey) private var fontStyle = 0
     @Environment(\.horizontalSizeClass) private var hSize
 
-    init(chars: [String], answered: Bool, practiceOnly: Bool = false, dontKnow: (() -> Void)? = nil, grade: @escaping (Bool) -> Void) {
-        self.chars = chars; self.answered = answered; self.practiceOnly = practiceOnly; self.dontKnow = dontKnow; self.grade = grade
+    init(chars: [String], answered: Bool, practiceOnly: Bool = false, dontKnow: (() -> Void)? = nil, beside: AnyView? = nil, grade: @escaping (Bool) -> Void) {
+        self.chars = chars; self.answered = answered; self.practiceOnly = practiceOnly; self.dontKnow = dontKnow; self.beside = beside; self.grade = grade
         _drawings = State(initialValue: Array(repeating: PKDrawing(), count: chars.count))
         _clears = State(initialValue: Array(repeating: 0, count: chars.count))
     }
@@ -1660,6 +1665,7 @@ struct WordWriteArea: View {
             if showAnswer && !wide { slots }
             if wide {
                 allPads
+                sizeSlider
                 FitRow(spacing: 12) {
                     Button { for i in chars.indices { clear(i) } } label: {
                         Label(chars.count > 1 ? trs("全部清除") : trs("清掉"), systemImage: "eraser").frame(maxWidth: .infinity, minHeight: 40)
@@ -1718,6 +1724,7 @@ struct WordWriteArea: View {
                 .frame(maxWidth: wide ? 560 : .infinity)
             }
         }
+        .animation(.smooth(duration: 0.55), value: beside == nil)
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { avail = g.size.width }
@@ -1765,14 +1772,22 @@ struct WordWriteArea: View {
         .prominentButton(T.btnEdge)
     }
 
-    /// iPad: a big square for each character, side by side (as big as the space lets them be)
+    /// iPad: a big square for each character, side by side (as big as the space lets them be); with something beside them,
+    /// one under the other on the left, smaller when they wouldn't fit. The squares are the same ones all the time (only
+    /// moved and scaled), so they glide there with what's written in them
     private var allPads: some View {
-        let s = side(chars.count), gap: CGFloat = 16
-        return VStack(spacing: 10) {
-            HStack(spacing: gap) {
+        let s = side(chars.count), gap: CGFloat = 16, column = beside != nil
+        let n = CGFloat(max(chars.count, 1)), under: CGFloat = 24
+        let high = ((room > 0 ? room : 480) - 10 * (n - 1)) / n - under
+        let k = column ? min(1, max(60, high) / s, max(110, avail * 0.42) / s) : 1
+        let row = column ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: gap))
+        return HStack(alignment: .top, spacing: column ? 24 : 0) {
+            row {
                 ForEach(chars.indices, id: \.self) { i in
                     VStack(spacing: 6) {
                         pad(i).frame(width: s, height: s)
+                            .scaleEffect(k)
+                            .frame(width: s * k, height: s * k)
                         HStack(spacing: 8) {
                             Text(tr("第 \(i + 1) 個字")).ffFont(.caption).foregroundStyle(T.muted)
                             if !drawings[i].strokes.isEmpty {
@@ -1785,9 +1800,22 @@ struct WordWriteArea: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity)
-            sizeSlider
+            .frame(maxWidth: column ? nil : .infinity)
+            if let beside {
+                beside
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
+        // (beside something: all the height there is, so the buttons are at the bottom)
+        .frame(minHeight: column ? 0 : nil, maxHeight: column ? .infinity : nil, alignment: .top)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { if column { room = g.size.height } }
+                .onChange(of: column ? g.size.height : 0) { _, h in
+                    if h > 0, abs(h - room) > 1 { withAnimation(.smooth(duration: 0.45)) { room = h } }
+                }
+        })
     }
 
     /// the small squares: what's been written of each character (and, after 對答案, the character)

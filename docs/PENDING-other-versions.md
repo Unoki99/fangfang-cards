@@ -78,3 +78,7 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 
 ## From iOS 2.54
 - 設定 → 華語: a sample card (ZhMeaningSample.swift) with the two meaning languages chosen on it, in place of 解釋 and 優先顯示. The first language is on the left on the cards and in the entries (MeaningsOverview zhLast), and the 新詞 cards always show both
+
+## From iOS 2.55
+- 寫字題 on a wide screen: once answered, the squares go to the left, one under the other, and the sentences are on their right (WordWriteArea beside:); the buttons at the bottom
+- A card's sound more than once: each time half a second after the one before is really done. A stopped voice's late "finished" no longer counts for the next one (ZhSpeech.ended)

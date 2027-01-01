@@ -2280,6 +2280,8 @@ final class ZhSpeech: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = ZhSpeech()
     private let synth = AVSpeechSynthesizer()
     var onFinish: (() -> Void)?
+    /// what's being read now: a word stopped for this one tells that it stopped a moment later, and isn't its end
+    private var now: AVSpeechUtterance?
 
     override init() {
         super.init()
@@ -2325,16 +2327,20 @@ final class ZhSpeech: NSObject, AVSpeechSynthesizerDelegate {
         }
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
         u.volume = Float(UserDefaults.standard.object(forKey: "volume") as? Double ?? 0.8)
+        now = u
         synth.speak(u)
     }
+    private func ended(_ id: ObjectIdentifier) { if let now, ObjectIdentifier(now) == id { onFinish?() } }
 
     func stop() { synth.stopSpeaking(at: .immediate) }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        Task { @MainActor in self.onFinish?() }
+        let id = ObjectIdentifier(u)
+        Task { @MainActor in self.ended(id) }
     }
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
-        Task { @MainActor in self.onFinish?() }
+        let id = ObjectIdentifier(u)
+        Task { @MainActor in self.ended(id) }
     }
 }
 

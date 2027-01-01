@@ -310,12 +310,15 @@ struct StudyView: View {
     private func question(_ q: Question) -> some View {
         if q.kind == .write {
             // (no scrolling: the finger writes in the square)
+            // (answered on an iPad: the squares move to the left and the sentences come on their right)
+            let xs = chosen == nil ? [] : examples(q), wide = hSize == .regular
             VStack(alignment: .leading, spacing: 14) {
                 if chosen != nil { answerBox(q) } else { prompt(q) }
-                WordWriteArea(chars: q.card.h.map(String.init), answered: chosen != nil, dontKnow: { answer(q, ok: false, again: true) }) { ok in answer(q, ok: ok) }
+                WordWriteArea(chars: q.card.h.map(String.init), answered: chosen != nil, dontKnow: { answer(q, ok: false, again: true) },
+                              beside: wide && !xs.isEmpty ? AnyView(sentences(xs, of: q.card)) : nil) { ok in answer(q, ok: ok) }
                     .id(q.id)
                 if chosen != nil {
-                    sentences(examples(q), of: q.card)
+                    if !wide { sentences(xs, of: q.card) }
                     nextButton
                 }
             }
@@ -514,8 +517,10 @@ struct StudyView: View {
     /// again: 不會寫 (the word is written again a little later; a wrong one written isn't asked again)
     private func answer(_ q: Question, ok: Bool, again: Bool = false) {
         guard chosen == nil else { return }
-        wroteRight = ok
-        chosen = q.card
+        withAnimation(.smooth(duration: 0.55)) {
+            wroteRight = ok
+            chosen = q.card
+        }
         record(q, ok: ok, again: again)
     }
 
