@@ -80,7 +80,7 @@ enum TwEnglish {
         let l = told ? (from[key] ?? "c") : "w"
         lock.unlock()
         if l.contains("h") { out.append(EntrySources.english(trs("方方詞卡照華語解釋翻譯（AI）"), "h")) }
-        if l.contains("c") { out.append(EntrySources.english(trs("照華語解釋查 CC-CEDICT（CC BY-SA 4.0）"), "c")) }
+        if l.contains("c") { out.append(EntrySources.english("CC-CEDICT（CC BY-SA 4.0）", "c")) }
         if l.contains("w") { out.append(EntrySources.english(trs("維基詞典（CC BY-SA 4.0）"), "w")) }
         return out
     }
@@ -96,7 +96,7 @@ enum TwEnglish {
         let l = known ? (s ?? "c") : "cw"
         var names: [String] = []
         if l.contains("h") { names.append(trs("方方詞卡照華語解釋翻譯（AI）")) }
-        if l.contains("c") { names.append(trs("照華語解釋查 CC-CEDICT（CC BY-SA 4.0）")) }
+        if l.contains("c") { names.append("CC-CEDICT（CC BY-SA 4.0）") }
         if l.contains("w") { names.append(trs("維基詞典（CC BY-SA 4.0）")) }
         return moe + trs("；英文解釋：") + names.joined(separator: UILang.english ? ", " : "、")
     }
