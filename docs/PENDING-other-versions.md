@@ -85,7 +85,7 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 
 ## From iOS 2.56
 - 搜尋結果排序: only the choices that mean something for the language open now (HSK／TOCFL 華語, 腔口 台語): SearchOrder.usable
-- An entry's two pages: a swipe let go of goes the rest of the way at once (PagesScroll)
+- An entry's two pages: the pages are slid by a pan of their own, no scroll view (SwipePages, PageSwipe; 2.62)
 
 ## From iOS 2.57
 - 台語 searched in English: the usual word first (TwEnglish.ranked: closeness, how common, used in the dictionary's sentences, the shared 華語 meaning; 文 and characters without a meaning of their own later)

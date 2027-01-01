@@ -4660,29 +4660,28 @@ struct TwPlaceRows: View {
     }
 }
 
-/// two pages side by side (swipe between them, or tap a tab): the system's own paging (a horizontal scroll that
-/// snaps to a page), so a swipe follows the finger and a vertical scroll still scrolls the page. Both pages are as
-/// tall as the taller one, so nothing below them moves when you switch
+/// two pages side by side (swipe between them, or tap a tab). The pages are laid out once and only slid: a swipe moves
+/// them with the finger (or a trackpad), and letting go sends them the rest of the way in one movement. (It was a scroll
+/// view that several things moved at once: its own paging, the page kept, its height changing half way.)
 struct SwipePages<A: View, B: View>: View {
     let titles: [String]
     @AppStorage("entry.page") private var page = 0
-    @State private var pos: Int?
+    /// where the pages are: 0 the first, 1 the second, between them during a swipe (nil: where `page` says)
+    @State private var at: CGFloat?
     /// each page's own height (measured)
     @State private var heights: [Int: CGFloat] = [:]
-    /// (iOS 17 can't tell when a swipe goes on: nil, the nearest page)
-    private var swipeStart: Int? {
-        if #available(iOS 18.0, *) { return moving ? start : page } else { return nil }
-    }
-    private var shownHeight: CGFloat? { heights[min(max(page, 0), 1)] }
-    /// a finger is swiping (or a tab was tapped) and the pages haven't come to rest yet
-    @State private var moving = false
-    /// the page the swipe going on started from
-    @State private var start = 0
-    @State private var pages = PagesScroll()
+    @State private var slide = PageSlide.Shown()
     let first: A
     let second: B
     init(_ titles: [String], @ViewBuilder first: () -> A, @ViewBuilder second: () -> B) {
         self.titles = titles; self.first = first(); self.second = second()
+    }
+    private var shown: Int { min(max(page, 0), 1) }
+    private var spot: CGFloat { at ?? CGFloat(shown) }
+    /// (between the two pages' heights during a swipe, so nothing below jumps)
+    private var height: CGFloat? {
+        guard let a = heights[0], let b = heights[1] else { return heights[shown] }
+        return a + (b - a) * spot
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -4693,47 +4692,41 @@ struct SwipePages<A: View, B: View>: View {
             }
             .buttonBorderShape(.capsule)
             .frame(maxWidth: .infinity)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 0) {
-                    // (a little room inside each page: the boxes' edges (華, 英, 通行) were cut at the top and left,
-                    // and the next page's showed at the right edge; each page is cut at its own edge. Each page as
-                    // (20, 16 of it taken back outside: a lit box's glow goes 16 past its edge, and was cut off straight)
-                    // tall as its own content: the box takes the height of the page shown, not the taller one)
-                    first.padding(.horizontal, 20).padding(.vertical, 10)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[0] = $0 }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .containerRelativeFrame(.horizontal).clipped()
-                        .modifier(PageHeld(on: !moving, shown: page <= 0)).id(0)
-                    second.padding(.horizontal, 20).padding(.vertical, 10)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[1] = $0 }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .containerRelativeFrame(.horizontal).clipped()
-                        .modifier(PageHeld(on: !moving, shown: page > 0)).id(1)
-                }
-                .scrollTargetLayout()
-                .background(PagesScrollFinder(pages: pages))
+            ZStack(alignment: .topLeading) {
+                part(first, 0)
+                part(second, 1)
             }
-            .frame(height: shownHeight, alignment: .top)
-            .animation(.snappy, value: page)
-            .scrollTargetBehavior(PageTurn(start: swipeStart, pages: pages))
-            .scrollPosition(id: $pos)
-            .modifier(PagesMoving(moving: $moving, pages: pages))
-            .onChange(of: moving) { _, on in if on { start = page } }
-            .onAppear { if pos == nil { pos = min(max(page, 0), titles.count - 1) } }
-            .onChange(of: pos) { _, p in if let p, p != page { page = p } }
+            .frame(height: height, alignment: .top)
+            .clipped()
+            .background(PageSwipe(from: { slide.at ?? spot }, moved: { at = $0 }, ended: { to, speed in settle(to, speed) }))
+            .onChange(of: page) { if at != CGFloat(shown) { withAnimation(.snappy) { at = CGFloat(shown) } } }
             .padding(.horizontal, -16).padding(.vertical, -6)
         }
         // (a source tapped on the other page, or under both: its meanings are on the first)
         .onSourceTap { go(0) }
     }
 
+    /// (a little room inside each page, 16 and 6 of it taken back outside: the boxes' edges and a lit box's glow were cut
+    /// off. Each page as tall as its own content)
+    private func part<V: View>(_ v: V, _ i: Int) -> some View {
+        v.padding(.horizontal, 20).padding(.vertical, 10)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[i] = $0 }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .modifier(PageSlide(x: CGFloat(i) - spot, shown: i == 0 ? slide : nil))
+            .allowsHitTesting(page == i)
+            .accessibilityHidden(page != i)
+    }
+
     private func go(_ i: Int) {
         guard page != i else { return }
-        moving = true
-        withAnimation(.snappy) { pos = i }
-        Task { try? await Task.sleep(nanoseconds: 900_000_000); moving = false }
+        withAnimation(.snappy) { at = CGFloat(i); page = i }
+    }
+    /// let go: the rest of the way, going on at the speed it had (pages a second)
+    private func settle(_ i: Int, _ speed: CGFloat) {
+        let way = CGFloat(i) - spot
+        let v = abs(way) > 0.01 ? min(max(speed / way, 0), 12) : 0
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 240, damping: 31, initialVelocity: v)) { at = CGFloat(i); page = i }
     }
     private func tab(_ i: Int, _ t: String) -> some View {
         // (plain glass; the one shown has its words lit in the colour of the app's borders)
@@ -4748,113 +4741,114 @@ struct SwipePages<A: View, B: View>: View {
     }
 }
 
-/// Where a swipe between the pages ends. The system's own paging goes by how fast the finger was let go, and a trackpad
-/// (Magic Keyboard) often says it wasn't moving at all then: it went back unless it was past the middle. Here a sixth
-/// of the way is enough, from the page the swipe started on.
-private struct PageTurn: ScrollTargetBehavior {
-    let start: Int?
-    let pages: PagesScroll
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        let w = context.containerSize.width
-        guard w > 0 else { return }
-        let last = max(0, (context.contentSize.width / w).rounded() - 1)
-        let from = min(start.map { CGFloat($0) } ?? (target.rect.minX / w).rounded(), last), gone = target.rect.minX / w - from
-        var to = from
-        if gone > 1.0 / 6 { to += 1 } else if gone < -1.0 / 6 { to -= 1 }
-        // (let go while moving: the way it was going)
-        else if context.velocity.dx > 0.3 { to += 1 } else if context.velocity.dx < -0.3 { to -= 1 }
-        target.rect.origin.x = min(max(0, to), last) * w
-        pages.goal = min(max(0, to), last)
+/// a page x of its own widths to the right of its place
+private struct PageSlide: GeometryEffect {
+    /// where the pages are on the screen now (a swipe can catch them on their way)
+    final class Shown: @unchecked Sendable { var at: CGFloat? }
+    var x: CGFloat
+    let shown: Shown?
+    var animatableData: CGFloat {
+        get { x }
+        set { x = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        shown?.at = -x
+        return ProjectionTransform(CGAffineTransform(translationX: x * size.width, y: 0))
     }
 }
 
-/// SwipePages' scroll view itself. Let go without speed (a trackpad's swipe always is), the system slid the page the rest of
-/// the way slowly; here it goes there the way a page turned by the system does
-private final class PagesScroll: @unchecked Sendable {
-    weak var view: UIScrollView?
-    /// the page the swipe let go of ends on
-    var goal: CGFloat?
-    /// on its way there (a number for each time)
-    var going = 0
-    var settling = false
+/// SwipePages' swipes: a pan of its own on the scroll view around the pages, which waits for it. It only begins sideways,
+/// toward a page there is, so scrolling up and down, a row that scrolls sideways itself and the swipe back stay as they are
+private struct PageSwipe: UIViewRepresentable {
+    let from: () -> CGFloat
+    let moved: (CGFloat) -> Void
+    /// (the page it ends on, and how fast it was going, in pages a second)
+    let ended: (Int, CGFloat) -> Void
 
-    /// (false: there already)
-    @MainActor func turn() -> Bool {
-        guard let view, let goal else { return false }
-        let x = goal * view.bounds.width
-        guard abs(view.contentOffset.x - x) > 1 else { return false }
-        view.setContentOffset(CGPoint(x: x, y: view.contentOffset.y), animated: true)
-        return true
-    }
-}
-private struct PagesScrollFinder: UIViewRepresentable {
-    let pages: PagesScroll
-    final class Finder: UIView {
-        var pages: PagesScroll?
+    final class Pad: UIView, UIGestureRecognizerDelegate {
+        var swipe: PageSwipe?
+        private weak var host: UIScrollView?
+        private lazy var pan: UIPanGestureRecognizer = {
+            let p = UIPanGestureRecognizer(target: self, action: #selector(panned))
+            p.maximumNumberOfTouches = 1
+            p.allowedScrollTypesMask = .continuous
+            p.delegate = self
+            return p
+        }()
+        private var start: CGFloat = 0
+        private var speed: CGFloat = 0
+        private var lastMove = 0.0
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            pan.view?.removeGestureRecognizer(pan)
+            host = nil
             guard window != nil else { return }
             var v = superview
             while let u = v, !(u is UIScrollView) { v = u.superview }
-            guard let s = v as? UIScrollView else { return }
-            s.decelerationRate = .fast
-            pages?.view = s
+            host = v as? UIScrollView
+            (host ?? superview)?.addGestureRecognizer(pan)
         }
-    }
-    func makeUIView(context: Context) -> Finder {
-        let f = Finder()
-        f.isUserInteractionEnabled = false
-        f.pages = pages
-        return f
-    }
-    func updateUIView(_ f: Finder, context: Context) { f.pages = pages }
-}
 
-/// SwipePages at rest: the page shown kept exactly in its place and the other one not drawn. (A sheet pulled up gets a
-/// little wider, and the scroll view was some points off for a moment then: the other page showed at the edge.)
-/// (iOS 17 can't tell when a swipe goes on: as the scroll view has them)
-private struct PageHeld: ViewModifier {
-    let on: Bool
-    let shown: Bool
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            let hold = on && shown
-            content
-                .visualEffect { c, g in c.offset(x: hold ? -g.frame(in: .scrollView(axis: .horizontal)).minX : 0) }
-                .opacity(on && !shown ? 0 : 1)
-        } else {
-            content
-        }
-    }
-}
-
-private struct PagesMoving: ViewModifier {
-    @Binding var moving: Bool
-    let pages: PagesScroll
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.onScrollPhaseChange { old, p in
-                // (.animating is left alone: it can be the scroll view putting itself right after a change of width)
-                if p == .interacting { pages.settling = false; pages.going += 1; moving = true }
-                else if p == .decelerating {
-                    moving = true
-                    // (let go: the rest of the way at once)
-                    guard old == .interacting else { return }
-                    let my = pages.going
-                    pages.settling = true
-                    Task { @MainActor in
-                        guard my == pages.going else { return }
-                        if pages.turn() { try? await Task.sleep(nanoseconds: 450_000_000) }
-                        guard my == pages.going else { return }
-                        pages.settling = false
-                        moving = false
-                    }
-                } else if p == .idle, !pages.settling { moving = false }
+        @objc private func panned(_ g: UIPanGestureRecognizer) {
+            guard let swipe, bounds.width > 0 else { return }
+            let w = bounds.width, here = start - g.translation(in: self).x / w
+            switch g.state {
+            case .began:
+                // (from where the pages are, also on their way; not with a jump of the few points it took to begin)
+                g.setTranslation(.zero, in: self)
+                start = min(max(swipe.from(), 0), 1)
+                speed = 0
+            case .changed:
+                speed = -g.velocity(in: self).x / w
+                lastMove = CACurrentMediaTime()
+                // (past the first or last page: it gives a little)
+                swipe.moved(here < 0 ? here * 0.25 : here > 1 ? 1 + (here - 1) * 0.25 : here)
+            case .ended, .cancelled, .failed:
+                // (a trackpad says it stands still when it's let go: the speed it had just before)
+                let v = -g.velocity(in: self).x / w
+                let s = abs(v) > 0.05 ? v : CACurrentMediaTime() - lastMove < 0.1 ? speed : 0
+                let home = start.rounded(), gone = here - home
+                var to = home
+                if s > 0.4 { to = gone > -0.05 ? home + 1 : home }
+                else if s < -0.4 { to = gone < 0.05 ? home - 1 : home }
+                else if gone > 1.0 / 6 { to = home + 1 } else if gone < -1.0 / 6 { to = home - 1 }
+                swipe.ended(Int(min(max(to, 0), 1)), s)
+            default: break
             }
-        } else {
-            content
+        }
+
+        private func inside(_ g: UIGestureRecognizer) -> Bool { bounds.contains(g.location(in: self)) }
+        override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
+            guard let swipe, inside(g) else { return false }
+            let t = pan.translation(in: self), v = pan.velocity(in: self)
+            let dx = t.x != 0 || t.y != 0 ? t.x : v.x, dy = t.x != 0 || t.y != 0 ? t.y : v.y
+            guard abs(dx) > abs(dy) * 1.2 else { return false }
+            let p = swipe.from()
+            if dx > 0 ? p < 0.01 : p > 0.99 { return false }
+            // (on a row that scrolls sideways itself)
+            var h = host?.hitTest(pan.location(in: host), with: nil)
+            while let u = h, u !== host {
+                if let s = u as? UIScrollView, s.isScrollEnabled, s.contentSize.width > s.bounds.width + 1 { return false }
+                h = u.superview
+            }
+            return true
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { bounds.contains(touch.location(in: self)) }
+        /// (the scroll view around it waits until this one says it isn't a swipe)
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other === host?.panGestureRecognizer
         }
     }
+
+    func makeUIView(context: Context) -> Pad {
+        let p = Pad()
+        p.isUserInteractionEnabled = false
+        p.swipe = self
+        return p
+    }
+    func updateUIView(_ p: Pad, context: Context) { p.swipe = self }
 }
 
 /// every 腔口's reading and a map of Taiwan: the map beside the three groups (泉, 混, 漳), as tall as they are,
