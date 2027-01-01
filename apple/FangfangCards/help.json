@@ -2758,11 +2758,15 @@
   "e": "You understand it but can’t use it yet: marks it as familiar."
  },
  "解釋語言": {
-  "t": "華語的解釋用哪兩種語言顯示。",
-  "e": "Which two languages Mandarin meanings are shown in."
+  "t": "第二種語言，在卡片和詞條的右邊。",
+  "e": "The second language, on the right on cards and in entries."
  },
  "優先顯示": {
-  "t": "卡片、練習和列表先用哪一種語言。",
-  "e": "The language used on cards, in practice and in lists."
+  "t": "第一種語言，在卡片和詞條的左邊。列表和練習只用這一種。",
+  "e": "The first language, on the left on cards and in entries. Lists and practice use only this one."
+ },
+ "對調": {
+  "t": "左右兩種語言交換。",
+  "e": "Swaps the two languages."
  }
 }

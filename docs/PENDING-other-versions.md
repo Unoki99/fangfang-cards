@@ -75,3 +75,6 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 
 ## From iOS 2.53
 - The cards (home card, 新詞 cards, character cards) show 華語 meanings in the two languages of 解釋, as the entries do (Store.zhColumns, ZhCardMeanings)
+
+## From iOS 2.54
+- 設定 → 華語: a sample card (ZhMeaningSample.swift) with the two meaning languages chosen on it, in place of 解釋 and 優先顯示. The first language is on the left on the cards and in the entries (MeaningsOverview zhLast), and the 新詞 cards always show both

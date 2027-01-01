@@ -894,7 +894,7 @@ struct ZhEntryBody: View {
         let svs = dict.isEn ? entry.enSv : swedish
         if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
             let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
-            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.lang == 1 && ZhMeaning.swedish, more: dict.isSv ? entry.svZhMore : [], links: to,
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.lang == 1 && ZhMeaning.swedish, zhLast: dict.lang == 1 && pair != 2 && ZhMeaning.english, more: dict.isSv ? entry.svZhMore : [], links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
         }
     }

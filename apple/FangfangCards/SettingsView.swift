@@ -531,6 +531,8 @@ private struct LanguageSettings: View {
                 Text(tr("字形"))
             }
             Section(tr("華語")) {
+                // (a card as the settings here make it look; which languages its meanings are in is chosen on it)
+                ZhMeaningSample()
                 Picker(tr("拼寫"), selection: $zhRomSaved) {
                     Text(trs("拼音")).tag(0)
                     Text(trs("注音")).tag(1)
@@ -551,7 +553,6 @@ private struct LanguageSettings: View {
                     ForEach(0..<Lang.listNames.count, id: \.self) { Text(trs(Lang.listNames[$0])).tag($0) }
                 }.tip("詞表")
                 .fitSegments()
-                ZhMeaningPicker()
             }
             Section {
                 Picker(tr("拼寫"), selection: $yueRomSaved) {
@@ -1110,24 +1111,6 @@ struct MainMeaningPicker: View {
             Text(tr("華語")).tag(false)
             Text(tr("英文")).tag(true)
         }.tip("解釋")
-    }
-}
-
-/// 華語: which two languages its meanings are shown in, and which comes first on the cards, in practice and in lists
-struct ZhMeaningPicker: View {
-    @EnvironmentObject var store: Store
-    @AppStorage(ZhMeaning.pairKey) private var pair = 0
-    @AppStorage(ZhMeaning.key) private var second = false
-    var body: some View {
-        Picker(tr("解釋"), selection: $pair) {
-            ForEach([0, 1, 2], id: \.self) { p in Text(ZhMeaning.names(p).0 + "・" + ZhMeaning.names(p).1).tag(p) }
-        }.tip("解釋語言")
-        .onChange(of: pair) { second = false; store.objectWillChange.send() }
-        Picker(tr("優先顯示"), selection: $second) {
-            Text(ZhMeaning.names(pair).0).tag(false)
-            Text(ZhMeaning.names(pair).1).tag(true)
-        }.tip("優先顯示")
-        .onChange(of: second) { store.objectWillChange.send() }
     }
 }
 

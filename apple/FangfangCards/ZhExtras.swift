@@ -163,6 +163,8 @@ struct MeaningsOverview: View {
     var svLabel: String = trs("瑞")
     /// (華語, Swedish and English with Swedish first)
     var svFirst = false
+    /// (華語 with its other language first: 中文 on the right)
+    var zhLast = false
     /// 瑞典語: more Chinese words, shown after 更多 is pressed
     var more: [String] = []
     /// (in an entry: the numbers of the boxes each meaning belongs to: MeaningLinks)
@@ -189,10 +191,11 @@ struct MeaningsOverview: View {
                 }
             } else {
                 HStack(alignment: .top, spacing: 12) {
-                    if !zh.isEmpty { zhPart.frame(maxWidth: .infinity, alignment: .leading) }
+                    if !zh.isEmpty && !zhLast { zhPart.frame(maxWidth: .infinity, alignment: .leading) }
                     if !sv.isEmpty && svFirst { svPart.frame(maxWidth: .infinity, alignment: .leading) }
                     if !en.isEmpty { enPart.frame(maxWidth: .infinity, alignment: .leading) }
                     if !sv.isEmpty && !svFirst { svPart.frame(maxWidth: .infinity, alignment: .leading) }
+                    if !zh.isEmpty && zhLast { zhPart.frame(maxWidth: .infinity, alignment: .leading) }
                 }
             } }
             .sourcesGoHere()

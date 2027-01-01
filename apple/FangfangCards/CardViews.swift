@@ -38,7 +38,7 @@ struct WordCard: View {
                         if card.isZh, let pos = store.zh?.entry(card.k)?.pos, !pos.isEmpty {
                             HStack(spacing: 6) { ForEach(pos, id: \.self) { Chip(text: $0) } }
                         }
-                        if card.isZh, pair != 0 || zhEnglish, let z = ZhCardMeanings(card: card, n: compact ? 2 : 4, zhSecond: zhEnglish, pair: pair, store: store) {
+                        if card.isZh, let z = ZhCardMeanings(card: card, n: compact ? 2 : 4, zhSecond: zhEnglish, pair: pair, store: store) {
                             // 華語: in the two languages 設定 says, as in its entry
                             z
                         } else if let ens = englishMeanings {

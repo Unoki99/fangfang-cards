@@ -102,16 +102,18 @@ struct HomeCardArea: View {
 
 /// a 華語 card's meanings side by side, in the two languages chosen in 設定 (nil: not a 華語 card)
 struct ZhCardMeanings: View {
-    private let zh: [(n: Int, t: String)], en: [String], sv: [String], svLabel: String, own: Bool, svFirst: Bool
+    private let zh: [(n: Int, t: String)], en: [String], sv: [String], svLabel: String, own: Bool, svFirst: Bool, zhLast: Bool, zhPos: [String]
     /// (zhSecond, pair: 設定's, read where the card is, so it's drawn again when they change)
     @MainActor init?(card: Card, n: Int, zhSecond: Bool, pair: Int, store: Store) {
         guard let c = store.zhColumns(card) else { return nil }
         zh = c.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: shownDef(card.k, $0.offset, $0.element)) }
         en = Array(c.en.prefix(n)); sv = Array(c.sv.prefix(n)); svLabel = c.svLabel; own = c.own
         svFirst = pair == 2 && !zhSecond
+        zhLast = pair != 2 && zhSecond
+        zhPos = card.d.prefix(n).map(\.p)
     }
     var body: some View {
-        MeaningsOverview(zh: zh, en: en, enFrom: own ? "h" : "w", sv: sv, svLabel: svLabel, svFirst: svFirst)
+        MeaningsOverview(zh: zh, zhPos: zhPos, en: en, enFrom: own ? "h" : "w", sv: sv, svLabel: svLabel, svFirst: svFirst, zhLast: zhLast)
     }
 }
 
