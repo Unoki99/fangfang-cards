@@ -750,6 +750,7 @@ struct CharSideCard: View {
     @AppStorage(ZhMeaning.pairKey) private var pair = 0
 
     private var ch: String { Lang.charOf(card.k) ?? card.h }
+    private var hasSwedish: Bool { store.zhEntry(card).map { !$0.svList.isEmpty } ?? false }
     private var english: [String]? {
         // (the English of the reading on the card: 中 ㄓㄨㄥˋ "to hit (the mark)", not 中 ㄓㄨㄥ "China")
         guard card.isZh, zhEnglish || pair == 2, let d = store.zh,
@@ -779,7 +780,7 @@ struct CharSideCard: View {
                 if let en = english {
                     ForEach(Array(en.prefix(small ? 3 : 4).enumerated()), id: \.offset) { i, t in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            EnNum(n: i + 1)
+                            if ZhMeaning.swedish && hasSwedish { Chip(text: "\(i + 1)", fill: T.svFill, edge: T.svEdge, ink: T.svInk).monospacedDigit() } else { EnNum(n: i + 1) }
                             Text(t).ffFont(small ? .footnote : .subheadline).foregroundStyle(T.glyph).lineLimit(2)
                         }
                     }

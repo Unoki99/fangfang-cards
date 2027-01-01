@@ -11,6 +11,7 @@ struct WordCard: View {
     @AppStorage("hideMeaning") private var hideMeaning = false
     @AppStorage(CardLook.hideReadingKey) private var hideReading = false
     @AppStorage(ZhMeaning.key) private var zhEnglish = false
+    @AppStorage(ZhMeaning.pairKey) private var pair = 0
     @AppStorage(ZhMeaning.twKey) private var twEnglish = false
     @AppStorage(ZhMeaning.hakKey) private var hakEnglish = false
     @State private var revealed = false
@@ -37,7 +38,10 @@ struct WordCard: View {
                         if card.isZh, let pos = store.zh?.entry(card.k)?.pos, !pos.isEmpty {
                             HStack(spacing: 6) { ForEach(pos, id: \.self) { Chip(text: $0) } }
                         }
-                        if let ens = englishMeanings {
+                        if card.isZh, pair != 0 || zhEnglish, let z = ZhCardMeanings(card: card, n: compact ? 2 : 4, zhSecond: zhEnglish, pair: pair, store: store) {
+                            // 華語: in the two languages 設定 says, as in its entry
+                            z
+                        } else if let ens = englishMeanings {
                             // 設定 → 主要解釋: 英文: the word's own meanings and the English side by side
                             // (as in the dictionary's entries and on the home card)
                             let n = compact ? 2 : 4

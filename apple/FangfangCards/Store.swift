@@ -1558,8 +1558,24 @@ final class Store: ObservableObject {
             return l.isEmpty ? nil : l
         }
         guard kind == 1 || kind == 3, ZhMeaning.english(kind), let d = zh, !d.isYue, d.lang == kind else { return nil }
-        let l = (Lang.charOf(c.k).flatMap { d.entry(char: $0, zy: "") } ?? d.entry(c.k))?.foreign ?? []
+        let l = zhEntry(c)?.foreign ?? []
         return l.isEmpty ? nil : l
+    }
+    /// 華語, 客語: a card's entry in the dictionary (a character card's: of the reading on the card)
+    func zhEntry(_ c: Card) -> ZhEntry? {
+        guard let d = zh else { return nil }
+        guard let ch = Lang.charOf(c.k) else { return d.entry(c.k) }
+        return d.entry(char: ch, zy: c.zs?.first ?? "")
+    }
+    /// what a 華語 card shows of its meanings: the two languages chosen in 設定 → 解釋, as its entry does (a word without
+    /// Swedish: its English; without either: the 中文 ones). nil: not a 華語 card
+    func zhColumns(_ c: Card) -> (zh: [String], en: [String], sv: [String], svLabel: String, own: Bool)? {
+        guard Lang.kind(c.k) == 1, zh?.lang == 1 else { return nil }
+        let e = zhEntry(c), pair = ZhMeaning.pair
+        let sv = pair == 0 ? [] : e?.svList ?? []
+        let en = pair == 1 && !sv.isEmpty ? [] : e?.enList ?? []
+        let zh = pair == 2 && !(en.isEmpty && sv.isEmpty) ? [] : c.d.map(\.t)
+        return (zh, en, sv, e.map { ZhSwedish.guessed($0.k) } == true ? tr("瑞（推測）") : trs("瑞"), e.map { ZhEnglishMore.own($0) } == true)
     }
     /// the meaning practice shows for a card: the English (the first two) when that's chosen, or the first meaning
     func practiceMeaning(_ c: Card) -> (p: String, t: String) {

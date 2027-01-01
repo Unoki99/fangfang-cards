@@ -135,7 +135,7 @@ struct ToneGameView: View {
                     if done {
                         Text(store.cardHan(q.card, place, base: T.linkInk)).scaledFont(40, weight: .medium).toneGlow()
                         Text(store.cardRom(q.card, rom, place)).latFont(18).toneGlow()
-                        if let m = q.card.d.first?.t { Text(m).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(2) }
+                        if case let m = store.practiceMeaning(q.card).t, !m.isEmpty { Text(m).ffFont(.subheadline).foregroundStyle(T.muted).lineLimit(2) }
                     }
                 }
                 .frame(maxWidth: .infinity)

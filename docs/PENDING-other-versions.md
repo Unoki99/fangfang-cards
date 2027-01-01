@@ -72,3 +72,6 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 ## From iOS 2.52
 - zh_en.txt (ZhEnglishMore.swift): English for 華語 words that had none: CC-CEDICT's through another spelling, a pointer or a reading with ü (the converter, Install/mandarin.js, loses those), and about 2,000 written for the app. zh_sv.txt has the Swedish of those found
 - 介面語言 has 简体中文 (uiLanguage 2; UILang.zh, ui_hans.txt): the app's own text made 簡體 character by character
+
+## From iOS 2.53
+- The cards (home card, 新詞 cards, character cards) show 華語 meanings in the two languages of 解釋, as the entries do (Store.zhColumns, ZhCardMeanings)

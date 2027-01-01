@@ -100,6 +100,21 @@ struct HomeCardArea: View {
     }
 }
 
+/// a 華語 card's meanings side by side, in the two languages chosen in 設定 (nil: not a 華語 card)
+struct ZhCardMeanings: View {
+    private let zh: [(n: Int, t: String)], en: [String], sv: [String], svLabel: String, own: Bool, svFirst: Bool
+    /// (zhSecond, pair: 設定's, read where the card is, so it's drawn again when they change)
+    @MainActor init?(card: Card, n: Int, zhSecond: Bool, pair: Int, store: Store) {
+        guard let c = store.zhColumns(card) else { return nil }
+        zh = c.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: shownDef(card.k, $0.offset, $0.element)) }
+        en = Array(c.en.prefix(n)); sv = Array(c.sv.prefix(n)); svLabel = c.svLabel; own = c.own
+        svFirst = pair == 2 && !zhSecond
+    }
+    var body: some View {
+        MeaningsOverview(zh: zh, en: en, enFrom: own ? "h" : "w", sv: sv, svLabel: svLabel, svFirst: svFirst)
+    }
+}
+
 /// the card's face: the word and how it's read, then its meanings, in Chinese and in English (when there are)
 struct HomeCardFace: View {
     let card: Card
@@ -107,6 +122,8 @@ struct HomeCardFace: View {
     @AppStorage("rom") private var rom = 0
     @AppStorage("place") private var place = -1
     @AppStorage(ToneColors.key) private var toneSys = 0
+    @AppStorage(ZhMeaning.key) private var zhSecond = false
+    @AppStorage(ZhMeaning.pairKey) private var pair = 0
     @State private var showDetail = false
     @EnvironmentObject var store: Store
 
@@ -161,8 +178,13 @@ struct HomeCardFace: View {
             }
             Rectangle().fill(T.fnEdge).frame(height: 2)
             // the meanings: Chinese on the left, English on the right (as in the dictionary's entries)
-            MeaningsOverview(zh: m.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: $0.element) },
-                             zhLabel: m.zhLabel, en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)))
+            // (華語: in the two languages 設定 says)
+            Group {
+                if let z = ZhCardMeanings(card: card, n: n, zhSecond: zhSecond, pair: pair, store: store) { z } else {
+                    MeaningsOverview(zh: m.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: $0.element) },
+                                     zhLabel: m.zhLabel, en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)))
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // (cut a little outside its place: the tags' rims are drawn over their edges)
             .padding(4)

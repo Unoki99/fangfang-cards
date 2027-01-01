@@ -290,6 +290,7 @@ struct ScrollColumn: View {
     @AppStorage(CardLook.hideReadingKey) private var hideReading = false
     @AppStorage(ZhMeaning.key) private var zhEnglish = false
     @AppStorage(ZhMeaning.twKey) private var twEnglish = false
+    @AppStorage(ZhMeaning.pairKey) private var pair = 0
     @EnvironmentObject var store: Store
 
     private var marked: Bool { state == .known || state == .familiar || state == .unknown }
@@ -411,8 +412,8 @@ struct ScrollColumn: View {
     }
 
     private var firstMeaning: String? {
-        _ = (zhEnglish, twEnglish)
-        if Lang.charOf(card.k) == nil, let en = store.englishMeanings(card)?.first { return en }
+        _ = (zhEnglish, twEnglish, pair)
+        if Lang.charOf(card.k) == nil || Lang.kind(card.k) == 1, let en = store.englishMeanings(card)?.first { return en }
         guard let d = card.d.first else { return nil }
         // (the first sense, without its numbering and the notes in brackets at its start)
         var t = shownDef(card.k, 0, d.t)
