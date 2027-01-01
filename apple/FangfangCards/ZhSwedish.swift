@@ -12,7 +12,7 @@ enum ZhSwedish {
         guard let url = Bundle.main.url(forResource: "zh_sv", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
         var t: [String: String] = [:]
-        t.reserveCapacity(16_000)
+        t.reserveCapacity(48_000)
         for line in text.split(separator: "\n") where !line.hasPrefix("#") {
             guard let i = line.lastIndex(of: "\t") else { continue }
             t[String(line[..<i])] = String(line[line.index(after: i)...])
@@ -29,25 +29,43 @@ enum ZhSwedish {
         private let texts: [(i: Int, text: String)]
         /// every meaning on its own, to know whether a form's word is there (allvarligt → allvarlig)
         private let words: Set<String>
+        /// each word in the texts → where in `texts` it is (so a search doesn't read all of them)
+        private let at: [String: [Int32]]
 
         init(_ place: (String) -> Int?) {
             var t: [(i: Int, text: String)] = []
             t.reserveCapacity(written.count)
             var w = Set<String>()
+            var x: [String: [Int32]] = [:]
             for (k, s) in written {
                 guard let i = place(k) else { continue }
                 let low = s.enFold
+                let n = Int32(t.count)
                 t.append((i, low))
+                for p in low.split(whereSeparator: { !$0.isLetter }) {
+                    let word = String(p)
+                    if x[word]?.last != n { x[word, default: []].append(n) }
+                }
                 for m in low.components(separatedBy: ";") { for a in m.components(separatedBy: ",") { w.insert(Look.bare(a).text) } }
             }
             texts = t
             words = w
+            at = x
         }
 
         /// without its notes in brackets: "(vard.) allvarlig" → "allvarlig"
         private static func bare(_ s: String) -> (text: String, noted: Bool) {
-            guard s.contains("(") else { return (s.trimmingCharacters(in: .whitespaces), false) }
-            let t = s.replacingOccurrences(of: #"\([^()]*\)"#, with: " ", options: .regularExpression)
+            guard s.contains("(") || s.contains(")") else { return (s.trimmingCharacters(in: .whitespaces), false) }
+            var t = "", depth = 0
+            for c in s {
+                if c == "(" {
+                    depth += 1
+                    t.append(" ")
+                } else if c == ")" {
+                    // (a note cut by its own comma: "vard.) oj")
+                    if depth == 0 { t = "" } else { depth -= 1 }
+                } else if depth == 0 { t.append(c) }
+            }
             return (t.split(separator: " ").joined(separator: " "), true)
         }
 
@@ -88,11 +106,14 @@ enum ZhSwedish {
             if q.hasPrefix("att ") { q = String(q.dropFirst(4)) }
             guard q.count >= 2 || q == "ö" || q == "å" else { return ([], false) }
             // the word itself, then (when no meaning is just it) the words it may be a form of
-            let forms = words.contains(q) ? [] : bases(q)
+            // (allvarligt, roligt, tyska: a meaning can be just that and still be meant as allvarlig, rolig, tysk)
+            let forms = words.contains(q) ? bases(q).filter { $0.hasSuffix("ig") || $0.hasSuffix("sk") } : bases(q)
             var best: [Int: Double] = [:]
             for (n, w) in ([q] + forms).enumerated() {
                 let form = n == 0 ? 0.0 : 1.0
-                for (i, text) in texts where text.contains(w) {
+                let places = w.split(whereSeparator: { !$0.isLetter }).first.flatMap { at[String($0)] } ?? []
+                for p in places {
+                    let (i, text) = texts[Int(p)]
                     for (m, meaning) in text.components(separatedBy: ";").enumerated() where meaning.contains(w) {
                         for (a, alt) in meaning.components(separatedBy: ",").enumerated() where alt.contains(w) {
                             let b = Self.bare(alt)
