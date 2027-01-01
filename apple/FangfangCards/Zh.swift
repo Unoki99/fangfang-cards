@@ -1047,6 +1047,7 @@ final class ZhDict: @unchecked Sendable {
         scByWord = scw
         if mandarin { DictOpenInfo.record("zhExtra", secs: Date().timeIntervalSince(tExtra), sql: false) }
         cardCount = obj["nc"] as? Int ?? out.count
+        if obj["lang"] == nil { ZhEnglishMore.fill(&out) }
         // your own words (詞典 → 自訂), after the dictionary's (so they're never study cards)
         let ownLang = ["yue": 2, "hak": 3, "ja": 4, "sv": 5, "en": 6][obj["lang"] as? String ?? ""] ?? 1
         for w in ZhOwnWords.of(ownLang) where !w.h.isEmpty && !w.tw.isEmpty {

@@ -14,7 +14,7 @@ struct ListenItem: Identifiable {
     struct Choice: Identifiable, Equatable {
         let zh: String; let en: String
         var id: String { zh }
-        var text: String { UILang.english ? en : zh }
+        var text: String { UILang.english ? en : UILang.zh(zh) }
     }
     let id: String
     /// 0 A1 … 5 C2
@@ -23,7 +23,7 @@ struct ListenItem: Identifiable {
     let zh: String
     let en: String
     let choices: [Choice]
-    var question: String { UILang.english ? en : zh }
+    var question: String { UILang.english ? en : UILang.zh(zh) }
 
     static let all: [ListenItem] = {
         guard let u = Bundle.main.url(forResource: "listen_zh", withExtension: "json"), let d = try? Data(contentsOf: u),

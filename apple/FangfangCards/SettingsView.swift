@@ -479,7 +479,7 @@ private struct LanguageSettings: View {
                 Picker(tr("語言"), selection: Binding(get: { store.lang }, set: { store.setLanguage($0) })) {
                     // (short: six don't fit side by side; English: TW ZH YUE HAK JA SV)
                     ForEach(0..<Lang.count, id: \.self) { i in
-                        Text(UILang.english ? ["TW", "ZH", "YUE", "HAK", "JA", "SV", "EN"][i] : ["台", "華", "粵", "客", "日", "瑞", "英"][i]).tag(i)
+                        Text(UILang.english ? ["TW", "ZH", "YUE", "HAK", "JA", "SV", "EN"][i] : UILang.zh(["台", "華", "粵", "客", "日", "瑞", "英"][i])).tag(i)
                     }
                 }.tip("語言")
                 .fitSegments()
@@ -491,8 +491,9 @@ private struct LanguageSettings: View {
             // the app's own language (buttons, menus, explanations); the dictionaries stay as they are
             Section {
                 Picker(tr("介面語言"), selection: $uiLang) {
-                    Text(tr("中文")).tag(0)
-                    Text("English").tag(1)
+                    Text(verbatim: "正體中文").tag(0)
+                    Text(verbatim: "简体中文").tag(2)
+                    Text(verbatim: "English").tag(1)
                 }.tip("介面語言")
                 .fitSegments()
             } header: {
@@ -998,7 +999,7 @@ private struct AboutSettings: View {
                     credit(tr("詞條、注音、釋義、例句"), "中華文化總會《兩岸常用詞典》（CC BY-NC-ND），g0v 萌典整理。拼音依注音轉寫，例句讀音依詞推算。")
                     credit(tr("漢字卡的字義"), "教育部《重編國語辭典修訂本》（創用CC 姓名標示-禁止改作 3.0 臺灣），g0v 萌典整理。解釋和用例照錄，引用的古書省略。")
                     credit(tr("漢字等級"), "HSK 3.0 漢字表、TOCFL（TBCL）漢字表")
-                    credit(tr("英文解釋"), "CC-CEDICT（CC BY-SA 4.0）")
+                    credit(tr("英文解釋"), "CC-CEDICT（CC BY-SA 4.0）；它沒有的常用詞由方方詞卡用 AI 寫（CC BY-SA 4.0）")
                     credit(tr("瑞典文解釋"), "翻譯自 CC-CEDICT 的英文解釋（AI 翻譯），以 CC BY-SA 4.0 授權")
                     credit(tr("詞表"), "HSK 3.0（ivankra/hsk30，MIT）、TOCFL 華語八千詞（ivankra/tocfl）")
                     credit(tr("部首組合"), "字的組成：cjkvi-ids（CHISE IDS，GPLv2）")

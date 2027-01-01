@@ -1,13 +1,45 @@
 import Foundation
 
 /// The app's own language, for buttons, menus and explanations: 中文 (as the code is written) or English (from
-/// ui_en.json, keyed by the Chinese text). The dictionaries' content (meanings, examples) stays as it is.
+/// ui_en.json, keyed by the Chinese text), or 中文 in 簡體 (made from the same text, character by character: ui_hans.txt).
+/// The dictionaries' content (meanings, examples) stays as it is.
 enum UILang {
-    /// 0 = 中文, 1 = English
+    /// 0 = 正體中文, 1 = English, 2 = 简体中文
     static let key = "uiLanguage"
     /// (read each time: it changes as soon as 設定 changes it)
     static var english: Bool { UserDefaults.standard.integer(forKey: key) == 1 }
+    static var hans: Bool { UserDefaults.standard.integer(forKey: key) == 2 }
     nonisolated(unsafe) private static var table: [String: String]?
+
+    /// 正體 character → 簡體 (two lines of the same length in ui_hans.txt)
+    private static let pairs: [Character: Character] = {
+        guard let u = Bundle.main.url(forResource: "ui_hans", withExtension: "txt"), let t = try? String(contentsOf: u, encoding: .utf8) else { return [:] }
+        let l = t.split(separator: "\n")
+        guard l.count >= 2 else { return [:] }
+        return Dictionary(zip(l[0], l[1]), uniquingKeysWith: { a, _ in a })
+    }()
+    /// words that aren't one character for one (著 is 着 except in these)
+    private static let words: [(String, String)] = [
+        ("着作", "著作"), ("着名", "著名"), ("着者", "著者"), ("显着", "显著"), ("原着", "原著"), ("名着", "名著"), ("土着", "土著"),
+        ("编着", "编著"), ("译着", "译著"), ("了望", "瞭望"), ("干坤", "乾坤"), ("计画", "计划"), ("规画", "规划"), ("回覆", "回复"), ("答覆", "答复"),
+    ]
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var made: [String: String] = [:]
+    /// the app's own 中文, in 簡體 when that's chosen. (The language's own words in an explanation, between ⟦ and ⟧, stay as they are.)
+    static func zh(_ s: String) -> String { hans ? toHans(s) : s }
+    static func toHans(_ s: String) -> String {
+        lock.lock(); defer { lock.unlock() }
+        if let m = made[s] { return m }
+        var out = "", keep = false
+        for c in s {
+            if c == "⟦" { keep = true } else if c == "⟧" { keep = false }
+            out.append(keep ? c : pairs[c] ?? c)
+        }
+        for (a, b) in words where out.contains(a) { out = out.replacingOccurrences(of: a, with: b) }
+        if made.count > 6000 { made = [:] }
+        made[s] = out
+        return out
+    }
 
     /// the English for a piece of text (with {0} {1}… where the values go), or nil
     static func english(for key: String) -> String? {
@@ -45,7 +77,7 @@ struct TR: ExpressibleByStringInterpolation {
 
     var text: String {
         let en = UILang.english
-        var s = (en ? UILang.english(for: key) : nil) ?? key
+        var s = (en ? UILang.english(for: key) : nil) ?? UILang.zh(key)
         for (i, a) in args.enumerated() {
             let v = en && own[i] ? (UILang.english(for: a) ?? a) : a
             s = s.replacingOccurrences(of: "{\(i)}", with: v)
@@ -61,12 +93,12 @@ func tr(_ t: TR) -> String { t.text }
 func trSaveVerb() -> String { UILang.english ? "Save" : "收藏" }
 
 /// a piece of the app's text that isn't written out where it's shown (a title passed along, a name from a list)
-func trs(_ s: String) -> String { UILang.english ? (UILang.english(for: s) ?? s) : s }
+func trs(_ s: String) -> String { UILang.english ? (UILang.english(for: s) ?? s) : UILang.zh(s) }
 
 extension UILang {
     /// a name the app puts together (the 新詞 groups, the HSK/TOCFL levels), in the app's language
     static func label(_ s: String) -> String {
-        guard english else { return s }
+        guard english else { return zh(s) }
         if let e = english(for: s) { return e }
         var t = s
         for (a, b) in parts { t = t.replacingOccurrences(of: a, with: b) }

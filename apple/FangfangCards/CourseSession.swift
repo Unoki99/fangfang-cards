@@ -46,7 +46,7 @@ struct CourseQuestion: Identifiable {
         return .init(point: p, kind: .order(first: o.pieces.first ?? "", pieces: rest, right: [full] + o.also), full: full, en: o.en)
     }
     static func judge(_ p: CoursePoint, _ x: CoursePoint.Pair) -> CourseQuestion {
-        .init(point: p, kind: .judge(options: [x.wrong, x.right].shuffled(), right: x.right, why: UILang.english ? x.en : x.zh),
+        .init(point: p, kind: .judge(options: [x.wrong, x.right].shuffled(), right: x.right, why: UILang.english ? x.en : UILang.zh(x.zh)),
               full: x.right, en: "")
     }
     /// a dictionary sentence with the structure's parts taken out. (Only a structure of two parts or more: its wrong
@@ -566,7 +566,7 @@ enum CourseWriting {
 
     static func prompt(_ p: CoursePoint, _ mine: String) -> String {
         let name = p.lang == 1 ? "Mandarin Chinese as used in Taiwan (traditional characters)" : p.lang == 4 ? "Japanese" : "Swedish"
-        let reply = UILang.english ? "English" : "Traditional Chinese (Taiwan)"
+        let reply = UILang.english ? "English" : UILang.hans ? "Simplified Chinese" : "Traditional Chinese (Taiwan)"
         let quoted = (try? JSONSerialization.data(withJSONObject: [mine])).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         return """
         A learner of \(name) was asked to write one sentence of their own using this grammar point:

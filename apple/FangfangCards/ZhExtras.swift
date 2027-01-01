@@ -156,6 +156,8 @@ struct MeaningsOverview: View {
     var zhLabel: String = "華"
     let en: [String]
     var enNote: String? = nil
+    /// where the English is from (TwEnglish's letter)
+    var enFrom: Character = "w"
     /// 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     var sv: [String] = []
     var svLabel: String = trs("瑞")
@@ -249,7 +251,7 @@ struct MeaningsOverview: View {
         VStack(alignment: .leading, spacing: 6) {
             Chip(text: tr("英"), fill: T.fn, edge: T.fnEdge, ink: T.muted)
             VStack(alignment: .leading, spacing: 3) {
-                ZhEnglishList(items: en, links: links.en)
+                ZhEnglishList(items: en, sources: Array(repeating: enFrom, count: en.count), links: links.en)
                 if let enNote { Text(enNote).ffFont(.caption2).foregroundStyle(T.muted) }
             }
         }

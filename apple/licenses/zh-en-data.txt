@@ -1,0 +1,6 @@
+More English for 華語 words (FangfangCards/zh_en.txt)
+
+Lines marked "c": the English of CC-CEDICT (https://cc-cedict.org, published by MDBG) for words it writes another way or
+only points from to another word, matched to them for this app. CC-CEDICT is licensed CC BY-SA 4.0.
+Lines marked "a": written for this app with AI (Claude), not taken or translated from any dictionary.
+The whole file is shared under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).

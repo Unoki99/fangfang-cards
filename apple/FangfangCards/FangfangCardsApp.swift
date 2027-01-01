@@ -542,8 +542,9 @@ struct LanguageWelcome: View {
     @ViewBuilder private var stepLanguage: some View {
         heading(tr("介面語言"), tr("按鈕與選單"))
         Picker("", selection: $uiLang) {
-            Text("中文").tag(0)
-            Text("English").tag(1)
+            Text(verbatim: "正體中文").tag(0)
+            Text(verbatim: "简体中文").tag(2)
+            Text(verbatim: "English").tag(1)
         }.tip("介面語言")
         .fitSegments()
         heading(tr("字形"), tr("華語、粵語、日語的漢字"))

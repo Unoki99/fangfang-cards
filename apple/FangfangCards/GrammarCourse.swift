@@ -24,7 +24,7 @@ struct CoursePoint: Identifiable, Hashable {
         /// one rule: the form or the case, what it says, and its examples (any of them can be empty)
         struct Row { let head: String; let body: String; let examples: [String] }
         let kind: Kind; let zh: [Row]; let en: [Row]
-        var rows: [Row] { UILang.english ? en : zh }
+        var rows: [Row] { UILang.english ? en : zh.map { Row(head: UILang.zh($0.head), body: UILang.zh($0.body), examples: $0.examples) } }
     }
 
     let id: String
@@ -51,9 +51,9 @@ struct CoursePoint: Identifiable, Hashable {
     let level: Int
     let unit: Int
 
-    var title: String { UILang.english && !titleEn.isEmpty ? titleEn : titleZh }
-    var why: String { UILang.english ? en : zh }
-    var task: String { UILang.english ? taskEn : taskZh }
+    var title: String { UILang.english && !titleEn.isEmpty ? titleEn : UILang.zh(titleZh) }
+    var why: String { UILang.english ? en : UILang.zh(zh) }
+    var task: String { UILang.english ? taskEn : UILang.zh(taskZh) }
     /// between the words of its sentences
     var space: String { lang == 5 ? " " : "" }
     /// where it is in a sentence (nil: it isn't, or it's a word that only looks like it)
@@ -88,7 +88,7 @@ struct CourseUnit: Identifiable, Hashable {
     let zh: String
     let en: String
     let points: [CoursePoint]
-    var title: String { UILang.english ? en : zh }
+    var title: String { UILang.english ? en : UILang.zh(zh) }
     static func == (a: CourseUnit, b: CourseUnit) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 }

@@ -806,7 +806,7 @@ struct ZhEntryBody: View {
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
             if entry.moe {
-                Text(tr("這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）；英文解釋來自 CC-CEDICT。"))
+                Text(tr("這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
             // 《重編國語辭典修訂本》 (a character's)
@@ -840,8 +840,8 @@ struct ZhEntryBody: View {
         var l = [EntrySources.own(dict.isHak ? trs("教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）") : entry.moe ? moe : trs("中華文化總會《兩岸常用詞典》（CC BY-NC-ND）"))]
         if entry.extra { l = [] }
         if dict.lang == 1 && pair == 2 { l = [] }
-        if !entry.enList.isEmpty && (dict.lang != 1 || pair != 1 || swedish.isEmpty) { l.append(EntrySources.english("CC-CEDICT（CC BY-SA 4.0）")) }
-        if !swedish.isEmpty { l.append(EntrySources.swedish(trs("瑞典文：翻譯自 CC-CEDICT（CC BY-SA 4.0）"))) }
+        if !entry.enList.isEmpty && (dict.lang != 1 || pair != 1 || swedish.isEmpty) { l.append(ownEnglish ? EntrySources.english(trs("方方詞卡寫的英文（AI）"), "h") : EntrySources.english("CC-CEDICT（CC BY-SA 4.0）")) }
+        if !swedish.isEmpty { l.append(EntrySources.swedish(ownEnglish ? trs("瑞典文：翻譯自方方詞卡的英文（AI）") : trs("瑞典文：翻譯自 CC-CEDICT（CC BY-SA 4.0）"))) }
         return l
     }
     /// the rest of what it's made with
@@ -878,6 +878,8 @@ struct ZhEntryBody: View {
         return out
     }
 
+    /// its English was written for the app, not CC-CEDICT's
+    private var ownEnglish: Bool { dict.lang == 1 && ZhEnglishMore.own(entry) }
     /// the short meanings, numbered as the ones below, beside the English
     @ViewBuilder private var meaningsOverview: some View {
         // the English meanings, one per line
@@ -892,7 +894,7 @@ struct ZhEntryBody: View {
         let svs = dict.isEn ? entry.enSv : swedish
         if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
             let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
-            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.lang == 1 && ZhMeaning.swedish, more: dict.isSv ? entry.svZhMore : [], links: to,
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.lang == 1 && ZhMeaning.swedish, more: dict.isSv ? entry.svZhMore : [], links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
         }
     }

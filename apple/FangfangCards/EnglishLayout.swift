@@ -192,5 +192,5 @@ extension UILang {
         "臺華共同": "same as Mandarin", "前綴": "prefix", "後綴": "suffix",
     ]
     /// 名詞 → noun, in English; anything else as it is
-    static func kind(_ s: String) -> String { english ? (kinds[s] ?? s) : s }
+    static func kind(_ s: String) -> String { english ? (kinds[s] ?? s) : zh(s) }
 }

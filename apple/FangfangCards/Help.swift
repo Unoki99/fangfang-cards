@@ -41,14 +41,24 @@ struct HelpText: Decodable {
         }
         return out
     }()
+    /// (the same for 簡體)
+    private static let fromHans: [String: String] = {
+        var out: [String: String] = [:]
+        for k in all.keys.sorted() where !k.contains("|") && !k.hasPrefix("#") {
+            let s = UILang.toHans(k)
+            if s != k, out[s] == nil { out[s] = k }
+        }
+        return out
+    }()
 
     static func find(_ key: String, _ file: String) -> (title: String, text: String)? {
         var k = key
         var h = all[file + "|" + k] ?? all[k]
         if h == nil, UILang.english, let zh = fromEnglish[key] { k = zh; h = all[file + "|" + k] ?? all[k] }
+        if h == nil, UILang.hans, let zh = fromHans[key] { k = zh; h = all[file + "|" + k] ?? all[k] }
         guard let h else { return nil }
         let name = UILang.english ? (h.m ?? (k.hasPrefix("#") ? "" : trs(k))) : (h.n ?? (k.hasPrefix("#") ? String(k.dropFirst()) : k))
-        return (clean(name), UILang.english ? h.e : h.t)
+        return (clean(UILang.zh(name)), UILang.english ? h.e : UILang.zh(h.t))
     }
 
     /// 加入 {0} 個 → 加入; 分享（{0} 頁） → 分享

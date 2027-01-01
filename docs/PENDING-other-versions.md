@@ -68,3 +68,7 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 
 ## From iOS 2.51
 - 練習範圍 → 熟悉的詞 (Store.familiarScope, as practiceGroup): only the words with status 3, without the 認識 words due for review. A practice left half way is kept with its range (practiceSaveScope)
+
+## From iOS 2.52
+- zh_en.txt (ZhEnglishMore.swift): English for 華語 words that had none: CC-CEDICT's through another spelling, a pointer or a reading with ü (the converter, Install/mandarin.js, loses those), and about 2,000 written for the app. zh_sv.txt has the Swedish of those found
+- 介面語言 has 简体中文 (uiLanguage 2; UILang.zh, ui_hans.txt): the app's own text made 簡體 character by character

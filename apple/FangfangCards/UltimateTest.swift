@@ -13,7 +13,7 @@ struct UltimateQuestion: Identifiable {
     let enWhy: String
     var id: String { text }
     var plain: String { CoursePoint.plain(text) }
-    var why: String { UILang.english ? enWhy : zhWhy }
+    var why: String { UILang.english ? enWhy : UILang.zh(zhWhy) }
 }
 
 enum Ultimate {
@@ -31,7 +31,7 @@ enum Ultimate {
     }()
     static func use(_ s: String) -> String {
         guard let u = uses[s], u.count >= 2 else { return "" }
-        return UILang.english ? u[1] : u[0]
+        return UILang.english ? u[1] : UILang.zh(u[0])
     }
 }
 

@@ -57,7 +57,7 @@ enum ZhSwedish {
             let en = e.enList
             guard Gemini.on, !en.isEmpty, ZhSwedish.meanings(e.k).isEmpty, asked.insert(e.k).inserted else { return }
             let prompt = """
-            Translate this entry of the Chinese–English dictionary CC-CEDICT into Swedish, as a Chinese–Swedish dictionary would \
+            Translate this entry of a Chinese–English dictionary into Swedish, as a Chinese–Swedish dictionary would \
             write it: short natural Swedish equivalents, verbs in the infinitive without "att", nouns in the indefinite form \
             without article, one string for each English sense, in the same order. Keep notes short, in parentheses. Translate \
             only the English given; add no meanings of your own.

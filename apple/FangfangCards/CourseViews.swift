@@ -309,7 +309,7 @@ struct CoursePointView: View {
         VStack(alignment: .leading, spacing: 5) {
             Label { Text(x.wrong).foregroundStyle(T.glyph) } icon: { Image(systemName: "xmark").foregroundStyle(AnswerShine.colour(false)) }
             Label { Text(x.right).foregroundStyle(T.glyph) } icon: { Image(systemName: "checkmark").foregroundStyle(AnswerShine.colour(true)) }
-            Text(UILang.english ? x.en : x.zh).ffFont(.footnote).foregroundStyle(T.muted)
+            Text(UILang.english ? x.en : UILang.zh(x.zh)).ffFont(.footnote).foregroundStyle(T.muted)
         }
         .ffFont(.body)
     }

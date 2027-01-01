@@ -1860,7 +1860,7 @@ struct SvCompoundBlock: View {
                                 .foregroundStyle(SvColors.color(st.kind == .prefix ? 2 : (st.kind == .suffix ? 3 : 5)))
                                 .frame(minWidth: 52, alignment: .leading)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(UILang.english || SvGuess.show == 2 ? st.en : st.zh).ffFont(.subheadline).foregroundStyle(T.glyph)
+                                Text(UILang.english || SvGuess.show == 2 ? st.en : UILang.zh(st.zh)).ffFont(.subheadline).foregroundStyle(T.glyph)
                                 if st.cls != .any && st.kind != .prefix {
                                     Text(tr("→ ") + trs(st.cls.name)).ffFont(.caption).foregroundStyle(T.muted)
                                 }

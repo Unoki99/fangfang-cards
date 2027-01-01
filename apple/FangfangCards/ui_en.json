@@ -1774,7 +1774,7 @@
  "檢查": "Check",
  "用詞": "Wording",
  "華語語法和用詞檢查：AI 會仔細看你寫的句子，把錯的地方和不合適的詞劃掉、補上對的，再說明為什麼。": "Mandarin grammar and wording check: the AI reads what you wrote carefully, crosses out mistakes and words that don't suit, puts in what's right, and explains why.",
- "這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）；英文解釋來自 CC-CEDICT。": "The 兩岸常用詞典 doesn't have this word: its reading and meanings are from the Ministry of Education's 重編國語辭典修訂本 (CC BY-ND 3.0 TW); English from CC-CEDICT.",
+ "這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）。": "The 兩岸常用詞典 doesn't have this word: its reading and meanings are from the Ministry of Education's 重編國語辭典修訂本 (CC BY-ND 3.0 TW).",
  "引文": "Quotations",
  "其他唸法（不分腔口）": "Other readings (any place)",
  "也講：": "Also said: ",
@@ -2898,5 +2898,8 @@
  "翻譯自 CC-CEDICT 的英文解釋（AI 翻譯），以 CC BY-SA 4.0 授權": "Translated from CC-CEDICT’s English (by AI), shared under CC BY-SA 4.0",
  "熟悉的詞": "Familiar words",
  "熟悉的詞（{0}）": "Familiar words ({0})",
- "還沒有熟悉的詞": "No familiar words yet"
+ "還沒有熟悉的詞": "No familiar words yet",
+ "CC-CEDICT（CC BY-SA 4.0）；它沒有的常用詞由方方詞卡用 AI 寫（CC BY-SA 4.0）": "CC-CEDICT (CC BY-SA 4.0); common words it doesn’t have were written for Fangfang with AI (CC BY-SA 4.0)",
+ "方方詞卡寫的英文（AI）": "English written for Fangfang (AI)",
+ "瑞典文：翻譯自方方詞卡的英文（AI）": "Swedish: translated from Fangfang’s English (AI)"
 }

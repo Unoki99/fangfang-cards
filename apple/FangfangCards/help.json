@@ -420,8 +420,8 @@
   "e": "Goes into the app without installing it now."
  },
  "介面語言": {
-  "t": "按鈕和選單用中文還是英文。不會改你要學的語言。",
-  "e": "Chinese or English for the buttons and menus. It doesn't change what you're learning."
+  "t": "按鈕和選單用正體中文、簡體中文還是英文。不會改你要學的語言。",
+  "e": "Traditional Chinese, simplified Chinese or English for the buttons and menus. It doesn't change what you're learning."
  },
  "字形": {
   "t": "漢字用正體字還是簡體字。",

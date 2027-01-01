@@ -125,7 +125,7 @@ private struct LookupHistoryPage<Row: View>: View {
         if Calendar.current.isDateInToday(d) { return trs("今天") }
         if Calendar.current.isDateInYesterday(d) { return trs("昨天") }
         let f = DateFormatter()
-        f.locale = Locale(identifier: UILang.english ? "en" : "zh-Hant-TW")
+        f.locale = Locale(identifier: UILang.english ? "en" : UILang.hans ? "zh-Hans" : "zh-Hant-TW")
         f.setLocalizedDateFormatFromTemplate("MMMdEEE")
         return f.string(from: d)
     }

@@ -24,7 +24,7 @@ struct GrammarAIResult: Equatable {
 extension Gemini {
     /// the text checked by the AI (thinking it through)
     static func grammar(_ text: String) async throws -> GrammarAIResult {
-        let explain = UILang.english ? "English" : (Simp.on ? "Simplified Chinese" : "Traditional Chinese (Taiwan)")
+        let explain = UILang.english ? "English" : (Simp.on || UILang.hans ? "Simplified Chinese" : "Traditional Chinese (Taiwan)")
         let p = """
         A learner of Mandarin Chinese wrote this text. Check it in two ways: its grammar (word order, missing or extra \
         words, particles, measure words, aspect, characters written wrong), and whether each word suits (word choice: \

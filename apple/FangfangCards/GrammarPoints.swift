@@ -350,7 +350,7 @@ enum GrammarFind {
         case "sv": return "Swedish"
         case "ja": return "Japanese"
         case "yue": return "written Cantonese (粵語白話文, traditional characters)"
-        default: return UILang.english ? "English" : "Traditional Chinese (繁體中文, Taiwan usage)"
+        default: return UILang.english ? "English" : UILang.hans ? "Simplified Chinese (简体中文)" : "Traditional Chinese (繁體中文, Taiwan usage)"
         }
     }
 
@@ -1349,7 +1349,7 @@ struct GrammarRubric {
     /// its name in the app's language
     static func title(_ id: String) -> String {
         guard let r = all.first(where: { $0.id == id }) else { return id }
-        return UILang.english ? r.en : r.zh
+        return UILang.english ? r.en : UILang.zh(r.zh)
     }
 
     /// which part a heading names
