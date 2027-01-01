@@ -4697,14 +4697,15 @@ struct SwipePages<A: View, B: View>: View {
                 HStack(alignment: .top, spacing: 0) {
                     // (a little room inside each page: the boxes' edges (華, 英, 通行) were cut at the top and left,
                     // and the next page's showed at the right edge; each page is cut at its own edge. Each page as
+                    // (20, 16 of it taken back outside: a lit box's glow goes 16 past its edge, and was cut off straight)
                     // tall as its own content: the box takes the height of the page shown, not the taller one)
-                    first.padding(.horizontal, 4).padding(.vertical, 4)
+                    first.padding(.horizontal, 20).padding(.vertical, 10)
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[0] = $0 }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .containerRelativeFrame(.horizontal).clipped()
                         .modifier(PageHeld(on: !moving, shown: page <= 0)).id(0)
-                    second.padding(.horizontal, 4).padding(.vertical, 4)
+                    second.padding(.horizontal, 20).padding(.vertical, 10)
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[1] = $0 }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -4722,6 +4723,7 @@ struct SwipePages<A: View, B: View>: View {
             .onChange(of: moving) { _, on in if on { start = page } }
             .onAppear { if pos == nil { pos = min(max(page, 0), titles.count - 1) } }
             .onChange(of: pos) { _, p in if let p, p != page { page = p } }
+            .padding(.horizontal, -16).padding(.vertical, -6)
         }
         // (a source tapped on the other page, or under both: its meanings are on the first)
         .onSourceTap { go(0) }

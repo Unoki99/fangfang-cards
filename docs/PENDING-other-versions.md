@@ -94,3 +94,6 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 
 ## From iOS 2.59
 - 台語 and 華語 searched in English: EnglishRank.swift and en_zh.txt (English → 華語 → the words with that meaning, with how common they are); apple/tools/english_rank has the words to check with
+
+## From iOS 2.60
+- An entry's lit box: its glow isn't cut off at the page's edge (SwipePages: more room inside, taken back outside)
