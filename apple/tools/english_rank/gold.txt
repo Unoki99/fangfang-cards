@@ -294,3 +294,19 @@ blood|血
 bone|骨頭 骨
 heart|心 心臟
 stomach|胃 腹肚
+primary|主要 首要 頭
+main|主要
+basic|基本 基礎
+consider|考慮
+decide|決定
+serious|嚴重 認真
+reason|理由 原因 因端
+purpose|目的
+method|方法 步數
+system|系統 制度
+quality|品質
+support|支持
+on purpose|刁工 刁意故
+suddenly|雄雄 突然
+frequently|定定 捷捷 常常
+dollar|箍

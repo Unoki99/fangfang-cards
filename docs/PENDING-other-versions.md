@@ -95,5 +95,8 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 ## From iOS 2.59
 - 台語 and 華語 searched in English: EnglishRank.swift and en_zh.txt (English → 華語 → the words with that meaning, with how common they are); apple/tools/english_rank has the words to check with
 
+## From iOS 2.63
+- The same search: a word found only through a 華語 word of one character isn't shown when its own English says something else; the search inside a longer meaning comes after the words that mean it; about 930 more English words written by hand in en_zh.txt
+
 ## From iOS 2.60
 - An entry's lit box: its glow isn't cut off at the page's edge (SwipePages: more room inside, taken back outside)

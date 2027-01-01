@@ -134,22 +134,27 @@ extension TwEnglish {
         // what their 華語 meanings say
         var near: [String: Double] = [:]
         if let to {
-            func put(_ k: String, _ s: Double) { near[k] = max(near[k] ?? 0, s) }
-            func meaning(_ g: String, _ s: Double) {
+            // (w: the 華語 word. One of a single character often means several things, 元 both "primary" and "dollar", 想 both
+            // "think" and "want": a word found only through it (箍, 欲) isn't shown when its own English says something else)
+            func put(_ k: String, _ s: Double, _ w: String) {
+                if w.count == 1, hits[k] == nil, !TwEnglish.meanings(k).isEmpty { return }
+                near[k] = max(near[k] ?? 0, s)
+            }
+            func meaning(_ g: String, _ s: Double, _ w: String) {
                 for k in d.termIndex[g] ?? [] {
                     let i = d.gl[k]?.firstIndex { $0.t == g } ?? 0
-                    put(k, s * max(0.5, 1 - 0.1 * Double(i)))
+                    put(k, s * max(0.5, 1 - 0.1 * Double(i)), w)
                 }
             }
             for z in to.zh {
-                meaning(z.w, z.s)
+                meaning(z.w, z.s, z.w)
                 // (the same word in both languages)
-                for c in d.hanMap[z.w] ?? [] { let k = z.w + "\t" + c; if d.baseKeys.contains(k) { put(k, z.s * (to.sure ? 0.75 : 0.5)) } }
+                for c in d.hanMap[z.w] ?? [] { let k = z.w + "\t" + c; if d.baseKeys.contains(k) { put(k, z.s * (to.sure ? 0.75 : 0.5), z.w) } }
             }
-            // (撿 in 撿到: a meaning that only starts with it)
-            let longer = to.zh.filter { (2...3).contains($0.w.count) }
+            // (撿 in 撿到: a meaning that only starts with it; not 表示意願: that says how the word is used)
+            let longer = to.zh.filter { (2...3).contains($0.w.count) && !["表示", "形容", "比喻"].contains($0.w) }
             if !longer.isEmpty {
-                for g in d.termIndex.keys { for z in longer where g.count > z.w.count && g.count <= z.w.count + 2 && g.hasPrefix(z.w) { meaning(g, z.s * 0.45) } }
+                for g in d.termIndex.keys { for z in longer where g.count > z.w.count && g.count <= z.w.count + 2 && g.hasPrefix(z.w) { meaning(g, z.s * 0.45, z.w) } }
             }
         }
         let sure = to?.sure ?? false, use = used(d)
@@ -170,6 +175,8 @@ extension TwEnglish {
             if d.raw.reg[k] == "文" { s += 3.6 }
             if d.raw.loc?[k] != nil { s += 5.3 }
             s -= b * (sure ? 9.3 : 10.6)
+            // (the search only inside something longer, "primary school student": after all the words that mean it)
+            if let m = hits[k], m.tier >= 20, b < 0.5 { s += 100 }
             return (s, k)
         }
         var out = scored.sorted { ($0.s, $0.k) < ($1.s, $1.k) }.map { $0.k }
