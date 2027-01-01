@@ -186,7 +186,7 @@ struct LevelWordsView: View {
                 Section {
                     CharLevelGrid(cards: shown) { detail = $0 }
                 } footer: {
-                    HelpNote(tr("按住一個字可以在認識和不熟之間換。綠色 = 認識，黃色 = 熟悉，紅色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。")).ffFont(.caption)
+                    HelpNote(tr("按住一個字可以在認識和不熟之間換。藍色 = 認識，黃色 = 熟悉，橘色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。")).ffFont(.caption)
                 }
                 .listRowBackground(Color.clear)
             } else {
@@ -255,12 +255,17 @@ struct LevelWordsView: View {
     }
 
     @ViewBuilder private func statusIcon(_ c: Card) -> some View {
-        MarkIcon(mark: store.status(c), empty: true)
+        switch store.status(c) {
+        case WordMark.known?: Image(systemName: "checkmark.circle.fill").foregroundStyle(T.progressBlue)
+        case WordMark.familiar?: Image(systemName: "eye.circle.fill").foregroundStyle(T.progressYellow)
+        case WordMark.unknown?: Image(systemName: "questionmark.circle.fill").foregroundStyle(T.progressOrange)
+        default: Image(systemName: "circle").foregroundStyle(T.muted)
+        }
     }
 }
 
 
-/// a level's characters as a grid (the same look as 認識的漢字): green 認識, yellow 熟悉, red 不熟, plain not seen;
+/// a level's characters as a grid (the same look as 認識的漢字): blue 認識, yellow 熟悉, orange 不熟, plain not seen;
 /// tap opens, hold switches 認識 ⇄ 不熟
 struct CharLevelGrid: View {
     let cards: [Card]

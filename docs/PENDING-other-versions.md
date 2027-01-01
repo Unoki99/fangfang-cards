@@ -63,5 +63,5 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 ## From iOS 2.49
 - New mark 熟悉 (status 3 in progress.status; WordMark in Models.swift): known passively. Counts as known, is in 不熟 and its practice (asked the other way round: word from meaning, sentence, writing), 認識 after enough right answers. Swiped down / a button between ↺ and ✓ / ↓; in an entry between 不熟 and 認識 (key F / ㄑ); Safari op "f", the words sent to the add-on have it as "m" (and in "k"). Android and desktop keep a synced 3 as it is, but show it in no list and don't count it yet.
 - The old 熟悉 is called 認識 everywhere (help.json and ui_en.json have their keys renamed on iOS only: not identical to Android's until this is ported)
-- Colours: 認識 green, 熟悉 yellow, 不熟 red; bars with 熟悉 between the two (SplitPotionBar familiar:), MarkLegend under them
+- Colours: marks (buttons, stamps, labels) 認識 green, 熟悉 yellow, 不熟 red; the progress bars, grids and lists stay blue and orange, 熟悉 yellow (T.progressInk); bars with 熟悉 between the two (SplitPotionBar familiar:), MarkLegend under them
 - 華語 meanings in two of 中文, Swedish and English (ZhMeaning.pair, ZhSwedish.swift, zh_sv.txt), AI for the words without Swedish

@@ -162,7 +162,7 @@ enum PotionPalette { case rainbow, blue }
 
 // MARK: - two potions in one tube (HSK progress)
 
-/// One glass tube with the potions: 認識 from the left (green) and 熟悉 after it (yellow), 不熟 from the right (red); the
+/// One glass tube with the potions: 認識 from the left (blue) and 熟悉 after it (yellow), 不熟 from the right (orange); the
 /// glass between them is what hasn't been seen yet.
 struct SplitPotionBar: View {
     let known: Double                  // 0–1 (the 熟悉 ones too)
@@ -171,7 +171,7 @@ struct SplitPotionBar: View {
     var height: CGFloat = 24
     var label = trs("進度")
     /// one colour for the bar (a level's colour): 認識 in it, 不熟 in a pale version of it, 熟悉 halfway between them;
-    /// nil = green, yellow and red
+    /// nil = blue, yellow and orange
     var tint: Color? = nil
     @State private var shownK = 0.0
     @State private var shownU = 0.0
@@ -208,22 +208,22 @@ private struct SplitPotionLiquid: View, Animatable {
         set { known = newValue.first; familiar = newValue.second.first; unknown = newValue.second.second }
     }
 
-    static let green = Gradient(stops: [
-        .init(color: Color(hex: 0x138a4c), location: 0),
-        .init(color: Color(hex: 0x2fbf6b), location: 0.45),
-        .init(color: Color(hex: 0x5fe08f), location: 0.8),
-        .init(color: Color(hex: 0xa4f5bd), location: 1.0),
+    static let blue = Gradient(stops: [
+        .init(color: Color(hex: 0x3a3fd8), location: 0),
+        .init(color: Color(hex: 0x4f7dff), location: 0.45),
+        .init(color: Color(hex: 0x6eaaff), location: 0.8),
+        .init(color: Color(hex: 0x9ad8ff), location: 1.0),
     ])
     static let yellow = Gradient(stops: [
-        .init(color: Color(hex: 0xf0b429), location: 0),
-        .init(color: Color(hex: 0xffd24d), location: 0.5),
-        .init(color: Color(hex: 0xffe88a), location: 1.0),
+        .init(color: Color(hex: 0xffd84a), location: 0),
+        .init(color: Color(hex: 0xffe066), location: 0.5),
+        .init(color: Color(hex: 0xfff0a3), location: 1.0),
     ])
-    static let red = Gradient(stops: [
-        .init(color: Color(hex: 0xffb3a0), location: 0),
-        .init(color: Color(hex: 0xff7d6b), location: 0.3),
-        .init(color: Color(hex: 0xf0524a), location: 0.65),
-        .init(color: Color(hex: 0xc93038), location: 1.0),
+    static let orange = Gradient(stops: [
+        .init(color: Color(hex: 0xffd27a), location: 0),
+        .init(color: Color(hex: 0xffa94d), location: 0.25),
+        .init(color: Color(hex: 0xff7a2e), location: 0.65),
+        .init(color: Color(hex: 0xe8551c), location: 1.0),
     ])
 
     var body: some View {
@@ -299,8 +299,8 @@ private struct SplitPotionLiquid: View, Animatable {
                 side(ctx, uEdge, fromLeft: false, gradient: Gradient(colors: [tint.opacity(0.35), tint.opacity(0.22)]), seed: 1.7)
             } else {
                 side(ctx, fEdge, fromLeft: true, gradient: SplitPotionLiquid.yellow, seed: 0.8)
-                side(ctx, kEdge, fromLeft: true, gradient: SplitPotionLiquid.green, seed: 0)
-                side(ctx, uEdge, fromLeft: false, gradient: SplitPotionLiquid.red, seed: 1.7)
+                side(ctx, kEdge, fromLeft: true, gradient: SplitPotionLiquid.blue, seed: 0)
+                side(ctx, uEdge, fromLeft: false, gradient: SplitPotionLiquid.orange, seed: 1.7)
             }
         }
     }
@@ -459,7 +459,7 @@ struct HSKProgressView: View {
                 Text(tr("認識的漢字")).ffFont(.headline).foregroundStyle(T.glyph)
                 Text(tr("\(p.total) 字")).ffFont(.caption).foregroundStyle(T.muted)
                 Spacer()
-                Text("\(p.known)").ffFont(.subheadline, .semibold).foregroundStyle(T.knownInk)
+                Text("\(p.known)").ffFont(.subheadline, .semibold).foregroundStyle(T.progressBlue)
             }
             SplitPotionBar(known: p.k, familiar: p.f, unknown: p.u, label: trs("認識的漢字"))
             MarkLegend(count: p)
@@ -472,13 +472,13 @@ struct HSKProgressView: View {
     }
 }
 
-/// a character's square in a grid of them: green 認識, yellow 熟悉, red 不熟, plain not seen
+/// a character's square in a grid of them: blue 認識, yellow 熟悉, orange 不熟, plain not seen
 struct CharMarkTile: ViewModifier {
     let mark: Int?
     func body(content: Content) -> some View {
-        let edge = T.markEdge(mark)
+        let edge = T.progressInk(mark)
         content
-            .foregroundStyle(T.markInk(mark) ?? T.glyph)
+            .foregroundStyle(edge ?? T.glyph)
             .frame(width: 46, height: 46)
             .background(RoundedRectangle(cornerRadius: 10).fill(edge?.opacity(0.28) ?? T.fn.opacity(0.7)))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(edge ?? T.fnEdge, lineWidth: 1))
@@ -509,9 +509,9 @@ struct MarkLegend: View {
     var new = true
     var body: some View {
         FlowLayout(spacing: 12, lineSpacing: 2) {
-            dot(tint ?? T.knownInk, tr("認識 \(count.active)"))
-            dot(tint.map { $0.opacity(0.56) } ?? T.familiarInk, tr("熟悉 \(count.familiar)"))
-            dot(tint.map { $0.opacity(0.28) } ?? T.unknownInk, tr("不熟 \(count.unknown)"))
+            dot(tint ?? T.progressBlue, tr("認識 \(count.active)"))
+            dot(tint.map { $0.opacity(0.56) } ?? T.progressYellow, tr("熟悉 \(count.familiar)"))
+            dot(tint.map { $0.opacity(0.28) } ?? T.progressOrange, tr("不熟 \(count.unknown)"))
             if new { dot(nil, tr("未看 \(count.new)")) }
         }
     }

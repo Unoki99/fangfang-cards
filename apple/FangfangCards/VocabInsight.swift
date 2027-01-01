@@ -696,9 +696,9 @@ struct RelatedWordsPanel<Tile: View>: View {
                     let known = st.filter { $0 == 1 }.count, passive = st.filter { $0 == WordMark.familiar }.count, learning = st.filter { $0 == 2 }.count
                     let list = zip(found, st).filter { filter == 0 || (filter == 1 ? !WordMark.knows($0.1) : WordMark.knows($0.1)) }.map(\.0)
                     FitRow(spacing: 12) {
-                        dot(T.knownInk, tr("認識 \(known)"))
-                        dot(T.familiarInk, tr("熟悉 \(passive)"))
-                        dot(T.unknownInk, tr("不熟 \(learning)"))
+                        dot(T.progressBlue, tr("認識 \(known)"))
+                        dot(T.progressYellow, tr("熟悉 \(passive)"))
+                        dot(T.progressOrange, tr("不熟 \(learning)"))
                         dot(T.muted, tr("未看 \(found.count - known - passive - learning)"))
                     }
                     Picker("", selection: Binding(get: { filter }, set: { v in withAnimation(.snappy) { filter = v; shown = 40 } })) {
@@ -729,7 +729,7 @@ struct RelatedWordsPanel<Tile: View>: View {
                         }.tip("顯示更多（{0}／{1}）")
                         .softButton()
                     }
-                    HelpNote(tr("短的詞在前，一樣長的常用的在前。綠色 = 認識，黃色 = 熟悉，紅色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
+                    HelpNote(tr("短的詞在前，一樣長的常用的在前。藍色 = 認識，黃色 = 熟悉，橘色 = 不熟，白色 = 還沒看過；這個詞在裡面的字有底色。點一個詞看它的解釋。"))
                         .ffFont(.caption2).foregroundStyle(T.muted)
                 }
             } else {
@@ -766,7 +766,7 @@ struct RelatedTileFace: View {
     /// WordMark
     let status: Int
     var body: some View {
-        let ink = T.markInk(status) ?? T.glyph
+        let ink = T.progressInk(status) ?? T.glyph
         FlowLayout(spacing: 0, lineSpacing: 0) {
             ForEach(chars.indices, id: \.self) { x in
                 VStack(spacing: 0) {

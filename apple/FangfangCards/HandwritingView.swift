@@ -1299,10 +1299,10 @@ struct CharWordsList: View {
 }
 
 extension CharWordsList {
-    /// the word's status as a thin bar at the row's edge: green 認識, yellow 熟悉, red 不熟, none not yet seen
+    /// the word's status as a thin bar at the row's edge: blue 認識, yellow 熟悉, orange 不熟, none not yet seen
     @ViewBuilder func statusBar(_ k: String) -> some View {
         let s = store.wordStatus(k)
-        if let c = T.markEdge(s) {
+        if let c = T.progressInk(s) {
             RoundedRectangle(cornerRadius: 2)
                 .fill(c)
                 .frame(width: 4)
@@ -1314,12 +1314,12 @@ extension CharWordsList {
     /// swipe right: 認識
     func knowButton(_ k: String) -> some View {
         Button { set(k, known: true) } label: { Label(tr("認識"), systemImage: "checkmark") }
-            .tint(T.knownEdge)
+            .tint(Color(hex: 0x4f8fe8))
     }
     /// swipe left: 不熟
     func unknownButton(_ k: String) -> some View {
         Button { set(k, known: false) } label: { Label(tr("不熟"), systemImage: "questionmark") }
-            .tint(T.unknownEdge)
+            .tint(Color(hex: 0xe8913a))
     }
     private func set(_ k: String, known: Bool) {
         guard let c = store.card(for: k) else { return }

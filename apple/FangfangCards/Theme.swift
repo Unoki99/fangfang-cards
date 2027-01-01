@@ -245,6 +245,16 @@ enum T {
         default: return nil
         }
     }
+    /// the same in the progress bars, and in the lists and grids that go with them: blue 認識, yellow 熟悉, orange 不熟
+    static let progressBlue = Color(hex: 0x6eaaff), progressYellow = Color(hex: 0xffe066), progressOrange = Color(hex: 0xffa94d)
+    static func progressInk(_ s: Int?) -> Color? {
+        switch s {
+        case WordMark.known?: return progressBlue
+        case WordMark.familiar?: return progressYellow
+        case WordMark.unknown?: return progressOrange
+        default: return nil
+        }
+    }
     static func markEdge(_ s: Int?) -> Color? {
         switch s {
         case WordMark.known?: return knownEdge

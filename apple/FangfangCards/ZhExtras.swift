@@ -199,7 +199,7 @@ struct MeaningsOverview: View {
 
     private var svPart: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Chip(text: svLabel, fill: T.svFill, edge: T.svEdge, ink: T.svInk)
+            Chip(text: svLabel, fill: T.fn, edge: T.fnEdge, ink: T.muted)
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(Array(sv.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {

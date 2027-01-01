@@ -151,7 +151,7 @@ struct ZhCharBody: View {
     }
 
     private func statusInk(_ c: Card) -> Color {
-        T.markInk(store.status(c)) ?? T.glyph
+        T.progressInk(store.status(c)) ?? T.glyph
     }
 }
 
@@ -258,7 +258,7 @@ struct ZhCharListView: View {
                             .accessibilityAction(named: k ? trs("標成不熟") : trs("標為認識")) { _ = store.setCharKnown(ch, !k) }
                     }
                 }
-                HelpNote(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成認識或不熟。綠色 = 認識（在認識的詞裡，或漢字卡往右滑；認識的詞裡的字，漢字卡也會自動標成認識）；黃色 = 熟悉；紅色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
+                HelpNote(tr("點一個字看它在詞典裡的解釋；按住一個字可以從選單把它標成認識或不熟。藍色 = 認識（在認識的詞裡，或漢字卡往右滑；認識的詞裡的字，漢字卡也會自動標成認識）；黃色 = 熟悉；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。"))
                     .ffFont(.caption).foregroundStyle(T.muted)
             }
             .padding()
