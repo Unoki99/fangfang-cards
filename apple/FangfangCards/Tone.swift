@@ -446,7 +446,7 @@ extension Dict {
     }
 
     /// a reading drawn syllable by syllable in its tone colours (same text as render)
-    func toneText(_ tokens: [String], _ sys: Int, _ place: Int, tones: [Int], system: Int) -> AttributedString {
+    func toneText(_ tokens: [String], _ sys: Int, _ place: Int, tones: [Int], system: Int, blend: [Int: [Int]] = [:]) -> AttributedString {
         var out = AttributedString()
         var prevCode = false, n = 0, prevRaw = "", light = false
         for t in tokens {
@@ -458,7 +458,8 @@ extension Dict {
                 if sys == 3 { prevRaw = raw.syl[shown]?.first ?? ""; if light { s = HongimTone1.light(s) } }
                 if cap && sys != 3 { s = s.prefix(1).uppercased() + s.dropFirst() }
                 var a = AttributedString(s)
-                if n < tones.count, let col = ToneColors.color(tones[n], system) { a.swiftUI.foregroundColor = col }
+                if let b = blend[n] { a = Self.blended(s, b.map { ToneColors.color($0, system) ?? T.glyph }) }
+                else if n < tones.count, let col = ToneColors.color(tones[n], system) { a.swiftUI.foregroundColor = col }
                 out += a; n += 1; prevCode = true
             } else if t == "--" { if sys != 3 { out += AttributedString("--"); prevCode = false }; light = true }
             else if t == "_" { out += AttributedString(" "); prevCode = false; light = false }
@@ -485,11 +486,49 @@ extension Dict {
 
     /// a word's reading in tone colours
     func wordToneText(_ key: String, _ sys: Int, _ place: Int, system: Int) -> AttributedString {
-        toneText(tokensFor(key, place), sys, place, tones: wordTones(key, place), system: system)
+        toneText(tokensFor(key, place), sys, place, tones: wordTones(key, place), system: system, blend: contraction(key, place)?.blend ?? [:])
     }
     /// a word's 漢字 in tone colours
     func wordHanToneText(_ key: String, _ place: Int, system: Int, base: Color? = nil) -> AttributedString {
-        hanToneText(Dict.hanOf(key), tones: wordTones(key, place), system: system, base: base)
+        hanToneText(Dict.hanOf(key), tones: contraction(key, place)?.han ?? wordTones(key, place), system: system, base: base)
+    }
+
+    /// a 合音 (下昏 i̋ng, from e-hng): each 漢字 in the tone it has in the full form, and the syllable they became goes from
+    /// the first one's colour to the last one's (`blend`: which syllable, and the tones it's made of). nil: not one, or
+    /// the full form isn't known
+    func contraction(_ key: String, _ place: Int) -> (han: [Int], blend: [Int: [Int]])? {
+        let han = Dict.hanOf(key), codes = Dict.codesOf(key).split(separator: " ").map(String.init).filter { isCode($0) }
+        let n = han.filter { $0.unicodeScalars.first.map { ConvertEngine.isHan($0.value) } ?? false }.count
+        guard n > codes.count, !codes.isEmpty, n == han.count, let all = hanMap[han] else { return nil }
+        guard let full = all.first(where: { $0.split(separator: " ").count == n }) else { return nil }
+        let fc = full.split(separator: " ").map(String.init), tones = wordTones(han + "\t" + full, place)
+        guard fc.count == n, tones.count == n else { return nil }
+        // (the syllables that stayed as they were, at the start and at the end)
+        var a = 0
+        while a < codes.count - 1, codes[a] == fc[a] { a += 1 }
+        var b = 0
+        while b < codes.count - 1 - a, codes[codes.count - 1 - b] == fc[n - 1 - b] { b += 1 }
+        guard codes.count - a - b == 1 else { return nil }
+        return (tones, [a: Array(tones[a..<(n - b)])])
+    }
+    /// a syllable going from one colour to the next, letter by letter
+    private static func blended(_ s: String, _ cs: [Color]) -> AttributedString {
+        let stops = cs.map { c -> (r: CGFloat, g: CGFloat, b: CGFloat) in
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return (r, g, b)
+        }
+        let letters = Array(s)
+        var out = AttributedString()
+        for (i, ch) in letters.enumerated() {
+            let t = letters.count < 2 ? 0.5 : CGFloat(i) / CGFloat(letters.count - 1)
+            let p = t * CGFloat(max(stops.count - 1, 0)), j = min(Int(p), max(stops.count - 2, 0)), f = p - CGFloat(j)
+            let u = stops[j], v = stops[min(j + 1, stops.count - 1)]
+            var a = AttributedString(String(ch))
+            a.swiftUI.foregroundColor = Color(red: Double(u.r + (v.r - u.r) * f), green: Double(u.g + (v.g - u.g) * f), blue: Double(u.b + (v.b - u.b) * f))
+            out += a
+        }
+        return out
     }
 
     // MARK: example sentences
@@ -597,7 +636,7 @@ struct ToneMenu: View {
     @AppStorage(ToneColors.key) private var system = 0
     @AppStorage(ToneColors.versionKey) private var colorVersion = 0
     @ObservedObject private var store = Store.shared
-    @AppStorage(ToneColors.marksKey) private var marks = true
+    @AppStorage(ToneColors.marksKey) private var marks = false
     @AppStorage(ToneColors.glowKey) private var glow = ToneColors.glowStandard
     private let glassOn = false   // the Liquid Glass look was taken out
     var body: some View {
@@ -621,7 +660,7 @@ struct ToneMenu: View {
 /// the tone colour choices (in ToneMenu, and in the one menu of a narrow top bar)
 struct ToneMenuItems: View {
     @AppStorage(ToneColors.key) private var system = 0
-    @AppStorage(ToneColors.marksKey) private var marks = true
+    @AppStorage(ToneColors.marksKey) private var marks = false
     @AppStorage(ToneColors.glowKey) private var glow = ToneColors.glowStandard
     @ObservedObject private var store = Store.shared
     var body: some View {

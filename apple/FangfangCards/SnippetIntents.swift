@@ -114,7 +114,7 @@ struct LookUpSnippetIntent: SnippetIntent {
             var keys: [String] = []
             for k in r.taigi + r.exact + r.pattern + r.contains + r.patternZh + r.gloss + r.defs where !keys.contains(k) { keys.append(k) }
             // (English: Wiktionary's meanings)
-            for k in TwEnglish.search(word, limit: 10) where !keys.contains(k) { keys.append(k) }
+            for k in TwEnglish.search(word, in: d, limit: 10) where !keys.contains(k) { keys.append(k) }
             total = keys.count
             rows = keys.prefix(4).map { k -> SnippetRow in
                 var gloss = ""

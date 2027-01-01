@@ -2381,7 +2381,9 @@ enum Lookup {
         r.exact = SearchOrder.sort(r.exact, keys, m); r.taigi = SearchOrder.sort(r.taigi, keys, m)
         r.contains = SearchOrder.sort(r.contains, keys, m); r.gloss = SearchOrder.sort(r.gloss, keys, m)
         r.synonyms = SearchOrder.sort(r.synonyms, keys, m); r.synWords = SearchOrder.sort(r.synWords, keys, m)
-        r.defs = SearchOrder.sort(r.defs, keys, m); r.english = SearchOrder.sort(r.english, keys, m)
+        r.defs = SearchOrder.sort(r.defs, keys, m); 
+        // (English: in the order of how common they are already, better than by that alone)
+        r.english = SearchOrder.sort(r.english, keys.filter { $0 != "freq" }, m)
         r.tones = SearchOrder.sort(r.tones, keys, m)
         return r
     }
@@ -2422,7 +2424,7 @@ enum Lookup {
             // (letters: maybe English too; a section of its own, after the 台語 results)
             if !q.unicodeScalars.contains(where: { ConvertEngine.isZy($0.value) }) {
                 let seen = Set(r.taigi)
-                r.english = TwEnglish.search(q).filter { !seen.contains($0) }
+                r.english = TwEnglish.search(q, in: d).filter { !seen.contains($0) }
             }
             return r
         }
@@ -2561,7 +2563,7 @@ struct LookupPane: View {
     }
 
     /// 部首查字, 依詞類列出, 單詞比較, 日語借詞, (a 腔口 chosen: its own words,) 依常用度列出
-    private var placeholder: String { tr("台語、華語或羅馬字") }
+    private var placeholder: String { tr("台語、華語、英文或羅馬字") }
     private var help: String { tr("可以查華語、台語漢字、皓羅／台羅／白話字（聲調可以不打，例如 tsiah png）、方音或英文（eat）。\n往右滑一個詞加到「不熟」，往左滑收藏。\n* 代表一個以上的字，? 代表剛好一個字：\n人* → 人開頭的詞　*仔 → 仔結尾　*水* → 水在中間　?仔 → 兩個字、仔結尾\n打聲調數字找聲調組合：4-5、2 2、817…") }
     /// (the page as it looks, kept for LookupWaiting)
     private var look: LookupLook {
@@ -4576,9 +4578,7 @@ struct TwPlaceRows: View {
                                 // (the 腔 in its colour; lit with 通行 chosen, or when the place chosen is one of its)
                                 let on = TwGroup.lit(-2, picked ?? place) || ps.contains(picked ?? place)
                                 Text(trs(k)).ffFont(.caption, .bold).foregroundStyle(on ? T.glyph : T.muted)
-                                    .frame(width: 22, height: 24)
-                                    .background(Circle().fill(TwGroup.color(k).opacity(on ? 0.55 : 0.18)))
-                                    .overlay(Circle().stroke(TwGroup.color(k).opacity(on ? 1 : 0.4), lineWidth: 1.5))
+                                    .modifier(TwGroupBadge(color: TwGroup.color(k), on: on))
                                 FlowLayout(spacing: 8) {
                                     ForEach(ps, id: \.self) { p in cell(p).frame(minWidth: 78) }
                                 }
@@ -4597,17 +4597,21 @@ struct TwPlaceRows: View {
         // (a word 轉換 put together from its 字: each 字 as the place says it)
         let made = syl == nil && onPick != nil ? dict.composedCodes(key, p) : nil
         let guessed = one?.guessed ?? (p >= 0 && !dict.guessedSyllables(key, p).isEmpty)
-        let name = p < 0 ? trs("通行") : String(dict.raw.places[p].prefix(2))
+        let name = trs(p < 0 ? "通行" : String(dict.raw.places[p].prefix(2)))
         // (a word's own page: a place that says another word for it, faint)
         let away = onPick == nil && p >= 0 && dict.usage(key)?.other[p] != nil
         let v = VStack(alignment: .center, spacing: 2) {
             HStack(spacing: 3) {
-                if let lit {
-                    Chip(text: name, fill: lit.opacity(0.28), edge: lit, ink: T.glyph)
-                } else {
-                    Chip(text: name, fill: mine ? T.twFill : T.fn, edge: mine ? T.twEdge : T.fnEdge, ink: mine ? T.twInk : T.muted)
+                // (never on two lines, one character under the other)
+                Group {
+                    if let lit {
+                        Chip(text: name, fill: lit.opacity(0.28), edge: lit, ink: T.glyph)
+                    } else {
+                        Chip(text: name, fill: mine ? T.twFill : T.fn, edge: mine ? T.twEdge : T.fnEdge, ink: mine ? T.twInk : T.muted)
+                    }
+                    if guessed { Text(tr("推測")).ffFont(.caption2).foregroundStyle(T.muted) }
                 }
-                if guessed { Text(tr("推測")).ffFont(.caption2).foregroundStyle(T.muted) }
+                .lineLimit(1).fixedSize()
             }
             if let one {
                 Text(dict.codes(one.code, rom, p)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
@@ -4933,9 +4937,7 @@ struct PlaceSources: View {
                                 HStack(alignment: .top, spacing: 8) {
                                     let on = TwGroup.lit(-2, place) || ps.contains(place)
                                     Text(trs(k)).ffFont(.caption, .bold).foregroundStyle(on ? T.glyph : T.muted)
-                                        .frame(width: 22, height: 24)
-                                        .background(Circle().fill(TwGroup.color(k).opacity(on ? 0.55 : 0.18)))
-                                        .overlay(Circle().stroke(TwGroup.color(k).opacity(on ? 1 : 0.4), lineWidth: 1.5))
+                                        .modifier(TwGroupBadge(color: TwGroup.color(k), on: on))
                                     FlowLayout(spacing: 8) {
                                         ForEach(ps, id: \.self) { p in cell(j, ch, p).frame(minWidth: 78) }
                                     }
@@ -4955,13 +4957,16 @@ struct PlaceSources: View {
         let on = shown == [j, p]
         let mine = p == place
         let lit = TwGroup.lit(p, place) ? TwGroup.color(dict.raw.places, p) : nil
-        let name = String(dict.raw.places[p].prefix(2))
+        let name = trs(String(dict.raw.places[p].prefix(2)))
         VStack(alignment: .center, spacing: 2) {
-            if let lit {
-                Chip(text: name, fill: lit.opacity(0.28), edge: lit, ink: T.glyph)
-            } else {
-                Chip(text: name, fill: mine ? T.twFill : T.fn, edge: mine ? T.twEdge : T.fnEdge, ink: mine ? T.twInk : T.muted)
+            Group {
+                if let lit {
+                    Chip(text: name, fill: lit.opacity(0.28), edge: lit, ink: T.glyph)
+                } else {
+                    Chip(text: name, fill: mine ? T.twFill : T.fn, edge: mine ? T.twEdge : T.fnEdge, ink: mine ? T.twInk : T.muted)
+                }
             }
+            .lineLimit(1).fixedSize()
             Text(dict.codes(s.code, rom, p)).latFont(15).foregroundStyle(T.readingInk).lineLimit(1)
             Text(dict.codes(s.code, 3, p)).ffFont(.caption).foregroundStyle(T.purpleInk).hongimLine().lineLimit(1)
             // where it's from
@@ -5018,6 +5023,18 @@ struct PlaceSources: View {
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 12).fill(T.fn.opacity(0.6)))
+    }
+}
+
+/// 泉, 混, 漳 in a circle; in English their names are words, so a capsule as wide as the longest (the rows after them line up)
+private struct TwGroupBadge: ViewModifier {
+    let color: Color
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.lineLimit(1).fixedSize()
+            .frame(width: UILang.english ? 54 : 22, height: 24)
+            .background(Capsule().fill(color.opacity(on ? 0.55 : 0.18)))
+            .overlay(Capsule().stroke(color.opacity(on ? 1 : 0.4), lineWidth: 1.5))
     }
 }
 

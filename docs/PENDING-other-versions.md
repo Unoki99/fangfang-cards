@@ -86,3 +86,8 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 ## From iOS 2.56
 - 搜尋結果排序: only the choices that mean something for the language open now (HSK／TOCFL 華語, 腔口 台語): SearchOrder.usable
 - An entry's two pages: a swipe let go of goes the rest of the way at once (PagesScroll)
+
+## From iOS 2.57
+- 台語 searched in English: the usual word first (TwEnglish.ranked: closeness, how common, used in the dictionary's sentences, the shared 華語 meaning; 文 and characters without a meaning of their own later)
+- 合音 in tone colours: each 漢字 in the full form's tone, the syllable going from one colour to the other (Dict.contraction)
+- 各地讀音 in English: 泉, 混, 漳 as capsules, the places' names translated, never on two lines; 調號標變調 off unless turned on; CC-CEDICT's English of 台語 words says it's by the 華語 meaning

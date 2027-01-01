@@ -2669,7 +2669,6 @@
  "華語、拼音、英文或聲調": "Mandarin, pinyin, English or tones",
  "英文、中文或瑞典文": "English, Chinese or Swedish",
  "瑞典文、英文或中文": "Swedish, English or Chinese",
- "台語、華語或羅馬字": "Taiwanese, Mandarin or romanization",
  "台語或羅馬字": "Taiwanese or romanization",
  "由「{0}」經英文推測，僅供參考": "Guessed from “{0}” through English",
  "請先下載粵語語音：iOS 設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文（香港）": "Download a Cantonese voice first: iOS Settings → Accessibility → Spoken Content → Voices → Chinese (Hong Kong)",
@@ -2903,5 +2902,7 @@
  "方方詞卡寫的英文（AI）": "English written for Fangfang (AI)",
  "瑞典文：翻譯自方方詞卡的英文（AI）": "Swedish: translated from Fangfang’s English (AI)",
  "對調": "Swap",
- "列表與練習": "Lists and practice"
+ "列表與練習": "Lists and practice",
+ "台語、華語、英文或羅馬字": "Taiwanese, Mandarin, English or Tâi-lô",
+ "照華語解釋查 CC-CEDICT（CC BY-SA 4.0）": "CC-CEDICT, looked up by the Mandarin meaning (CC BY-SA 4.0)"
 }
