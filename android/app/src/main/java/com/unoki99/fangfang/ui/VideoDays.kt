@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.engine.WordMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -85,7 +86,7 @@ fun VideoDaysPage(onClose: () -> Unit) {
         HelpNote(tr("懂 = 看的時候字幕裡的詞你認識多少。一個影片算在最後看它的那一天。"))
     }
     if (ask) AlertDialog(onDismissRequest = { ask = false }, containerColor = T.fn,
-        title = { Txt(tr("清除所有影片詞清單？"), ff(FF.Headline)) }, text = { Txt(tr("不影響熟悉與不熟"), ff(FF.Body), T.muted) },
+        title = { Txt(tr("清除所有影片詞清單？"), ff(FF.Headline)) }, text = { Txt(tr("不影響認識與不熟"), ff(FF.Body), T.muted) },
         confirmButton = { TextButton({ ask = false; VideoWords.clearAll() }) { Txt(tr("清掉"), ff(FF.Body), T.unknownInk) } },
         dismissButton = { TextButton({ ask = false }) { Txt(tr("取消"), ff(FF.Body)) } })
 }
@@ -112,7 +113,7 @@ private fun VideoRow(v: SeenVideo) {
                 }
             }
             // (its words you didn't know; with none sent, the words picked from it)
-            val n = VideoWords.words(v.id).count { Store.progress.status[it[0]] != 1 }
+            val n = VideoWords.words(v.id).count { !WordMark.knows(Store.progress.status[it[0]]) }
             SoftButton({ nav.push(Route.VideoWordsList(v.id, v.name)) }) { Text(if (n > 0) tr("生詞 {0}", n) else tr("生詞"), style = ff(FF.Caption, FontWeight.SemiBold)) }
             if (Prefs.videoLinks.value && v.url != null) GlassCircle(Icons.Rounded.OpenInNew, tr("打開影片"), size = 32.dp, iconTint = T.linkInk) { try { uri.openUri(v.url) } catch (_: Exception) {} }
         }

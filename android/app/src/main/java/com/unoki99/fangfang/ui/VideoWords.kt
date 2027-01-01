@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.Icons
 import com.unoki99.fangfang.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -25,7 +28,7 @@ import java.io.File
 // 我的進度 → a video → its words: the words of a video's subtitles you didn't know when you watched it (不熟, or never
 // marked), as the add-on sends them with 傳到 App, each with the line it was in. Kept in a file of their own
 // (videoWords.json): not in your progress, not in 備份與同步, read only when they're looked at. 清掉 empties the lists
-// only: what's 熟悉 and 不熟 stays as it is. The same as the iPhone app's.
+// only: what's 認識 and 不熟 stays as it is. The same as the iPhone app's.
 
 object VideoWords {
     /** video id → its words, [key, the subtitle line] */
@@ -120,7 +123,7 @@ object VideoWords {
     }
 }
 
-/** a video's words: tap one to mark it 熟悉 (tapped again: 不熟); 沒標的加到不熟 puts the ones not marked into 不熟 */
+/** a video's words: tap one to mark it 認識 (tapped again: 不熟); 沒標的加到不熟 puts the ones not marked into 不熟 */
 @Composable
 fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
     val nav = LocalNav.current
@@ -134,9 +137,9 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
     fun status(k: String): Int = local[k] ?: Store.progress.status[k] ?: 0
     fun mark(ks: List<String>, st: Int) {
         for (k in ks) local[k] = st
-        BrowserImport.queue(ks.map { listOf(it, if (st == 1) "k" else "u") })
+        BrowserImport.queue(ks.map { listOf(it, if (st == 1) "k" else if (st == WordMark.FAMILIAR) "f" else "u") })
     }
-    val shown = all.filter { w -> val s = status(w[0]); when (show) { 0 -> s != 1; 1 -> s == 0; 2 -> s == 2; 3 -> s == 1; else -> true } }
+    val shown = all.filter { w -> val s = status(w[0]); when (show) { 0 -> !WordMark.knows(s); 1 -> s == 0; 2 -> s == 2; 3 -> s == 1; 5 -> s == WordMark.FAMILIAR; else -> true } }
     val unmarked = all.count { status(it[0]) == 0 }
     Column(Modifier.fillMaxSize()) {
         TopBar(name, onBack = onBack) {
@@ -146,7 +149,7 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
             item {
                 Row(Modifier.fillMaxWidth()) {
                     for ((n, label, c) in listOf(Triple(unmarked, tr("沒標"), T.muted), Triple(all.count { status(it[0]) == 2 }, tr("不熟"), T.unknownInk),
-                        Triple(all.count { status(it[0]) == 1 }, tr("熟悉"), T.greenInk))) {
+                        Triple(all.count { status(it[0]) == WordMark.FAMILIAR }, tr("熟悉"), T.familiarInk), Triple(all.count { status(it[0]) == 1 }, tr("認識"), T.knownInk))) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Txt("$n", ff(FF.Title3, FontWeight.Bold), c)
                             Txt(label, ff(FF.Caption), T.muted)
@@ -155,14 +158,14 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
                 }
             }
             item {
-                Segmented(listOf(0 to tr("未熟悉"), 1 to tr("沒標"), 2 to tr("不熟"), 3 to tr("熟悉"), 4 to tr("全部")), show, { show = it })
+                Segmented(listOf(0 to tr("未認識"), 1 to tr("沒標"), 2 to tr("不熟"), 5 to tr("熟悉"), 3 to tr("認識"), 4 to tr("全部")), show, { show = it })
             }
-            item { HelpNote(tr("點一個詞：熟悉（再點一下：不熟）。看完了按「沒標的加到不熟」。")) }
+            item { HelpNote(tr("點一個詞：認識（再點一下：不熟）。看完了按「沒標的加到不熟」。")) }
             if (shown.isEmpty()) item { Txt(tr("這裡沒有詞。"), ff(FF.Body), T.muted) }
             items(shown, key = { it[0] }) { w ->
                 val k = w[0]
                 val s = status(k)
-                val badge by animateColorAsState(when (s) { 1 -> T.greenInk; 2 -> T.unknownInk; else -> T.muted }, label = "badge")
+                val badge by animateColorAsState(T.markInk(s) ?: T.muted, label = "badge")
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.5f))
                     .clickable { mark(listOf(k), if (s == 1) 2 else 1) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -176,7 +179,10 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
                     if (Lang.kind(k) == Store.lang) TextButton({ if (Store.isZh) UI.open(Sheet.ZhWord(k)) else UI.openWord(k) }) {
                         Txt(tr("詞典"), ff(FF.Caption), T.btnInk)
                     }
-                    Txt(when (s) { 1 -> tr("熟悉"); 2 -> tr("不熟"); else -> tr("沒標") }, ff(FF.Caption, FontWeight.SemiBold), badge)
+                    IconButton({ mark(listOf(k), if (s == WordMark.FAMILIAR) 2 else WordMark.FAMILIAR) }, Modifier.size(34.dp)) {
+                        Icon(if (s == WordMark.FAMILIAR) Icons.Rounded.Visibility else Icons.Outlined.Visibility, tr("熟悉"), tint = if (s == WordMark.FAMILIAR) T.familiarInk else T.muted, modifier = Modifier.size(20.dp))
+                    }
+                    Txt(when (s) { 1 -> tr("認識"); WordMark.FAMILIAR -> tr("熟悉"); 2 -> tr("不熟"); else -> tr("沒標") }, ff(FF.Caption, FontWeight.SemiBold), badge)
                 }
             }
             if (unmarked > 0) item {
@@ -190,7 +196,7 @@ fun VideoWordsPage(id: String, name: String, onBack: () -> Unit) {
         dismissButton = { TextButton({ askRest = false }) { Txt(tr("取消"), ff(FF.Body)) } })
     if (askClear) AlertDialog(onDismissRequest = { askClear = false },
         title = { Txt(tr("清除此影片的詞清單？"), ff(FF.Headline)) },
-        text = { Txt(tr("不影響熟悉與不熟"), ff(FF.Body), T.muted) },
+        text = { Txt(tr("不影響認識與不熟"), ff(FF.Body), T.muted) },
         confirmButton = { TextButton({ askClear = false; VideoWords.clear(id); nav.pop() }) { Txt(tr("清掉"), ff(FF.Body), T.unknownInk) } },
         dismissButton = { TextButton({ askClear = false }) { Txt(tr("取消"), ff(FF.Body)) } })
 }

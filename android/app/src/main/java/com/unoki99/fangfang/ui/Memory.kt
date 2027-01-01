@@ -60,12 +60,12 @@ fun MemoryScreen(stars: StarField) {
     /** a board left half way: the words, where each card lies, the pairs found, how many turns */
     fun saveNow() {
         if (tiles.isEmpty() || matched.size == cards.size) { PracticeSave.clear("memory", Store.isZh); return }
-        PracticeSave.save("memory", Store.isZh, Store.practiceTopic, mapOf("keys" to cards.map { it.k }, "order" to tiles.map { it.id },
+        PracticeSave.save("memory", Store.isZh, Store.practiceSaveScope, mapOf("keys" to cards.map { it.k }, "order" to tiles.map { it.id },
             "matched" to matched.toList(), "moves" to moves))
     }
     @Suppress("UNCHECKED_CAST")
     fun restore(): Boolean {
-        val s = PracticeSave.load("memory", Store.isZh, Store.practiceTopic) ?: return false
+        val s = PracticeSave.load("memory", Store.isZh, Store.practiceSaveScope) ?: return false
         val keys = PracticeSave.strings(s["keys"])
         val cs = keys.mapNotNull { Store.cardFor(it) }
         val order = ((s["order"] as? List<Any?>) ?: emptyList()).map { PracticeSave.int(it) }

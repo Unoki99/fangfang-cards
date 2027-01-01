@@ -133,12 +133,12 @@ private class TabItem(val value: Int, val title: String, val icon: ImageVector, 
 
 @Composable
 private fun Tabs() {
-    // order: 新詞 不熟 詞典 熟悉 轉換
+    // order: 新詞 不熟 詞典 認識 轉換
     val items = listOf(
         TabItem(0, "新詞", Icons.Outlined.Layers, Icons.Rounded.Layers),
         TabItem(1, "不熟", Icons.Outlined.HelpOutline, Icons.Rounded.Help),
         TabItem(4, "詞典", Icons.Outlined.MenuBook, Icons.Rounded.MenuBook),
-        TabItem(2, "熟悉", Icons.Outlined.CheckCircle, Icons.Rounded.CheckCircle),
+        TabItem(2, "認識", Icons.Outlined.CheckCircle, Icons.Rounded.CheckCircle),
         TabItem(3, "轉換", Icons.Outlined.SwapHoriz, Icons.Rounded.SwapHoriz),
     )
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -215,13 +215,13 @@ private fun LanguageWelcome(pick: (Int) -> Unit) {
                     when (step) {
                         0 -> {
                             SetupHeading(tr("介面語言"), tr("按鈕與選單"))
-                            Segmented(listOf(0 to "中文", 1 to "English"), Prefs.uiLanguage.value, { Prefs.uiLanguage.value = it; meaningsEnglish(it == 1) })
+                            Segmented(listOf(0 to "正體中文", 2 to "简体中文", 1 to "English"), Prefs.uiLanguage.value, { Prefs.uiLanguage.value = it; meaningsEnglish(it == 1) })
                             SetupHeading(tr("字形"), tr("華語、粵語、日語的漢字"))
                             Segmented(listOf(false to tr("正體字"), true to tr("簡體字")), Prefs.simplified.value, { Prefs.simplified.value = it; Store.simplifiedChanged() })
                         }
                         1 -> {
                             SetupHeading(tr("解釋語言"), tr("優先顯示的解釋"))
-                            Segmented(listOf(false to tr("華語"), true to tr("英文")), Prefs.zhEnglish.value, { meaningsEnglish(it) })
+                            Segmented(listOf(false to tr("中文"), true to tr("英文")), Prefs.zhEnglish.value, { meaningsEnglish(it) })
                             SetupHeading(tr("拼寫"), tr("各語言的標音方式"))
                             Spelling(0, Prefs.rom, listOf("皓羅", "台羅", "白話字", "方音"))
                             Spelling(1, Prefs.mandRom, listOf("拼音", "注音"))

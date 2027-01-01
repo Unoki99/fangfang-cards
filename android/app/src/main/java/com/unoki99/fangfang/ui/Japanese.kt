@@ -77,11 +77,7 @@ fun JaKanjiRow(z: ZhDict, ch: String) {
             }
             c.strokes?.let { Txt(tr("{0} 畫", it), ff(FF.Caption), T.muted) }
         }
-        when (Store.cardStatus(Lang.charKey(ch))) {
-            1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(18.dp))
-            2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(18.dp))
-            else -> {}
-        }
+        MarkIcon(Store.cardStatus(Lang.charKey(ch)))
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(18.dp))
     }
 }

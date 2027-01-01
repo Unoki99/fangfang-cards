@@ -35,7 +35,7 @@ class WidgetConfigActivity : ComponentActivity() {
             LazyColumn(Modifier.fillMaxSize().background(Color(0xFF1C1C1E)).statusBarsPadding().navigationBarsPadding(), contentPadding = PaddingValues(16.dp)) {
                 item {
                     Text(tr("分類詞卡：選一個分類"), color = Color(0xFFF2F2F2), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
-                    Text(tr("小工具會顯示這個分類的詞（「熟悉」的詞不會出現），每個鐘頭換一個。") +
+                    Text(tr("小工具會顯示這個分類的詞（「認識」的詞不會出現），每個鐘頭換一個。") +
                         if (WidgetFiles.categories(this@WidgetConfigActivity).isEmpty()) tr("\n先打開方方詞卡一次，分類才會出現。") else "",
                         color = Color(0xFFA3A3A8), fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp))
                     Row(Modifier.fillMaxWidth().background(Color(0xFF2B2B2D)).clickable { unknownOnly = !unknownOnly; WidgetFiles.setUnknownOnly(this@WidgetConfigActivity, id, unknownOnly) }

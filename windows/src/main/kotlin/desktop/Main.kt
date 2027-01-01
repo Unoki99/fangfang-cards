@@ -35,6 +35,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.unoki99.fangfang.*
 import com.unoki99.fangfang.ui.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
@@ -107,7 +108,17 @@ fun main(args: Array<String>) {
     application {
         val iconAt = com.unoki99.fangfang.Prefs.appIcon.value
         val icon = icons.getOrPut(iconAt) { loadIcon(com.unoki99.fangfang.AppIcon.file(iconAt)) } ?: darkIcon
-        val state = rememberWindowState(size = DpSize(1280.dp, 880.dp), position = WindowPosition(Alignment.Center))
+        // (as it was left last time; the first time 1280 × 880; never bigger than the screen without the taskbar)
+        val place = remember { WindowPlace.start() }
+        val state = rememberWindowState(placement = if (place.full) androidx.compose.ui.window.WindowPlacement.Maximized else androidx.compose.ui.window.WindowPlacement.Floating,
+            size = DpSize(place.w.dp, place.h.dp), position = WindowPosition(place.x.dp, place.y.dp))
+        LaunchedEffect(state) {
+            androidx.compose.runtime.snapshotFlow { Triple(state.placement, state.size, state.position) }.collectLatest { (p, s, at) ->
+                delay(600)
+                WindowPlace.keep(p == androidx.compose.ui.window.WindowPlacement.Maximized, p == androidx.compose.ui.window.WindowPlacement.Floating, s.width.value, s.height.value,
+                    (at as? WindowPosition.Absolute)?.x?.value, (at as? WindowPosition.Absolute)?.y?.value)
+            }
+        }
         fun quit() {
             Quitting.prepare()
             exitApplication()
@@ -126,6 +137,7 @@ fun main(args: Array<String>) {
                     Key.Escape -> Back.go()
                     Key.DirectionLeft -> SwipeKeys.arrow(false)
                     Key.DirectionRight -> SwipeKeys.arrow(true)
+                    Key.DirectionDown -> SwipeKeys.down()
                     // (⌫: the last card back, as on the iPad; ⇧ by itself: see below)
                     Key.Backspace -> SwipeKeys.back()
                     // (P: the top card's sound; not with ⌘ / Ctrl, not while typing: a text field has the key then)
@@ -224,6 +236,31 @@ fun main(args: Array<String>) {
                     FloatingLyrics { UI.lyricsFloat = false }
                 }
             }
+        }
+    }
+}
+
+/** where the window is and how big, kept for the next time. In the same units as the window's own: Java gives the screen
+ *  already scaled (a 1920 × 1080 laptop at 150 % is 1280 × 720, less the taskbar: 1280 × 880 didn't fit) */
+private class WindowPlace(val w: Float, val h: Float, val x: Float, val y: Float, val full: Boolean) {
+    companion object {
+        private const val KEY = "desktopWindow"
+        fun start(): WindowPlace {
+            val b = try { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds } catch (_: Exception) { java.awt.Rectangle(0, 0, 1280, 800) }
+            val kept = Prefs.sp.getString(KEY, null)?.split(",")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 5 }
+            // (the first time: a little room left around it)
+            val w = (kept?.get(0) ?: minOf(1280f, b.width * 0.94f)).coerceIn(minOf(420f, b.width.toFloat()), b.width.toFloat())
+            val h = (kept?.get(1) ?: minOf(880f, b.height * 0.94f)).coerceIn(minOf(420f, b.height.toFloat()), b.height.toFloat())
+            // (all of it on the screen, also when it was on another one that isn't there now)
+            val x = (kept?.get(2) ?: (b.x + (b.width - w) / 2)).coerceIn(b.x.toFloat(), b.x + b.width - w)
+            val y = (kept?.get(3) ?: (b.y + (b.height - h) / 2)).coerceIn(b.y.toFloat(), b.y + b.height - h)
+            return WindowPlace(w, h, x, y, kept?.get(4) == 1f)
+        }
+        /** (maximized: only that; its size and place as a window stay what they were) */
+        fun keep(full: Boolean, floating: Boolean, w: Float, h: Float, x: Float?, y: Float?) {
+            val old = Prefs.sp.getString(KEY, null)?.split(",")?.takeIf { it.size == 5 }
+            val v = if (floating && x != null && y != null) listOf(w, h, x, y).map { it.toString() } else old?.take(4) ?: return
+            Prefs.sp.edit().putString(KEY, (v + if (full) "1" else "0").joinToString(",")).apply()
         }
     }
 }

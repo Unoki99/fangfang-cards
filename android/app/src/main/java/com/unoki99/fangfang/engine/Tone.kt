@@ -360,7 +360,7 @@ private fun cap1(s: String): String = if (s.isEmpty()) s else {
 }
 
 /** a reading drawn syllable by syllable in its tone colours (same text as render) */
-fun Dict.toneText(tokens: List<String>, sys: Int, place: Int, tones: List<Int>, system: Int): Styled {
+fun Dict.toneText(tokens: List<String>, sys: Int, place: Int, tones: List<Int>, system: Int, blend: Map<Int, List<Int>> = emptyMap()): Styled {
     val b = StyledBuilder()
     var prevCode = false; var n = 0; var prevRaw = ""; var light = false
     for (t in tokens) {
@@ -371,7 +371,8 @@ fun Dict.toneText(tokens: List<String>, sys: Int, place: Int, tones: List<Int>, 
             var s = syl(shown, sys, place)
             if (sys == 3) { prevRaw = raw.syl[shown]?.firstOrNull() ?: ""; if (light) s = EngineSettings.hongimLight(s) }
             if (cap && sys != 3) s = cap1(s)
-            b.add(s, if (n < tones.size) ToneColors.color(tones[n], system) else null)
+            val mix = blend[n]?.mapNotNull { ToneColors.color(it, system) }
+            if (mix != null && mix.size > 1) blended(b, s, mix) else b.add(s, if (n < tones.size) ToneColors.color(tones[n], system) else null)
             n++; prevCode = true
         } else if (t == "--") { if (sys != 3) { b.add("--"); prevCode = false }; light = true }
         else if (t == "_") { b.add(" "); prevCode = false; light = false }
@@ -396,10 +397,42 @@ fun hanToneText(han: String, tones: List<Int>, system: Int, base: Int? = null): 
 }
 
 fun Dict.wordToneText(key: String, sys: Int, place: Int, system: Int): Styled =
-    toneText(tokensFor(key, place), sys, place, wordTones(key, place), system)
+    toneText(tokensFor(key, place), sys, place, wordTones(key, place), system, contraction(key, place)?.second ?: emptyMap())
 
 fun Dict.wordHanToneText(key: String, place: Int, system: Int, base: Int? = null): Styled =
-    hanToneText(Dict.hanOf(key), wordTones(key, place), system, base)
+    hanToneText(Dict.hanOf(key), contraction(key, place)?.first ?: wordTones(key, place), system, base)
+
+/** a 合音 (下昏 i̋ng, from e-hng): each 漢字 in the tone it has in the full form, and the syllable they became goes from the
+ *  first one's colour to the last one's (which syllable → the tones it's made of). null: not one, or the full form isn't
+ *  known */
+fun Dict.contraction(key: String, place: Int): Pair<List<Int>, Map<Int, List<Int>>>? {
+    val han = Dict.hanOf(key); val cs = han.cps()
+    val codes = Dict.codesOf(key).split(' ').filter { isCode(it) }
+    val n = cs.count { ConvertEngine.isHan(it.firstCp()) }
+    if (n <= codes.size || codes.isEmpty() || n != cs.size) return null
+    val full = hanMap[han]?.toList()?.firstOrNull { it.split(' ').size == n } ?: return null
+    val fc = full.split(' '); val tones = wordTones(han + "\t" + full, place)
+    if (tones.size != n) return null
+    // (the syllables that stayed as they were, at the start and at the end)
+    var a = 0
+    while (a < codes.size - 1 && codes[a] == fc[a]) a++
+    var e = 0
+    while (e < codes.size - 1 - a && codes[codes.size - 1 - e] == fc[n - 1 - e]) e++
+    if (codes.size - a - e != 1) return null
+    return tones to mapOf(a to tones.subList(a, n - e))
+}
+/** a syllable going from one colour to the next, letter by letter */
+private fun blended(b: StyledBuilder, s: String, stops: List<Int>) {
+    // (a letter with its tone mark is one)
+    val cs = ArrayList<String>()
+    for (c in s.cps()) if (cs.isNotEmpty() && Character.getType(c.codePointAt(0)) == Character.NON_SPACING_MARK.toInt()) cs[cs.size - 1] += c else cs.add(c)
+    for ((i, ch) in cs.withIndex()) {
+        val p = (if (cs.size < 2) 0.5 else i.toDouble() / (cs.size - 1)) * (stops.size - 1)
+        val j = minOf(p.toInt(), stops.size - 2); val f = p - j
+        fun mix(sh: Int): Int { val u = (stops[j] shr sh) and 255; val v = (stops[j + 1] shr sh) and 255; return (u + (v - u) * f).toInt().coerceIn(0, 255) }
+        b.add(ch, (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0))
+    }
+}
 
 /** the entry an example sentence is listed under, and the word class of that meaning */
 fun Dict.exampleHead(han: String, tpl: String): Pair<String, String>? {

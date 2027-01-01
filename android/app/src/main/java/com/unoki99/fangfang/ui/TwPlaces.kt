@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.UILang
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,7 +80,11 @@ fun SwipePages(titles: List<String>, keptId: String, content: @Composable (Int) 
         // computer version couldn't load: "Illegal method name <anonymous>")
         Layout(
             content = { for (i in titles.indices) Box { content(i) } },
-            modifier = Modifier.fillMaxWidth().clipToBounds().onSizeChanged { width = maxOf(1, it.width) }
+            // (cut a little outside the page: a lit box's glow goes past its edge, and was cut off straight)
+            modifier = Modifier.fillMaxWidth().drawWithContent {
+                val x = 16.dp.toPx(); val y = 8.dp.toPx()
+                clipRect(-x, -y, size.width + x, size.height + y) { this@drawWithContent.drawContent() }
+            }.onSizeChanged { width = maxOf(1, it.width) }
                 // (two fingers sideways on a trackpad: one page a swipe; up and down is left to the page itself)
                 .pointerInput(titles.size) {
                     var sum = 0f; var last = 0L; var turned = false
@@ -103,7 +110,10 @@ fun SwipePages(titles: List<String>, keptId: String, content: @Composable (Int) 
                     val target = when {
                         v < -600f -> kotlin.math.ceil(at.value.toDouble()).toInt()
                         v > 600f -> kotlin.math.floor(at.value.toDouble()).toInt()
-                        else -> at.value.roundToInt()
+                        // (let go standing still: a sixth of the way is enough)
+                        at.value - page > 1f / 6 -> page + 1
+                        at.value - page < -1f / 6 -> page - 1
+                        else -> page
                     }.coerceIn(0, titles.size - 1)
                     if (target == page) at.animateTo(target.toFloat(), tween(220)) else page = target
                 })
@@ -117,7 +127,7 @@ fun SwipePages(titles: List<String>, keptId: String, content: @Composable (Int) 
             val f = a - lo
             val h = (ps[lo].height + (ps[hi].height - ps[lo].height) * f).roundToInt()
             layout(w, h) {
-                for ((i, p) in ps.withIndex()) p.placeRelative(((i - at.value) * w).roundToInt(), 0)
+                for ((i, p) in ps.withIndex()) p.placeRelative(((i - at.value) * (w + 40.dp.toPx())).roundToInt(), 0)
             }
         }
     }
@@ -364,10 +374,7 @@ private fun SourcesKindRow(d: Dict, key: String, j: Int, ch: String?, k: String,
         // (the same look as 各地讀音 above: the 腔 in its colour, each place as a chip with its reading)
         val on = twLit(-2, place) || ps.contains(place)
         val kc = twKindColor(k)
-        Box(Modifier.size(24.dp).background(kc.copy(alpha = if (on) 0.55f else 0.18f), CircleShape)
-            .border(1.5.dp, kc.copy(alpha = if (on) 1f else 0.4f), CircleShape), contentAlignment = Alignment.Center) {
-            Txt(tr(k), ff(FF.Caption), if (on) T.glyph else T.muted)
-        }
+        TwGroupBadge(k, kc, on)
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in ps) SourcesCell(d, key, j, ch, p, place, rom, shown == (j to p)) { onShow(if (shown == (j to p)) null else j to p) }
         }
@@ -405,7 +412,7 @@ private fun SourcesWords(d: Dict, ch: String, p: Int, code: String, rom: Int) {
     val nav = LocalNav.current
     val ws = remember(ch, code, p) { d.placeEvidence(ch, code, p) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.6f)).padding(10.dp)) {
-        Txt(tr("{0}：「{1}」這樣講的詞", d.raw.places[p].take(2), ch), ff(FF.Subheadline, FontWeight.SemiBold), T.muted, Modifier.padding(bottom = 4.dp))
+        Txt(tr("{0}：「{1}」這樣講的詞", tr(d.raw.places[p].take(2)), ch), ff(FF.Subheadline, FontWeight.SemiBold), T.muted, Modifier.padding(bottom = 4.dp))
         for (k in ws.take(200)) {
             Row(Modifier.fillMaxWidth().clickable { nav.push(Route.Entry(k)) }.hand().padding(vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -420,6 +427,14 @@ private fun SourcesWords(d: Dict, ch: String, p: Int, code: String, rom: Int) {
         if (ws.size > 200) Txt(tr("前 200 個"), ff(FF.Caption), T.muted, Modifier.padding(top = 4.dp))
     }
 }
+
+/** 泉, 混, 漳 in a circle; in English their names are words, so a capsule as wide as the longest (the rows after them line up) */
+@Composable
+fun TwGroupBadge(k: String, color: Color, on: Boolean) =
+    Box(Modifier.size(if (UILang.english) 54.dp else 24.dp, 24.dp).background(color.copy(alpha = if (on) 0.55f else 0.18f), CircleShape)
+        .border(1.5.dp, color.copy(alpha = if (on) 1f else 0.4f), CircleShape), contentAlignment = Alignment.Center) {
+        Txt(tr(k), ff(FF.Caption), if (on) T.glyph else T.muted, maxLines = 1)
+    }
 
 /** the three 腔 the places lean to, each in a colour of its own: 泉 teal (台語's 6th tone), 混 orange, 漳 purple */
 fun twKindColor(kind: String): Color = when (kind) {

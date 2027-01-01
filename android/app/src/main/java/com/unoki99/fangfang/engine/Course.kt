@@ -11,7 +11,7 @@ import kotlin.math.pow
 // dictionary's example sentences are found when they're needed, in the dictionary you have installed.
 //
 // A point is learned like a word: its lesson passed puts it on the ladder (level 1), and each review passed when it's
-// due takes it up a step. From level 3 it's 熟悉; a review failed brings it back to 不熟.
+// due takes it up a step. From level 3 it's 認識; a review failed brings it back to 不熟.
 
 class CoursePoint(
     val id: String, val titleZh: String, val titleEn: String,
@@ -80,7 +80,7 @@ class CourseUnit(val id: Int, val level: Int, val zh: String, val en: String, va
 
 object GrammarCourse {
     val levels = listOf("A1", "A2", "B1", "B2", "C1", "C2")
-    /** days to the next review at each level, and the level a point is 熟悉 from */
+    /** days to the next review at each level, and the level a point is 認識 from */
     val steps = listOf(0.0, 1.0, 3.0, 7.0, 16.0, 35.0, 80.0)
     const val KNOWN = 3
 
@@ -221,7 +221,7 @@ object CourseReading {
 
 /** where you are with one point */
 class CourseState(v: List<Double>? = null) {
-    /** 0–6 (3 and up: 熟悉) */
+    /** 0–6 (3 and up: 認識) */
     var level = 0
     var due = 0.0
     /** when it was last answered (0: never) */

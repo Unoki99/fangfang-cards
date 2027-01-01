@@ -136,7 +136,8 @@ object Player {
      *  card is swiped: the caller's coroutine ends) */
     suspend fun playTimes(path: String, n: Int) {
         for (i in 0 until n.coerceIn(1, 10)) {
-            if (i > 0) delay(350)
+            // (half a second after the one before is done)
+            if (i > 0) delay(500)
             play(path)
             job?.join()
             if (failed == path || (playing != null && playing != path)) break

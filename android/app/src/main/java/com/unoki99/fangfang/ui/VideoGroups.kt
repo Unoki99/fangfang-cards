@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.engine.WordMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -105,7 +106,7 @@ private fun GroupCard(g: String, inScope: Boolean, rename: () -> Unit, delete: (
     val uri = LocalUriHandler.current
     val goal = Prefs.goal.value
     val keys = Store.groupKeys(g).filter { Lang.kind(it) == Store.lang }
-    val unknown = keys.count { Store.wordStatus(it) == 2 }
+    val unknown = keys.count { WordMark.learns(Store.wordStatus(it)) }
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = if (inScope) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

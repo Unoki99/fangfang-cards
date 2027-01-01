@@ -130,7 +130,7 @@ fun practiceExamples(c: Card, first: Example?): List<Pair<Card, Example>> {
     Store.foundSentences(c.k).lastOrNull { c.h.isNotEmpty() && it.contains(c.h) }?.let { s -> xs.add(Example(h = s, r = listOf(s, s, s), z = Store.foundTranslation(s), n = "")) }
     xs += c.d.mapNotNull { it.x.firstOrNull() }
     xs += c.d.flatMap { it.x.drop(1) }
-    val own = xs.filter { it.h.isNotEmpty() }.distinctBy { it.h }.take(4).map { c to it }
+    val own = xs.filter { it.h.isNotEmpty() }.distinctBy { sentenceKey(it.h) }.take(4).map { c to it }
     if (own.isNotEmpty() || c.h.length < 2 || Store.isSv || Store.isEn) return own
     val hits = ArrayList<Pair<Card, Example>>()
     for (card in Store.cards) {
@@ -139,11 +139,14 @@ fun practiceExamples(c: Card, first: Example?): List<Pair<Card, Example>> {
     }
     // (the word itself, not the end of one word and the beginning of the next)
     val z = Store.zh; val d = Store.dict
-    return hits.distinctBy { it.second.h }.filter { (card, x) ->
+    return hits.distinctBy { sentenceKey(it.second.h) }.filter { (card, x) ->
         if (c.isZh && z != null) z.convertPieces(x.h).any { it.text.joinToString("") == c.h }
         else { val e = if (d != null) Store.dictExample(d, card, x) else null; e != null && e.size > 1 && d!!.exampleWords(e[0], e[1]).any { it.second == c.k } }
     }.sortedBy { it.second.h.length }.take(3)
 }
+
+/** (the same sentence under two meanings can end in 。 under one and ！ under the other: only its words count) */
+private fun sentenceKey(h: String): String = h.lowercase().filter { it.isLetterOrDigit() || it.isSurrogate() }.ifEmpty { h }
 
 /** the sentences under an answer, one under the other */
 @Composable

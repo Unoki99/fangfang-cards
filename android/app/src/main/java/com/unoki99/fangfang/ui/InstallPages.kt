@@ -69,13 +69,13 @@ fun DictDataPage() {
             key(p.id, v) { PackRow(p) { confirmRemove = p } }
         }
     }
-    HelpNote(tr("詞典的授權不允許分享改過的版本，所以 App 下載原本的檔案（先從方方詞卡在 GitHub 上的資料儲存庫 fangfang-data，那裡沒有才從原本發布的地方），在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、熟悉和收藏的詞不會因為移除詞典而不見。"))
+    HelpNote(tr("詞典的授權不允許分享改過的版本，所以 App 下載原本的檔案（先從方方詞卡在 GitHub 上的資料儲存庫 fangfang-data，那裡沒有才從原本發布的地方），在這台裝置上自己整理（要網路，大概一兩分鐘）。不熟、認識和收藏的詞不會因為移除詞典而不見。"))
     Spacer(Modifier.height(6.dp))
     HelpNote(tr("App 裡面沒有內建任何詞典：第一次選語言的時候會自動下載安裝，之後在這裡安裝其他語言的。維基詞典的資料（粵語的例句和錄音、華語的四川話讀音）檔案太大（2.5 GB），不在手機上整理。"))
     confirmRemove?.let { p ->
         AlertDialog(onDismissRequest = { confirmRemove = null }, containerColor = T.fn,
             title = { Txt(tr("移除這個詞典？"), ff(FF.Headline)) },
-            text = { Txt(tr("之後可以再安裝。不熟、熟悉和收藏的詞會留著。"), ff(FF.Body)) },
+            text = { Txt(tr("之後可以再安裝。不熟、認識和收藏的詞會留著。"), ff(FF.Body)) },
             confirmButton = { TextButton(onClick = { DictInstaller.remove(p); confirmRemove = null }) { Text(tr("移除", tr(p.name)), color = Color(0xFFFF6B6B)) } },
             dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(tr("取消"), color = T.muted) } })
     }

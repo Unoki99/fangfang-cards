@@ -76,7 +76,7 @@ object HelpMode {
                 if (key.startsWith("#") || key.length < 2) continue
                 val en = UILang.english(key) ?: key
                 val s = Say(o.optString("t"), o.optString("e"), clean(o.optString("n").ifEmpty { key }), clean(o.optString("m").ifEmpty { en }))
-                for (t in setOf(key, en)) {
+                for (t in setOf(key, en, UILang.toHans(key))) {
                     if (!Regex("\\{\\d\\}").containsMatchIn(t)) { if (t !in ex) ex[t] = s }
                     else if (clean(t).length >= 2) sh.add(Regex(t.split(Regex("\\{\\d\\}")).joinToString(".{1,40}") { Regex.escape(it) }) to s)
                 }
@@ -90,7 +90,7 @@ object HelpMode {
         if (k.length !in 2..60) return null
         load()
         val s = found.getOrPut(k) { exact!![k] ?: exact!![label.trim()] ?: shaped.firstOrNull { it.first.matches(k) }?.second } ?: return null
-        return if (UILang.english) Entry(s.nameEn, s.en) else Entry(s.nameZh, s.zh)
+        return if (UILang.english) Entry(s.nameEn, s.en) else Entry(UILang.zh(s.nameZh), UILang.zh(s.zh))
     }
 
     // where each one is in the window, in the order they're on top of each other

@@ -1,5 +1,7 @@
 package com.unoki99.fangfang.desktop
 
+import com.unoki99.fangfang.foreign
+import com.unoki99.fangfang.ZhMeaning
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,7 +66,7 @@ import javax.imageio.ImageIO
 // as lines to click
 //
 // Two windows over everything: a frame put over where the text comes up (its inside see-through: clicks go through to
-// what's under it), and the lines read from it, each word clickable for its entry, 熟悉 / 不熟 / 收藏, as in 浮動歌詞.
+// what's under it), and the lines read from it, each word clickable for its entry, 認識 / 不熟 / 收藏, as in 浮動歌詞.
 // It only looks at the screen, as a screen recording does: nothing is read from, put into or sent to another program.
 // The characters are read by the computer itself (the Mac: Apple's Vision; Windows: Windows' own OCR), or by Gemini.
 
@@ -82,7 +84,7 @@ object ScreenRead {
     var status by mutableStateOf<String?>(null)
     /** 0: the computer's own reading; 1: Gemini */
     var engine by mutableIntStateOf(Settings.int("engine", 0))
-    /** a short meaning under each word not marked 熟悉 (as the add-on does on pages) */
+    /** a short meaning under each word not marked 認識 (as the add-on does on pages) */
     var glosses by mutableStateOf(Settings.int("glosses", 1) == 1)
     /** 簡體 read turned into 繁體 (the dictionary's) */
     var toTrad by mutableStateOf(Settings.int("toTrad", 1) == 1)
@@ -367,7 +369,7 @@ fun ApplicationScope.ScreenReadWindows(icon: androidx.compose.ui.graphics.painte
     }
 }
 
-/** the word's entry: 熟悉 / 不熟 / 收藏 on top, the entry under them; drag it by its top */
+/** the word's entry: 認識 / 不熟 / 收藏 on top, the entry under them; drag it by its top */
 @Composable
 private fun WindowScope.WordView(k: String, h: Int) {
     Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(T.bg.copy(alpha = 0.96f)).border(1.dp, T.fnEdge, RoundedCornerShape(16.dp))) {
@@ -377,7 +379,8 @@ private fun WindowScope.WordView(k: String, h: Int) {
             close = { ScreenRead.word = null }) {
             Store.rev
             val st = Store.wordStatus(k)
-            TextButton(onClick = { Store.setWord(k, if (st == 1) 0 else 1) }) { Text(tr("熟悉"), color = if (st == 1) T.greenInk else T.muted) }
+            TextButton(onClick = { Store.setWord(k, if (st == 1) 0 else 1) }) { Text(tr("認識"), color = if (st == 1) T.greenInk else T.muted) }
+            TextButton(onClick = { Store.toggleFamiliar(k) }) { Text(tr("熟悉"), color = if (st == 3) T.familiarInk else T.muted) }
             TextButton(onClick = { Store.setWord(k, if (st == 2) 0 else 2) }) { Text(tr("不熟"), color = if (st == 2) T.unknownInk else T.muted) }
             TextButton(onClick = { Store.toggleSaved(k) }) { Text(if (Store.isSaved(k)) tr("已收藏") else tr("收藏"), color = if (Store.isSaved(k)) T.oliveInk else T.muted) }
         }
@@ -471,7 +474,7 @@ private fun Chip(name: String, on: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 3.dp))
 }
 
-/** a line read: its words (clickable), each word you haven't marked 熟悉 with a short meaning under it, as the add-on
+/** a line read: its words (clickable), each word you haven't marked 認識 with a short meaning under it, as the add-on
  *  shows them on pages (the meaning in the language 設定 shows them in) */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -484,7 +487,7 @@ private fun ScreenLine(line: String, size: Float, color: Color) {
     FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((i, w) in words.withIndex()) key(i) {
             val key = w.key
-            val g = if (key != null && ScreenRead.glosses && Store.wordStatus(key) != 1) remember(key, w.zh, zk) { screenGloss(key, w.zh) } else null
+            val g = if (key != null && ScreenRead.glosses && !com.unoki99.fangfang.engine.WordMark.knows(Store.wordStatus(key))) remember(key, w.zh, zk) { screenGloss(key, w.zh) } else null
             Column(Modifier.padding(end = 3.dp).then(if (key != null) Modifier.clickable { open?.invoke(w) } else Modifier),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(w.text, style = sz(size), color = color)
@@ -502,8 +505,8 @@ private fun screenGloss(key: String, zh: Boolean): String? {
     if (zh) {
         val z = LyricDicts.forKey(key) ?: Store.zh ?: return null
         val e = z.entry(key) ?: return null
-        val en = when (z.lang) { 1 -> Prefs.zhEnglish.value; 3 -> Prefs.hakEnglish.value; else -> false }
-        if (en) e.enList.firstOrNull()?.let { return short(it) }
+        val en = when (z.lang) { 1 -> ZhMeaning.main; 3 -> Prefs.hakEnglish.value; else -> false }
+        if (en) (if (z.lang == 1) e.foreign else e.enList).firstOrNull()?.let { return short(it) }
         return e.senses.firstOrNull()?.text?.let { short(it) } ?: e.enList.firstOrNull()?.let { short(it) }
     }
     val d = Store.dict ?: return null

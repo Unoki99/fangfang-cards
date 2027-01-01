@@ -89,7 +89,7 @@ object Achievements {
         // the words
         val counts = WordCounts.of(p.status)
         var mature = 0; var back = 0; var rare = 0; var common = 0
-        for ((k, st) in p.status) if (st == 1 && Lang.kind(k) == lang) {
+        for ((k, st) in p.status) if (WordMark.knows(st) && Lang.kind(k) == lang) {
             p.srs[k]?.let { s -> if (s.size >= 5) { if (s[1] >= SRS.MATURE_DAYS) mature++; if (s[4] >= 1) back++ } }
             val r = Store.rankOf(k)
             if (r < COMMONEST) common++ else if (r != Int.MAX_VALUE && r >= 5000) rare++
@@ -123,9 +123,9 @@ object Achievements {
 
         val out = ArrayList<Achievement>()
         fun a(id: String, g: Int, name: String, what: String, icon: ImageVector, steps: List<Int>, v: Int) { out.add(Achievement(id, g, name, what, icon, steps, v)) }
-        a("known", 0, tr("詞彙王"), tr("熟悉的詞"), Icons.Rounded.Verified, listOf(50, 200, 500, 1000, 2500, 5000, 10_000, 20_000), counts.known[lang])
-        if (commonAll >= 100) a("common", 0, tr("打好基礎"), tr("熟悉最常用的 {0} 個詞", commonAll), Icons.Rounded.Layers, listOf(5, 15, 30, 45, 60, 75, 90, 100).map { max(1, commonAll * it / 100) }, common)
-        if (rare > 0 || Store.cards.size > 5000) a("rare", 0, tr("冷門詞收藏家"), tr("熟悉的冷門詞（常用度 5000 名以後）"), Icons.Rounded.TravelExplore, listOf(10, 50, 150, 400, 1000, 2000, 4000, 8000), rare)
+        a("known", 0, tr("詞彙王"), tr("認識的詞"), Icons.Rounded.Verified, listOf(50, 200, 500, 1000, 2500, 5000, 10_000, 20_000), counts.known[lang])
+        if (commonAll >= 100) a("common", 0, tr("打好基礎"), tr("認識最常用的 {0} 個詞", commonAll), Icons.Rounded.Layers, listOf(5, 15, 30, 45, 60, 75, 90, 100).map { max(1, commonAll * it / 100) }, common)
+        if (rare > 0 || Store.cards.size > 5000) a("rare", 0, tr("冷門詞收藏家"), tr("認識的冷門詞（常用度 5000 名以後）"), Icons.Rounded.TravelExplore, listOf(10, 50, 150, 400, 1000, 2000, 4000, 8000), rare)
         // (漢字: the same count as 學習進度's 認識的漢字: the characters of the words you know, and the character cards)
         if (lang <= 4) { val known = Store.zhCharSets().known.size; if (known > 0) a("chars", 0, tr("識字"), tr("認識的漢字"), Icons.Rounded.AutoStories, listOf(50, 200, 500, 1000, 1500, 2000, 3000, 4000), known) }
         a("learned", 1, tr("學以致用"), tr("練習學會的詞"), Icons.Rounded.School, listOf(10, 50, 150, 400, 1000, 2000, 4000, 8000), learned)
@@ -158,7 +158,7 @@ object Achievements {
         a("ears", 3, tr("每天聽一點"), tr("聽或看了 10 分鐘以上的天數"), Icons.Rounded.Hearing, listOf(1, 7, 20, 50, 100, 200, 365, 600), perDay.values.count { it >= 10 })
         a("own", 4, tr("造詞者"), tr("自己加的詞"), Icons.Rounded.AddBox, listOf(1, 5, 15, 40, 100, 200, 400, 800), own)
         // (a language with a course: its own steps, up to every point of it, counted anew)
-        if (GrammarCourse.has(lang)) a("course", 4, tr("語法通"), tr("語法課程裡熟悉的語法點"), Icons.Rounded.Book,
+        if (GrammarCourse.has(lang)) a("course", 4, tr("語法通"), tr("語法課程裡認識的語法點"), Icons.Rounded.Book,
             GrammarCourse.points(lang).size.let { n -> listOf(0.02, 0.08, 0.18, 0.32, 0.5, 0.7, 0.88, 1.0).map { max(1, (n * it).roundToInt()) } }, Store.courseKnown.size)
         else a("grammar", 4, tr("語法通"), tr("練到第 3 級的語法點"), Icons.Rounded.Book, listOf(1, 3, 8, 15, 30, 50, 80, 120), GrammarPoints.of(lang).count { it.level >= 3 })
         // the furthest each has been

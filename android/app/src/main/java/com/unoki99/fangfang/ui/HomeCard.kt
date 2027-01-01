@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.ZhMeaning
 import com.unoki99.fangfang.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,11 +89,20 @@ fun HomeWordCard(height: Dp, modifier: Modifier = Modifier) {
     val cards = keys.mapNotNull { Store.cardFor(it) }
     if (cards.isEmpty()) return
     Column(modifier.height(height).fillMaxWidth()) {
-        DeckArea(cards.take(1), onSwipe = { c, right ->
-            Store.mark(c, right)
+        DeckArea(cards.take(1), onSwipe = { c, to ->
+            Store.mark(c, to)
             keys = HomeWord.swiped(keys, c.k)
-        }, buttons = false, depth = 1, keys = false, face = { c -> HomeCardFace(c, height) })
+        }, buttons = false, down = true, depth = 1, keys = false, face = { c -> HomeCardFace(c, height) })
     }
+}
+
+/** a 華語 card's meanings, in the two languages chosen in 設定 (false: not a 華語 card) */
+@Composable
+fun ZhCardMeanings(card: Card, n: Int): Boolean {
+    val c = Store.zhColumns(card) ?: return false
+    MeaningsOverview(c.zh.take(n).mapIndexed { i, t -> Pair(i + 1, shownDef(card.k, i, t)) }, tr("華"), c.en.take(n), sv = c.sv.take(n), svLabel = c.svLabel,
+        svFirst = ZhMeaning.swedish, zhLast = ZhMeaning.pair != 2 && ZhMeaning.second, zhPos = card.d.take(n).map { it.p })
+    return true
 }
 
 /** the card's face: the word and how it's read, then its meanings, Chinese on the left and English on the right (as in
@@ -123,7 +133,7 @@ fun HomeCardFace(card: Card, height: Dp) {
         }
         Box(Modifier.fillMaxWidth().height(2.dp).background(T.fnEdge))
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(4.dp))) {
-            MeaningsOverview(defs.withIndex().map { (i, d) -> Pair(i + 1, shownDef(card.k, i, d.t)) }, "華", en.take(if (short) 2 else 4))
+            if (!ZhCardMeanings(card, if (short) 2 else 4)) MeaningsOverview(defs.withIndex().map { (i, d) -> Pair(i + 1, shownDef(card.k, i, d.t)) }, "華", en.take(if (short) 2 else 4))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CardChips(card, place)

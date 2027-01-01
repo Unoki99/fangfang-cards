@@ -89,7 +89,7 @@ object BrowserImport {
         return ops.size
     }
 
-    /** words marked in the app the way the add-on's are (熟悉 "k" / 不熟 "u"): put in now, or when their language is open */
+    /** words marked in the app the way the add-on's are (認識 "k" / 不熟 "u"): put in now, or when their language is open */
     fun queue(ops: List<List<String>>) {
         val ks = ops.map { it[0] }.toSet()
         val p = pending().filter { !(it.isNotEmpty() && it[0] in ks && (it.size < 2 || it[1] == "k" || it[1] == "u")) }.toMutableList()
@@ -109,24 +109,25 @@ object BrowserImport {
     }
 }
 
-/** the words you know (熟悉) and don't (不熟), by language, to the browser add-on: it opens example.com with them after
+/** the words you know (認識) and don't (不熟), by language, to the browser add-on: it opens example.com with them after
  *  a "#" (which never leaves the phone); the add-on, on that page, keeps them. The same as the iPhone app's. */
 object BrowserKnown {
     class Payload(val url: String, val known: Int, val unknown: Int, val text: String)
 
     fun payload(): Payload? {
         val names = listOf("tw", "zh", "yue", "hak", "ja", "sv", "eng")
-        val known = HashMap<String, MutableSet<String>>(); val unknown = HashMap<String, MutableSet<String>>()
+        val known = HashMap<String, MutableSet<String>>(); val unknown = HashMap<String, MutableSet<String>>(); val familiar = HashMap<String, MutableSet<String>>()
         for ((k, st) in Store.progressStatus()) {
-            if (st != 1 && st != 2) continue
+            if (st !in 1..3) continue
             val head = Lang.charOf(k) ?: k.substringBefore("\t")
             if (head.isEmpty()) continue
             val l = names[Lang.kind(k).coerceIn(0, names.size - 1)]
-            (if (st == 1) known else unknown).getOrPut(l) { HashSet() }.add(head)
+            (if (WordMark.knows(st)) known else unknown).getOrPut(l) { HashSet() }.add(head)
+            if (st == WordMark.FAMILIAR) familiar.getOrPut(l) { HashSet() }.add(head)
         }
         // (使用者: whose words these are, so the add-on keeps them for that user: [id, name, colour])
         val me = Profiles.current
-        val json = JWriter.any(mapOf("v" to 1, "k" to known.mapValues { it.value.toList() }, "u" to unknown.mapValues { it.value.toList() }, "f" to emptyList<Any>(),
+        val json = JWriter.any(mapOf("v" to 1, "k" to known.mapValues { it.value.toList() }, "u" to unknown.mapValues { it.value.toList() }, "m" to familiar.mapValues { it.value.toList() }, "f" to emptyList<Any>(),
             "p" to listOf(me?.id ?: Profiles.MAIN, me?.name ?: "", (me?.color ?: 2).toString())))
         // raw deflate, base64url (what the add-on reads)
         val d = java.util.zip.Deflater(java.util.zip.Deflater.BEST_COMPRESSION, true)

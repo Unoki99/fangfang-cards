@@ -48,7 +48,8 @@ class ColorFamily(
                 ColorFamily("en", "英語", "英語的按鈕", Kind.BUTTON, fei) { Triple(0x5A3214L, 0xF08A3CL, 0xFFD2A8L) },
             )),
             Triple("卡片和練習", "", listOf(
-                ColorFamily("known", "熟悉", "認識的按鈕、往右滑的印章和光、熟悉的標籤", Kind.BUTTON, fei) { now(T.blue, T.blueEdge, T.blueInk) },
+                ColorFamily("known", "認識", "認識的按鈕、往右滑的印章和光、認識的標籤", Kind.BUTTON, fei) { now(T.green, T.greenEdge, T.greenInk) },
+                ColorFamily("familiar", "熟悉", "熟悉的按鈕、往下滑的印章和光、熟悉的標籤", Kind.BUTTON, fei) { now(T.olive, T.oliveEdge, T.oliveInk) },
                 ColorFamily("unknown", "不熟", "不熟的按鈕、往左滑的印章和光、不熟的標籤", Kind.BUTTON, fei) { now(T.rust, T.rustEdge, T.rustInk) },
                 ColorFamily("correct", "答對", "選對的答案、「答對了」", Kind.BUTTON, fei) { now(T.green, T.greenEdge, T.greenInk) },
                 ColorFamily("wrong", "答錯", "選錯的答案、「答錯了」", Kind.BUTTON, fei) { now(T.rust, T.rustEdge, T.rustInk) },

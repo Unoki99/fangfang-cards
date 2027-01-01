@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 //
 // It's meant to be strict. The words, the characters, the grammar and the listening are each measured, and the weakest
 // weighs most. What hasn't been seen isn't given: without tested grammar, tested listening, hours and recent answers it
-// stops at B1, and the page says what it needs to see to go on. A word only swiped to 熟悉 counts for less than one that
+// stops at B1, and the page says what it needs to see to go on. A word only swiped to 認識 counts for less than one that
 // has held in reviews. Speaking and writing aren't measured at all.
 
 class Proficiency {
@@ -119,7 +119,7 @@ class Proficiency {
                 break
             }
             if (grammarLevel == 6) out.grammar = 6.0
-            // (what the points marked 熟悉 come to, answered or not: shown, while the estimate waits for some answers)
+            // (what the points marked 認識 come to, answered or not: shown, while the estimate waits for some answers)
             out.claimed = 6.0
             for (l in 0 until 6) if (points[l].all > 0) {
                 val part = points[l].claimed / (GRAMMAR_SHARE * points[l].all)

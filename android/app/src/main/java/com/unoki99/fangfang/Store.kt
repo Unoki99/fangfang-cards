@@ -44,7 +44,11 @@ object Store {
 
     var seenCount = 0; private set
     var unknownCount = 0; private set
+    /** 認識 and 熟悉 together; familiarCount: how many of them are 熟悉 */
     var knownCount = 0; private set
+    var familiarCount = 0; private set
+    /** how many words 不熟 has (熟悉 ones too) */
+    val learnCount: Int get() = unknownCount + familiarCount
     private var newStart = 0
     private var queueTopic = -1
 
@@ -93,6 +97,7 @@ object Store {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         // 台語 words' English, put in its place when the dictionary is read
+        ZhMeaning.begin()
         GrammarCourse.source = { n -> try { app.assets.open(n).bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
         TwEnglish.source = { try { app.assets.open("install/tw_en.tsv").bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
         com.unoki99.fangfang.engine.ZhPos.source = { try { app.assets.open("install/zh_pos.json").bufferedReader().use { it.readText() } } catch (_: Exception) { null } }
@@ -100,13 +105,13 @@ object Store {
 
     private fun changed() {
         recount()
-        // (the 不熟 / 熟悉 / review lists only change when a word's status, date or review does)
+        // (the 不熟 / 認識 / review lists only change when a word's status, date or review does)
         val sig = progress.status.hashCode() * 31L * 31L + progress.added.hashCode() * 31L + progress.srs.hashCode()
         if (sig != listSig) { listSig = sig; listCache.clear() }
         revState.intValue++
     }
 
-    /** the 不熟 / 熟悉 / review lists, made once and kept until a word changes (each page showing one used to sort
+    /** the 不熟 / 認識 / review lists, made once and kept until a word changes (each page showing one used to sort
      *  every list again on every redraw) */
     private val listCache = HashMap<String, List<Card>>()
     private var listSig = 0L
@@ -139,6 +144,7 @@ object Store {
                 val bk = HashMap<String, Card>(); val rk = HashMap<String, Int>()
                 for ((i, c) in deck.cards.withIndex()) { bk[c.k] = c; rk[c.k] = i }
                 byKey = bk; rank = rk
+                com.unoki99.fangfang.engine.EnglishRank.twRank = rk
                 byKeyMutable = bk
                 val pl = HashMap<Int, MutableList<Card>>()
                 for (c in deck.cards.take(4000)) pl.getOrPut(c.syllables) { ArrayList() }.add(c)
@@ -231,27 +237,28 @@ object Store {
     }
 
     private fun recount() {
-        var s = 0; var u = 0; var k = 0
+        var s = 0; var u = 0; var k = 0; var f = 0
         // only the language shown (台語 and 華語 words are counted apart)
         for ((key, v) in progress.status) {
             if (Lang.kind(key) != lang) continue
             if (v != 0) s++
-            if (v == 1) k++ else if (v == 2) u++
+            if (WordMark.knows(v)) k++ else if (v == 2) u++
+            if (v == WordMark.FAMILIAR) f++
         }
-        seenCount = s; unknownCount = u; knownCount = k
+        seenCount = s; unknownCount = u; knownCount = k; familiarCount = f
         newStart = 0
     }
 
-    /** 新詞's line: of the words in the list chosen, how many seen, 熟悉, 不熟 (seenCount… are of every word of the
+    /** 新詞's line: of the words in the list chosen, how many seen, 認識, 不熟, 熟悉 (seenCount… are of every word of the
      *  language, the ones from other lists, videos and the dictionary too, so 已看 could be more than the list) */
     fun listCounts(): IntArray {
-        val a = IntArray(3)
+        val a = IntArray(4)
         val st = progress.status
         for (c in cards) {
             val v = st[c.k] ?: continue
             if (v == 0) continue
             a[0]++
-            if (v == 1) a[1]++ else if (v == 2) a[2]++
+            if (v == 1) a[1]++ else if (v == 2) a[2]++ else if (v == WordMark.FAMILIAR) a[3]++
         }
         return a
     }
@@ -412,7 +419,7 @@ object Store {
     }
 
     /** 客語: another accent was chosen. The dictionary is read again with that accent's readings (the words stay the
-     *  same, so 不熟 / 熟悉 don't change) */
+     *  same, so 不熟 / 認識 don't change) */
     fun hakAccentChanged() {
         EngineSettings.hakAccent = Prefs.hakAccent.value.coerceIn(0, 5)
         if (lang != 3 || switching) return
@@ -501,7 +508,7 @@ object Store {
         }
         for ((t, n) in ccounts) tops.add(Topic(t, if (t == Lang.moreChars) "漢字・更多常用字"
             else "漢字・" + (if (d.lang != 1) Lang.yueCharLevelName(t - Lang.charTopicBase) else Lang.levelName(list, t - Lang.charTopicBase)), n))
-        // rarer words you already have in 不熟 / 熟悉 / 收藏
+        // rarer words you already have in 不熟 / 認識 / 收藏
         for (k in keys) if (bk[k] == null) d.index[k]?.let { bk[k] = d.card(it, list) }
         return Deck(cs, bk, rk, pl, tops)
     }
@@ -584,30 +591,38 @@ object Store {
 
     // MARK: 漢字 (華語)
 
-    /** the characters for 認識的漢字: all of them in the order they come in the cards, and which are 熟悉 / 不熟 */
-    class CharSets(val all: List<String>, val known: Set<String>, val unknown: Set<String>)
+    /** the characters for 認識的漢字: all of them in the order they come in the cards, and which are 認識 / 不熟 */
+    /** (familiar: the known ones only 熟悉 words have) */
+    class CharSets(val all: List<String>, val known: Set<String>, val unknown: Set<String>, val familiar: Set<String>) {
+        val count: MarkCount get() = MarkCount(all.size, known.size, familiar.size, unknown.size)
+        fun mark(ch: String): Int = if (ch in familiar) WordMark.FAMILIAR else if (ch in known) WordMark.KNOWN else if (ch in unknown) WordMark.UNKNOWN else 0
+    }
 
     fun zhCharSets(): CharSets {
         rev
         fun hans(s: String) = s.cps().filter { Zhuyin.isHan(it.firstCp()) }
-        val known = HashSet<String>(); val unknown = HashSet<String>(); val seen = HashSet<String>(); val all = ArrayList<String>()
+        val known = HashSet<String>(); val unknown = HashSet<String>(); val familiar = HashSet<String>(); val seen = HashSet<String>(); val all = ArrayList<String>()
         fun add(cs: List<String>) { for (ch in cs) if (seen.add(ch)) all.add(ch) }
         for (c in zhDeck.first) add(hans(c.h))
         for ((k, v) in progress.status) {
             if (v == 0 || Lang.kind(k) != lang) continue
             val cs = hans(k.substringBefore('\t'))
             add(cs)
-            if (v == 1) known.addAll(cs) else if (v == 2) unknown.addAll(cs)
+            if (v == 1) known.addAll(cs) else if (v == 2) unknown.addAll(cs) else if (v == WordMark.FAMILIAR) familiar.addAll(cs)
         }
+        familiar.removeAll(known)
+        known.addAll(familiar)
         unknown.removeAll(known)
         // a character card marked 不熟 after its words were learned (held in 認識的漢字): 不熟 wins
         // (this language's character cards only: a 長 marked 不熟 in 台語 or 粵語 stayed orange here however often it
         // was marked known)
-        for ((k, v) in progress.status) if (v == 2 && Lang.kind(k) == lang) Lang.charOf(k)?.let { known.remove(it); unknown.add(it) }
-        return CharSets(all, known, unknown)
+        for ((k, v) in progress.status) if (WordMark.learns(v) && Lang.kind(k) == lang) Lang.charOf(k)?.let {
+            if (v == WordMark.FAMILIAR) { known.add(it); familiar.add(it); unknown.remove(it) } else { known.remove(it); familiar.remove(it); unknown.add(it) }
+        }
+        return CharSets(all, known, unknown, familiar)
     }
 
-    /** every character of a 熟悉 word is known, so its character card is marked 熟悉 too */
+    /** every character of a 認識 word is known, so its character card is marked 認識 too */
     fun syncCharCards() {
         val d = zh ?: return
         if (d.chars.isEmpty()) return
@@ -621,7 +636,7 @@ object Store {
                 when (progress.status[ck]) {
                     1 -> {}
                     // marked 不熟 by hand after the word was learned: left as it is
-                    2 -> if ((progress.added[ck] ?: 0.0) < (progress.added[k] ?: 0.0)) want.add(ck)
+                    2, WordMark.FAMILIAR -> if ((progress.added[ck] ?: 0.0) < (progress.added[k] ?: 0.0)) want.add(ck)
                     else -> want.add(ck)
                 }
             }
@@ -632,12 +647,14 @@ object Store {
         changed()
     }
 
-    /** 認識的漢字: hold a character to make it 熟悉 or 不熟 (its character card) */
-    fun setCharKnown(ch: String, known: Boolean): Boolean {
+    /** 認識的漢字: hold a character to make it 認識 or 不熟 (its character card) */
+    fun setCharKnown(ch: String, known: Boolean): Boolean = setCharMark(ch, if (known) WordMark.KNOWN else WordMark.UNKNOWN)
+    /** its character card marked 認識, 熟悉 or 不熟 */
+    fun setCharMark(ch: String, to: Int): Boolean {
         // (the character card of the language shown: 粵語's, 客語's, 日語's have keys of their own)
         val d = zh
         val c = cardFor(if (d != null) Lang.charKey(ch, d.isYue, d.isHak, d.isJa) else Lang.charKey(ch)) ?: return false
-        mark(c, known, undoable = false)
+        mark(c, to, undoable = false)
         return true
     }
 
@@ -683,7 +700,7 @@ object Store {
         val n = Prefs.dailyNew.value
         if (n <= 0 || cards.isEmpty()) return
         val scope = practiceCards.mapTo(HashSet()) { it.k }
-        if (scope.isEmpty()) return
+        if (scope.isEmpty() && practiceGroup != FAMILIAR_SCOPE) return
         val picks = todayCards
         val done = picks.count { status(it) == 1 }
         val keep = picks.filter { status(it) != 1 && it.k in scope }.toMutableList()
@@ -745,16 +762,16 @@ object Store {
     }
 
     /** the progress of every topic at once (one pass over the cards) */
-    fun allTopicProgress(): Map<Int, LevelProgress> {
+    fun allTopicProgress(): Map<Int, MarkCount> {
         rev
-        val t = HashMap<Int, IntArray>()
+        val t = HashMap<Int, MarkCount>()
         for (c in cards) {
             val id = (if (!c.isZh) freqTopic[c.k] else null) ?: c.cats?.firstOrNull() ?: continue
-            val a = t.getOrPut(id) { IntArray(3) }
-            a[0]++
-            when (progress.status[c.k]) { 1 -> a[1]++; 2 -> a[2]++ }
+            val a = t.getOrPut(id) { MarkCount() }
+            a.total++
+            a.add(progress.status[c.k])
         }
-        return t.mapValues { LevelProgress(it.value[0], it.value[1], it.value[2]) }
+        return t
     }
 
     // MARK: 練習範圍
@@ -804,8 +821,10 @@ object Store {
     val practiceTopics: List<Topic> get() = if (isZh) topics else freqTopics
     /** the 不熟 words to practise (練習範圍) */
     val practiceCards: List<Card> get() {
-        // (收藏: the words you saved, whatever they are: 不熟, 熟悉 or not swiped yet)
+        // (收藏: the words you saved, whatever they are: 不熟, 認識 or not swiped yet)
         if (practiceGroup == SAVED_SCOPE) return savedKeys.mapNotNull { cardFor(it) }
+        // (熟悉: only the words marked so)
+        if (practiceGroup == FAMILIAR_SCOPE) return familiarCards
         val u = unknownCards
         // (an 影片詞組 or an own scope chosen: its 不熟 words)
         practiceGroup?.let { g ->
@@ -824,8 +843,16 @@ object Store {
     }
     /** 練習範圍 = 收藏 (as practiceGroup) */
     val SAVED_SCOPE = "saved:"
+    /** 練習範圍 = the words marked 熟悉 (as practiceGroup) */
+    val FAMILIAR_SCOPE = "familiar:"
+    /** the 練習範圍 as a number, for a practice left half way (so one from another range isn't carried on with) */
+    val practiceSaveScope: Int get() {
+        val g = practiceGroup ?: return practiceTopic
+        return (-2 - g.toByteArray().fold(0L) { a, b -> (a * 31 + (b.toInt() and 255)) % 1_000_000_007L }).toInt()
+    }
     val practiceName: String get() {
         if (practiceGroup == SAVED_SCOPE) return tr("收藏的詞")
+        if (practiceGroup == FAMILIAR_SCOPE) return tr("熟悉的詞")
         practiceGroup?.let { g ->
             if (g.startsWith("folder:") && isFolderRef(g)) return g.removePrefix("folder:")
             if (isGroup(g)) return groupName(g)
@@ -854,7 +881,7 @@ object Store {
     }
     /** a word into a group (the group made when it's new) */
     /** the browser add-on's words, all at once: one recount, one save. One by one, each word did the counts, the
-     *  lists, the 熟悉 words' characters and the widgets again, which froze the app for a while when many words came.
+     *  lists, the 認識 words' characters and the widgets again, which froze the app for a while when many words came.
      *  (groupOps: the words of the videos' 影片詞組; ops: the words to put in.) Returns the ones that wait for their
      *  language. */
     fun applyBrowser(groupOps: List<List<String>>, groups: Map<String, List<String>>, ops: List<List<String>>): List<List<String>> {
@@ -895,8 +922,8 @@ object Store {
                 if ((progress.saved[k] ?: -1.0) <= 0) { progress.saved[k] = t + (ops.size - i) * 0.001; any = true }
                 continue
             }
-            // 認識 → 熟悉, 加到不熟 → 不熟; another language's word waits for it
-            val want = if (op[1] == "k") 1 else 2
+            // 認識 → 認識, f → 熟悉, 加到不熟 → 不熟; another language's word waits for it
+            val want = if (op[1] == "k") WordMark.KNOWN else if (op[1] == "f") WordMark.FAMILIAR else WordMark.UNKNOWN
             if (cardFor(k) == null && Lang.kind(k) != lang) { waiting.add(op); continue }
             if ((progress.status[k] ?: 0) == want) continue
             progress.status[k] = want
@@ -936,7 +963,7 @@ object Store {
         if ((progress.groupWords[wk] ?: -1.0) <= 0) progress.groupWords[wk] = t + (progress.groupWords.size % 1000) / 1e6
         changed(); save()
     }
-    /** every word's place (新詞 0, 熟悉 1, 不熟 2), for handing to the browser add-on */
+    /** every word's place (新詞 0, 認識 1, 不熟 2), for handing to the browser add-on */
     fun progressStatus(): Map<String, Int> = progress.status
     fun removeFromGroup(id: String, key: String) { progress.groupWords[id + "\u0001" + key] = -now; changed(); save() }
     fun deleteGroup(id: String) {
@@ -988,12 +1015,12 @@ object Store {
     fun folderGroups(f: String): List<String> = groupIds.filter { f in groupFolderList(it) }
     fun isFolderRef(g: String): Boolean = g.startsWith("folder:") && folderGroups(g.removePrefix("folder:")).isNotEmpty()
 
-    /** many words at once to 熟悉 (or back to 新詞) */
+    /** many words at once to 認識 (or back to 新詞) */
     fun markAll(list: List<Card>, known: Boolean) {
         val t = now
         for (c in list) {
             if (known) {
-                if (progress.status[c.k] == 1) continue
+                if (WordMark.knows(progress.status[c.k])) continue
                 progress.status[c.k] = 1; progress.streak.remove(c.k)
             } else {
                 if ((progress.status[c.k] ?: 0) == 0) continue
@@ -1005,17 +1032,12 @@ object Store {
         changed(); save()
     }
 
-    class LevelProgress(val total: Int, val known: Int, val unknown: Int)
-
     /** progress on a level of the word list (HSK / TOCFL) */
-    fun hskProgress(level: Int): LevelProgress {
+    fun hskProgress(level: Int): MarkCount {
         rev
-        var t = 0; var k = 0; var u = 0
-        for (c in cards) if (inTopic(c, level)) {
-            t++
-            when (progress.status[c.k]) { 1 -> k++; 2 -> u++ }
-        }
-        return LevelProgress(t, k, u)
+        val p = MarkCount()
+        for (c in cards) if (inTopic(c, level)) { p.total++; p.add(progress.status[c.k]) }
+        return p
     }
 
     // MARK: lists
@@ -1071,28 +1093,37 @@ object Store {
         return out
     }
 
-    private fun list(s: Int): List<Card> {
+    private fun list(vararg of: Int): List<Card> {
         rev
-        val key = listKey("s$s")
+        val key = listKey("s" + of.joinToString("+"))
         listCache[key]?.let { return it }
         val added = progress.added
-        val out = progress.status.mapNotNull { (k, v) -> if (v == s && isShownLanguage(k)) cardFor(k) else null }
+        val out = progress.status.mapNotNull { (k, v) -> if (v in of && isShownLanguage(k)) cardFor(k) else null }
             .sortedByDescending { added[it.k] ?: 0.0 }
         listCache[key] = out
         return out
     }
-    val unknownCards: List<Card> get() = list(2)
-    val knownCards: List<Card> get() = list(1)
+    /** 不熟's words: the 熟悉 ones too (both are practised) */
+    val unknownCards: List<Card> get() = list(WordMark.UNKNOWN, WordMark.FAMILIAR)
+    /** 認識's words: the 熟悉 ones too */
+    val knownCards: List<Card> get() = list(WordMark.KNOWN, WordMark.FAMILIAR)
+    /** only the 認識 / the 熟悉 / the 不熟 ones */
+    val activeCards: List<Card> get() = list(WordMark.KNOWN)
+    val familiarCards: List<Card> get() = list(WordMark.FAMILIAR)
+    val newlyUnknownCards: List<Card> get() = list(WordMark.UNKNOWN)
 
     // MARK: changes
 
-    fun mark(c: Card, known: Boolean, undoable: Boolean = true) {
+    fun mark(c: Card, known: Boolean, undoable: Boolean = true) = mark(c, if (known) WordMark.KNOWN else WordMark.UNKNOWN, undoable)
+    /** a word marked 認識, 熟悉 or 不熟 (WordMark) */
+    fun mark(c: Card, to: Int, undoable: Boolean = true) {
+        val known = to == WordMark.KNOWN
         if (undoable) {
             undoStack.add(Undo(c.k, progress.status[c.k], progress.added[c.k], progress.streak[c.k]))
             if (undoStack.size > 50) undoStack.removeAt(0)
             canUndo = true
         }
-        progress.status[c.k] = if (known) 1 else 2
+        progress.status[c.k] = to
         progress.added[c.k] = now
         if (known) progress.streak.remove(c.k) else if (progress.streak[c.k] == null) progress.streak[c.k] = 0
         changed(); save()
@@ -1107,26 +1138,30 @@ object Store {
         changed(); save()
     }
 
-    /** a dictionary word's place (新詞 0, 熟悉 1, 不熟 2), also for a word that isn't one of the cards */
+    /** a dictionary word's place (新詞 0, 認識 1, 不熟 2), also for a word that isn't one of the cards */
     fun wordStatus(key: String): Int { rev; return progress.status[key] ?: 0 }
-    /** 認識: the word to 熟悉, or tap again to take it back out to 新詞 */
+    /** 認識: the word to 認識, or tap again to take it back out to 新詞 */
     fun toggleKnown(key: String) = setWord(key, if (wordStatus(key) == 1) 0 else 1)
-    /** a keyboard's D: 熟悉 (as it is when it already is) */
+    /** a keyboard's D: 認識 (as it is when it already is) */
     fun keyKnown(key: String) { if (wordStatus(key) != 1) setWord(key, 1) }
     /** a keyboard's A: 不熟, and S: 收藏 alone (the same keys as the browser add-on's) */
     fun keyUnknown(key: String) { if (wordStatus(key) != 2) setWord(key, 2) }
     fun keySave(key: String) { if (!isSaved(key)) toggleSaved(key) }
+    /** 熟悉: known passively; again: back to 新詞 */
+    fun toggleFamiliar(key: String) = setWord(key, if (wordStatus(key) == WordMark.FAMILIAR) 0 else WordMark.FAMILIAR)
+    /** a keyboard's F: 熟悉 */
+    fun keyFamiliar(key: String) { if (wordStatus(key) != WordMark.FAMILIAR) setWord(key, WordMark.FAMILIAR) }
     /** 加到「不熟」: or tap again to take it back out to 新詞 */
     fun toggleUnknownWord(key: String) = setWord(key, if (wordStatus(key) == 2) 0 else 2)
     fun setWord(key: String, status: Int) {
         val c = cardFor(key)
         if (c != null) {
-            when (status) { 1 -> mark(c, true, false); 2 -> mark(c, false, false); else -> forget(c) }
+            if (status in 1..3) mark(c, status, false) else forget(c)
             return
         }
         progress.status[key] = status
         progress.added[key] = now
-        if (status == 2) { if (progress.streak[key] == null) progress.streak[key] = 0 } else progress.streak.remove(key)
+        if (WordMark.learns(status)) { if (progress.streak[key] == null) progress.streak[key] = 0 } else progress.streak.remove(key)
         if (status == 0) progress.srs.remove(key)
         changed(); save()
     }
@@ -1139,13 +1174,13 @@ object Store {
         changed(); save()
     }
 
-    /** study answer; returns true when the word has been learned (moved to 熟悉) or a review was answered right.
+    /** study answer; returns true when the word has been learned (moved to 認識) or a review was answered right.
      *  A word learned in practice comes back after 1 day, then 3, then each time about 2.5× longer (SM-2:
      *  Algorithm SM-2, (C) Copyright SuperMemo World, 1991. www.supermemo.com); answered wrong it goes back to 不熟. */
     fun answer(c: Card, correct: Boolean, goal: Int): Boolean {
         val st = progress.status[c.k]
         val review = st == 1 && isDue(c.k)
-        if (st != 2 && !review) return false
+        if (!WordMark.learns(st) && !review) return false
         val t = now
         val s = progress.srs[c.k]?.toMutableList() ?: mutableListOf(0.0, 0.0, SRS.EASE, 0.0, 0.0, 0.0)
         while (s.size < 6) s.add(0.0)
@@ -1164,7 +1199,7 @@ object Store {
         } else if (correct) {
             val n = (progress.streak[c.k] ?: 0) + 1
             if (n >= goal) {
-                // learned: to 熟悉, back for review tomorrow
+                // learned: to 認識, back for review tomorrow
                 progress.status[c.k] = 1; progress.added[c.k] = t; progress.streak.remove(c.k)
                 s[1] = 1.0; s[3] += 1; s[0] = t + SRS.days(1.0)
                 done = true
@@ -1214,6 +1249,8 @@ object Store {
     val allDueCards: List<Card> get() = due(false)
     private fun due(inScope: Boolean): List<Card> {
         rev
+        // (練習範圍 熟悉: reviews are 認識 words, so none)
+        if (inScope && practiceGroup == FAMILIAR_SCOPE) return emptyList()
         val t0 = now
         val t = if (inScope) practiceTopic else -1
         // (kept for a minute: words come due by the hour or day, not by the second)
@@ -1266,12 +1303,27 @@ object Store {
             if (!Prefs.twEnglish.value) return null
             return TwEnglish.meanings(c.k).takeIf { it.isNotEmpty() }
         }
-        val on = when (kind) { 1 -> Prefs.zhEnglish.value; 3 -> Prefs.hakEnglish.value; else -> false }
+        val on = when (kind) { 1 -> ZhMeaning.main; 3 -> Prefs.hakEnglish.value; else -> false }
         if (!on) return null
         val d = zh ?: return null
         if (d.lang != kind) return null
-        val e = Lang.charOf(c.k)?.let { d.entryForChar(it, "") } ?: d.entry(c.k)
-        return e?.enList?.takeIf { it.isNotEmpty() }
+        return zhEntry(c)?.let { if (kind == 1) it.foreign else it.enList }?.takeIf { it.isNotEmpty() }
+    }
+    /** 華語, 客語: a card's entry in the dictionary (a character card's: of the reading on the card) */
+    fun zhEntry(c: Card): ZhEntry? {
+        val d = zh ?: return null
+        return Lang.charOf(c.k)?.let { d.entryForChar(it, c.zs?.firstOrNull() ?: "") } ?: d.entry(c.k)
+    }
+    class ZhColumns(val zh: List<String>, val en: List<String>, val sv: List<String>, val svLabel: String)
+    /** what a 華語 card shows of its meanings: the two languages chosen in 設定, as its entry does (a word without Swedish:
+     *  its English; without either: the 中文 ones). null: not a 華語 card */
+    fun zhColumns(c: Card): ZhColumns? {
+        if (Lang.kind(c.k) != 1 || zh?.lang != 1) return null
+        val e = zhEntry(c); val pair = ZhMeaning.pair
+        val sv = if (pair == 0) emptyList() else e?.svList ?: emptyList()
+        val en = if (pair == 1 && sv.isNotEmpty()) emptyList() else e?.enList ?: emptyList()
+        val zhs = if (pair == 2 && !(en.isEmpty() && sv.isEmpty())) emptyList() else c.d.map { it.t }
+        return ZhColumns(zhs, en, sv, if (e != null && ZhSwedish.guessed(e.k)) tr("瑞（推測）") else tr("瑞"))
     }
     /** the meaning practice shows for a card: the English (the first two) when that's chosen, or the first meaning */
     fun practiceMeaning(c: Card): Pair<String, String> {
@@ -1764,8 +1816,8 @@ object Store {
                 if (progress.status[k] != s) n++
                 progress.status[k] = s
                 progress.added[k] = theirs
-                if (s == 2) progress.streak[k] = maxOf(streak[k] ?: 0, progress.streak[k] ?: 0) else progress.streak.remove(k)
-            } else if (s == 2 && progress.status[k] == 2 && theirs == mine) {
+                if (WordMark.learns(s)) progress.streak[k] = maxOf(streak[k] ?: 0, progress.streak[k] ?: 0) else progress.streak.remove(k)
+            } else if (WordMark.learns(s) && progress.status[k] == s && theirs == mine) {
                 val t = streak[k]
                 if (t != null && t > (progress.streak[k] ?: 0)) progress.streak[k] = t
             }

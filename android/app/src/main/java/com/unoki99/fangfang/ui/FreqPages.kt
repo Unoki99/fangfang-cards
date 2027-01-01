@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.engine.WordMark
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -116,22 +119,24 @@ fun FrequencyBars(key: String) {
     if (r != Int.MAX_VALUE) FrequencyRingView(r)
 }
 
-/** 加到「不熟」 and 認識 for a word, showing where it is now (also for a word that isn't one of the cards) */
+/** 不熟, 熟悉 and 認識 for a word, showing where it is now (also for a word that isn't one of the cards) */
 @Composable
 fun MarkButtons(key: String) {
     Store.rev
     val st = Store.wordStatus(key)
     CapsuleButton(if (st == 2) tr("學習中") else tr("不熟"), if (st == 2) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-        st == 2, T.rust, T.rustEdge, T.rustInk) { Store.toggleUnknownWord(key) }
-    CapsuleButton(if (st == 1) tr("熟悉") else tr("認識"), if (st == 1) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
-        st == 1, T.green, T.greenEdge, T.greenInk) { Store.toggleKnown(key) }
+        st == 2, T.unknownFill, T.unknownEdge, T.unknownInk) { Store.toggleUnknownWord(key) }
+    CapsuleButton(tr("熟悉"), if (st == WordMark.FAMILIAR) Icons.Rounded.Visibility else Icons.Outlined.Visibility,
+        st == WordMark.FAMILIAR, T.familiarFill, T.familiarEdge, T.familiarInk) { Store.toggleFamiliar(key) }
+    CapsuleButton(tr("認識"), if (st == 1) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
+        st == 1, T.knownFill, T.knownEdge, T.knownInk) { Store.toggleKnown(key) }
 }
 
 /** the words of the language shown, the most common first (zh: the dictionary's keys; 台語: the cards') */
 private fun freqKeys(zh: Boolean): List<String> =
     if (zh) Store.zh?.entries?.map { it.k } ?: emptyList() else Store.cards.map { it.k }
 
-/** 依常用度列出: the five steps, each with how many of its words are 熟悉 / 不熟 */
+/** 依常用度列出: the five steps, each with how many of its words are 認識 / 不熟 */
 @Composable
 fun FreqBandsPage(zh: Boolean, onBack: () -> Unit) {
     val nav = LocalNav.current
@@ -145,10 +150,10 @@ fun FreqBandsPage(zh: Boolean, onBack: () -> Unit) {
             val out = HashMap<Int, IntArray>()
             for (l in 1..5) {
                 val b = FreqLevels.bounds(l)
-                val a = IntArray(3)
+                val a = IntArray(4)
                 for (i in b.first until minOf(b.last + 1, keys.size).coerceAtLeast(b.first)) {
                     a[0]++
-                    when (Store.wordStatus(keys[i])) { 1 -> a[1]++; 2 -> a[2]++ }
+                    when (Store.wordStatus(keys[i])) { 1 -> a[1]++; 2 -> a[2]++; WordMark.FAMILIAR -> a[3]++ }
                 }
                 out[l] = a
             }
@@ -178,24 +183,25 @@ fun FreqBandsPage(zh: Boolean, onBack: () -> Unit) {
                             if (a != null) {
                                 val n = maxOf(a[0], 1).toFloat()
                                 Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(T.fnEdge.copy(alpha = 0.5f))) {
-                                    if (a[1] > 0) Box(Modifier.fillMaxHeight().weight(a[1] / n).background(T.greenEdge))
-                                    if (a[2] > 0) Box(Modifier.fillMaxHeight().weight(a[2] / n).background(T.rustEdge))
-                                    val rest = (a[0] - a[1] - a[2]) / n
+                                    if (a[1] > 0) Box(Modifier.fillMaxHeight().weight(a[1] / n).background(T.knownEdge))
+                                    if (a[3] > 0) Box(Modifier.fillMaxHeight().weight(a[3] / n).background(T.familiarEdge))
+                                    if (a[2] > 0) Box(Modifier.fillMaxHeight().weight(a[2] / n).background(T.unknownEdge))
+                                    val rest = (a[0] - a[1] - a[2] - a[3]) / n
                                     if (rest > 0f) Spacer(Modifier.weight(rest))
                                 }
-                                Txt(tr("熟悉 {0}・不熟 {1}", a[1], a[2]), ff(FF.Caption2), T.muted)
+                                Txt(tr("認識 {0}・熟悉 {1}・不熟 {2}", a[1], a[3], a[2]), ff(FF.Caption2), T.muted)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                HelpNote(tr("和每個詞旁邊的常用度一樣分五級。綠色是熟悉的詞，紅色是不熟的詞。"))
+                HelpNote(tr("照每個詞旁邊常用度圓圈有多滿分五級。綠色是認識的詞，黃色是熟悉的詞，紅色是不熟的詞。"))
             }
         }
     }
 }
 
-/** one step's words, with 全部 / 新詞 / 不熟 / 熟悉 */
+/** one step's words, with 全部 / 新詞 / 不熟 / 認識 */
 @Composable
 fun FreqBandPage(zh: Boolean, level: Int, onBack: () -> Unit) {
     Store.rev
@@ -210,7 +216,7 @@ fun FreqBandPage(zh: Boolean, level: Int, onBack: () -> Unit) {
         TopBar(FreqLevels.name(level), onBack, settings = false)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
             item {
-                Segmented(listOf(-1 to tr("全部"), 0 to tr("新詞"), 2 to tr("不熟"), 1 to tr("熟悉")), show, { show = it })
+                Segmented(listOf(-1 to tr("全部"), 0 to tr("新詞"), 2 to tr("不熟"), WordMark.FAMILIAR to tr("熟悉"), 1 to tr("認識")), show, { show = it })
                 Spacer(Modifier.height(8.dp))
             }
             if (zh) {
@@ -226,7 +232,7 @@ fun FreqBandPage(zh: Boolean, level: Int, onBack: () -> Unit) {
 }
 
 
-/** an entry with a keyboard (a tablet's): A = 不熟, S = 收藏, D = 認識 (ㄇ, ㄋ, ㄎ on a
+/** an entry with a keyboard (a tablet's): A = 不熟, S = 收藏, D = 認識, F = 熟悉 (ㄇ, ㄋ, ㄎ, ㄑ on a
  *  注音 keyboard), as in the browser add-on. The entry takes
  *  the keys when it opens; typing in a search field keeps them letters there. */
 @Composable
@@ -241,6 +247,7 @@ fun Modifier.entryKeys(key: String): Modifier {
             e.key == Key.A || c == 'ㄇ'.code -> { Store.keyUnknown(key); true }
             e.key == Key.S || c == 'ㄋ'.code -> { Store.keySave(key); true }
             e.key == Key.D || c == 'ㄎ'.code -> { Store.keyKnown(key); true }
+            e.key == Key.F || c == 'ㄑ'.code -> { Store.keyFamiliar(key); true }
             else -> false
         }
     }

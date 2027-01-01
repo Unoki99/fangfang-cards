@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import androidx.compose.material.icons.rounded.Visibility
 import com.unoki99.fangfang.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -117,14 +118,36 @@ fun RegChip(reg: String) {
 @Composable
 fun OwnChip() = Chip(tr("自訂"), T.own, T.ownEdge, T.ownInk)
 
-/** whether the word is saved, and 不熟 / 熟悉 (a list's row, a box) */
+/** whether the word is saved, and 不熟 / 認識 (a list's row, a box) */
 @Composable
 fun EntryMarks(key: String) {
     if (Store.isSaved(key)) Icon(Icons.Rounded.Bookmark, null, tint = T.oliveInk, modifier = Modifier.size(14.dp))
-    when (Store.wordStatus(key)) {
-        2 -> Icon(Icons.Rounded.Star, null, tint = T.rustInk, modifier = Modifier.size(14.dp))
-        1 -> Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk, modifier = Modifier.size(14.dp))
-        else -> {}
+    MarkIcon(Store.wordStatus(key), 14.dp)
+}
+
+/** a word's mark at the end of its row: 認識, 熟悉, 不熟 (empty: the circle of a word not seen yet too) */
+@Composable
+fun MarkIcon(mark: Int?, size: androidx.compose.ui.unit.Dp = 18.dp, empty: Boolean = false) {
+    when (mark) {
+        1 -> Icon(Icons.Rounded.CheckCircle, tr("認識"), tint = T.knownInk, modifier = Modifier.size(size))
+        3 -> Icon(Icons.Rounded.Visibility, tr("熟悉"), tint = T.familiarInk, modifier = Modifier.size(size))
+        2 -> Icon(Icons.Rounded.Star, tr("不熟"), tint = T.unknownInk, modifier = Modifier.size(size))
+        else -> if (empty) Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = T.muted, modifier = Modifier.size(size))
+    }
+}
+
+/** under a bar: how many 認識, 熟悉, 不熟 and not seen, each with its colour in the bar (tint: a level's own colour) */
+@Composable
+fun MarkLegend(c: com.unoki99.fangfang.engine.MarkCount, tint: Color? = null, new: Boolean = true) {
+    @Composable fun dot(color: Color?, t: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(7.dp).background(color ?: Color.Transparent, CircleShape).border(1.dp, if (color == null) T.muted.copy(alpha = 0.6f) else Color.Transparent, CircleShape))
+        Txt(t, ff(FF.Caption), T.muted)
+    }
+    Flow(spacing = 12.dp, lineSpacing = 2.dp) {
+        dot(tint ?: T.progressBlue, tr("認識 {0}", c.active))
+        dot(tint?.copy(alpha = 0.56f) ?: T.progressYellow, tr("熟悉 {0}", c.familiar))
+        dot(tint?.copy(alpha = 0.28f) ?: T.progressOrange, tr("不熟 {0}", c.unknown))
+        if (new) dot(null, tr("未看 {0}", c.new))
     }
 }
 

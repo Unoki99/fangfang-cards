@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.foreign
+import com.unoki99.fangfang.ZhMeaning
+import androidx.compose.material.icons.outlined.Visibility
 import com.unoki99.fangfang.tr
 import androidx.compose.animation.core.Animatable
 import kotlin.math.max
@@ -143,8 +146,8 @@ fun NewDeckTab() {
                 // (zIndex: the big card goes over the side cards when it's swiped)
                 Column(Modifier.weight(1f).fillMaxHeight().zIndex(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!sideways) {
-                        val lc = remember(Store.cards, Store.seenCount, Store.knownCount, Store.unknownCount) { Store.listCounts() }
-                        Txt(tr("已看 {0} / {1}　熟悉 {2}　不熟 {3}", lc[0], Store.cards.size, lc[1], lc[2]), ff(FF.Footnote), T.muted)
+                        val lc = remember(Store.cards, Store.seenCount, Store.knownCount, Store.familiarCount, Store.unknownCount) { Store.listCounts() }
+                        Txt(tr("已看 {0} / {1}　認識 {2}　熟悉 {3}　不熟 {4}", lc[0], Store.cards.size, lc[1], lc[3], lc[2]), ff(FF.Footnote), T.muted)
                         Spacer(Modifier.height(if (small) 6.dp else 12.dp))
                     }
                     if (queue.isEmpty()) {
@@ -153,7 +156,7 @@ fun NewDeckTab() {
                         Spacer(Modifier.weight(1f))
                     } else Box(Modifier.weight(1f).fillMaxWidth()) {
                         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            DeckArea(queue, onSwipe = { c, right -> Store.mark(c, right) }, undo = { Store.undo() }, buttons = !sideways || sideButtons)
+                            DeckArea(queue, onSwipe = { c, to -> Store.mark(c, to) }, undo = { Store.undo() }, down = true, buttons = !sideways || sideButtons)
                         }
                         // a phone on its side: a small button to bring the ✕ ↺ ✓ buttons out, or put them away
                         if (sideways) Box(Modifier.align(Alignment.BottomEnd).offset(x = 14.dp).size(32.dp).clip(CircleShape)
@@ -176,6 +179,11 @@ object SwipeKeys {
     private val decks = mutableListOf<(Boolean) -> Unit>()
     fun add(h: (Boolean) -> Unit) { decks.add(h) }
     fun remove(h: (Boolean) -> Unit) { decks.remove(h) }
+    /** ↓: 熟悉 (a deck that has it) */
+    private val downs = mutableListOf<() -> Boolean>()
+    fun addDown(h: () -> Boolean) { downs.add(h) }
+    fun removeDown(h: () -> Boolean) { downs.remove(h) }
+    fun down(): Boolean = downs.lastOrNull()?.invoke() ?: false
     /** true: a deck took it */
     fun arrow(right: Boolean): Boolean { val h = decks.lastOrNull() ?: return false; h(right); return true }
     /** ⇧: the top card's 詳細 opened, or closed when it's open; ⌫: the last card back (復原) */
@@ -196,10 +204,11 @@ object SwipeKeys {
     }
 }
 
-/** a stack plus its buttons */
+/** a stack plus its buttons. A swipe says what the word is marked (WordMark): right 認識, left 不熟 and, with `down`, down
+ *  熟悉 */
 @Composable
 fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), rightLabel: String = tr("認識"),
-                         onSwipe: (Card, Boolean) -> Unit, undo: (() -> Unit)? = null, buttons: Boolean = true,
+                         onSwipe: (Card, Int) -> Unit, down: Boolean = false, undo: (() -> Unit)? = null, buttons: Boolean = true,
                          face: (@Composable (Card) -> Unit)? = null, depth: Int = 3, keys: Boolean = true) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -209,15 +218,15 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
     val picture = rememberGraphicsLayer()
     val bursts = remember { mutableStateListOf<CardBurst>() }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
-    fun fly(c: Card, right: Boolean) {
+    fun fly(c: Card, to: Int) {
         if (flying) return
         flying = true
         scope.launch {
             val at = offset.value
             val img = try { picture.toImageBitmap() } catch (_: Exception) { null }
-            val b = CardBurst.make(c, img, boxSize, right, at, at.x / 18f / dens, dens)
+            val b = CardBurst.make(c, img, boxSize, to, at, at.x / 18f / dens, dens)
             if (b != null) bursts.add(b)
-            onSwipe(c, right)
+            onSwipe(c, to)
             offset.snapTo(Offset.Zero)
             flying = false
             if (b == null) return@launch
@@ -245,8 +254,10 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
                     .then(if (top) Modifier.pointerInput(card.k) {
                         detectDragGestures(
                             onDragEnd = {
-                                val w = offset.value.x / density
-                                if (abs(w) > 120) fly(card, w > 0) else scope.launch { offset.animateTo(Offset.Zero, androidx.compose.animation.core.spring(0.7f, 400f)) }
+                                val w = offset.value.x / density; val h = offset.value.y / density
+                                val low = down && h > abs(w) * 1.2f
+                                if (low && h > 120) fly(card, WordMark.FAMILIAR)
+                                else if (!low && abs(w) > 120) fly(card, if (w > 0) WordMark.KNOWN else WordMark.UNKNOWN) else scope.launch { offset.animateTo(Offset.Zero, androidx.compose.animation.core.spring(0.7f, 400f)) }
                             },
                             onDragCancel = { scope.launch { offset.animateTo(Offset.Zero) } },
                         ) { change, drag ->
@@ -261,8 +272,10 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
                     } else Modifier) { if (face != null) face(card) else WordCard(card, top) }
                     if (top) {
                         val sw = (offset.value.x / dens / 140f).coerceIn(-1f, 1f)
-                        CardLight(sw)
-                        Stamp(offset.value.x / dens, leftLabel, rightLabel)
+                        val dy = offset.value.y / dens
+                        val low = if (down && dy > abs(offset.value.x / dens) * 1.2f) dy else 0f
+                        CardLight(sw, (low / 140f).coerceIn(0f, 1f))
+                        Stamp(offset.value.x / dens, leftLabel, rightLabel, low)
                     }
                 }
             }
@@ -271,15 +284,17 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
     }
     if (buttons) Spacer(Modifier.height(18.dp))
     if (buttons) cards.firstOrNull()?.let { top ->
-        SwipeButtons(leftLabel, rightLabel, Store.canUndo, { fly(top, false) }, { fly(top, true) }, undo)
+        SwipeButtons(leftLabel, rightLabel, Store.canUndo, { fly(top, WordMark.UNKNOWN) }, { fly(top, WordMark.KNOWN) }, undo, if (down) { { fly(top, WordMark.FAMILIAR) } } else null)
     }
     // ← → on a keyboard: the top card, like the buttons (also when they're put away)
     val topNow = rememberUpdatedState(cards.firstOrNull())
-    val flyNow = rememberUpdatedState<(Card, Boolean) -> Unit> { c, right -> fly(c, right) }
+    val flyNow = rememberUpdatedState<(Card, Int) -> Unit> { c, to -> fly(c, to) }
     // (詞典's card: not the arrow keys, which move in the search box there)
     if (keys) DisposableEffect(Unit) {
-        val h: (Boolean) -> Unit = { right -> topNow.value?.let { flyNow.value(it, right) } }
+        val h: (Boolean) -> Unit = { right -> topNow.value?.let { flyNow.value(it, if (right) WordMark.KNOWN else WordMark.UNKNOWN) } }
         SwipeKeys.add(h)
+        val low: () -> Boolean = { val c = topNow.value; if (down && c != null) { flyNow.value(c, WordMark.FAMILIAR); true } else false }
+        SwipeKeys.addDown(low)
         // (⇧ 詳細 open / closed; ⌫ undo)
         val d: () -> Unit = {
             val top = topNow.value
@@ -291,36 +306,38 @@ fun ColumnScope.DeckArea(cards: List<Card>, leftLabel: String = tr("不熟"), ri
         // (P: the top card's sound)
         val a: () -> String? = { topNow.value?.audio }
         SwipeKeys.addAudio(a)
-        onDispose { SwipeKeys.remove(h); SwipeKeys.removeOthers(d, u); SwipeKeys.removeAudio(a) }
+        onDispose { SwipeKeys.remove(h); SwipeKeys.removeDown(low); SwipeKeys.removeOthers(d, u); SwipeKeys.removeAudio(a) }
     }
 }
 
 @Composable
-private fun BoxScope.Stamp(dx: Float, leftLabel: String, rightLabel: String) {
-    val right = dx > 0
-    val amount = (abs(dx) / 110f).coerceIn(0f, 1f)
+private fun BoxScope.Stamp(dx: Float, leftLabel: String, rightLabel: String, down: Float = 0f) {
+    val right = dx > 0; val low = down > 0
+    val amount = ((if (low) down else abs(dx)) / 110f).coerceIn(0f, 1f)
     if (amount < 0.02f) return
-    Text(if (right) rightLabel else leftLabel, style = ff(FF.Title, FontWeight.ExtraBold), color = if (right) T.knownInk else T.unknownInk,
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp).graphicsLayer { alpha = amount; rotationZ = if (right) -10f else 10f }
-            .background((if (right) T.knownFill else T.unknownFill).copy(alpha = 0.9f), RoundedCornerShape(12.dp))
-            .border(3.dp, if (right) T.knownEdge else T.unknownEdge, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 6.dp))
+    Text(if (low) tr("熟悉") else if (right) rightLabel else leftLabel, style = ff(FF.Title, FontWeight.ExtraBold), color = if (low) T.familiarInk else if (right) T.knownInk else T.unknownInk,
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp).graphicsLayer { alpha = amount; rotationZ = if (low) 0f else if (right) -10f else 10f }
+            .background((if (low) T.familiarFill else if (right) T.knownFill else T.unknownFill).copy(alpha = 0.9f), RoundedCornerShape(12.dp))
+            .border(3.dp, if (low) T.familiarEdge else if (right) T.knownEdge else T.unknownEdge, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 6.dp))
 }
 
-/** blue / rust glow from the side you swipe toward */
+/** the mark's glow from the side you swipe toward (down: 熟悉, 0 … 1) */
 @Composable
-private fun BoxScope.CardLight(swipe: Float) {
-    val a = abs(swipe)
+private fun BoxScope.CardLight(swipe: Float, down: Float = 0f) {
+    val low = down > 0
+    val a = if (low) down else abs(swipe)
     if (a < 0.02f) return
-    val color = if (swipe > 0) T.knownEdge else T.unknownEdge
+    val color = if (low) T.familiarEdge else if (swipe > 0) T.knownEdge else T.unknownEdge
     Box(Modifier.matchParentSize().clip(RoundedCornerShape(28.dp)).drawWithContent {
-        drawRect(Brush.horizontalGradient(
+        drawRect(if (low) Brush.verticalGradient(listOf(Color.Transparent, color.copy(alpha = 0.55f * a))) else Brush.horizontalGradient(
             if (swipe > 0) listOf(Color.Transparent, color.copy(alpha = 0.55f * a)) else listOf(color.copy(alpha = 0.55f * a), Color.Transparent)))
     }.border(3.dp, color.copy(alpha = 0.9f * a), RoundedCornerShape(28.dp)))
 }
 
 @Composable
-fun SwipeButtons(leftLabel: String, rightLabel: String, canUndo: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onUndo: (() -> Unit)?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+fun SwipeButtons(leftLabel: String, rightLabel: String, canUndo: Boolean, onLeft: () -> Unit, onRight: () -> Unit, onUndo: (() -> Unit)?,
+                 onDown: (() -> Unit)? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(if (onDown == null) 22.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundAction(Icons.Rounded.Close, leftLabel, T.unknownFill, T.unknownEdge, T.unknownInk, onLeft)
         if (onUndo != null) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(T.fn).border(2.dp, T.fnEdge, CircleShape).clickable(enabled = canUndo, onClick = onUndo),
@@ -328,6 +345,9 @@ fun SwipeButtons(leftLabel: String, rightLabel: String, canUndo: Boolean, onLeft
                 Icon(Icons.AutoMirrored.Rounded.Undo, tr("復原"), tint = if (canUndo) T.oliveInk else T.fnEdge)
             }
         }
+        // (熟悉: as small as ↺)
+        if (onDown != null) Box(Modifier.size(46.dp).clip(CircleShape).background(T.familiarFill).border(2.dp, T.familiarEdge, CircleShape).clickable(onClick = onDown),
+            contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Visibility, tr("熟悉"), tint = T.familiarInk) }
         RoundAction(Icons.Rounded.Check, rightLabel, T.knownFill, T.knownEdge, T.knownInk, onRight)
     }
 }
@@ -383,14 +403,15 @@ fun WordCard(card: Card, isTop: Boolean) {
                 // 華語: the 詞類 (from the word lists), and the English meanings if they're the main ones
                 val ze = if (card.isZh && Lang.charOf(card.k) == null) Store.zh?.entry(card.k) else null
                 if (ze != null && ze.pos.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (p in ze.pos) Chip(p) }
-                Prefs.zhEnglish.value; Prefs.twEnglish.value; Prefs.hakEnglish.value      // (drawn again when 設定 changes)
+                Prefs.zhEnglish.value; Prefs.zhMeaningPair.value; Prefs.twEnglish.value; Prefs.hakEnglish.value      // (drawn again when 設定 changes)
                 val ens = if (Lang.charOf(card.k) == null) Store.englishMeanings(card) else null
-                val exs = card.cardExamples.take(if (ens == null) 2 else 1)
+                val exs = card.cardExamples.take(if (ens == null && Lang.kind(card.k) != 1) 2 else 1)
                 // 瑞典語 / 英語: the Chinese meaning (中, or 中≈ guessed from the English) beside the English ones, as in the
                 // dictionary (英語: its Swedish words a third column)
                 val zhP = setOf("中", "中≈")
                 val svSplit = ens == null && Store.isSv && Lang.charOf(card.k) == null && card.d.any { it.p in zhP || it.p == "瑞" }
-                if (ens != null) EnglishList(ens, max = 5, maxLines = 1, style = ff(FF.Body))
+                if (card.isZh && ZhCardMeanings(card, 4)) {}
+                else if (ens != null) EnglishList(ens, max = 5, maxLines = 1, style = ff(FF.Body))
                 else if (svSplit) {
                     val zhD = card.d.filter { it.p in zhP }
                     val zhItems = zhD.flatMap { d -> d.t.split("、", "；").map { it.trim() }.filter { it.isNotEmpty() } }.take(4)
@@ -479,7 +500,7 @@ private fun CardDetail(card: Card) {
                 Txt(Store.cardRom(card, rom, place).annotated(), lat(24f), T.readingInk)
                 if (TwRom.line) Txt(Store.cardZy(card, place).annotated(), sz(17f), T.purpleInk)
                 for (o in card.o ?: emptyList()) OtherRow(o.l, TwRom.of(o.r, o.z, rom), com.unoki99.fangfang.engine.EngineSettings.hongim(o.z))
-                Txt(when (Store.status(card)) { 1 -> tr("熟悉"); 2 -> tr("不熟（連續答對 {0} 次）", Store.streak(card)); else -> tr("未看過") }, ff(FF.Caption), T.muted)
+                Txt(when (Store.status(card)) { 1 -> tr("認識"); WordMark.FAMILIAR -> tr("熟悉（連續答對 {0} 次）", Store.streak(card)); 2 -> tr("不熟（連續答對 {0} 次）", Store.streak(card)); else -> tr("未看過") }, ff(FF.Caption), T.muted)
             }
             for ((i, d) in card.d.withIndex()) Panel {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumBadge(i + 1); if (d.p.isNotEmpty()) Chip(d.p); Txt(shownDef(card.k, i, d.t), ff(FF.Body), T.glyph) }
@@ -495,14 +516,15 @@ private fun CardDetail(card: Card) {
             if (card.t == "臺華共同") Txt(tr("臺華共同詞，意思同華語"), ff(FF.Footnote), T.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProminentButton(onClick = { Store.mark(card, false, false); UI.closeSheet() }, Modifier.weight(1f), T.rustEdge) { IconLabel(Icons.Rounded.Close, tr("不熟")) }
-                ProminentButton(onClick = { Store.mark(card, true, false); UI.closeSheet() }, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Check, tr("熟悉")) }
+                ProminentButton(onClick = { Store.mark(card, WordMark.FAMILIAR, false); UI.closeSheet() }, Modifier.weight(1f), T.oliveEdge) { IconLabel(Icons.Outlined.Visibility, tr("熟悉")) }
+                ProminentButton(onClick = { Store.mark(card, true, false); UI.closeSheet() }, Modifier.weight(1f), T.greenEdge) { IconLabel(Icons.Rounded.Check, tr("認識")) }
             }
             Spacer(Modifier.height(40.dp))
         }
     }
 }
 
-/** one row in the 不熟 / 熟悉 lists */
+/** one row in the 不熟 / 認識 lists */
 @Composable
 fun WordRow(card: Card, streak: Int? = null, goal: Int = 3) {
     val rom = Prefs.rom.value; val place = Prefs.place.value
@@ -517,6 +539,7 @@ fun WordRow(card: Card, streak: Int? = null, goal: Int = 3) {
             }
             Txt(Store.practiceMeaning(card).second, ff(FF.Footnote), T.muted, maxLines = 1)   // (主要解釋 = 英文: the English here too)
         }
+        if (Store.status(card) == WordMark.FAMILIAR) { Chip(tr("熟悉"), T.familiarFill, T.familiarEdge, T.familiarInk); Spacer(Modifier.width(8.dp)) }
         if (streak != null) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             for (i in 0 until goal) Box(Modifier.size(7.dp).background(if (i < streak) T.greenInk else T.fnEdge, CircleShape))
         }
@@ -629,13 +652,13 @@ fun UnknownTab() {
                     if (help) PracticeHelp(goal) { help = false }
                     SearchField(query, { query = it }, tr("搜尋"), fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp))
                     if (query.isEmpty()) Column { CourseLearningSection() }
-                    SectionTitle(if (Store.practiceName == tr("全部不熟的詞")) tr("不熟的詞（{0}）", Store.unknownCount)
-                        else tr("{0}・不熟的詞（{1}／{2}）", Store.practiceName, all.size, Store.unknownCount))
+                    SectionTitle(if (Store.practiceName == tr("全部不熟的詞")) tr("不熟的詞（{0}）", Store.learnCount)
+                        else tr("{0}・不熟的詞（{1}／{2}）", Store.practiceName, all.size, Store.learnCount))
                 }
             }
             if (list.isEmpty()) item { Txt(if (query.isEmpty()) tr("還沒有不熟的詞") else tr("找不到。"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
             items(list, key = { "u|" + it.k }) { c ->
-                SwipeRow(start = Pair(tr("熟悉"), T.greenEdge), end = Pair(tr("移回新詞"), T.oliveEdge),
+                SwipeRow(start = Pair(tr("認識"), T.greenEdge), end = Pair(tr("移回新詞"), T.oliveEdge),
                     onStart = { Store.mark(c, true, false) }, onEnd = { Store.forget(c) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (Store.isInToday(c.k)) Icon(Icons.Rounded.CalendarMonth, tr("今天要學的詞"), tint = T.blueInk, modifier = Modifier.padding(start = 10.dp).size(16.dp))
@@ -648,9 +671,9 @@ fun UnknownTab() {
     }
 }
 
-// MARK: - 熟悉
+// MARK: - 認識
 
-/** 熟悉: known words (a list, or reviewed as cards: swiping left sends a word back to 不熟); 練習中: the words learned in
+/** 認識: known words (a list, or reviewed as cards: swiping left sends a word back to 不熟); 練習中: the words learned in
  *  practice that their reviews haven't made sure of yet; 學習進度 */
 @Composable
 fun KnownTab() {
@@ -661,14 +684,16 @@ fun KnownTab() {
     var reviewKeys by remember { mutableStateOf<List<String>>(emptyList()) }
     var pos by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
-    // (熟悉's words: not the ones still 練習中)
+    /** 列表: 0 全部, 1 認識, 3 熟悉 */
+    var which by rememberKept("known.which") { 0 }
+    // (認識's words: not the ones still 練習中)
     val known = Store.knownCards.filter { !Store.isLearning(it.k) }
     fun shuffle() { reviewKeys = known.map { it.k }.shuffled(); pos = 0 }
     LaunchedEffect(Unit) { if (reviewKeys.isEmpty()) shuffle() }
     Column(Modifier.fillMaxSize()) {
-        TopBar(tr("熟悉"))
+        TopBar(tr("認識"))
         val levels = if (Store.isZh) Store.topics.isNotEmpty() else Store.freqTopics.isNotEmpty()
-        Segmented(listOfNotNull(0 to tr("熟悉"), 1 to tr("練習中"), if (levels) 2 to tr("學習進度") else null, if (GrammarCourse.has(Store.lang)) 3 to tr("語法") else null), mode, { mode = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Segmented(listOfNotNull(0 to tr("認識"), 1 to tr("練習中"), if (levels) 2 to tr("學習進度") else null, if (GrammarCourse.has(Store.lang)) 3 to tr("語法") else null), mode, { mode = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (mode == 0) Segmented(listOf(0 to tr("列表"), 1 to tr("卡片複習")), sub, { sub = it }, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).padding(horizontal = 16.dp).padding(bottom = 6.dp))
         if (mode == 3 && GrammarCourse.has(Store.lang)) CourseKnownList()
         else if (mode == 2) HSKProgressList()
@@ -677,7 +702,7 @@ fun KnownTab() {
             val cards = ArrayList<Card>()
             if (pos < reviewKeys.size) for (k in reviewKeys.subList(pos, reviewKeys.size)) {
                 val c = Store.cardFor(k)
-                if (c != null && Store.status(c) == 1 && !Store.isLearning(k)) cards.add(c)
+                if (c != null && WordMark.knows(Store.status(c)) && !Store.isLearning(k)) cards.add(c)
                 if (cards.size == 4) break
             }
             Column(Modifier.fillMaxSize().widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -685,21 +710,23 @@ fun KnownTab() {
                 Spacer(Modifier.height(12.dp))
                 if (cards.isEmpty()) {
                     Spacer(Modifier.weight(1f))
-                    Txt(if (known.isEmpty()) tr("還沒有熟悉的詞") else tr("複習完成！"), ff(FF.Body), T.muted)
+                    Txt(if (known.isEmpty()) tr("還沒有認識的詞") else tr("複習完成！"), ff(FF.Body), T.muted)
                     if (known.isNotEmpty()) { Spacer(Modifier.height(12.dp)); ProminentButton(onClick = { shuffle() }) { Text(tr("再複習一次")) } }
                     Spacer(Modifier.weight(1f))
-                } else DeckArea(cards, tr("不熟"), tr("記得"), onSwipe = { card, right ->
-                    if (!right) Store.mark(card, false, false)
+                } else DeckArea(cards, tr("不熟"), tr("記得"), onSwipe = { card, to ->
+                    if (to == WordMark.UNKNOWN) Store.mark(card, false, false)
                     val i = reviewKeys.subList(pos, reviewKeys.size).indexOf(card.k)
                     pos = if (i >= 0) pos + i + 1 else pos + 1
                 })
             }
         } else {
-            val list = known.filter { matches(it, query) }
+            val n3 = known.count { Store.status(it) == WordMark.FAMILIAR }
+            val list = known.filter { (which == 0 || n3 == 0 || Store.status(it) == which) && matches(it, query) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 item {
                     SearchField(query, { query = it }, tr("搜尋"))
-                    SectionTitle(tr("熟悉的詞（{0}）", known.size))
+                    if (n3 > 0) Segmented(listOf(0 to tr("全部 {0}", known.size), WordMark.KNOWN to tr("認識 {0}", known.size - n3), WordMark.FAMILIAR to tr("熟悉 {0}", n3)), which, { which = it }, Modifier.padding(top = 8.dp))
+                    SectionTitle(tr("認識的詞（{0}）", list.size))
                 }
                 items(list, key = { "k|" + it.k }) { c ->
                     SwipeRow(start = null, end = Pair(tr("不熟"), T.rustEdge), onEnd = { Store.mark(c, false, false) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
@@ -765,7 +792,7 @@ private fun PracticeHelp(goal: Int, close: () -> Unit) {
         add(tr("翻牌配對") to tr("配對漢字與讀音"))
         add(tr("聲調色球") to tr("聽音點聲調球"))
         add(tr("自由寫字") to tr("打一句話，字會出現在格子裡，可以照著寫；格子的大小用上面的滑桿調。"))
-        add(tr("手寫練習") to (if (Store.isZh) tr("選要寫的字（不熟的漢字、HSK／TOCFL 的漢字等級、認識的漢字或自己打的字），") else tr("選要寫的字（不熟的詞的字、熟悉的詞的字或自己打的字），")) + tr("看字、讀音和意思，用手指或觸控筆在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。"))
+        add(tr("手寫練習") to (if (Store.isZh) tr("選要寫的字（不熟的漢字、HSK／TOCFL 的漢字等級、認識的漢字或自己打的字），") else tr("選要寫的字（不熟的詞的字、認識的詞的字或自己打的字），")) + tr("看字、讀音和意思，用手指或觸控筆在格子裡寫。「描字」會在格子裡放一個淡淡的字，藥水條顯示描得多像；點上面的字看有這個字的詞，打勾表示這個字會了。"))
         if (Store.lang == 1) add(tr("四字格手寫") to tr("看意思寫成語"))
         add(tr("練習範圍") to tr("只練一個等級（或一組）的不熟的詞或字。"))
     }
@@ -806,13 +833,13 @@ private fun CharSideSwipe(card: Card, small: Boolean, modifier: Modifier) {
     val dens = LocalDensity.current.density
     var flying by remember { mutableStateOf(false) }
     val ch = Lang.charOf(card.k) ?: card.h
-    fun fly(right: Boolean) {
+    fun fly(to: Int) {
         if (flying) return
         flying = true
         scope.launch {
-            offset.animateTo(Offset(if (right) 1600f else -1600f, offset.value.y + 60f), tween(220))
+            offset.animateTo(if (to == WordMark.FAMILIAR) Offset(offset.value.x, 1600f) else Offset(if (to == WordMark.KNOWN) 1600f else -1600f, offset.value.y + 60f), tween(220))
             // 華語: the character card; 台語: the character's own dictionary word (read as in the big card's word)
-            if (Lang.charOf(card.k) != null) Store.setCharKnown(ch, right) else Store.mark(card, right, undoable = false)
+            if (Lang.charOf(card.k) != null) Store.setCharMark(ch, to) else Store.mark(card, to, undoable = false)
             offset.snapTo(Offset.Zero); shown.snapTo(0f)
             shown.animateTo(1f, androidx.compose.animation.core.spring(0.7f, 300f))
             flying = false
@@ -826,14 +853,15 @@ private fun CharSideSwipe(card: Card, small: Boolean, modifier: Modifier) {
     }.pointerInput(card.k) {
         detectDragGestures(
             onDragEnd = {
-                val w = offset.value.x / density
-                if (abs(w) > 90) fly(w > 0) else scope.launch { offset.animateTo(Offset.Zero, androidx.compose.animation.core.spring(0.7f, 400f)) }
+                val w = offset.value.x / density; val h = offset.value.y / density
+                val low = h > abs(w) * 1.2f
+                if (low && h > 90) fly(WordMark.FAMILIAR) else if (!low && abs(w) > 90) fly(if (w > 0) WordMark.KNOWN else WordMark.UNKNOWN) else scope.launch { offset.animateTo(Offset.Zero, androidx.compose.animation.core.spring(0.7f, 400f)) }
             },
             onDragCancel = { scope.launch { offset.animateTo(Offset.Zero) } },
         ) { change, drag -> change.consume(); scope.launch { offset.snapTo(offset.value + drag) } }
     }) {
         CharSideCard(card, small)
-        CardLight((offset.value.x / dens / 110f).coerceIn(-1f, 1f))
+        CardLight((offset.value.x / dens / 110f).coerceIn(-1f, 1f), if (offset.value.y > abs(offset.value.x) * 1.2f) (offset.value.y / dens / 90f).coerceIn(0f, 1f) else 0f)
         // write this character (手寫練習), then back to the cards
         Box(Modifier.align(Alignment.BottomEnd).padding(if (small) 8.dp else 12.dp).size(if (small) 32.dp else 38.dp).clip(CircleShape)
             // (quiet: see-through, in the theme's own colours)
@@ -853,7 +881,7 @@ private fun CharSideCard(card: Card, small: Boolean) {
     val rom = Prefs.rom.value; val place = Prefs.place.value
     val tk = textKey()
     val ch = Lang.charOf(card.k) ?: card.h
-    val en = if (card.isZh && Prefs.zhEnglish.value) Store.zh?.entryForChar(ch, card.zs?.firstOrNull() ?: "")?.enList?.takeIf { it.isNotEmpty() } else null
+    val en = if (card.isZh && ZhMeaning.main) Store.zh?.entryForChar(ch, card.zs?.firstOrNull() ?: "")?.foreign?.takeIf { it.isNotEmpty() } else null
     Row(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(T.fn).border(2.dp, T.keyEdge, RoundedCornerShape(24.dp))
         .padding(if (small) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(if (small) 8.dp else 14.dp)) {
         Column(Modifier.widthIn(min = if (small) 48.dp else 70.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -861,7 +889,8 @@ private fun CharSideCard(card: Card, small: Boolean) {
             Txt(remember(card.k, tk) { Store.cardHan(card, place, T.blueInk.argbInt()).annotated() }, sz(if (small) 38f else 56f, FontWeight.Medium), T.blueInk, maxLines = 1)
             Txt(remember(card.k, tk) { Store.cardRom(card, rom, place).annotated() }, lat(if (small) 15f else 20f), T.readingInk, maxLines = 1)
             when (Store.status(card)) {
-                1 -> Chip(tr("熟悉"), T.knownFill, T.knownEdge, T.knownInk)
+                1 -> Chip(tr("認識"), T.knownFill, T.knownEdge, T.knownInk)
+                WordMark.FAMILIAR -> Chip(tr("熟悉"), T.familiarFill, T.familiarEdge, T.familiarInk)
                 2 -> Chip(tr("不熟"), T.unknownFill, T.unknownEdge, T.unknownInk)
                 else -> {}
             }
@@ -907,14 +936,14 @@ private fun sideCards(word: Card): List<Card> {
 
 // MARK: - a swiped card falling apart
 
-/** a card falling apart: its picture cut into little squares, each with its own way to go. 認識: they turn blue
- *  and float up and away to the right; 不熟: red, out to the left and falling. With 聲調顏色, the word's tone
+/** a card falling apart: its picture cut into little squares, each with its own way to go. 認識: they turn green
+ *  and float up and away to the right; 熟悉: yellow, sinking like sand; 不熟: red, out to the left and falling. With 聲調顏色, the word's tone
  *  colours, mixed. */
-class CardBurst(val start: Long, val right: Boolean, val w: Int, val h: Int, val offset: Offset, val angle: Float,
+class CardBurst(val start: Long, val to: Int, val w: Int, val h: Int, val offset: Offset, val angle: Float,
                 val cell: Float, val cols: Int, val rows: Int, val colors: IntArray, val rnd: FloatArray, val tones: IntArray) {
     companion object {
         const val LIFE = 1.1f
-        fun make(card: Card, img: ImageBitmap?, size: IntSize, right: Boolean, offset: Offset, angleDeg: Float, density: Float): CardBurst? {
+        fun make(card: Card, img: ImageBitmap?, size: IntSize, to: Int, offset: Offset, angleDeg: Float, density: Float): CardBurst? {
             if (size.width <= 0 || size.height <= 0) return null
             val cell = (size.width / 42f).coerceIn(16f, 34f)
             val cols = max(1, (size.width / cell).toInt()); val rows = max(1, (size.height / cell).toInt())
@@ -946,7 +975,7 @@ class CardBurst(val start: Long, val right: Boolean, val w: Int, val h: Int, val
                     List(seg.t.codePointCount(0, seg.t.length)) { c }
                 }.toIntArray()
             } else IntArray(0)
-            return CardBurst(android.os.SystemClock.uptimeMillis(), right, size.width, size.height, offset,
+            return CardBurst(android.os.SystemClock.uptimeMillis(), to, size.width, size.height, offset,
                 Math.toRadians(angleDeg.toDouble()).toFloat(), cell, cols, rows, px, rnd, tones)
         }
         private fun blend(p: Int, base: Int, a: Float): Int {
@@ -962,23 +991,23 @@ class CardBurst(val start: Long, val right: Boolean, val w: Int, val h: Int, val
 private fun CardDust(bursts: List<CardBurst>, modifier: Modifier) {
     var now by remember { mutableLongStateOf(android.os.SystemClock.uptimeMillis()) }
     LaunchedEffect(Unit) { while (true) { withFrameMillis { }; now = android.os.SystemClock.uptimeMillis() } }
-    val blue = Color(0xFF6EA8FF); val red = Color(0xFFFF6B66)
+    val green = Color(0xFF5CDB85); val yellow = Color(0xFFFFD44D); val red = Color(0xFFFF6B66)
     Canvas(modifier) {
         for (b in bursts) {
             val t = (now - b.start) / 1000f
             if (t < 0 || t >= CardBurst.LIFE) continue
             val cx = size.width / 2 + b.offset.x; val cy = size.height / 2 + b.offset.y
             val ca = kotlin.math.cos(b.angle); val sa = kotlin.math.sin(b.angle)
-            val tint = if (b.right) blue else red
+            val tint = if (b.to == WordMark.KNOWN) green else if (b.to == WordMark.FAMILIAR) yellow else red
             val c = b.cell
             for (y in 0 until b.rows) for (x in 0 until b.cols) {
                 val i = y * b.cols + x
                 val col = b.colors[i]
                 if (col == 0) continue
                 val r0 = b.rnd[i * 4]; val r1 = b.rnd[i * 4 + 1]; val r2 = b.rnd[i * 4 + 2]; val r3 = b.rnd[i * 4 + 3]
-                val u = (x + 0.5f) / b.cols
+                val u = (x + 0.5f) / b.cols; val v = (y + 0.5f) / b.rows
                 // the side it's going to goes first, like a wind blowing it away
-                val delay = (if (b.right) 1 - u else u) * 0.28f + r0 * 0.12f
+                val delay = (if (b.to == WordMark.FAMILIAR) 1 - v else if (b.to == WordMark.KNOWN) 1 - u else u) * 0.28f + r0 * 0.12f
                 val s = t - delay
                 val lx = (x + 0.5f) * c - b.w / 2f; val ly = (y + 0.5f) * c - b.h / 2f
                 var px = cx + lx * ca - ly * sa; var py = cy + lx * sa + ly * ca
@@ -989,7 +1018,10 @@ private fun CardDust(bursts: List<CardBurst>, modifier: Modifier) {
                     alpha = (1 - s / left).coerceAtLeast(0f)
                     sc = 1 - 0.45f * s / left
                     val d = density
-                    if (b.right) {
+                    if (b.to == WordMark.FAMILIAR) {
+                        px += ((r1 - 0.5f) * 120 * s + kotlin.math.sin(s * 6 + r2 * 6) * 5) * d
+                        py += ((70 + r3 * 130) * s + 360 * s * s) * d
+                    } else if (b.to == WordMark.KNOWN) {
                         px += ((40 + r1 * 110) * s + kotlin.math.sin(s * 7 + r2 * 6) * 6) * d
                         py -= ((60 + r3 * 120) * s + 260 * s * s) * d
                     } else {

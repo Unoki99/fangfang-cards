@@ -9,13 +9,11 @@ package com.unoki99.fangfang.engine
 object TwEnglish {
     /** reads the file (set by the app; null when it isn't there) */
     @Volatile var source: (() -> String?)? = null
-    private class Table(val of: Map<String, List<String>>, val which: Map<String, List<Int>>, val from: Map<String, String>, val hokkien: Set<String>)
+    private class Table(val of: Map<String, List<String>>, val which: Map<String, List<Int>>, val from: Map<String, String>)
     @Volatile private var table: Table? = null
-    private val none = Table(emptyMap(), emptyMap(), emptyMap(), emptySet())
+    private val none = Table(emptyMap(), emptyMap(), emptyMap())
     private val now: Table get() = table ?: none
     private val all: Map<String, List<String>> get() = now.of
-    /** words with meanings Wiktionary marks as Hokkien's own (they come first among equals) */
-    private val hokkien: Set<String> get() = now.hokkien
 
     private val number = Regex("^\\d+\\. *")
     private val space = Regex("\\s+")
@@ -39,7 +37,7 @@ object TwEnglish {
             return String(c)
         }
         val of = HashMap<String, List<String>>(40000); val which = HashMap<String, List<Int>>()
-        val from = HashMap<String, String>(); val hok = HashSet<String>()
+        val from = HashMap<String, String>()
         val keys = LinkedHashSet<String>(d.words.size * 2)
         for (w in d.words) if (w.size > 1) keys.add(w[0] + "\t" + w[1])
         keys.addAll(d.defs.m.keys)
@@ -57,12 +55,12 @@ object TwEnglish {
                 continue
             }
             var w = by[print(k, 0, "")] ?: continue
-            if (w.startsWith("*")) { w = w.substring(1); hok.add(k) }
+            if (w.startsWith("*")) w = w.substring(1)      // (a meaning Wiktionary marks as Hokkien's own)
             of[k] = w.split("; ").filter { it.isNotEmpty() }
             if (ss.isNotEmpty()) which[k] = emptyList()
             from[k] = "w"
         }
-        table = Table(of, which, from, hok)
+        table = Table(of, which, from)
     }
 
     /** the number of the dictionary's meaning each of them is (關掉 1, 剎車 3); null: one after another */
@@ -76,53 +74,12 @@ object TwEnglish {
     /** a word's English meanings, one each */
     fun meanings(key: String): List<String> = all[key] ?: emptyList()
 
-    /** the words whose English has the word(s): a meaning that is just the word first ("eat", "to eat"), then meanings
-     *  that start with it, then the rest; "to park" (a verb) before "park" (a noun) and the other way round; the closer
-     *  the meaning is to the word, the higher ("quality" before "good quality" before a long description that has
-     *  "quality" somewhere in it); among equals, Hokkien's own meanings first, then the shorter words */
-    fun search(q0: String, limit: Int = 200): List<String> {
-        val q = q0.enFold().trim()
-        if (!(q.length >= 2 || q == "i" || q == "a") || q.any { it.code > 127 }) return emptyList()
-        val t = all
-        val wantVerb = q.startsWith("to ")
-        val bare = if (wantVerb) q.drop(3) else q
-        val inWord = Regex("[^a-z]" + Regex.escape(bare) + "[^a-z]")
-        val notes = Regex("\\([^()]*\\)")
-        val qWords = bare.split(" ").count { it.isNotEmpty() }
-        class Hit(val tier: Int, val later: Int, val hok: Int, val len: Int, val k: String)
-        val hits = ArrayList<Hit>()
-        for ((k, ens) in t) {
-            var best = 99; var bestPos = 1
-            for ((pos, en) in ens.withIndex()) {
-                val g0 = en.enFold()
-                if (!g0.contains(bare)) continue
-                var g = g0
-                var noted = false
-                while (true) { val m = notes.find(g) ?: break; g = g.removeRange(m.range); noted = true }
-                // (several meanings in one: "to eat, to have a meal")
-                for (part in g.split(",")) {
-                    val p = part.trim()
-                    val isVerb = p.startsWith("to ")
-                    val v = if (isVerb) p.drop(3) else p
-                    var tier = 9
-                    if (v == bare) tier = 0
-                    else if (v.startsWith("$bare ")) tier = 2
-                    else if (inWord.containsMatchIn(" $v ")) tier = 4
-                    if (tier < 9 && isVerb != wantVerb && (wantVerb || tier == 0)) tier += if (wantVerb) 2 else 1
-                    if (tier < 9 && noted) tier += 1
-                    if (tier >= 9) continue
-                    // how much more the meaning says than the word (each word more: a little lower; a long
-                    // description that only mentions it: at the end)
-                    val extra = maxOf(0, v.split(" ").count { it.isNotEmpty() } - qWords)
-                    tier = tier * 10 + minOf(extra, 9) + (if (extra > 4) 20 else 0)
-                    val p0 = if (pos == 0) 0 else 1
-                    if (tier < best || (tier == best && p0 < bestPos)) { best = tier; bestPos = p0 }
-                }
-            }
-            if (best < 90) hits.add(Hit(best, bestPos, if (k in hokkien) 0 else 1, k.substringBefore('\t').codePointCount(0, k.substringBefore('\t').length), k))
-        }
-        hits.sortWith(compareBy({ it.tier }, { it.later }, { it.hok }, { it.len }, { it.k }))
-        return hits.take(limit).map { it.k }
+    /** every word's English in small letters, for the search (EnglishRank.kt) */
+    private var foldedOf: Pair<Table, List<Pair<String, List<String>>>>? = null
+    val folded: List<Pair<String, List<String>>> @Synchronized get() {
+        val t = now
+        foldedOf?.let { if (it.first === t) return it.second }
+        return t.of.map { (k, v) -> k to v.map { it.enFold() } }.also { foldedOf = t to it }
     }
 }
 

@@ -154,6 +154,8 @@ object Prefs : KeyValue {
     val practiceGroups = Pref("practiceGroups", "")
     // 華語: the main explanation on cards and lists (false 華語, true English)
     val zhEnglish = Pref("zhMainEnglish", false)
+    /** …of which two languages: 0 中文 and English, 1 中文 and Swedish, 2 Swedish and English (zhEnglish: the second first) */
+    val zhMeaningPair = Pref("zhMeaningPair", 0)
     /** the cards don't show the reading until you tap them */
     val hideReading = Pref("hideReading", false)
     /** 寫字題 in 開始練習 and 本週學習: write the whole word */
@@ -231,7 +233,7 @@ object Prefs : KeyValue {
     val handWidth = Pref("handwritingPenWidth", 9f)
     /** a phone on its side, 新詞: the ✕ ↺ ✓ buttons shown */
     val sidewaysButtons = Pref("sidewaysButtons", false)
-    /** 介面語言: 0 中文, 1 English */
+    /** 介面語言: 0 正體中文, 1 English, 2 简体中文 */
     val uiLanguage = Pref("uiLanguage", 0)
     /** 筆跡延遲: how many seconds after the pen the writing shows up (0 = right away) */
     val handDelay = Pref("handwritingInkDelay", 0f)
@@ -359,7 +361,7 @@ object Prefs : KeyValue {
         audioBase, theme, swellAnim, widgetBG, textSize, syncDevices, topic, dictTab, lookupQuery, pronQuery, convText, latin,
         swaps, swapOff, compareA, compareB, backupFolder, lastBackup, deviceId,
         lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, courseMarks, entryBoxes, imeOn, imeCJ, imeWB, imeLiu,
-        copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, hideReading, practiceWrite, themeMotion, motionSaver,
+        copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, zhMeaningPair, hideReading, practiceWrite, themeMotion, motionSaver,
         zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, dailyNew, helpButton, helpX, helpY, grammarHistory, noteScript, noteMarkColor, lyricsTrans, lyricsTransLang, lyricsTransLines, songLineLangs, lrcReaction, ytLyricSource, ownRom, svGenderBest, dictFont, lyricsReadings, lyricsWord, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, lyricsFloatWord, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings, deviceTag, achieveBest, achieveSeen, videoWordsCleared, videoLang, videoLinks, lyricsTools)
 
     /** 使用者 (Profiles): the settings that are a user's (all but the device's own: the backup folder, its id) */

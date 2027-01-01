@@ -55,48 +55,10 @@ Kept here so nothing is lost. Roughly from smallest to biggest.
 
 - Own words in 華語 … 瑞典語: CSV import (only export so far).
 
-## From iOS 2.48 (notes PDF of 2027-01-01)
-- 詞典, every language: a longer search lists all its words (was 12) and reads past punctuation; a ? at the end of a sentence isn't a pattern; 瑞典語, 英語 and 日語 sentences are split too; a word it doesn't have says 查無此詞 (MultiSearch.swift, Zh.swift search0/searchSv/searchJa)
-- Practice: the same sentence with other punctuation shows once (StudyView.sentenceKey)
-- 語法課程: a round left half way goes on where it was, and a point counts when its last question is answered (CourseSession.swift keep/restore)
+## Android and desktop: from iOS 2.48 to 2.63
 
-## From iOS 2.49
-- New mark 熟悉 (status 3 in progress.status; WordMark in Models.swift): known passively. Counts as known, is in 不熟 and its practice (asked the other way round: word from meaning, sentence, writing), 認識 after enough right answers. Swiped down / a button between ↺ and ✓ / ↓; in an entry between 不熟 and 認識 (key F / ㄑ); Safari op "f", the words sent to the add-on have it as "m" (and in "k"). Android and desktop keep a synced 3 as it is, but show it in no list and don't count it yet.
-- The old 熟悉 is called 認識 everywhere (help.json and ui_en.json have their keys renamed on iOS only: not identical to Android's until this is ported)
-- Colours: marks (buttons, stamps, labels) 認識 green, 熟悉 yellow, 不熟 red; the progress bars, grids and lists stay blue and orange, 熟悉 yellow (T.progressInk); bars with 熟悉 between the two (SplitPotionBar familiar:), MarkLegend under them
-- 華語 meanings in two of 中文, Swedish and English (ZhMeaning.pair, ZhSwedish.swift, zh_sv.txt), AI for the words without Swedish
-
-## From iOS 2.51
-- 練習範圍 → 熟悉的詞 (Store.familiarScope, as practiceGroup): only the words with status 3, without the 認識 words due for review. A practice left half way is kept with its range (practiceSaveScope)
-
-## From iOS 2.52
-- zh_en.txt (ZhEnglishMore.swift): English for 華語 words that had none: CC-CEDICT's through another spelling, a pointer or a reading with ü (the converter, Install/mandarin.js, loses those), and about 2,000 written for the app. zh_sv.txt has the Swedish of those found
-- 介面語言 has 简体中文 (uiLanguage 2; UILang.zh, ui_hans.txt): the app's own text made 簡體 character by character
-
-## From iOS 2.53
-- The cards (home card, 新詞 cards, character cards) show 華語 meanings in the two languages of 解釋, as the entries do (Store.zhColumns, ZhCardMeanings)
-
-## From iOS 2.54
-- 設定 → 華語: a sample card (ZhMeaningSample.swift) with the two meaning languages chosen on it, in place of 解釋 and 優先顯示. The first language is on the left on the cards and in the entries (MeaningsOverview zhLast), and the 新詞 cards always show both
-
-## From iOS 2.55
-- 寫字題 on a wide screen: once answered, the squares go to the left, one under the other, and the sentences are on their right (WordWriteArea beside:); the buttons at the bottom
-- A card's sound more than once: each time half a second after the one before is really done. A stopped voice's late "finished" no longer counts for the next one (ZhSpeech.ended)
-
-## From iOS 2.56
-- 搜尋結果排序: only the choices that mean something for the language open now (HSK／TOCFL 華語, 腔口 台語): SearchOrder.usable
-- An entry's two pages: the pages are slid by a pan of their own, no scroll view (SwipePages, PageSwipe; 2.62)
-
-## From iOS 2.57
-- 台語 searched in English: the usual word first (TwEnglish.ranked: closeness, how common, used in the dictionary's sentences, the shared 華語 meaning; 文 and characters without a meaning of their own later)
-- 合音 in tone colours: each 漢字 in the full form's tone, the syllable going from one colour to the other (Dict.contraction)
-- 各地讀音 in English: 泉, 混, 漳 as capsules, the places' names translated, never on two lines; 調號標變調 off unless turned on
-
-## From iOS 2.59
-- 台語 and 華語 searched in English: EnglishRank.swift and en_zh.txt (English → 華語 → the words with that meaning, with how common they are); apple/tools/english_rank has the words to check with
-
-## From iOS 2.63
-- The same search: a word found only through a 華語 word of one character isn't shown when its own English says something else; the search inside a longer meaning comes after the words that mean it; about 930 more English words written by hand in en_zh.txt
-
-## From iOS 2.60
-- An entry's lit box: its glow isn't cut off at the page's edge (SwipePages: more room inside, taken back outside)
+Brought over in 2.64: long searches, English and 簡體 (en_zh.txt, zh_en.txt, zh_sv.txt, ui_hans.txt are the same files: assets
+install/, copy them when they change), 熟悉, 華語 meanings in two languages with the sample card, 寫字題 beside its sentences, 合音 in
+tone colours, 各地讀音 in English, grammar rounds kept when left. Different here: in the lists a word is marked 熟悉 from its
+entry (a row has one action each way). help.json is the iPhone's; ui_en.json has all the iPhone's keys and the ones only
+used here.

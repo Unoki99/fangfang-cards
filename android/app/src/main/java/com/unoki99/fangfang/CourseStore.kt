@@ -21,7 +21,7 @@ fun Store.courseDone(id: String, right: Int, wrong: Int, test: Boolean, helped: 
     keepCourse(courseKey(id), s.kept)
 }
 
-/** moved by hand, as a word: to 熟悉, or back to 不熟 */
+/** moved by hand, as a word: to 認識, or back to 不熟 */
 fun Store.setCourse(id: String, known: Boolean) {
     val s = courseState(id); val now = nowSeconds()
     s.level = if (known) maxOf(s.level, GrammarCourse.KNOWN) else minOf(s.level, 1)
@@ -30,7 +30,7 @@ fun Store.setCourse(id: String, known: Boolean) {
     keepCourse(courseKey(id), s.kept)
 }
 
-/** a whole unit marked 熟悉, or back to 不熟; what they were before, for 復原 */
+/** a whole unit marked 認識, or back to 不熟; what they were before, for 復原 */
 fun Store.setCourse(points: List<CoursePoint>, known: Boolean): Map<String, List<Double>> {
     val now = nowSeconds()
     val before = HashMap<String, List<Double>>(); val after = HashMap<String, List<Double>>()

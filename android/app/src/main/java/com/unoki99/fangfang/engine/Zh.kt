@@ -417,7 +417,7 @@ class ZhEntry(
     /** 簡化字 */
     val alt: String?,
     val senses: List<ZhSense>,
-    val en: String?,
+    var en: String?,
     val hsk: Int, val tocfl: Int,
     /** a word-list word the dictionary doesn't have (added, with the English meaning) */
     val extra: Boolean,
@@ -737,6 +737,8 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         val dictCount = out.size
         // 華語: an HSK word the 兩岸 dictionary doesn't have: its characters in their Taiwan readings
         if (!isYue && !isHak && !isJa && !isSv) { fillTaiwan(out); addSichuan(out) }
+        // (English for the words that have none)
+        if (lang == 1) ZhEnglishMore.fill(out)
         // your own words (詞典 → 自訂), after the dictionary's (so they're never study cards)
         for (w in ZhOwnWords.words[lang] ?: emptyList()) {
             if (w.h.isEmpty() || w.tw.isEmpty()) continue
@@ -1437,7 +1439,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
      *  word you added always shows */
     fun ownHits(q0: String): List<Int> {
         val q = q0.trim()
-        if (q.isEmpty() || q.any { it in "*＊?？" } || Regex("^[0-9\\s-]+$").matches(q)) return emptyList()
+        if (q.isEmpty() || Segmenter.isPattern(q) || Regex("^[0-9\\s-]+$").matches(q)) return emptyList()
         val low = q.lowercase()
         val out = ArrayList<Int>()
         var i = entries.size - 1
@@ -1450,8 +1452,14 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         return out.reversed()
     }
 
-    fun search(q0: String, place: Int = 0): Found {
+    fun search(q1: String, place: Int = 0): Found {
+        val q0 = Segmenter.tidy(q1)
         val f = searchSorted(q0, place)
+        // (是嗎？: no word like that, so the ? was a question mark)
+        if (f.empty && Segmenter.isPattern(q0) && Segmenter.endsAsking(q0)) {
+            val b = Segmenter.bare(q0)
+            if (b.isNotEmpty() && !Segmenter.isPattern(b)) return search(b, place)
+        }
         withOwn(f, q0)
         val all = f.words + f.starts + f.contains + f.defs + f.english + f.mandarin + f.svVia + f.tones + f.partWords.flatten()
         f.onlyOwn = all.isNotEmpty() && all.all { it < entries.size && entries[it].own } && f.svEst == null
@@ -1480,8 +1488,14 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
             for (l in listOf(f.words, f.starts, f.contains, f.defs, f.english, f.tones)) l.removeAll(drop)
             f.partWords = f.partWords.map { l -> l.filterNot(drop) }
         }
-        if (EngineSettings.searchOrder.isEmpty()) return f
         val q = q0.trim()
+        // the core order of what's found in the meanings: the more common the higher, the longer the meaning that matched
+        // the lower
+        if (q.isNotEmpty() && f.defs.size > 1) {
+            val sorted = f.defs.sortedBy { i -> Math.log(i + 2.0) / Math.log(2.0) + 0.15 * (entries[i].senses.firstOrNull { it.text.contains(q) }?.text?.length ?: 20) }
+            f.defs.clear(); f.defs.addAll(sorted)
+        }
+        if (EngineSettings.searchOrder.isEmpty()) return f
         val m: (String, Int) -> Double = { k, i ->
             val e = entries[i]
             when (k) {
@@ -1493,7 +1507,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
             }
         }
         for (list in listOf(f.words, f.starts, f.contains, f.defs, f.english, f.mandarin)) {
-            val sorted = SearchOrder.sort(list.toList(), m)
+            val sorted = SearchOrder.sort(list.toList(), lang, list === f.english && lang == 1, m)
             list.clear(); list.addAll(sorted)
         }
         return f
@@ -1503,8 +1517,9 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         val q = q0.trim()
         val f = Found()
         if (q.isEmpty()) return f
-        if (isJa && !q.any { it in "*?＊？" }) return searchJa(q)
-        if (isSv && !q.any { it in "*?＊？" }) return searchSv(q)
+        val pattern = Segmenter.isPattern(q)
+        if (isJa && !pattern) return searchJa(q)
+        if (isSv && !pattern) return searchSv(q)
         // only tone numbers: words with those tones (0 or 5 = light tone): 34、3-4、1 0
         if (q.all { it in "012345678 -,，、" } && q.any { it.isDigit() }) {
             val want = if (lang != 1) q.filter { it.isDigit() } else q.filter { it.isDigit() }.map { if (it == '5') '0' else it }.joinToString("")
@@ -1517,7 +1532,7 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         }
         // * = one or more characters, ? = exactly one (the same as in 台語)
         val wild = q.replace("＊", "*").replace("？", "?")
-        if (wild.contains('*') || wild.contains('?')) {
+        if (pattern) {
             val pat = StringBuilder("^")
             for (ch in wild.cps()) pat.append(when (ch) { "*" -> ".+"; "?" -> "."; else -> Regex.escape(ch) })
             pat.append("$")
@@ -1535,9 +1550,9 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         (woven?.parts ?: Segmenter.parts(q, maxLen, if (lang == 1 && !isJa) ::searchParts else null) { byHan.containsKey(it) })?.let { ps ->
             f.parts = ps
             f.interleave = woven
-            f.partWords = ps.map { byHan[it] ?: emptyList<Int>() }
+            f.partWords = ps.map { byHan[it] ?: byHan[it.lowercase()] ?: emptyList<Int>() }
             // (陰謀論 itself may still be inside longer words)
-            if (!q.any { it.isWhitespace() }) for ((i, e) in entries.withIndex()) {
+            if (q.cps().all { Zhuyin.isHan(it.firstCp()) }) for ((i, e) in entries.withIndex()) {
                 if (e.h.contains(q) || (e.alt?.contains(q) ?: false)) { f.contains.add(i); if (f.contains.size >= 150) break }
             }
             return f
@@ -1629,6 +1644,16 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
             }
             return f
         }
+        // a sentence, or words one after another: each on its own (not a phrase the dictionary has, nor one of its meanings')
+        if (byPlain[low] == null) {
+            val ws = Segmenter.words(low)
+            if (ws.size > 1 && (if (isEn) entries.none { e -> e.sw.any { it.lowercase() == low } } else englishHits(q).first.isEmpty())) {
+                val ps = ws.distinct().take(80)
+                f.parts = ps
+                f.partWords = ps.map { w -> byPlain[w]?.sorted() ?: (if (isEn) null else svInflected(w))?.let { listOf(it) } ?: emptyList() }
+                return f
+            }
+        }
         f.words.addAll(take(byPlain[low] ?: emptyList()))
         // 英語: the words whose Swedish is it (springa → run)
         if (isEn) {
@@ -1682,8 +1707,8 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
         f.words.addAll(take(forms))
         // (a whole sentence, or several words: each word, conjugated ones by their dictionary form)
         if (f.words.isEmpty() && !latin && q.cps().size >= 3) {
-            val segs = jaSegments(q).filter { it.text.isNotBlank() }
-            if (segs.size >= 2 && segs.count { it.entry != null } >= 2) {
+            val segs = jaSegments(q).filter { it.text.isNotBlank() && it.entry != null }.distinctBy { it.text }.take(80)
+            if (segs.size > 1 || (segs.size == 1 && segs[0].text != q)) {
                 f.parts = segs.map { it.text }
                 f.partWords = segs.map { g -> listOfNotNull(g.entry) }
                 return f
@@ -1728,6 +1753,8 @@ class ZhDict(src: java.io.BufferedReader, val accent: Int = EngineSettings.hakAc
     fun englishHits(q0: String): Pair<List<Int>, Int> {
         val q = q0.enFold().trim()
         if (q.length < 2 && q != "i" && q != "a") return emptyList<Int>() to 9
+        // (華語: the usual word first, EnglishRank.kt)
+        if (lang == 1) return EnglishRank.mandarin(this, q, englishTexts)
         val wantVerb = q.startsWith("to ")
         val bare = if (wantVerb) q.drop(3) else q
         val wordRe = Regex("[^a-z]" + Regex.escape(bare) + "[^a-z]")

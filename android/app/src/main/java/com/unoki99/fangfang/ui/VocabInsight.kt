@@ -28,40 +28,42 @@ import kotlinx.coroutines.withContext
 
 // How many words you know (every language), and what they're made of. As VocabInsight.swift on the iPhone / iPad.
 
-/** every language's words, 熟悉 and 不熟: the character cards (漢字卡) counted as words too, but one only once: not when
- *  the same character is already one of your one-character words. `chars`: the 熟悉 characters counted that way */
-class WordCounts(val known: IntArray, val unknown: IntArray, val chars: IntArray) {
+/** every language's words, 認識 and 不熟: the character cards (漢字卡) counted as words too, but one only once: not when
+ *  the same character is already one of your one-character words. `chars`: the 認識 characters counted that way */
+class WordCounts(val known: IntArray, val unknown: IntArray, val chars: IntArray, val familiar: IntArray) {
     companion object {
         fun of(status: Map<String, Int>): WordCounts {
             val n = Lang.names.size
-            val known = IntArray(n); val unknown = IntArray(n); val chars = IntArray(n)
+            val known = IntArray(n); val unknown = IntArray(n); val chars = IntArray(n); val familiar = IntArray(n)
             val singles = Array(n) { HashSet<String>() }
-            for ((k, s) in status) if ((s == 1 || s == 2) && Lang.charOf(k) == null) {
+            for ((k, s) in status) if (s in 1..3 && Lang.charOf(k) == null) {
                 val l = Lang.kind(k).coerceIn(0, n - 1)
-                if (s == 1) known[l]++ else unknown[l]++
+                if (WordMark.knows(s)) known[l]++ else unknown[l]++
+                if (s == WordMark.FAMILIAR) familiar[l]++
                 val h = k.substringBefore('\t')
                 if (h.codePointCount(0, h.length) == 1) singles[l].add(h)
             }
-            for ((k, s) in status) if (s == 1 || s == 2) {
+            for ((k, s) in status) if (s in 1..3) {
                 val ch = Lang.charOf(k) ?: continue
                 val l = Lang.kind(k).coerceIn(0, n - 1)
                 if (ch in singles[l]) continue
-                if (s == 1) { known[l]++; chars[l]++ } else unknown[l]++
+                if (WordMark.knows(s)) { known[l]++; chars[l]++ } else unknown[l]++
+                if (s == WordMark.FAMILIAR) familiar[l]++
             }
-            return WordCounts(known, unknown, chars)
+            return WordCounts(known, unknown, chars, familiar)
         }
     }
 }
 
-/** of the language shown's 熟悉 words, how many are on the word list chosen (HSK / TOCFL …) */
+/** of the language shown's 認識 words, how many are on the word list chosen (HSK / TOCFL …) */
 private fun knownOnList(): Int {
     val st = Store.progress.status
     val singles = HashSet<String>()
-    for ((k, v) in st) if (v == 1 && Lang.charOf(k) == null && Lang.kind(k) == Store.lang) k.substringBefore('\t').let { if (it.codePointCount(0, it.length) == 1) singles.add(it) }
-    return Store.cards.count { c -> st[c.k] == 1 && Lang.charOf(c.k).let { it == null || it !in singles } }
+    for ((k, v) in st) if (WordMark.knows(v) && Lang.charOf(k) == null && Lang.kind(k) == Store.lang) k.substringBefore('\t').let { if (it.codePointCount(0, it.length) == 1) singles.add(it) }
+    return Store.cards.count { c -> WordMark.knows(st[c.k]) && Lang.charOf(c.k).let { it == null || it !in singles } }
 }
 
-/** the 熟悉 words, sorted out: single characters, words made of other words you know, and words of their own */
+/** the 認識 words, sorted out: single characters, words made of other words you know, and words of their own */
 class VocabAnalysis {
     /** parts: the words you know it's made of (empty: not made of them) */
     class Word(val key: String, val head: String, val parts: List<String>, val rank: Int?)
@@ -154,7 +156,7 @@ fun KnownTotalCard(onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.55f)).clickable(onClick = onOpen).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
-            Txt(tr("全部熟悉的詞"), ff(FF.Headline), T.glyph, Modifier.weight(1f).padding(start = 6.dp))
+            Txt(tr("全部認識的詞"), ff(FF.Headline), T.glyph, Modifier.weight(1f).padding(start = 6.dp))
             Txt("$total", ff(FF.Title, FontWeight.Bold), T.glyph)
         }
         // (華語 / 英語: how many of them are on the word list chosen)
@@ -190,7 +192,7 @@ fun VocabInsightPage(onBack: () -> Unit) {
     var partsShown by remember { mutableIntStateOf(12) }
     var openPart by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(rev, lang) {
-        val keys = Store.progress.status.filter { it.value == 1 && Lang.kind(it.key) == lang }.keys.toList()
+        val keys = Store.progress.status.filter { WordMark.knows(it.value) && Lang.kind(it.key) == lang }.keys.toList()
         val z = Store.zh
         a = withContext(Dispatchers.Default) {
             VocabAnalysis.make(keys, lang) { k -> if (z != null && lang != 0) z.index[k]?.takeIf { it < z.cardCount }?.plus(1) else Store.rankOf(k).takeIf { it != Int.MAX_VALUE }?.plus(1) }
@@ -207,7 +209,7 @@ fun VocabInsightPage(onBack: () -> Unit) {
             VocabBox {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Txt("${v.total}", ff(FF.LargeTitle, FontWeight.Bold), T.glyph)
-                    Txt(tr("個{0}詞是熟悉的", tr(Lang.names[lang])), ff(FF.Subheadline), T.muted, Modifier.padding(bottom = 5.dp))
+                    Txt(tr("個{0}詞是認識的", tr(Lang.names[lang])), ff(FF.Subheadline), T.muted, Modifier.padding(bottom = 5.dp))
                 }
                 if (v.total > 0) Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     for ((i, k) in kinds.withIndex()) if (k.second.isNotEmpty()) Box(Modifier.weight(maxOf(k.second.size.toFloat(), v.total * 0.01f)).fillMaxHeight()

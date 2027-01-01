@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.ZhMeaning
 import com.unoki99.fangfang.engine.svZhAll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -274,7 +275,7 @@ fun CoopScreen(onClose: () -> Unit) {
             "reading" -> tr("讀音：") + v
             "meaning" -> {
                 // (the meaning in the language this app's 主要解釋 says for the word's language)
-                val en = q.english.isNotEmpty() && (v.isEmpty() || when (q.lang) { 0 -> Prefs.twEnglish.value; 1 -> Prefs.zhEnglish.value; 3 -> Prefs.hakEnglish.value; 2 -> true; else -> false })
+                val en = q.english.isNotEmpty() && (v.isEmpty() || when (q.lang) { 0 -> Prefs.twEnglish.value; 1 -> ZhMeaning.main; 3 -> Prefs.hakEnglish.value; 2 -> true; else -> false })
                 tr("意思：") + (if (en) q.english else v)
             }
             "radicals" -> if (v.isEmpty()) "" else tr("部首：") + v

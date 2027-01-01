@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import com.unoki99.fangfang.svList
+import com.unoki99.fangfang.foreign
+import com.unoki99.fangfang.ZhMeaning
 import androidx.compose.ui.zIndex
 import com.unoki99.fangfang.tr
 import com.unoki99.fangfang.UILang
@@ -66,7 +69,7 @@ private val ZH_PLACE_FILL = Color(0xFF4C3A5B)
 private val ZH_PLACE_EDGE = Color(0xFF7B3C9B)
 
 @Composable
-private fun zhKey(): List<Any> = listOf(Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.toneSys.value, Prefs.toneGlow.value, Prefs.theme.value)
+internal fun zhKey(): List<Any> = listOf(Prefs.zhRom.value, Prefs.zhPlace.value, Prefs.toneSys.value, Prefs.toneGlow.value, Prefs.theme.value)
 
 /** 詞典 in 華語 mode: 查詞 / 收藏 */
 @Composable
@@ -175,7 +178,7 @@ private fun ZhLookupList(z: ZhDict) {
         if (f.englishFirst) zhItems(z, tr("英文「{0}」", query), f.english, english = true, query = query)
         zhItems(z, "「$query」", f.words)
         interleaveItem(query, f.interleave)
-        for ((i, w) in f.parts.withIndex()) zhItems(z, "「$w」", f.partWords[i])
+        for ((i, w) in f.parts.withIndex()) if (f.partWords[i].isEmpty()) noSuchWord(w) else zhItems(z, "「$w」", f.partWords[i])
         zhItems(z, tr("開頭是「{0}」", query), f.starts)
         if (!f.englishFirst) zhItems(z, tr("英文「{0}」", query), f.english, english = true, query = query)
         zhItems(z, tr("裡面有「{0}」", query), f.contains)
@@ -217,7 +220,8 @@ private fun ZhBox(z: ZhDict, e: ZhEntry, modifier: Modifier, english: Boolean, q
     val meaning = when {
         english && query != null -> EnglishMatch.first(if (z.isYue) EnglishMatch.unique(e.senses.map { it.text } + en) else en, query).take(3).joinToString("; ")
         z.isSv -> z.svGloss(e)
-        (english || Prefs.zhEnglish.value) && en.isNotEmpty() -> en.take(3).joinToString("; ")
+        english && en.isNotEmpty() -> en.take(3).joinToString("; ")
+        ZhMeaning.main && en.isNotEmpty() -> e.foreign.take(3).joinToString("; ")
         else -> e.shownSenses.firstOrNull()?.s?.text ?: en.take(3).joinToString("; ")
     }
     EntryBox(e.k, modifier, remember(e.k, zk) { z.headText(e, e.syl(place), T.glyph.argbInt()).annotated() },
@@ -236,21 +240,25 @@ private fun ZhOverview(z: ZhDict, e: ZhEntry, shown: List<ShownSense>) {
     if (z.isJa) return
     val nav = LocalNav.current
     val lines = if (z.isEn && EngineSettings.enShowZh) e.enZhLines else emptyList()
-    val zhShort = when {
+    var zhShort = when {
         z.isEn -> lines.mapIndexed { i, x -> (i + 1) to x.second }
         z.isSv -> e.svZh.mapIndexed { i, t -> (i + 1) to t }
         z.isYue -> emptyList()
         else -> shown.mapNotNull { x -> shortMeaning(x.s.text).takeIf { it.isNotEmpty() }?.let { x.no to it } }
     }
-    // (瑞典語, 只有中文: no English)
-    val ens = if (z.isSv && e.svHideEnglish) emptyList() else e.enList
-    val svs = if (z.isEn) e.enSv else emptyList()
+    // (瑞典語, 只有中文: no English. 華語: the two languages 設定 says; no Swedish for the word: its English)
+    val pair = if (z.lang == 1) ZhMeaning.pair else 0
+    val swedish = if (pair != 0) e.svList else emptyList()
+    val ens = if ((z.isSv && e.svHideEnglish) || (pair == 1 && swedish.isNotEmpty())) emptyList() else e.enList
+    val svs = if (z.isEn) e.enSv else swedish
+    if (pair == 2 && (ens.isNotEmpty() || svs.isNotEmpty())) zhShort = emptyList()
     var links by remember(e.k) { mutableStateOf(MeaningLinks.Links()) }
     LaunchedEffect(e.k, zhShort.size, ens.size, svs.size, Store.zh) {
         links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { MeaningLinks.of(z, e, zhShort, lines.map { it.first }, ens, svs) }
     }
     MeaningsOverview(zhShort, if (z.isSv) (if (e.svZhGuessed) tr("中（推測）") else tr("中")) else if (z.isHak) tr("客") else tr("華"),
-        ens, sv = svs, links = links, zhPos = lines.map { it.first },
+        ens, sv = svs, svLabel = if (z.lang == 1 && ZhSwedish.guessed(e.k)) tr("瑞（推測）") else tr("瑞"), links = links,
+        svFirst = z.lang == 1 && ZhMeaning.swedish, zhLast = z.lang == 1 && pair != 2 && ZhMeaning.second, zhPos = lines.map { it.first },
         more = if (z.isSv && !z.isEn && Prefs.svMeanings.value != 2) e.svZhMore else emptyList(),
         me = e.h, find = if (z.isSv) null else ({ z.seeKey(it) }), open = { nav.push(Route.ZhEntry(it)) })
 }
@@ -294,8 +302,8 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
         val en = if (e.en != null) e.enList.take(3).joinToString("; ") else null
         if (meanings > 1) {
             // 1–2 meanings, one a line (手寫練習's words)
-            val useEn = ((english || Prefs.zhEnglish.value) && en != null) || e.senses.isEmpty()
-            val ms = if (useEn) e.enList.take(meanings) else e.shownSenses.take(meanings).map { it.s.text }
+            val useEn = ((english || ZhMeaning.main) && en != null) || e.senses.isEmpty()
+            val ms = if (useEn) (if (english) e.enList else e.foreign).take(meanings) else e.shownSenses.take(meanings).map { it.s.text }
             for ((i, m) in ms.withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (ms.size > 1) Txt("${i + 1}.", ff(FF.Caption, FontWeight.Bold), T.muted)
                 Txt(m, ff(FF.Footnote), T.muted, maxLines = 2)
@@ -305,7 +313,7 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
             // (粵語: Wiktionary's meanings are English already)
             val ens = EnglishMatch.first(if (z.isYue) EnglishMatch.unique(e.senses.map { it.text } + e.enList) else e.enList, query)
             if (ens.isNotEmpty()) Txt(ens.take(3).joinToString("; "), ff(FF.Footnote), T.glyph.copy(alpha = 0.85f), maxLines = 2)
-            if (!z.isYue && !Prefs.zhEnglish.value) e.shownSenses.firstOrNull()?.s?.let { Txt(it.text, ff(FF.Footnote), T.muted, maxLines = 1) }
+            if (!z.isYue && !ZhMeaning.main) e.shownSenses.firstOrNull()?.s?.let { Txt(it.text, ff(FF.Footnote), T.muted, maxLines = 1) }
         } else if (z.isSv) {
             // (瑞典語: the meaning in the language 設定 says; both: 中文 · English)
             // (your own word: its meaning once, not as both 中文 and English)
@@ -318,7 +326,7 @@ fun ZhWordRow(z: ZhDict, e: ZhEntry, english: Boolean = false, meanings: Int = 1
             }
             if (m.isNotEmpty()) Txt(m, ff(FF.Footnote), T.muted, maxLines = 2)
         } else {
-            val m = if ((english || Prefs.zhEnglish.value) && en != null) en else e.shownSenses.firstOrNull()?.s?.text ?: en
+            val m = if (english && en != null) en else if (ZhMeaning.main && en != null) e.foreign.take(3).joinToString("; ") else e.shownSenses.firstOrNull()?.s?.text ?: en
             if (m != null) Txt(m, ff(FF.Footnote), T.muted, maxLines = 2)
         }
     }
@@ -412,8 +420,12 @@ private fun zhSources(z: ZhDict, e: ZhEntry): List<EntrySource> {
         if (e.svZh.isEmpty()) null else EntrySource.own(tr("中文意思：維基詞典（CC BY-SA）")))
     if (z.isJa) return listOf(EntrySource.english("JMdict（EDRDG，CC BY-SA 4.0）"))
     if (z.isYue) return listOf(EntrySource.english(tr("CC-Canto、CC-CEDICT、維基詞典（CC BY-SA）")))
-    return listOfNotNull(if (e.extra) null else EntrySource.own(if (z.isHak) tr("教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）") else if (e.moe) tr("教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）") else tr("中華文化總會《兩岸常用詞典》（CC BY-NC-ND）")),
-        if (e.enList.isEmpty()) null else EntrySource.english("CC-CEDICT（CC BY-SA 4.0）"))
+    val pair = if (z.lang == 1) ZhMeaning.pair else 0
+    val sv = if (pair != 0) e.svList else emptyList()
+    val own = z.lang == 1 && ZhEnglishMore.own(e)
+    return listOfNotNull(if (e.extra || pair == 2) null else EntrySource.own(if (z.isHak) tr("教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）") else if (e.moe) tr("教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）") else tr("中華文化總會《兩岸常用詞典》（CC BY-NC-ND）")),
+        if (e.enList.isEmpty() || (pair == 1 && sv.isNotEmpty())) null else if (own) EntrySource.english(tr("方方詞卡寫的英文（AI）")) else EntrySource.english("CC-CEDICT（CC BY-SA 4.0）"),
+        if (sv.isEmpty()) null else EntrySource.swedish(if (own) tr("瑞典文：翻譯自方方詞卡的英文（AI）") else tr("瑞典文：翻譯自 CC-CEDICT（CC BY-SA 4.0）")))
 }
 /** the rest of what it's made with */
 private fun zhSourceNote(z: ZhDict, e: ZhEntry): String =
@@ -433,6 +445,10 @@ private fun ZhEntryIn(z: ZhDict, e: ZhEntry) {
     val syl = remember(e.k, place) { if (z.isSv) z.svSyl(e) else e.syl(place) }
     Store.rev
     LookedUp(e.k)
+    // (華語 with Swedish: a word without any written yet gets it from AI, once)
+    val pair = if (z.lang == 1) ZhMeaning.pair else 0
+    if (pair != 0) LaunchedEffect(e.k, pair) { ZhMeaning.make(e) }
+    val noZh = pair == 2 && e.enList.isNotEmpty()
     // (the meanings, each with its word class; two pages: 解釋 and 組成・相關詞)
     val shown = remember(e) { ZhPos.shown(z, e) }
     val paged = zhComponentsShown(z, e)
@@ -529,10 +545,10 @@ private fun ZhEntryIn(z: ZhDict, e: ZhEntry) {
         if (e.h.cpCount == 1 && !z.isJa && !z.isSv) ShuowenBlock(e.h)
         if (e.extra) Txt(tr("這個詞表裡的詞《兩岸常用詞典》裡沒有：讀音用 CC-CEDICT 的（有臺灣讀音的話用臺灣的），沒有的話照組成它的詞推算；意思用 CC-CEDICT 的英文解釋。"),
             ff(FF.Caption), T.muted)
-        if (e.moe) Txt(tr("這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）；英文解釋來自 CC-CEDICT。"),
+        if (e.moe) Txt(tr("這個詞《兩岸常用詞典》裡沒有：讀音和解釋來自教育部《重編國語辭典修訂本》（CC BY-ND 3.0 TW）。"),
             ff(FF.Caption), T.muted)
         // 《重編國語辭典修訂本》 always at the very bottom. A single character: its meanings in 教育部《重編國語辭典修訂本》 too (the reading this entry has)
-        val ci = if (e.h.cpCount == 1 && !z.isHak && !z.isJa && !z.isSv) z.charIndex[e.h] else null
+        val ci = if (e.h.cpCount == 1 && !z.isHak && !z.isJa && !z.isSv && !noZh) z.charIndex[e.h] else null
         val reading = ci?.let { z.chars[it].readings.firstOrNull { r -> r.zy == e.tw.firstOrNull() } }
         if (reading != null) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.4f)).padding(12.dp),
@@ -770,13 +786,15 @@ fun levelColor(level0: Int): Color {
     return hex(colors[(level - 1).coerceIn(0, colors.size - 1)].toLong())
 }
 
-/** One glass tube with two potions: 熟悉 from the left in the level's colour, 不熟 from the right in a pale one; the glass between is what hasn't been seen yet */
+/** One glass tube with the potions: 認識 from the left in the level's colour and 熟悉 after it, 不熟 from the right in a pale one; the glass between is what hasn't been seen yet */
 @Composable
-/** tint: one colour for the bar (a level's colour): 熟悉 in it, 不熟 in a pale version of it; null = blue and orange
- *  (熟悉 blue, 不熟 orange, as the words beside it), the same as the iPhone / iPad */
-fun SplitPotionBar(known: Double, unknown: Double, tint: Color?, height: Dp = 24.dp, label: String = tr("進度"), modifier: Modifier = Modifier) {
+/** tint: one colour for the bar (a level's colour): 認識 in it, 不熟 in a pale version of it; null = blue, yellow and orange
+ *  (known: the 熟悉 ones too; familiar: how much of it those are), the same as the iPhone / iPad */
+fun SplitPotionBar(known: Double, unknown: Double, tint: Color?, height: Dp = 24.dp, label: String = tr("進度"), modifier: Modifier = Modifier, familiar: Double = 0.0) {
     val k = remember { Animatable(0f) }
     val u = remember { Animatable(0f) }
+    val fa = remember { Animatable(0f) }
+    LaunchedEffect(familiar) { fa.animateTo(familiar.toFloat(), spring(dampingRatio = 0.62f, stiffness = 60f)) }
     LaunchedEffect(known) { k.animateTo(known.toFloat(), spring(dampingRatio = 0.62f, stiffness = 60f)) }
     LaunchedEffect(unknown) { u.animateTo(unknown.toFloat(), spring(dampingRatio = 0.62f, stiffness = 60f)) }
     var time by remember { mutableFloatStateOf(0f) }
@@ -787,15 +805,21 @@ fun SplitPotionBar(known: Double, unknown: Double, tint: Color?, height: Dp = 24
         while (isActive) withFrameNanos { time = (it - start) / 1e9f }
     }
     Canvas(modifier.fillMaxWidth().padding(vertical = 5.dp).height(height)
-        .semantics { contentDescription = tr("{0} 熟悉 {1}%，不熟 {2}%", label, (known * 100).roundToInt(), (unknown * 100).roundToInt()) }) {
+        .semantics { contentDescription = label + " " + tr("認識 {0}%，熟悉 {1}%，不熟 {2}%", ((known - familiar) * 100).roundToInt(), (familiar * 100).roundToInt(), (unknown * 100).roundToInt()) }) {
         val w = size.width; val h = size.height
         val tube = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(h / 2, h / 2))) }
-        val kv = k.value.coerceIn(0f, 1.05f); val uv = u.value.coerceIn(0f, 1.05f)
+        val both = k.value.coerceIn(0f, 1.05f); val kv = (k.value - fa.value).coerceIn(0f, 1.05f); val uv = u.value.coerceIn(0f, 1.05f)
         val kEdge = if (kv > 0.001f) max(w * min(kv, 1f), 8f) else 0f
+        // (熟悉 is behind 認識, so it shows after it)
+        val fEdge = if (fa.value > 0.001f) max(w * min(both, 1f), kEdge + 6f) else 0f
         val uEdge = if (uv > 0.001f) max(w * min(uv, 1f), 8f) else 0f
         clipPath(tube) {
             drawRect(Color.Black.copy(alpha = 0.35f))
-            val kTint = tint ?: Color(0xFF6EAAFF)
+            val kTint = tint ?: T.progressBlue
+            if (tint != null) side(fEdge, true, Brush.horizontalGradient(listOf(tint.copy(alpha = 0.6f), tint.copy(alpha = 0.52f)), 0f, w), 0.8f, time)
+            else side(fEdge, true, Brush.horizontalGradient(listOf(Color(0xFFF0B429), T.progressYellow), 0f, w), 0.8f, time)
+            // (熟悉 isn't seen through the colour over it)
+            if (fEdge > 0f) side(kEdge, true, Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.3f)), 0f, w), 0f, time)
             side(kEdge, true, Brush.horizontalGradient(listOf(kTint.copy(alpha = 0.7f), kTint), 0f, w), 0f, time)
             if (tint != null) side(uEdge, false, Brush.horizontalGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.35f)), 0f, w), 1.7f, time)
             else side(uEdge, false, Brush.horizontalGradient(listOf(Color(0xFFFFA94D).copy(alpha = 0.75f), Color(0xFFFFA94D)), 0f, w), 1.7f, time)
@@ -839,7 +863,7 @@ private fun DrawScope.side(edge: Float, fromLeft: Boolean, brush: Brush, seed: F
     }
 }
 
-/** 熟悉 → HSK / TOCFL 進度: for each level of the word list, how much of it you know and don't know yet */
+/** 認識 → HSK / TOCFL 進度: for each level of the word list, how much of it you know and don't know yet */
 @Composable
 fun HSKProgressList() {
     val nav = LocalNav.current
@@ -851,13 +875,13 @@ fun HSKProgressList() {
     val list = if (zh) Store.topics else Store.freqTopics.filter { it.id >= Lang.freqCharBase } + Store.freqTopics.filter { it.id < Lang.freqCharBase }
     val all = Store.allTopicProgress()
     val firstChar = Store.topics.firstOrNull { it.id > Lang.charTopicBase }?.id
-    // 選擇: several levels picked (a tap picks instead of opening), then all their words marked 熟悉 at once
+    // 選擇: several levels picked (a tap picks instead of opening), then all their words marked 認識 at once
     var picking by remember { mutableStateOf(false) }
     val picked = remember { mutableStateListOf<Int>() }
     var confirming by remember { mutableStateOf(false) }
     var doneNote by remember { mutableStateOf<String?>(null) }
-    // (the words of the levels picked that aren't 熟悉 yet)
-    val toMark = if (picked.isEmpty()) emptyList() else picked.sorted().flatMap { Store.levelCards(it) }.filter { Store.status(it) != 1 }
+    // (the words of the levels picked that aren't 認識 yet)
+    val toMark = if (picked.isEmpty()) emptyList() else picked.sorted().flatMap { Store.levelCards(it) }.filter { !WordMark.knows(Store.status(it)) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -868,7 +892,7 @@ fun HSKProgressList() {
                 }
                 if (picking) {
                     if (confirming) {
-                        Txt(tr("將 {0} 個詞標為熟悉？", toMark.size), ff(FF.Subheadline), T.glyph)
+                        Txt(tr("將 {0} 個詞標為認識？", toMark.size), ff(FF.Subheadline), T.glyph)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SoftButton({ confirming = false }) { Text(tr("取消")) }
                             ProminentButton({
@@ -876,10 +900,10 @@ fun HSKProgressList() {
                                 Store.markAll(toMark, true)
                                 doneNote = tr("已標記 {0} 個詞", n)
                                 picking = false; picked.clear(); confirming = false
-                            }, tint = T.greenEdge) { Text(tr("標為熟悉")) }
+                            }, tint = T.greenEdge) { Text(tr("標為認識")) }
                         }
                     } else ProminentButton({ confirming = true }, Modifier.fillMaxWidth().heightIn(min = 36.dp), tint = T.greenEdge, enabled = toMark.isNotEmpty()) {
-                        Text(if (picked.isEmpty()) tr("選擇等級") else tr("標為熟悉（{0} 級・{1} 詞）", picked.size, toMark.size))
+                        Text(if (picked.isEmpty()) tr("選擇等級") else tr("標為認識（{0} 級・{1} 詞）", picked.size, toMark.size))
                     }
                 }
                 doneNote?.let { Txt(it, ff(FF.Caption), T.greenInk) }
@@ -894,10 +918,8 @@ fun HSKProgressList() {
             if (zh && t.id == firstChar) Txt(tr("漢字卡"), ff(FF.Headline), T.muted, Modifier.padding(top = 6.dp, bottom = 8.dp))
             if (!zh && (t.id == Lang.freqWordBase || t.id == Lang.freqCharBase))
                 Txt(if (t.id == Lang.freqWordBase) tr("常用詞") else tr("常用字"), ff(FF.Headline), T.muted, Modifier.padding(top = 6.dp, bottom = 8.dp))
-            val p = all[t.id] ?: Store.LevelProgress(0, 0, 0)
+            val p = all[t.id] ?: MarkCount()
             val isChar = (t.id > Lang.charTopicBase && t.id < Lang.freqWordBase) || t.id >= Lang.freqCharBase
-            val k = if (p.total > 0) p.known.toDouble() / p.total else 0.0
-            val u = if (p.total > 0) p.unknown.toDouble() / p.total else 0.0
             val on = picking && t.id in picked
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.55f))
                 .border(2.dp, if (on) levelColor(t.id) else Color.Transparent, RoundedCornerShape(16.dp))
@@ -911,16 +933,16 @@ fun HSKProgressList() {
                     else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
                     Txt(t.name, ff(FF.Headline), T.glyph)
                     Txt("${p.total} ${if (isChar) tr("字") else tr("詞")}", ff(FF.Caption), T.muted, Modifier.weight(1f))
-                    Txt(tr("熟悉 {0}", pct(k)), ff(FF.Subheadline, FontWeight.SemiBold), levelColor(t.id))
-                    Txt(tr("不熟 {0}", pct(u)), ff(FF.Subheadline, FontWeight.SemiBold), levelColor(t.id).copy(alpha = 0.6f))
+                    Txt(tr("懂 {0}%", (p.k * 100).roundToInt()), ff(FF.Subheadline, FontWeight.SemiBold), levelColor(t.id))
+                    Txt(tr("不熟 {0}", pct(p.u)), ff(FF.Subheadline, FontWeight.SemiBold), levelColor(t.id).copy(alpha = 0.6f))
                 }
-                SplitPotionBar(k, u, levelColor(t.id), label = t.name)
-                Txt(tr("熟悉 {0}　不熟 {1}　未看 {2}", p.known, p.unknown, p.total - p.known - p.unknown), ff(FF.Caption), T.muted)
+                SplitPotionBar(p.k, p.u, levelColor(t.id), label = t.name, familiar = p.f)
+                MarkLegend(p, levelColor(t.id))
             }
         }
         item {
-            if (zh) HelpNote(tr("每個等級一個顏色：從左邊來的濃色 = 熟悉（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成熟悉；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的選單選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：{0}。", if (Prefs.listNow == 1) "TOCFL 華語八千詞（2023）" else "HSK 3.0（2021）"))
-            else HelpNote(tr("台語的詞照常用的程度分組，每組 {0} 個：最常用的在「常用詞 1–{1}」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成熟悉。", Lang.freqSize, Lang.freqSize))
+            if (zh) HelpNote(tr("每個等級一個顏色：從左邊來的濃色 = 認識（往右滑或練習學會的詞），從右邊來的淡色 = 不熟，中間空的 = 還沒看過。點一個等級可以看全部的詞，或一次把整個等級標成認識；點「認識的漢字」可以看每個字。漢字卡在「新詞」右上角的選單選。在「新詞」右上角可以換詞表（HSK／TOCFL）和選等級。詞表：{0}。", if (Prefs.listNow == 1) "TOCFL 華語八千詞（2023）" else "HSK 3.0（2021）"))
+            else HelpNote(tr("台語的詞照常用的程度分組，每組 {0} 個：最常用的在「常用詞 1–{1}」。單一個字的另外分在「常用字」。在「新詞」右上角可以選一組來滑。點一組可以看全部的詞，或一次把整組標成認識。", Lang.freqSize, Lang.freqSize))
         }
     }
 }
@@ -934,7 +956,7 @@ fun ZhProgressPage(onBack: () -> Unit) {
 }
 
 /** a level of HSK / TOCFL: every word, and checking them off */
-/** a level's characters as a grid (like 認識的漢字): tap one to open it, hold to make it 熟悉 / 不熟 */
+/** a level's characters as a grid (like 認識的漢字): tap one to open it, hold to make it 認識 / 不熟 */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CharLevelGrid(cards: List<com.unoki99.fangfang.engine.Card>) {
@@ -942,15 +964,15 @@ private fun CharLevelGrid(cards: List<com.unoki99.fangfang.engine.Card>) {
     FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (c in cards) {
             val st = Store.status(c)
-            val k = st == 1; val u = st == 2
+            val k = st == 1; val ink = T.progressInk(st)
             Box(Modifier.size(46.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (k) Color(0xFF4F7DFF).copy(alpha = 0.35f) else if (u) Color(0xFFFFA94D).copy(alpha = 0.3f) else T.fn.copy(alpha = 0.7f))
-                .border(1.dp, if (k) Color(0xFF6EAAFF) else if (u) Color(0xFFFFA94D) else T.fnEdge, RoundedCornerShape(10.dp))
+                .background(ink?.copy(alpha = 0.28f) ?: T.fn.copy(alpha = 0.7f))
+                .border(1.dp, ink ?: T.fnEdge, RoundedCornerShape(10.dp))
                 .combinedClickable(onLongClick = {
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                     Store.mark(c, !k, false)
                 }) { UI.open(Sheet.CardSheet(c)) }, contentAlignment = Alignment.Center) {
-                Txt(c.h, sz(24f), if (k) Color(0xFFCFE2FF) else if (u) Color(0xFFFFE1C2) else T.glyph)
+                Txt(c.h, sz(24f), ink ?: T.glyph)
             }
         }
     }
@@ -960,8 +982,8 @@ private fun CharLevelGrid(cards: List<com.unoki99.fangfang.engine.Card>) {
 fun LevelWordsPage(level: Int, onBack: () -> Unit) {
     Store.rev
     val name = (Store.topics + Store.freqTopics).firstOrNull { it.id == level }?.name ?: UILang.label(Lang.levelName(Prefs.listNow, level))
-    var filter by remember { mutableIntStateOf(0) }       // 0 all, 1 not seen, 2 熟悉, 3 不熟
-    var confirm by remember { mutableStateOf<Int?>(null) } // 1 = all to 熟悉, 2 = the unseen ones to 熟悉, 3 = all back to 新詞
+    var filter by remember { mutableIntStateOf(0) }       // 0 all, 1 not seen, 2 認識, 3 不熟, 4 熟悉
+    var confirm by remember { mutableStateOf<Int?>(null) } // 1 = all to 認識, 2 = the unseen ones to 認識, 3 = all back to 新詞
     var menu by remember { mutableStateOf(false) }
     val all = remember(level, Store.listVersion) { Store.levelCards(level) }
     val shown = all.filter { c ->
@@ -969,6 +991,7 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
             1 -> (Store.status(c) ?: 0) == 0
             2 -> Store.status(c) == 1
             3 -> Store.status(c) == 2
+            4 -> Store.status(c) == WordMark.FAMILIAR
             else -> true
         }
     }
@@ -977,9 +1000,9 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.Checklist, tr("整個等級"), tint = T.glyph) }
                 DropdownMenu(menu, { menu = false }, containerColor = T.fn) {
-                    DropdownMenuItem(text = { Text(tr("全部標為熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk) },
+                    DropdownMenuItem(text = { Text(tr("全部標為認識"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null, tint = T.greenInk) },
                         onClick = { confirm = 1; menu = false })
-                    DropdownMenuItem(text = { Text(tr("未看的標為熟悉"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, null, tint = T.greenInk) },
+                    DropdownMenuItem(text = { Text(tr("未看的標為認識"), color = T.glyph) }, leadingIcon = { Icon(Icons.Rounded.CheckCircleOutline, null, tint = T.greenInk) },
                         onClick = { confirm = 2; menu = false })
                     DropdownMenuItem(text = { Text(tr("全部移回新詞"), color = T.rustInk) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = T.rustInk) },
                         onClick = { confirm = 3; menu = false })
@@ -989,22 +1012,18 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
             item {
                 val p = Store.hskProgress(level)
-                SplitPotionBar(if (p.total > 0) p.known.toDouble() / p.total else 0.0, if (p.total > 0) p.unknown.toDouble() / p.total else 0.0,
-                    levelColor(level), label = name)
-                Segmented(listOf(0 to tr("全部"), 1 to tr("沒看過"), 2 to tr("熟悉"), 3 to tr("不熟")), filter, { filter = it }, Modifier.padding(vertical = 6.dp))
+                SplitPotionBar(p.k, p.u, levelColor(level), label = name, familiar = p.f)
+                MarkLegend(p, levelColor(level))
+                Segmented(listOf(0 to tr("全部"), 1 to tr("沒看過"), 2 to tr("認識"), 4 to tr("熟悉"), 3 to tr("不熟")), filter, { filter = it }, Modifier.padding(vertical = 6.dp))
                 SectionTitle(tr("{0} 個詞", shown.size))
             }
-            // (a level of characters: the characters as a grid, like 認識的漢字; hold one to make it 熟悉 / 不熟)
+            // (a level of characters: the characters as a grid, like 認識的漢字; hold one to make it 認識 / 不熟)
             if ((level > Lang.charTopicBase && level < Lang.freqWordBase) || level >= Lang.freqCharBase) item { CharLevelGrid(shown) }
             else items(shown, key = { "l|" + it.k }) { c ->
-                SwipeRow(start = Pair(tr("熟悉"), T.greenEdge), end = Pair(tr("不熟"), T.rustEdge),
+                SwipeRow(start = Pair(tr("認識"), T.greenEdge), end = Pair(tr("不熟"), T.rustEdge),
                     onStart = { Store.mark(c, true, false) }, onEnd = { Store.mark(c, false, false) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
                     Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        when (Store.status(c)) {
-                            1 -> Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF6EAAFF), modifier = Modifier.size(20.dp))
-                            2 -> Icon(Icons.Rounded.Help, null, tint = Color(0xFFFFA94D), modifier = Modifier.size(20.dp))
-                            else -> Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = T.muted, modifier = Modifier.size(20.dp))
-                        }
+                        MarkIcon(Store.status(c), 20.dp, empty = true)
                         Box(Modifier.weight(1f)) { WordRow(c) }
                     }
                 }
@@ -1015,7 +1034,7 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
     }
     confirm?.let { cf ->
         AlertDialog(onDismissRequest = { confirm = null }, containerColor = T.fn,
-            title = { Txt(when (cf) { 1 -> tr("將 {0} 全部標為熟悉？", name); 2 -> tr("將 {0} 未看的詞標為熟悉？", name); else -> tr("將 {0} 全部移回新詞？", name) }, ff(FF.Headline)) },
+            title = { Txt(when (cf) { 1 -> tr("將 {0} 全部標為認識？", name); 2 -> tr("將 {0} 未看的詞標為認識？", name); else -> tr("將 {0} 全部移回新詞？", name) }, ff(FF.Headline)) },
             confirmButton = {
                 TextButton(onClick = {
                     when (cf) {
@@ -1024,7 +1043,7 @@ fun LevelWordsPage(level: Int, onBack: () -> Unit) {
                         else -> Store.markAll(all, false)
                     }
                     confirm = null
-                }) { Text(if (cf == 3) tr("移回新詞") else tr("標為熟悉"), color = if (cf == 3) T.rustInk else T.greenInk) }
+                }) { Text(if (cf == 3) tr("移回新詞") else tr("標為認識"), color = if (cf == 3) T.rustInk else T.greenInk) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("取消"), color = T.muted) } })
     }
@@ -1098,7 +1117,7 @@ private fun MultiReadingBox(z: ZhDict, items: List<ZhDict.MultiReading>) {
 
 /** a reading's meanings, short: English when 主要解釋 is English, else its first Chinese ones */
 private fun multiMeaning(r: ZhEntry): String {
-    if (Prefs.zhEnglish.value && r.enList.isNotEmpty()) return r.enList.take(3).joinToString("; ")
+    if (ZhMeaning.main && r.enList.isNotEmpty()) return r.foreign.take(3).joinToString("; ")
     val zh = r.senses.take(2).mapNotNull { s -> shortMeaning(s.text).takeIf { it.isNotEmpty() } }
     return if (zh.isEmpty()) r.enList.take(3).joinToString("; ") else zh.joinToString("；")
 }
@@ -1120,12 +1139,15 @@ private fun ZhMeaningsPage(z: ZhDict, e: ZhEntry, shown: List<ShownSense>, overv
                     Modifier.clip(CircleShape).background(T.fn.copy(alpha = 0.8f)).clickable { nav.push(Route.ZhEntry(o.k)) }.padding(horizontal = 8.dp, vertical = 3.dp))
             }
         }
+        // (華語 in Swedish and English: the 中文 meanings left out, only those with sentences kept)
+        val noZh = z.lang == 1 && ZhMeaning.pair == 2 && e.enList.isNotEmpty()
         for (x0 in shown) {
             val s = x0.s
+            if (noZh && s.ex.isEmpty()) continue
             Column(Modifier.fillMaxWidth().senseBox(x0.no).clip(RoundedCornerShape(14.dp)).background(T.fn.copy(alpha = 0.55f)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // (瑞典語, 只有中文: the English meaning left out, its sentences kept)
-                if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!(z.isSv && (z.isEn || Prefs.svMeanings.value == 1) && e.svHideEnglish) && !noZh) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Txt("${x0.no}.", ff(FF.Subheadline, FontWeight.Bold), T.muted)
                     // (its word class, as the 台語 dictionary's meanings show theirs)
                     if (s.pos.isNotEmpty()) Chip(s.pos, fill = T.fn, edge = T.fnEdge, ink = T.muted)

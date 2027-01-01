@@ -51,7 +51,7 @@ fun ReviewBar(due: Int, onStats: () -> Unit) {
     }
 }
 
-private class Counts { var unknown = 0; var learning = 0; var young = 0; var mature = 0; var due = 0; var swiped = 0 }
+private class Counts { var unknown = 0; var learning = 0; var young = 0; var mature = 0; var due = 0; var swiped = 0; var familiar = 0 }
 
 /** 練習統計: where the words of the language shown are, what's coming back when, and the answers of the last 30 days */
 @Composable
@@ -64,6 +64,7 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
     for ((k, st) in p.status) {
         if (Lang.kind(k) != lang) continue
         if (st == 2) { if ((p.streak[k] ?: 0) > 0) c.learning++ else c.unknown++ }
+        else if (st == WordMark.FAMILIAR) c.familiar++
         else if (st == 1) {
             val s = p.srs[k]
             if (s != null && s.size >= 2 && s[1] >= 1) {
@@ -96,8 +97,8 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             // where the words are
             val tiles = listOf(Triple(tr("要複習"), c.due, T.btnInk), Triple(tr("不熟"), c.unknown, T.rustInk),
-                Triple(tr("學習中"), c.learning, T.oliveInk), Triple(tr("複習中"), c.young, T.blueInk),
-                Triple(tr("記熟了"), c.mature, T.greenInk), Triple(tr("滑過去的熟悉"), c.swiped, T.muted))
+                Triple(tr("學習中"), c.learning, T.pinkInk), Triple(tr("熟悉"), c.familiar, T.familiarInk), Triple(tr("複習中"), c.young, T.blueInk),
+                Triple(tr("記熟了"), c.mature, T.greenInk), Triple(tr("直接滑過去的"), c.swiped, T.muted))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (row in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for ((t, n, ink) in row) Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f))
@@ -107,7 +108,7 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
                     }
                 }
             }
-            HelpNote(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。滑過去的熟悉：在「新詞」往右滑的詞，不會回來複習。"))
+            HelpNote(tr("學習中：答對過，還沒學會。複習中：練習學會的詞，會照時間回來複習。記熟了：三個禮拜以上才回來一次。直接滑過去的：在「新詞」往右滑的詞，不會回來複習。"))
 
             StatSection(tr("今天")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -244,17 +245,17 @@ private fun WordsTile() {
     val n = Lang.names.size
     val wc = remember(Store.rev) { WordCounts.of(p.status) }
     val known = wc.known; val unknown = wc.unknown
-    Row { Big("${known.sum()}", tr("熟悉")); Big("${unknown.sum()}", tr("不熟"), T.oliveInk); Big("${p.saved.values.count { it > 0 }}", tr("收藏"), T.blueInk) }
+    Row { Big("${known.sum() - wc.familiar.sum()}", tr("認識")); Big("${wc.familiar.sum()}", tr("熟悉"), T.familiarInk); Big("${unknown.sum()}", tr("不熟"), T.unknownInk); Big("${p.saved.values.count { it > 0 }}", tr("收藏"), T.blueInk) }
     for (l in 0 until n) if (known[l] + unknown[l] > 0) {
         val t = (known[l] + unknown[l]).toDouble()
         // (every potion as long: the name and the % each in a column of its own width; under the potion, the words)
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt(tr(Lang.names[l]), ff(FF.Subheadline, FontWeight.SemiBold), T.glyph, Modifier.width(60.dp).padding(top = 2.dp))
             Column(Modifier.weight(1f)) {
-                SplitPotionBar(known[l] / t, unknown[l] / t, levelColor(l + 1), 18.dp, tr(Lang.names[l]))
-                Txt(tr("熟悉 {0}・不熟 {1}", known[l], unknown[l]), ff(FF.Caption2), T.muted)
+                SplitPotionBar(known[l] / t, unknown[l] / t, levelColor(l + 1), 18.dp, tr(Lang.names[l]), familiar = wc.familiar[l] / t)
+                Txt(tr("認識 {0}・熟悉 {1}・不熟 {2}", known[l] - wc.familiar[l], wc.familiar[l], unknown[l]), ff(FF.Caption2), T.muted)
             }
-            // (熟悉 of the words you've met: 熟悉 + 不熟)
+            // (認識 of the words you've met: 認識 + 不熟)
             Txt("${Math.round(known[l] / t * 100)}%", ff(FF.Subheadline, FontWeight.SemiBold), T.glyph,
                 Modifier.width(48.dp).padding(top = 2.dp))
         }
@@ -281,21 +282,19 @@ private fun LevelTile() {
         }
         return last
     }
-    // 選擇: pick levels (several), then mark all their words 熟悉
+    // 選擇: pick levels (several), then mark all their words 認識
     var picking by remember { mutableStateOf(false) }
     val picked = remember { mutableStateListOf<Int>() }
     var confirming by remember { mutableStateOf(false) }
     var doneNote by remember { mutableStateOf<String?>(null) }
-    // (the words of the levels picked that aren't 熟悉 yet)
-    val toMark = if (picked.isEmpty()) emptyList() else Store.cards.filter { c -> Store.progress.status[c.k] != 1 && picked.any { Store.inTopic(c, it) } }
+    // (the words of the levels picked that aren't 認識 yet)
+    val toMark = if (picked.isEmpty()) emptyList() else Store.cards.filter { c -> !WordMark.knows(Store.progress.status[c.k]) && picked.any { Store.inTopic(c, it) } }
     Row(verticalAlignment = Alignment.Top) {
         Big(reached(words) ?: "—", tr("詞的等級")); if (chars.isNotEmpty()) Big(reached(chars) ?: "—", tr("字的等級"), T.blueInk)
         SoftButton({ picking = !picking; picked.clear(); confirming = false; doneNote = null }) { Text(if (picking) tr("取消") else tr("選擇")) }
     }
     for (t in words + chars) {
-        val p = all[t.id] ?: Store.LevelProgress(0, 0, 0)
-        val k = if (p.total > 0) p.known.toDouble() / p.total else 0.0
-        val u = if (p.total > 0) p.unknown.toDouble() / p.total else 0.0
+        val p = all[t.id] ?: MarkCount()
         val on = t.id in picked
         Row(Modifier.fillMaxWidth().clickable(enabled = picking) { if (on) picked.remove(t.id) else picked.add(t.id); confirming = false },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -304,15 +303,15 @@ private fun LevelTile() {
                 if (on) Txt("✓", ff(FF.Caption, FontWeight.Bold), T.fn)
             }
             Column(Modifier.weight(1f)) {
-                Row { Txt(t.name, ff(FF.Caption, FontWeight.SemiBold), T.glyph, Modifier.weight(1f)); Txt("${Math.round(k * 100)}%", ff(FF.Caption), levelColor(t.id)) }
-                SplitPotionBar(k, u, levelColor(t.id), 16.dp, t.name)
+                Row { Txt(t.name, ff(FF.Caption, FontWeight.SemiBold), T.glyph, Modifier.weight(1f)); Txt("${Math.round(p.k * 100)}%", ff(FF.Caption), levelColor(t.id)) }
+                SplitPotionBar(p.k, p.u, levelColor(t.id), 16.dp, t.name, familiar = p.f)
             }
         }
     }
     if (picking) {
         if (confirming) {
             // (asked here, on the page: the words of the levels picked, how many)
-            Txt(tr("將 {0} 個詞標為熟悉？", toMark.size), ff(FF.Subheadline), T.glyph)
+            Txt(tr("將 {0} 個詞標為認識？", toMark.size), ff(FF.Subheadline), T.glyph)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SoftButton({ confirming = false }) { Text(tr("取消")) }
                 ProminentButton({
@@ -320,14 +319,14 @@ private fun LevelTile() {
                     Store.markAll(toMark, true)
                     doneNote = tr("已標記 {0} 個詞", n)
                     picking = false; picked.clear(); confirming = false
-                }, tint = T.greenEdge) { Text(tr("標為熟悉")) }
+                }, tint = T.greenEdge) { Text(tr("標為認識")) }
             }
         } else ProminentButton({ confirming = true }, Modifier.fillMaxWidth().heightIn(min = 36.dp), tint = T.greenEdge, enabled = toMark.isNotEmpty()) {
-            Text(if (picked.isEmpty()) tr("選擇等級") else tr("標為熟悉（{0} 級・{1} 詞）", picked.size, toMark.size))
+            Text(if (picked.isEmpty()) tr("選擇等級") else tr("標為認識（{0} 級・{1} 詞）", picked.size, toMark.size))
         }
     }
     doneNote?.let { Txt(it, ff(FF.Caption), T.greenInk) }
-    HelpNote(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成熟悉。"))
+    HelpNote(tr("等級：那一級（和前面每一級）的詞你認識八成以上。按「選擇」可以選幾個等級，把它們的詞一次標成認識。"))
 }
 
 /** the last 30 days, oldest first */
@@ -419,7 +418,7 @@ private fun VideoTile() {
     val rows = ids.map { id ->
         val ws = words[id] ?: emptyList<String>()
         // (懂 0 %: the add-on read the subtitles before it had your words, or found none it knew: not counted)
-        V(id, Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { p.status[it] == 1 }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
+        V(id, Store.groupName(id), seen[id]?.let { if (it[0] > 0) it[0] / 100 else null }, ws.count { WordMark.knows(p.status[it]) }, ws.size, seen[id]?.get(1) ?: Math.abs(p.groupTime[id] ?: 0.0))
     }.filter { it.pct != null || it.n > 0 }.sortedBy { it.date }
     if (rows.isEmpty()) { Txt(tr("還沒有影片紀錄"), ff(FF.Footnote), T.muted); return }
     // (each video a bar: how much of it you understood; one with only picked words: how many of those you know, paler)

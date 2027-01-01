@@ -74,7 +74,7 @@ fun TodayPanel() {
     if (listing) TodayList { listing = false }
 }
 
-/** 看詞: today's words (不限: the next round's); right: 熟悉, left: another one instead */
+/** 看詞: today's words (不限: the next round's); right: 認識, left: another one instead */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TodayList(onDone: () -> Unit) {
@@ -90,7 +90,7 @@ private fun TodayList(onDone: () -> Unit) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
                 items(words, key = { "t|" + it.k }) { c ->
                     val known = Store.status(c) == 1
-                    SwipeRow(start = if (known) null else Pair(tr("熟悉"), T.greenEdge), end = if (daily > 0 && !known) Pair(tr("換一個"), T.oliveEdge) else null,
+                    SwipeRow(start = if (known) null else Pair(tr("認識"), T.greenEdge), end = if (daily > 0 && !known) Pair(tr("換一個"), T.oliveEdge) else null,
                         onStart = { Store.mark(c, true, false) }, onEnd = { Store.swapToday(c.k) }, onClick = { UI.open(Sheet.CardSheet(c)) }) {
                         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (known) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = if (known) T.greenInk else T.muted)

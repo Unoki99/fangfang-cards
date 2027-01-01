@@ -124,7 +124,7 @@ private fun ColumnScope.ListenQuestion(q: ListenItem, speaking: Boolean, plays: 
         }
     }
     if (heard) {
-        Txt(if (UILang.english) q.en else q.zh, sz(22f, FontWeight.SemiBold), T.glyph)
+        Txt(if (UILang.english) q.en else UILang.zh(q.zh), sz(22f, FontWeight.SemiBold), T.glyph)
         val choices = remember(q) { q.choices.shuffled() }
         CourseChoices(choices.map { heardText(it) }, heardText(q.choices[0]), picked, picked != null, 1, 18f) { if (picked == null) onPick(it) }
     }
@@ -284,7 +284,7 @@ private fun NeedRow(n: Proficiency.Need) {
         Proficiency.Kind.VERIFY -> tr("練習只滑過的詞（現在只算 {0}）", n.text)
         Proficiency.Kind.CHARS -> tr("再認識約 {0} 個漢字", more)
         Proficiency.Kind.GRAMMAR -> tr("學會 {0} 的語法", n.text)
-        Proficiency.Kind.PROVE -> tr("答對標為熟悉的 {0} 語法題", n.text)
+        Proficiency.Kind.PROVE -> tr("答對標為認識的 {0} 語法題", n.text)
         Proficiency.Kind.LISTENING -> if (n.text.isEmpty()) tr("做一輪聽力測驗") else tr("聽力測驗達到 {0}", n.text)
         Proficiency.Kind.HOURS -> tr("多聽、多看華語")
         Proficiency.Kind.VIDEOS -> tr("看得懂更多影片裡的詞")
@@ -300,7 +300,7 @@ private fun NeedRow(n: Proficiency.Need) {
     val act: (() -> Unit)? = when (n.kind) {
         Proficiency.Kind.GRAMMAR -> ({ CourseUI.open(CourseUI.Page.Course()) })
         Proficiency.Kind.LISTENING -> ({ CourseUI.open(CourseUI.Page.Listening()) })
-        // (a level's points marked 熟悉 but never answered: tested)
+        // (a level's points marked 認識 but never answered: tested)
         Proficiency.Kind.PROVE -> ({
             val l = GrammarCourse.levels.indexOf(n.text).coerceAtLeast(0)
             val ps = GrammarCourse.points(1).filter { val s = Store.courseState(it.id); it.level == l && s.known && s.unproven }.shuffled()

@@ -36,7 +36,7 @@ sealed class Route {
     data class ZhEntry(val key: String) : Route()
     data class ZhLevel(val level: Int) : Route()
     object ZhProgress : Route()
-    /** 學習進度 → 全部熟悉的詞: 詞彙分析 */
+    /** 學習進度 → 全部認識的詞: 詞彙分析 */
     object VocabInsight : Route()
     object SenseCopySettings : Route()
     data class Category(val i: Int) : Route()

@@ -1,5 +1,8 @@
 package com.unoki99.fangfang.ui
 
+import kotlin.math.roundToInt
+import com.unoki99.fangfang.foreign
+import com.unoki99.fangfang.ZhMeaning
 import com.unoki99.fangfang.tr
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -264,9 +267,9 @@ private fun HandwritingSetup(start: (List<String>) -> Unit) {
     val scope = Source("scope", tr("練習範圍：{0}", Store.practiceName),
         Store.practiceCards.flatMap { c -> c.h.cps().filter { Zhuyin.isHan(it.firstCp()) } }.distinct())
     val sources = listOf(scope) + if (!Store.isZh) {
-        // 台語: the characters of your 不熟 / 熟悉 words
+        // 台語: the characters of your 不熟 / 認識 words
         val tw = twCharSets()
-        listOf(Source("unknown", tr("不熟的詞的字"), tw.first), Source("known", tr("熟悉的詞的字"), tw.second),
+        listOf(Source("unknown", tr("不熟的詞的字"), tw.first), Source("known", tr("認識的詞的字"), tw.second),
             Source("own", tr("自選漢字"), own.cps().filter { Zhuyin.isHan(it.firstCp()) }.distinct()))
     } else buildList {
         val sets = Store.zhCharSets()
@@ -351,8 +354,8 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
     val entry = if (card == null) z?.entryForChar(ch, "") else null
     val reading = card?.let { (if (Store.isZh) Store.cardRom(it, 0, -1) else Store.cardRom(it, Prefs.rom.value, Prefs.place.value)).annotated() } ?: entry?.let { z!!.reading(it.syl(Prefs.zhPlace.value), Prefs.zhRom.value).annotated() }
     // 華語: the meanings in 華語 or English (the same switch as 設定 → 主要解釋, so the words follow it too)
-    val english = Prefs.zhEnglish.value && Store.isZh
-    val enDefs = if (english) z?.entryForChar(ch, "")?.takeIf { it.en != null }?.enList?.take(2)?.map { "" to it } else null
+    val english = ZhMeaning.main && Store.isZh
+    val enDefs = if (english) z?.entryForChar(ch, "")?.takeIf { it.en != null }?.foreign?.take(2)?.map { "" to it } else null
     val defs = enDefs ?: card?.d?.take(2)?.map { it.p to it.t } ?: entry?.senses?.take(2)?.map { "" to it.text } ?: emptyList()
     var padSize by Prefs.handPad
     // the biggest square that leaves room for everything else on this screen
@@ -433,7 +436,7 @@ private fun HandwritingPad(chars: List<String>, idx: Int, setIdx: (Int) -> Unit,
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlayButton("tts:$ch", 40.dp)
-                // 我會了: the character is known (its card 熟悉); tap again: 不熟
+                // 我會了: the character is known (its card 認識); tap again: 不熟
                 if (card != null) KnowCharButton(card)
             }
         }
@@ -671,7 +674,7 @@ fun PenControls() {
         colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge))
 }
 
-/** 中 | 英: 華語's meanings in 華語 or English (設定 → 主要解釋); standing up (中 over 英) in the top bar */
+/** 中 | 英: which of 華語's two meaning languages comes first (設定 → 華語); standing up (中 over 英) in the top bar */
 @Composable
 fun MeaningSwitch(vertical: Boolean = false) {
     val en = Prefs.zhEnglish.value
@@ -682,13 +685,13 @@ fun MeaningSwitch(vertical: Boolean = false) {
         val on = en == e
         Box(Modifier.size(width = if (vertical) 24.dp else 26.dp, height = if (vertical) 19.dp else 22.dp).clip(RoundedCornerShape(50))
             .background(if (on) T.btn else Color.Transparent), contentAlignment = Alignment.Center) {
-            Txt(if (e) tr("英") else tr("中"), ff(FF.Caption, if (on) FontWeight.Bold else FontWeight.Normal), if (on) T.btnInk else T.muted)
+            Txt((if (e) ZhMeaning.names.second else ZhMeaning.names.first).let { if (it == tr("中文")) tr("中") else if (it == tr("英文")) tr("英") else tr("瑞") }, ff(FF.Caption, if (on) FontWeight.Bold else FontWeight.Normal), if (on) T.btnInk else T.muted)
         }
     }
     if (vertical) Column(m) { part(false); part(true) } else Row(m) { part(false); part(true) }
 }
 
-/** 手寫練習: 我會了. Tap: the character is known (its card 熟悉), yellow with little rainbow rays around it;
+/** 手寫練習: 我會了. Tap: the character is known (its card 認識), yellow with little rainbow rays around it;
  *  tap again: 不熟. */
 @Composable
 private fun KnowCharButton(c: Card) {
@@ -721,7 +724,7 @@ private fun KnowCharButton(c: Card) {
         }
         Box(Modifier.size(40.dp).clip(CircleShape).background(if (known) yellow else T.fn)
             .border(1.5.dp, if (known) yellow.copy(alpha = 0.6f) else T.fnEdge, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, if (known) tr("標為熟悉") else tr("標為熟悉"), tint = if (known) Color(0xFF3A2A00) else T.muted,
+            Icon(Icons.Rounded.Check, if (known) tr("標為認識") else tr("標為認識"), tint = if (known) Color(0xFF3A2A00) else T.muted,
                 modifier = Modifier.size(20.dp))
         }
     }
@@ -796,7 +799,7 @@ fun twCharCard(ch: String): Card? {
     return twCache.second[ch]
 }
 
-/** 台語 手寫練習: the characters of your 不熟 and 熟悉 words (that have a word of their own), the latest first */
+/** 台語 手寫練習: the characters of your 不熟 and 認識 words (that have a word of their own), the latest first */
 private fun twCharSets(): Pair<List<String>, List<String>> {
     val p = Store.progress
     val keys = p.status.entries.filter { !Lang.isZhKey(it.key) && Lang.charOf(it.key) == null }
@@ -805,7 +808,7 @@ private fun twCharSets(): Pair<List<String>, List<String>> {
     for ((k, v) in keys) {
         val tab = k.indexOf('\t'); val h = if (tab < 0) k else k.substring(0, tab)
         for (ch in h.cps()) if (Zhuyin.isHan(ch.firstCp()) && twCharCard(ch) != null) {
-            if (v == 2) unknown.add(ch) else if (v == 1) known.add(ch)
+            if (v == 2) unknown.add(ch) else if (WordMark.knows(v)) known.add(ch)
         }
     }
     return unknown.filter { it !in known } to known.filter { it !in unknown }
@@ -885,10 +888,12 @@ fun KaiGhost(ch: String, alpha: Float, modifier: Modifier = Modifier.fillMaxSize
  *  big square, each written one kept in a small square above (tap one to write it again). The squares stay the size
  *  chosen with the slider (smaller only when they don't fit). 對答案 shows the right characters faintly over the
  *  writing, and you say whether you got it; 不會寫 shows them too, and the word comes back to be written again.
- *  answered: the question has been graded (only the small squares stay, with the answer in them) */
+ *  answered: the question has been graded (only the small squares stay, with the answer in them)
+ *  beside (a tablet, once it's answered): what goes beside the squares, the sentences: the squares glide to the left then,
+ *  one under the other */
 @Composable
 fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = Modifier, practiceOnly: Boolean = false,
-                  dontKnow: (() -> Unit)? = null, grade: (Boolean) -> Unit) {
+                  dontKnow: (() -> Unit)? = null, beside: (@Composable () -> Unit)? = null, grade: (Boolean) -> Unit) {
     val drawings = remember(chars) { chars.map { mutableStateListOf<InkStroke>() } }
     var cur by remember(chars) { mutableIntStateOf(0) }
     var checked by remember(chars) { mutableStateOf(false) }
@@ -911,6 +916,8 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
         WordPad(drawings[i], Modifier.fillMaxSize()) { side = it }
         // after 對答案: the character, faint, to write over
         if (show) KaiGhost(chars[i], 0.22f)
+        // (graded: nothing more is written)
+        if (answered) Box(Modifier.matchParentSize().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {})
     }
     BoxWithConstraints(modifier) {
     // (taken out here: the Column below can't reach the box's size)
@@ -943,11 +950,13 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
             }
         }
         // (on a tablet the big squares show the answer already, except once graded: then only the small ones stay)
-        if (show && (!wide || answered)) slots()
-        if (answered) return@Column
+        if (show && (!wide || (answered && beside == null))) slots()
+        if (answered && !(wide && beside != null)) return@Column
         if (wide) {
             val n = chars.size; val s = sideFor(n)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // (the squares are the same ones all the time, only moved and scaled, so they glide there with what's written in them)
+            val g by animateFloatAsState(if (beside != null) 1f else 0f, androidx.compose.animation.core.tween(550), label = "beside")
+            androidx.compose.ui.layout.Layout(modifier = Modifier.fillMaxWidth(), content = {
                 for (i in chars.indices) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pad(i, s)
                     Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -956,7 +965,27 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
                             modifier = Modifier.size(18.dp).clickable { drawings[i].clear() })
                     }
                 }
+                if (beside != null) Box { beside() }
+            }) { ms, c ->
+                val ps = ms.take(n).map { it.measure(androidx.compose.ui.unit.Constraints()) }
+                val gap = 16.dp.roundToPx(); val w0 = ps.sumOf { it.width } + gap * (n - 1); val h0 = ps.maxOfOrNull { it.height } ?: 0
+                val room = if (c.hasBoundedHeight) c.maxHeight else 480.dp.roundToPx()
+                val low = 10.dp.roundToPx()
+                val k = minOf(1f, ((room - low * (n - 1)).toFloat() / n / maxOf(h0, 1)), c.maxWidth * 0.42f / maxOf(ps.maxOfOrNull { it.width } ?: 1, 1)).coerceAtLeast(0.15f)
+                val left = ((ps.maxOfOrNull { it.width } ?: 0) * k).roundToInt() + 24.dp.roundToPx()
+                val side2 = ms.getOrNull(n)?.measure(androidx.compose.ui.unit.Constraints(maxWidth = maxOf(c.maxWidth - left, 0), maxHeight = room))
+                val high = (h0 + (room - h0) * g).roundToInt().coerceIn(minOf(h0, room), maxOf(h0, room))
+                layout(c.maxWidth, high) {
+                    var x = (c.maxWidth - w0) / 2
+                    for ((i, p) in ps.withIndex()) {
+                        val z = 1f + (k - 1f) * g
+                        p.placeWithLayer((x * (1 - g)).roundToInt(), (i * (h0 * k + low) * g).roundToInt()) { scaleX = z; scaleY = z; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
+                        x += p.width + gap
+                    }
+                    side2?.placeWithLayer(left + ((1 - g) * 80.dp.toPx()).roundToInt(), 0) { alpha = g }
+                }
             }
+            if (answered) return@Column
             sizeSlider()
             Row(Modifier.widthIn(max = 560.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton(onClick = { drawings.forEach { it.clear() } }, Modifier.weight(1f)) {

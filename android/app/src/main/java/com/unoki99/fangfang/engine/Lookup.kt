@@ -62,19 +62,62 @@ object ZhSynonyms {
 object SearchOrder {
     val all = listOf("freq" to "常用的詞先", "exact" to "和查的詞一模一樣的先", "place" to "方言的講法先（選的腔口）",
         "short" to "字少的先", "level" to "HSK／TOCFL 等級低的先")
-    fun <T> sort(xs: List<T>, metric: (String, T) -> Double): List<T> {
-        val keys = EngineSettings.searchOrder
+    /** those that mean something for a language: word lists are only 華語's, 腔口 only 台語's */
+    fun usable(id: String, lang: Int): Boolean = when (id) { "level" -> lang == 1; "place" -> lang == 0; else -> true }
+    /** lang: the language's; english: a list in the order of how common its words are already, better than by that alone */
+    fun <T> sort(xs: List<T>, lang: Int, english: Boolean = false, metric: (String, T) -> Double): List<T> {
+        val keys = EngineSettings.searchOrder.filter { usable(it, lang) && !(english && it == "freq") }
         if (keys.isEmpty() || xs.size < 2) return xs
         return xs.withIndex().sortedWith { a, b ->
             for (k in keys) { val x = metric(k, a.value); val y = metric(k, b.value); if (x != y) return@sortedWith x.compareTo(y) }
             a.index.compareTo(b.index)
         }.map { it.value }
     }
+    private fun <T> by(xs: List<T>, v: (T) -> Double): List<T> = if (xs.size < 2) xs else xs.map { it to v(it) }.sortedBy { it.second }.map { it.first }
+    /** the core order of the words found by their meaning, then 方言詞 (words only some places say) below the others; with
+     *  a 腔口 on, that place's own ones first */
+    fun core(d: Dict, r: LookupResult, q: String, place: Int) {
+        fun c(l: List<String>) = by(l) { core(d, it, q) }
+        r.exact = c(r.exact); r.gloss = c(r.gloss); r.synonyms = c(r.synonyms); r.defs = c(r.defs)
+        fun dl(l: List<String>) = by(l) { k -> val ps = d.raw.loc?.get(k); if (ps == null) 0.0 else if (place >= 0 && place in ps) -1.0 else 1.0 }
+        r.exact = dl(r.exact); r.taigi = dl(r.taigi); r.contains = dl(r.contains); r.gloss = dl(r.gloss)
+        r.synonyms = dl(r.synonyms); r.english = dl(r.english); r.tones = dl(r.tones); r.defs = dl(r.defs)
+    }
+
+    private val splitter = Regex("[、，,；;。：:]")
+    /** (smaller first) Two groups:
+     *  1. the word written exactly as searched, and words whose meaning *is* the search word (食 = 吃。, 媠 = 漂亮的。):
+     *     by how common they are (the exact word with a head start, so a rare literary 說 sueh doesn't beat 講)
+     *  2. the rest, found inside a meaning: how common, plus a penalty for the meaning's length, more when the search
+     *     word is only part of a longer phrase (第一人稱單數) than when it's one of a short list (很、非常) or a short
+     *     word (吃喝), and a little for each later meaning */
+    private fun core(d: Dict, k: String, q: String): Double {
+        val r = EnglishRank.rarity(d, k)
+        if (Dict.hanOf(k) == q) return 100 + r - 2
+        fun trim(x: String): String { val t = x.trim { it in "「」『』 " }; return if (t.length > 1 && (t.last() == '的' || t.last() == '地')) t.dropLast(1) else t }
+        var best: Double? = null
+        for ((i, sense) in d.senses(k).withIndex()) {
+            val text = sense.text.substringBefore("\n")
+            if (!text.contains(q)) continue
+            val body = trim(text.trimEnd('。'))
+            val parts = body.split(splitter).map { trim(it) }.filter { it.isNotEmpty() }
+            val score = if (body == q || parts == listOf(q)) 100 + r + 0.6 * i else {
+                val item = parts.filter { it.contains(q) }.minByOrNull { it.length } ?: body
+                var pen = if (item == q) 0.0 else if (item.length <= q.length + 1) 1.5 else 6.0
+                if (!(parts.size <= 4 && parts.all { it.length <= 4 })) pen += 1
+                200 + r + 0.15 * text.length + pen + 0.6 * i
+            }
+            if (best == null || score < best) best = score
+        }
+        return best ?: (200 + r + 9)
+    }
+
     /** 台語: a word's value for one of them (smaller first) */
     fun metric(d: Dict, k: String, key: String, q: String, place: Int): Double {
         val han = Dict.hanOf(key)
         return when (k) {
-            "freq" -> { val cs = han.codePoints().toArray(); if (cs.isEmpty()) 0.0 else -cs.sumOf { d.raw.freq[String(Character.toChars(it))] ?: 0.0 } / cs.size }
+            // (the 台語 deck's order, how common a word is; else its characters')
+            "freq" -> EnglishRank.rarity(d, key)
             "exact" -> if (han == q || (d.gl[key] ?: emptyList()).any { it.t == q }) 0.0 else 1.0
             "place" -> if (place < 0) (if (d.raw.loc?.get(key) != null) 0.0 else 1.0) else d.raw.loc?.get(key)?.let { if (place in it) 0.0 else 2.0 } ?: (if (d.isStated(key, place)) 0.5 else 1.0)
             "short" -> han.codePointCount(0, han.length).toDouble()
@@ -171,9 +214,16 @@ object Lookup {
 
     /** the search, its lists in the order chosen in 設定 → 詞典 → 搜尋結果的順序 (標準: as they come) */
     /** your own words (自訂) whose word or meaning has the search: listed first, so a word you added always shows */
-    fun run(d: Dict, q0: String, place: Int, prefs: KeyValue, split: Boolean = true): LookupResult {
-        val r = runSorted(d, q0, place, prefs, split)
-        val q = q0.trim()
+    /** (light: only the words themselves, for a word of a longer search) */
+    fun run(d: Dict, q1: String, place: Int, prefs: KeyValue, split: Boolean = true, light: Boolean = false): LookupResult {
+        val q0 = Segmenter.tidy(q1)
+        val r = runSorted(d, q0, place, prefs, split, light)
+        // (是嗎？: no word like that, so the ? was a question mark)
+        if (r.isPattern && r.empty && Segmenter.endsAsking(q0)) {
+            val b = Segmenter.bare(q0)
+            if (b.isNotEmpty() && !Segmenter.isPattern(b)) return run(d, b, place, prefs, split, light)
+        }
+        val q = q0
         if (q.isEmpty() || r.isPattern || Regex("^[0-9\\s-]+$").matches(q)) return r
         val low = q.lowercase()
         val info = d.userInfo
@@ -187,14 +237,15 @@ object Lookup {
         return r
     }
 
-    private fun runSorted(d: Dict, q0: String, place: Int, prefs: KeyValue, split: Boolean = true): LookupResult {
-        val r = run0(d, q0, place, prefs, split)
-        if (EngineSettings.searchOrder.isEmpty()) return r
+    private fun runSorted(d: Dict, q0: String, place: Int, prefs: KeyValue, split: Boolean = true, light: Boolean = false): LookupResult {
+        val r = run0(d, q0, place, prefs, split, light)
         val q = q0.trim()
+        SearchOrder.core(d, r, q, place)
+        if (EngineSettings.searchOrder.isEmpty()) return r
         val m: (String, String) -> Double = { k, key -> SearchOrder.metric(d, k, key, q, place) }
-        r.exact = SearchOrder.sort(r.exact, m); r.taigi = SearchOrder.sort(r.taigi, m); r.contains = SearchOrder.sort(r.contains, m)
-        r.gloss = SearchOrder.sort(r.gloss, m); r.synonyms = SearchOrder.sort(r.synonyms, m); r.synWords = SearchOrder.sort(r.synWords, m)
-        r.defs = SearchOrder.sort(r.defs, m); r.english = SearchOrder.sort(r.english, m); r.tones = SearchOrder.sort(r.tones, m)
+        r.exact = SearchOrder.sort(r.exact, 0, metric = m); r.taigi = SearchOrder.sort(r.taigi, 0, metric = m); r.contains = SearchOrder.sort(r.contains, 0, metric = m)
+        r.gloss = SearchOrder.sort(r.gloss, 0, metric = m); r.synonyms = SearchOrder.sort(r.synonyms, 0, metric = m); r.synWords = SearchOrder.sort(r.synWords, 0, metric = m)
+        r.defs = SearchOrder.sort(r.defs, 0, metric = m); r.english = SearchOrder.sort(r.english, 0, true, m); r.tones = SearchOrder.sort(r.tones, 0, metric = m)
         return r
     }
 
@@ -213,11 +264,11 @@ object Lookup {
         return places
     }
 
-    private fun run0(d: Dict, q0: String, place: Int, prefs: KeyValue, split: Boolean = true): LookupResult {
+    private fun run0(d: Dict, q0: String, place: Int, prefs: KeyValue, split: Boolean = true, light: Boolean = false): LookupResult {
         val q = q0.trim()
         val r = LookupResult()
         if (q.isEmpty()) return r
-        if (q.any { "*＊?？".contains(it) }) return wildcard(d, q)
+        if (Segmenter.isPattern(q)) return wildcard(d, q)
         if (toneRe.matches(q)) {
             val ts = q.filter { it.isDigit() }.map { it - '0' }
             r.tones = toneSearch(d, ts, place)
@@ -227,8 +278,16 @@ object Lookup {
             }
             return r
         }
+        val known: (String) -> Boolean = { d.termIndex.containsKey(it) || d.hanMap.containsKey(it) }
         if (q.codePoints().anyMatch { ConvertEngine.isZy(it) || ConvertEngine.isLatinLetter(it) }) {
-            r.taigi = d.withLocal(taigi(d, q, prefs))
+            // (漢字 and letters together: each word on its own)
+            if (split) Segmenter.parts(q, isWord = known)?.let { ps ->
+                r.parts = ps
+                r.partResults = ps.map { run(d, it, place, prefs, false, true) }
+                return r
+            }
+            r.taigi = d.withLocal(taigi(d, Segmenter.words(q).joinToString(" "), prefs))
+            if (light) return r
             addSentences(d, r, r.taigi)
             // 各地講法 (詞彙比較) by a spelling too: the comparisons the words found are in (the first few words)
             val want = r.taigi.take(12)
@@ -239,7 +298,7 @@ object Lookup {
             // (letters: maybe English too; a section of its own, after the 台語 results)
             if (q.codePoints().noneMatch { ConvertEngine.isZy(it) }) {
                 val seen = r.taigi.toHashSet()
-                r.english = TwEnglish.search(q).filter { it !in seen }
+                r.english = EnglishRank.taigi(d, q).filter { it !in seen }
             }
             return r
         }
@@ -252,6 +311,7 @@ object Lookup {
             if (seen.add(kk)) exact.add(kk)
         }
         r.exact = exact
+        if (light) { r.exact = d.withLocal(r.exact); return r }
         if (q.codePoints().allMatch { ConvertEngine.isHan(it) }) {
             val c = ArrayList<String>()
             for ((h, cs) in d.hanMap.entries.toList()) {
@@ -298,10 +358,10 @@ object Lookup {
         // not one word: the words it's made of, each searched on its own
         // (結合鑲嵌 the dictionary doesn't have: 憑心藉筆 → 憑藉 + 心 + 筆, before the words one after another)
         val woven = if (split && r.exact.isEmpty() && !d.hanMap.containsKey(q)) Interleave.split(q) { d.hanMap.containsKey(it) } else null
-        if (split && r.exact.isEmpty()) (woven?.parts ?: Segmenter.parts(q) { d.termIndex.containsKey(it) || d.hanMap.containsKey(it) })?.let { ps ->
+        if (split && r.exact.isEmpty()) (woven?.parts ?: Segmenter.parts(q, isWord = known))?.let { ps ->
             r.parts = ps
             r.interleave = woven
-            r.partResults = ps.map { run(d, it, place, prefs, false) }
+            r.partResults = ps.map { run(d, it, place, prefs, false, true) }
         }
         return r
     }

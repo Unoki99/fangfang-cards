@@ -1,5 +1,6 @@
 package com.unoki99.fangfang.ui
 
+import androidx.compose.material.icons.outlined.Visibility
 import com.unoki99.fangfang.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -91,7 +92,8 @@ fun EnglishList(items: List<String>, max: Int = 0, maxLines: Int = Int.MAX_VALUE
 /** a word's meanings at a glance: its own language's, short and numbered as its meanings below (whose example sentences
  *  go with those numbers), beside the English ones; one under the other when there's no room */
 @Composable
-fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<String>, enNote: String? = null, sv: List<String> = emptyList(),
+fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<String>, enNote: String? = null, sv: List<String> = emptyList(), svLabel: String = tr("瑞"),
+                     /** 華語: the language that comes first on the left */ svFirst: Boolean = false, zhLast: Boolean = false,
                      zhPos: List<String> = emptyList(), more: List<String> = emptyList(), me: String = "", find: ((String) -> String?)? = null,
                      links: com.unoki99.fangfang.engine.MeaningLinks.Links = com.unoki99.fangfang.engine.MeaningLinks.Links(), open: (String) -> Unit = {}) {
     // (瑞典語: more Chinese words for the same meanings, after 更多)
@@ -99,7 +101,7 @@ fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<Stri
     if (zh.isEmpty() && en.isEmpty() && sv.isEmpty()) return
     // 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     @Composable fun svCol(m: Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Chip(tr("瑞"), SV_FILL, SV_EDGE, SV_INK)
+        Chip(svLabel, SV_FILL, SV_EDGE, SV_INK)
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             for ((i, t) in sv.withIndex()) Row(Modifier.senseLit(links.sv.getOrNull(i) ?: emptyList(), SV_EDGE, 'v'), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sv.size > 1) Chip("${i + 1}", SV_FILL, SV_EDGE, SV_INK, Modifier.senseTap(links.sv.getOrNull(i) ?: emptyList()))
@@ -135,9 +137,11 @@ fun MeaningsOverview(zh: List<Pair<Int, String>>, zhLabel: String, en: List<Stri
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { zhCol(Modifier.weight(1f)); svCol(Modifier.weight(1f)) }
             enCol(Modifier)
         } else if (n >= 2) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            if (zh.isNotEmpty()) zhCol(Modifier.weight(1f))
+            if (zh.isNotEmpty() && !zhLast) zhCol(Modifier.weight(1f))
+            if (sv.isNotEmpty() && svFirst) svCol(Modifier.weight(1f))
             if (en.isNotEmpty()) enCol(Modifier.weight(1f))
-            if (sv.isNotEmpty()) svCol(Modifier.weight(1f))
+            if (sv.isNotEmpty() && !svFirst) svCol(Modifier.weight(1f))
+            if (zh.isNotEmpty() && zhLast) zhCol(Modifier.weight(1f))
         } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (zh.isNotEmpty()) zhCol(Modifier)
             if (en.isNotEmpty()) enCol(Modifier)
@@ -473,29 +477,27 @@ fun ZhWordClassPage(z: ZhDict, cls: String, onBack: () -> Unit) {
 
 // MARK: - 認識的漢字
 
-/** how many single 漢字 you know (from the words you've swiped): a character in any 熟悉 word is known */
+/** how many single 漢字 you know (from the words you've swiped): a character in any 認識 word is known */
 @Composable
 fun CharMeter(onClick: () -> Unit) {
     val p = Store.zhCharSets()
     val total = p.all.size
-    val k = if (total > 0) p.known.size.toDouble() / total else 0.0
-    val u = if (total > 0) p.unknown.size.toDouble() / total else 0.0
+    val m = p.count
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.fn.copy(alpha = 0.55f)).clickable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted, modifier = Modifier.size(16.dp))
             Txt(tr("認識的漢字"), ff(FF.Headline), T.glyph)
             Txt(tr("{0} 字", total), ff(FF.Caption), T.muted, Modifier.weight(1f))
-            Txt(tr("熟悉 {0}", p.known.size), ff(FF.Subheadline, FontWeight.SemiBold), Color(0xFF6EAAFF))
-            Txt(tr("不熟 {0}", p.unknown.size), ff(FF.Subheadline, FontWeight.SemiBold), Color(0xFFFFA94D))
+            Txt("${m.known}", ff(FF.Subheadline, FontWeight.SemiBold), T.progressBlue)
         }
-        SplitPotionBar(k, u, null, label = tr("認識的漢字"))
-        Txt(tr("熟悉的詞裡的字都算認識（就算它也在不熟的詞裡）；只在不熟的詞裡出現的字算不熟。還沒看 {0} 字（所有詞卡和漢字卡裡的字，每個字只算一次）。", total - p.known.size - p.unknown.size),
-            ff(FF.Caption), T.muted)
+        SplitPotionBar(m.k, m.u, null, label = tr("認識的漢字"), familiar = m.f)
+        MarkLegend(m)
+        HelpNote(tr("認識的詞裡的字都算認識（就算它也在不熟的詞裡）；只在不熟的詞裡出現的字算不熟。還沒看 {0} 字（所有詞卡和漢字卡裡的字，每個字只算一次）。", m.new))
     }
 }
 
-/** every character: blue = 熟悉, orange = 不熟; hold one to switch it, tap it to see it */
+/** every character: blue = 認識, yellow = 熟悉, orange = 不熟; hold one to switch it, tap it to see it */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ZhCharListPage(onBack: () -> Unit) {
@@ -505,7 +507,8 @@ fun ZhCharListPage(onBack: () -> Unit) {
     val sets = Store.zhCharSets()
     val shown = sets.all.filter { ch ->
         when (filter) {
-            1 -> sets.known.contains(ch)
+            1 -> sets.mark(ch) == WordMark.KNOWN
+            4 -> sets.mark(ch) == WordMark.FAMILIAR
             2 -> sets.unknown.contains(ch)
             3 -> !sets.known.contains(ch) && !sets.unknown.contains(ch)
             else -> true
@@ -513,7 +516,7 @@ fun ZhCharListPage(onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("認識的漢字"), onBack, settings = false) {
-            // 猜字義: a game with these characters (it doesn't change whether a character is 熟悉 or 不熟)
+            // 猜字義: a game with these characters (it doesn't change whether a character is 認識 or 不熟)
             TextButton(onClick = { UI.practice = Practice.CHAR_MEANING }, enabled = sets.all.size > 4) { Text(tr("猜字義"), color = T.btnInk) }
         }
         LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
@@ -521,19 +524,19 @@ fun ZhCharListPage(onBack: () -> Unit) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val total = sets.all.size
-                    SplitPotionBar(if (total > 0) sets.known.size.toDouble() / total else 0.0, if (total > 0) sets.unknown.size.toDouble() / total else 0.0,
-                        null, label = tr("認識的漢字"))
-                    Segmented(listOf(0 to tr("全部 {0}", total), 1 to tr("熟悉 {0}", sets.known.size), 2 to tr("不熟 {0}", sets.unknown.size), 3 to tr("沒看過")), filter, { filter = it })
+                    val m = sets.count
+                    SplitPotionBar(m.k, m.u, null, label = tr("認識的漢字"), familiar = m.f)
+                    Segmented(listOf(0 to tr("全部 {0}", total), 1 to tr("認識 {0}", m.active), 4 to tr("熟悉 {0}", m.familiar), 2 to tr("不熟 {0}", sets.unknown.size), 3 to tr("沒看過")), filter, { filter = it })
                     SearchField(query, { query = it }, tr("搜尋漢字"), fontSize = 18.sp)
                     if (query.isNotEmpty() && shown.isEmpty()) Txt(tr("沒有「{0}」", query), ff(FF.Footnote), T.muted)
                 }
             }
             items(shown, key = { "ch|$it" }) { ch ->
-                val k = sets.known.contains(ch); val u = sets.unknown.contains(ch)
+                val ink = T.progressInk(sets.mark(ch)); val k = sets.mark(ch) == WordMark.KNOWN
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (k) Color(0xFF4F7DFF).copy(alpha = 0.35f) else if (u) Color(0xFFFFA94D).copy(alpha = 0.3f) else T.fn.copy(alpha = 0.7f))
-                    .border(1.dp, if (k) Color(0xFF6EAAFF) else if (u) Color(0xFFFFA94D) else T.fnEdge, RoundedCornerShape(10.dp))
-                    // hold: 熟悉 ⇄ 不熟 (its character card); tap: open it
+                    .background(ink?.copy(alpha = 0.28f) ?: T.fn.copy(alpha = 0.7f))
+                    .border(1.dp, ink ?: T.fnEdge, RoundedCornerShape(10.dp))
+                    // hold: 認識 ⇄ 不熟 (its character card); tap: open it
                     .combinedClickable(onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         Store.setCharKnown(ch, !k)
@@ -542,12 +545,11 @@ fun ZhCharListPage(onBack: () -> Unit) {
                         if (c != null) UI.open(Sheet.CardSheet(c))
                         else Store.zh?.entryForChar(ch, "")?.let { UI.open(Sheet.ZhWord(it.k)) }
                     }), contentAlignment = Alignment.Center) {
-                    Txt(ch, sz(24f), if (k) Color(0xFFCFE2FF) else if (u) Color(0xFFFFE1C2) else T.glyph)
+                    Txt(ch, sz(24f), ink ?: T.glyph)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Txt(tr("按住一個字可以在熟悉和不熟之間換。藍色 = 熟悉（在熟悉的詞裡，或漢字卡往右滑；熟悉的詞裡的字，漢字卡也會自動標成熟悉）；橘色 = 不熟（只在不熟的詞或漢字卡裡）；沒有顏色 = 還沒看過。這裡是所有可以滑的卡片裡的字（詞卡和漢字卡，每個字只算一次），照卡片的順序排。點一個字看它的意思。"),
-                    ff(FF.Caption), T.muted, Modifier.padding(top = 8.dp))
+                HelpNote(tr("按住一個字可以在認識和不熟之間換。藍色 = 認識，黃色 = 熟悉，橘色 = 不熟，沒有顏色 = 還沒看過。點一個字看它的意思。"))
             }
         }
     }
@@ -560,7 +562,7 @@ fun ZhCharListPage(onBack: () -> Unit) {
 fun PracticeScopeMenu() {
     val ts = Store.practiceTopics
     val groups = Store.groupIds
-    if (ts.isEmpty() && groups.isEmpty() && Store.savedKeys.isEmpty()) return
+    if (ts.isEmpty() && groups.isEmpty() && Store.savedKeys.isEmpty() && Store.familiarCount == 0) return
     val nav = LocalNav.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // 匯出這個範圍（CSV）: the words of the 練習範圍 (for Anki and the like)
@@ -575,7 +577,7 @@ fun PracticeScopeMenu() {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(T.fn.copy(alpha = 0.7f))
             .border(1.dp, T.fnEdge, RoundedCornerShape(12.dp)).clickable { open = true }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(if (pg == Store.SAVED_SCOPE) Icons.Rounded.Bookmark else if (pg?.startsWith("folder:") == true) Icons.Rounded.Layers else if (pg != null) Icons.Rounded.Movie else Icons.Rounded.Tune, null, tint = T.greenInk, modifier = Modifier.size(20.dp))
+            Icon(if (pg == Store.SAVED_SCOPE) Icons.Rounded.Bookmark else if (pg == Store.FAMILIAR_SCOPE) Icons.Outlined.Visibility else if (pg?.startsWith("folder:") == true) Icons.Rounded.Layers else if (pg != null) Icons.Rounded.Movie else Icons.Rounded.Tune, null, tint = T.greenInk, modifier = Modifier.size(20.dp))
             Txt(tr("練習範圍"), ff(FF.Subheadline), T.muted)
             Txt(Store.practiceName, ff(FF.Subheadline), T.glyph, Modifier.weight(1f), maxLines = 1)
             Txt("${Store.practiceCards.size}", ff(FF.Footnote), T.muted)
@@ -618,13 +620,17 @@ fun PracticeScopeMenu() {
                     }
                 }
             } else {
-                DropdownMenuItem(text = { Text(tr("全部不熟的詞（{0}）", Store.unknownCount), color = if (Store.practiceTopic < 0 && pg == null) T.greenInk else T.glyph) },
+                DropdownMenuItem(text = { Text(tr("全部不熟的詞（{0}）", Store.learnCount), color = if (Store.practiceTopic < 0 && pg == null) T.greenInk else T.glyph) },
                     onClick = { Store.practiceGroup = null; Store.practiceTopic = -1; open = false })
-                // 收藏: the words saved in the dictionary, whatever they are (不熟, 熟悉 or not swiped yet)
+                // 收藏: the words saved in the dictionary, whatever they are (不熟, 認識 or not swiped yet)
                 val nSaved = Store.savedKeys.size
                 if (nSaved > 0) DropdownMenuItem(text = { Text(tr("收藏的詞（{0}）", nSaved), color = if (pg == Store.SAVED_SCOPE) T.greenInk else T.glyph) },
                     leadingIcon = { Icon(Icons.Rounded.Bookmark, null, tint = if (pg == Store.SAVED_SCOPE) T.greenInk else T.muted, modifier = Modifier.size(18.dp)) },
                     onClick = { Store.practiceGroup = Store.SAVED_SCOPE; open = false })
+                // 熟悉: only the words marked so
+                if (Store.familiarCount > 0 || pg == Store.FAMILIAR_SCOPE) DropdownMenuItem(text = { Text(tr("熟悉的詞（{0}）", Store.familiarCount), color = if (pg == Store.FAMILIAR_SCOPE) T.greenInk else T.glyph) },
+                    leadingIcon = { Icon(Icons.Outlined.Visibility, null, tint = if (pg == Store.FAMILIAR_SCOPE) T.greenInk else T.muted, modifier = Modifier.size(18.dp)) },
+                    onClick = { Store.practiceGroup = Store.FAMILIAR_SCOPE; open = false })
                 // 自己的範圍 (made with 創作範圍: some 影片詞組 together)
                 val scopes = Store.groupFolders
                 if (scopes.isNotEmpty()) {
@@ -639,7 +645,7 @@ fun PracticeScopeMenu() {
                 }
                 HorizontalDivider(color = T.fnEdge)
                 // the folders: 影片詞組, the word levels, the character levels
-                if (groups.isNotEmpty()) FolderItem("groups", tr("影片詞組"), pg != null && pg != Store.SAVED_SCOPE && !pg.startsWith("folder:"))
+                if (groups.isNotEmpty()) FolderItem("groups", tr("影片詞組"), pg != null && pg != Store.SAVED_SCOPE && pg != Store.FAMILIAR_SCOPE && !pg.startsWith("folder:"))
                 if (words.isNotEmpty()) FolderItem("words", wordsName, pg == null && words.any { it.id == Store.practiceTopic })
                 if (chars.isNotEmpty()) FolderItem("chars", charsName, pg == null && chars.any { it.id == Store.practiceTopic })
                 // 創作範圍: a name and some 影片詞組; 編輯 the one chosen

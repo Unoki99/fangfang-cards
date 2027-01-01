@@ -108,8 +108,6 @@ fun SettingsScreen() {
                             SwitchRow(tr("卡片先隱藏意思（點一下才顯示）"), Prefs.hideMeaning)
                             RowDivider(); SwitchRow(tr("卡片先隱藏讀音（點一下才顯示）"), Prefs.hideReading)
                             RowDivider()
-                            MenuRow(tr("華語卡片的解釋"), if (Prefs.zhEnglish.value) tr("英文") else tr("華語"), listOf(false to tr("華語"), true to tr("英文"))) { Prefs.zhEnglish.value = it }
-                            RowDivider()
                             Column(Modifier.padding(14.dp)) {
                                 Txt(tr("手寫：筆"), ff(FF.Footnote, FontWeight.SemiBold), T.muted, Modifier.padding(bottom = 6.dp))
                                 PenControls()
@@ -125,7 +123,7 @@ fun SettingsScreen() {
                         HelpNote(tr("開始練習和今天要學的詞裡，看意思和讀音把整個詞寫出來，寫完自己對答案。"))
                         Spacer(Modifier.height(10.dp))
                         Group { ActionRow(tr("全部重來"), danger = true) { confirmReset = true } }
-                        HelpNote(tr("所有的「熟悉」和「不熟」都清掉，從頭開始。"))
+                        HelpNote(tr("所有的「認識」和「不熟」都清掉，從頭開始。"))
                         Spacer(Modifier.height(14.dp))
                         SectionTitle(tr("一起玩"))
                         Group {
@@ -159,8 +157,7 @@ fun SettingsScreen() {
                         SectionTitle(tr("主要解釋：卡片和列表上的解釋"))
                         Group {
                             // (粵語's and 日語's meanings are English already)
-                            for ((i, row) in listOf(Triple(tr("台語"), Prefs.twEnglish, tr("華語")), Triple(tr("華語"), Prefs.zhEnglish, tr("華語")),
-                                Triple(tr("客語"), Prefs.hakEnglish, tr("華語"))).withIndex()) {
+                            for ((i, row) in listOf(Triple(tr("台語"), Prefs.twEnglish, tr("華語")), Triple(tr("客語"), Prefs.hakEnglish, tr("華語"))).withIndex()) {
                                 if (i > 0) RowDivider()
                                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Txt(row.first, ff(FF.Body), modifier = Modifier.width(64.dp))
@@ -229,8 +226,9 @@ fun SettingsScreen() {
                     }
                     6 -> {
                         Group {
-                            ActionRow(tr("不熟（CSV）")) { pending = Store.csv(Store.unknownCards); saveFile.launch(tr("方方-不熟.csv")) }
-                            RowDivider(); ActionRow(tr("熟悉（CSV）")) { pending = Store.csv(Store.knownCards); saveFile.launch(tr("方方-熟悉.csv")) }
+                            ActionRow(tr("不熟（CSV）")) { pending = Store.csv(Store.newlyUnknownCards); saveFile.launch(tr("方方-不熟.csv")) }
+                            RowDivider(); ActionRow(tr("熟悉（CSV）")) { pending = Store.csv(Store.familiarCards); saveFile.launch(tr("方方-熟悉.csv")) }
+                            RowDivider(); ActionRow(tr("認識（CSV）")) { pending = Store.csv(Store.activeCards); saveFile.launch(tr("方方-認識.csv")) }
                             RowDivider(); ActionRow(tr("備份檔另存")) { pending = Store.backupData(); saveFile.launch(tr("方方詞卡備份.json")) }
                             RowDivider(); ActionRow(tr("匯入備份檔")) { openFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
                         }
@@ -242,7 +240,7 @@ fun SettingsScreen() {
                         Group {
                             ActionRow(tr("把認識的詞傳到瀏覽器查詞")) {
                                 val pl = BrowserKnown.payload()
-                                if (pl != null) { BrowserKnown.open(ctx, pl.url); message = tr("已傳送：熟悉 {0} 個、不熟 {1} 個", pl.known, pl.unknown) }
+                                if (pl != null) { BrowserKnown.open(ctx, pl.url); message = tr("已傳送：認識 {0} 個、不熟 {1} 個", pl.known, pl.unknown) }
                             }
                             RowDivider(); ActionRow(tr("複製認識的詞（貼到瀏覽器查詞的設定頁）")) {
                                 val pl = BrowserKnown.payload()
@@ -282,7 +280,7 @@ fun SettingsScreen() {
             confirmButton = { TextButton(onClick = { message = null }) { Text(tr("好"), color = T.btnInk) } })
     }
     if (confirmReset) AlertDialog(onDismissRequest = { confirmReset = false }, containerColor = T.fn,
-        text = { Txt(tr("將清除所有熟悉與不熟的紀錄"), ff(FF.Body)) },
+        text = { Txt(tr("將清除所有認識與不熟的紀錄"), ff(FF.Body)) },
         confirmButton = { TextButton(onClick = { Store.resetAll(); confirmReset = false }) { Text(tr("全部重來"), color = Color(0xFFFF6B6B)) } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("取消"), color = T.muted) } })
 }
@@ -486,7 +484,7 @@ private fun LanguagePage() {
         Column(Modifier.padding(14.dp)) {
             Txt(tr("介面語言"), ff(FF.Body))
             Spacer(Modifier.height(6.dp))
-            Segmented(listOf(0 to "中文", 1 to "English"), Prefs.uiLanguage.value, { Prefs.uiLanguage.value = it })
+            Segmented(listOf(0 to "正體中文", 2 to "简体中文", 1 to "English"), Prefs.uiLanguage.value, { Prefs.uiLanguage.value = it })
             Spacer(Modifier.height(6.dp))
             HelpNote(tr("按鈕、選單和說明的語言。詞典的內容（意思、例句）不會變。"))
         }
@@ -532,6 +530,7 @@ private fun LanguagePage() {
             Segmented(places.mapIndexed { i, n -> i to tr(n) }, Prefs.zhPlace.value.coerceIn(0, places.size - 1), { Prefs.zhPlace.value = it })
             Txt(tr("詞表"), ff(FF.Body))
             Segmented(listOf(0 to "HSK", 1 to "TOCFL"), Prefs.zhList.value, { if (Store.lang == 1) Store.setZhList(it) else Prefs.zhList.value = it })
+            ZhMeaningSample()
         }
     }
     SectionTitle(tr("粵語"))

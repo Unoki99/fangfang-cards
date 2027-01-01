@@ -215,15 +215,12 @@ fun ZhRelatedWords(z: ZhDict, e: ZhEntry) {
     }
 }
 
-private val KNOWN = Color(0xFF6EAAFF)
-private val LEARNING = Color(0xFFFFA94D)
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RelatedWordsPanel(head: String, found: List<RelatedWord>?, readings: (RelatedWord) -> List<String>) {
     val nav = LocalNav.current
     val compareOpen = LocalCompareOpen.current
-    /** 0 全部, 1 還不熟悉的, 2 熟悉的 */
+    /** 0 全部, 1 還不認識的, 2 認識的 */
     var filter by remember(head) { mutableIntStateOf(0) }
     var shown by remember(head, filter) { mutableIntStateOf(40) }
     Store.rev
@@ -235,20 +232,14 @@ private fun RelatedWordsPanel(head: String, found: List<RelatedWord>?, readings:
         if (found == null) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = T.greenInk) }; return@Column }
         if (found.isEmpty()) return@Column
         val st = found.associate { it.key to Store.wordStatus(it.key) }
-        val known = st.values.count { it == 1 }; val learning = st.values.count { it == 2 }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((c, t) in listOf(KNOWN to tr("熟悉 {0}", known), LEARNING to tr("不熟 {0}", learning), T.muted to tr("未看 {0}", st.size - known - learning)))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(8.dp).background(c, CircleShape)); Txt(t, ff(FF.Caption), T.muted)
-                }
-        }
-        Segmented(listOf(0 to tr("全部"), 1 to tr("未熟悉"), 2 to tr("熟悉的")), filter, { filter = it })
-        val list = found.filter { filter == 0 || (st[it.key] == 1) == (filter == 2) }
+        MarkLegend(MarkCount(total = st.size).also { m -> st.values.forEach { m.add(it) } })
+        Segmented(listOf(0 to tr("全部"), 1 to tr("未認識"), 2 to tr("認識的")), filter, { filter = it })
+        val list = found.filter { filter == 0 || WordMark.knows(st[it.key]) == (filter == 2) }
         for ((n, ws) in list.take(shown).groupBy { it.chars.size }) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Txt(when (n) { 2 -> tr("兩個字"); 3 -> tr("三個字"); 4 -> tr("四個字"); else -> tr("{0} 個字", n) }, ff(FF.Caption, FontWeight.Bold), T.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (w in ws) key(w.key) {
-                    val ink = when (st[w.key]) { 1 -> KNOWN; 2 -> LEARNING; else -> T.glyph }
+                    val ink = T.progressInk(st[w.key]) ?: T.glyph
                     val rs = readings(w)
                     FlowRow(Modifier.clip(RoundedCornerShape(10.dp)).background(T.fn.copy(alpha = 0.8f)).border(1.dp, T.fnEdge, RoundedCornerShape(10.dp)).hand()
                         .clickable { compareOpen?.invoke(w.key) ?: nav.push(if (Lang.kind(w.key) == 0) Route.Entry(w.key) else Route.ZhEntry(w.key)) }.padding(6.dp)) {

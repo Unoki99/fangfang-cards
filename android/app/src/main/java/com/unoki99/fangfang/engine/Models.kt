@@ -206,7 +206,31 @@ class DeckFile(
     }
 }
 
-/** Saved progress. status: 1 = 熟悉 (known), 2 = 不熟 (unknown) */
+/** how well a word is known, as Progress.status keeps it. 熟悉 (passive: understood when it's seen or heard, not yet used)
+ *  counts as known everywhere, and is in 不熟 too, to be practised until it's 認識 */
+object WordMark {
+    const val KNOWN = 1
+    const val UNKNOWN = 2
+    const val FAMILIAR = 3
+    /** 認識 or 熟悉 */
+    fun knows(s: Int?): Boolean = s == KNOWN || s == FAMILIAR
+    /** in 不熟 to be practised: 不熟 or 熟悉 */
+    fun learns(s: Int?): Boolean = s == UNKNOWN || s == FAMILIAR
+}
+
+/** how much of a list of words is known: `known` counts the 熟悉 ones too, `familiar` is how many of them those are */
+class MarkCount(var total: Int = 0, var known: Int = 0, var familiar: Int = 0, var unknown: Int = 0) {
+    fun add(s: Int?) { when (s) { WordMark.KNOWN -> known++; WordMark.FAMILIAR -> { known++; familiar++ }; WordMark.UNKNOWN -> unknown++ } }
+    val new: Int get() = total - known - unknown
+    /** known well (認識, not only 熟悉) */
+    val active: Int get() = known - familiar
+    private fun part(n: Int): Double = if (total > 0) n.toDouble() / total else 0.0
+    val k: Double get() = part(known)
+    val f: Double get() = part(familiar)
+    val u: Double get() = part(unknown)
+}
+
+/** Saved progress. status: 1 = 認識 (known), 2 = 不熟 (unknown), 3 = 熟悉 (known passively): WordMark */
 class Progress(
     val status: HashMap<String, Int> = HashMap(),
     val added: HashMap<String, Double> = HashMap(),

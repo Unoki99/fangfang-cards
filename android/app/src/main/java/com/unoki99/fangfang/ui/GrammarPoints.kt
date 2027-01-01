@@ -99,7 +99,7 @@ object GrammarRubric {
         R("position", "位置", "Position"), R("meaning", "意思與語氣", "Meaning"), R("limits", "限制", "Restrictions"),
         R("contrast", "比較", "Contrast"), R("mistakes", "常見錯誤", "Mistakes"), R("examples", "例子", "Examples"),
     )
-    fun title(id: String): String = all.firstOrNull { it.id == id }?.let { if (com.unoki99.fangfang.UILang.english) it.en else it.zh } ?: id
+    fun title(id: String): String = all.firstOrNull { it.id == id }?.let { if (com.unoki99.fangfang.UILang.english) it.en else com.unoki99.fangfang.UILang.zh(it.zh) } ?: id
 
     private val words = listOf(
         "mistakes" to listOf("mistake", "error", "錯誤", "偏誤", "誤用"),

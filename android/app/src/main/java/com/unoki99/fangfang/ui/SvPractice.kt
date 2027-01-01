@@ -202,7 +202,7 @@ private class SvRound(val mode: SvMode, val words: List<Card>?, val saveAs: Stri
     var started by mutableStateOf(false)
 
     private val saveName get() = "sv." + (saveAs ?: mode.name.lowercase())
-    private val saveScope get() = if (words != null) -1 else Store.practiceTopic
+    private val saveScope get() = if (words != null) -1 else Store.practiceSaveScope
     fun saveNow(next: Boolean = false) {
         val at = idx + if (next) 1 else 0
         if (at >= queue.size) { PracticeSave.clear(saveName, true); return }
@@ -356,7 +356,7 @@ private class SvRound(val mode: SvMode, val words: List<Card>?, val saveAs: Stri
         if (ok) right++ else { wrong++; if (q.k !in missed) missed = missed + q.k }
         Player.play("tts:" + when (q.kind) { SvKind.FORM, SvKind.FORM_TYPED -> q.answer; SvKind.GENDER -> q.answer + " " + word(q); else -> word(q) })
         val c = Store.cardFor(q.k)
-        val practised = c != null && (Store.status(c) == 2 || Store.isDue(c.k))
+        val practised = c != null && (WordMark.learns(Store.status(c)) || Store.isDue(c.k))
         if (q.kind.knows && practised && c != null) {
             if (Store.answer(c, ok, Prefs.goal.value)) {
                 learned = learned + q.k
@@ -631,7 +631,7 @@ fun SvGenderGame(stars: StarField, onClose: () -> Unit) {
         val d = Store.zh ?: return
         if (!d.isSv || d.isEn) return
         val bank = SvBank.of(d)
-        val mine = (Store.studyCards + Store.knownCards.shuffled().take(120)).distinctBy { it.k }
+        val mine = (Store.studyCards + Store.activeCards.shuffled().take(120)).distinctBy { it.k }
         val nouns = mine.mapNotNull { bank.item(it.k) }.filter { SvForms.noun(it) != null }
         val all = nouns.shuffled() + bank.common(240, mine.mapTo(HashSet()) { it.k }) { SvForms.noun(it) != null }
         // (as many ett as en: three in four nouns are en, and always answering that would nearly do)

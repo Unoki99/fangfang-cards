@@ -50,7 +50,7 @@ import com.unoki99.fangfang.*
 import com.unoki99.fangfang.engine.*
 import kotlin.math.ceil
 
-// 語法課程: the course (from 不熟), a point's page, and the points in 不熟 and 熟悉 (as CourseViews.swift); and the pages
+// 語法課程: the course (from 不熟), a point's page, and the points in 不熟 and 認識 (as CourseViews.swift); and the pages
 // that open over everything with it: its exercises, 終極測驗, 聽力測驗, 程度, 成就
 
 /** the pages open now, the last one on top. (The ones under it stay as they were: a lesson closed, the course is where
@@ -155,12 +155,14 @@ fun LevelTag(level: Int) {
     }
 }
 
-val CoursePoint.title: String get() = if (UILang.english && titleEn.isNotEmpty()) titleEn else titleZh
-val CoursePoint.why: String get() = if (UILang.english) en else zh
-val CoursePoint.task: String get() = if (UILang.english) taskEn else taskZh
-val CourseUnit.title: String get() = if (UILang.english) en else zh
+/** an explanation in 中文, in 簡體 when the app is (the language's own words between ⟦ and ⟧ as they are) */
+private fun rowText(s: String) = if (UILang.english) s else UILang.zh(s)
+val CoursePoint.title: String get() = if (UILang.english && titleEn.isNotEmpty()) titleEn else UILang.zh(titleZh)
+val CoursePoint.why: String get() = if (UILang.english) en else UILang.zh(zh)
+val CoursePoint.task: String get() = if (UILang.english) taskEn else UILang.zh(taskZh)
+val CourseUnit.title: String get() = if (UILang.english) en else UILang.zh(zh)
 
-/** how far a point is: three dots to 熟悉, then a check */
+/** how far a point is: three dots to 認識, then a check */
 @Composable
 fun CourseDots(state: CourseState) {
     if (state.known) androidx.compose.material3.Icon(Icons.Rounded.Verified, null, Modifier.size(20.dp), T.knownInk)
@@ -186,7 +188,7 @@ private fun CoursePage(onClose: () -> Unit) {
     // the unit just marked, and what its points were: 復原
     var undo by remember { mutableStateOf<Pair<Int, Map<String, List<Double>>>?>(null) }
     CourseFrame(tr("語法課程"), onClose, width = 720.dp) {
-        HelpNote(tr("從 A1 到 C2 一步一步學語法。每個語法點先看說明再練習，之後按時複習；過了兩次複習就到「熟悉」。已經會的單元，直接按「測驗」：全部答對的語法點馬上算熟悉。"))
+        HelpNote(tr("從 A1 到 C2 一步一步學語法。每個語法點先看說明再練習，之後按時複習；過了兩次複習就到「認識」。已經會的單元，直接按「測驗」：全部答對的語法點馬上算認識。"))
         // the six levels side by side, each as full as you know its points
         SoftBox(radius = 22.dp, padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,13 +256,13 @@ private fun LevelRing(level: Int, part: Float) {
     }, contentAlignment = Alignment.Center) { Txt(GrammarCourse.levels[level], sz(14f, FontWeight.ExtraBold), T.glyph, maxLines = 1) }
 }
 
-/** under a unit's points: all of them 熟悉 at once (and taken back), or its test */
+/** under a unit's points: all of them 認識 at once (and taken back), or its test */
 @Composable
 private fun UnitButtons(u: CourseUnit, all: Boolean, undo: Map<String, List<Double>>?, onMark: (Boolean) -> Unit, onUndo: () -> Unit, onTest: () -> Unit) {
     Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (undo != null) SoftButton(onUndo, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Undo, tr("復原"), ff(FF.Subheadline, FontWeight.SemiBold)) }
         else SoftButton({ onMark(!all) }, Modifier.weight(1f)) {
-            IconLabel(if (all) Icons.Rounded.Close else Icons.Rounded.Check, if (all) tr("全部移回不熟") else tr("全部標為熟悉"), ff(FF.Subheadline, FontWeight.SemiBold))
+            IconLabel(if (all) Icons.Rounded.Close else Icons.Rounded.Check, if (all) tr("全部移回不熟") else tr("全部標為認識"), ff(FF.Subheadline, FontWeight.SemiBold))
         }
         if (!all) SoftButton(onTest, Modifier.weight(1f)) { IconLabel(Icons.Rounded.Checklist, tr("測驗"), ff(FF.Subheadline, FontWeight.SemiBold)) }
     }
@@ -297,7 +299,7 @@ private fun CoursePointPage(point: CoursePoint, practise: Boolean, onClose: () -
         {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftButton({ Store.setCourse(point.id, !s.known) }) {
-                    IconLabel(if (s.known) Icons.Rounded.Undo else Icons.Rounded.Check, if (s.known) tr("不熟") else tr("熟悉"))
+                    IconLabel(if (s.known) Icons.Rounded.Undo else Icons.Rounded.Check, if (s.known) tr("不熟") else tr("認識"))
                 }
                 ProminentButton({ CourseUI.open(CourseUI.Page.Session(CourseRun(CourseRun.Kind.LESSON, listOf(point)))) }, Modifier.weight(1f)) {
                     IconLabel(Icons.Rounded.School, tr("練習"))
@@ -327,7 +329,7 @@ fun ColumnScope.CoursePointBody(point: CoursePoint) {
                 androidx.compose.material3.Icon(if (right) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.padding(top = 3.dp).size(18.dp), AnswerShine.colour(right))
                 Txt(if (right) x.right else x.wrong, ff(FF.Body), T.glyph)
             }
-            Txt(if (UILang.english) x.en else x.zh, ff(FF.Footnote), T.muted)
+            Txt(if (UILang.english) x.en else UILang.zh(x.zh), ff(FF.Footnote), T.muted)
         }
     }
 }
@@ -371,8 +373,8 @@ fun CourseExplanation(point: CoursePoint) {
                     SelectionContainer {
                         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (r.head.isNotEmpty() || r.body.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (r.head.isNotEmpty()) Txt(inked(r.head), ff(FF.Body, FontWeight.SemiBold), T.glyph)
-                                if (r.body.isNotEmpty()) Txt(inked(r.body), ff(FF.Body), T.glyph)
+                                if (r.head.isNotEmpty()) Txt(inked(rowText(r.head)), ff(FF.Body, FontWeight.SemiBold), T.glyph)
+                                if (r.body.isNotEmpty()) Txt(inked(rowText(r.body)), ff(FF.Body), T.glyph)
                             }
                             if (r.examples.isNotEmpty()) {
                                 val bar = T.correctInk.copy(alpha = 0.55f)
@@ -397,7 +399,7 @@ private fun inked(s: String): AnnotatedString = buildAnnotatedString {
     }
 }
 
-// MARK: - the points in the lists of 不熟 and 熟悉
+// MARK: - the points in the lists of 不熟 and 認識
 
 @Composable
 fun CourseRow(p: CoursePoint) {
@@ -419,18 +421,18 @@ fun CourseLearningSection() {
     if (ps.isEmpty()) return
     SectionTitle(tr("不熟的語法（{0}）", ps.size))
     for (p in ps) key(p.id) {
-        SwipeRow(start = tr("熟悉") to T.btnEdge, end = null, onStart = { Store.setCourse(p.id, true) }, onClick = { CourseUI.open(CourseUI.Page.Point(p)) }) { CourseRow(p) }
+        SwipeRow(start = tr("認識") to T.btnEdge, end = null, onStart = { Store.setCourse(p.id, true) }, onClick = { CourseUI.open(CourseUI.Page.Point(p)) }) { CourseRow(p) }
         RowDivider()
     }
 }
 
-/** 熟悉 → 語法: the course's points you know, by unit */
+/** 認識 → 語法: the course's points you know, by unit */
 @Composable
 fun CourseKnownList() {
     Store.rev
     val known = Store.courseKnown.map { it.id }.toSet()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
-        if (known.isEmpty()) item { Txt(tr("還沒有熟悉的語法"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
+        if (known.isEmpty()) item { Txt(tr("還沒有認識的語法"), ff(FF.Body), T.muted, Modifier.padding(8.dp)) }
         for (u in GrammarCourse.units(Store.lang)) {
             val ps = u.points.filter { it.id in known }
             if (ps.isEmpty()) continue
@@ -498,7 +500,7 @@ fun CoursePointSheet(p: CoursePoint, onClose: () -> Unit) {
     Store.rev
     val known = Store.courseState(p.id).known
     NoteSheet(tr("語法"), onClose, actions = {
-        SoftButton({ Store.setCourse(p.id, !known) }) { Text(if (known) tr("不熟") else tr("熟悉")) }
+        SoftButton({ Store.setCourse(p.id, !known) }) { Text(if (known) tr("不熟") else tr("認識")) }
         ProminentButton({ onClose(); UI.sheets.clear(); CourseUI.open(CourseUI.Page.Session(CourseRun(CourseRun.Kind.LESSON, listOf(p)))) }) { Text(tr("練習")) }
     }) {
         CompositionLocalProvider(LocalCourseMarks provides false) {

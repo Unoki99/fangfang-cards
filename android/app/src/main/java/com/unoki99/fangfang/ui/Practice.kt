@@ -128,7 +128,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
 
     // a round left half way
     val saveName = saveAs ?: if (blanksOnly) "blanks" else if (writeOnly) "write" else "study"
-    val saveScope = if (pool0 != null) -1 else Store.practiceTopic
+    val saveScope = if (pool0 != null) -1 else Store.practiceSaveScope
     /** next: the question on show has been answered (it isn't asked again when the round is picked up) */
     fun saveNow(next: Boolean = false) {
         val at = idx + if (next) 1 else 0
@@ -258,7 +258,8 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
             PotionBar(idx.toDouble() / maxOf(queue.size, 1), 22.dp, showMarks = false, label = tr("練習進度"), modifier = Modifier.weight(1f))
             Txt(tr("{0}／{1}", idx + 1, queue.size), lat(14f), T.muted)
         }
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val space = maxWidth
             when {
                 !started -> {}
                 queue.isEmpty() -> Txt(if (blanksOnly) tr("沒有可填空的例句") else if (writeOnly) tr("沒有可書寫的詞") else tr("沒有不熟的詞"),
@@ -278,6 +279,21 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
                                 for (s in xs) Panel { PracticeExample(s.first, s.second, own = q.card.k) }
                             }
                             NextButton(idx + 1 >= queue.size, next)
+                        }
+                    } else if (q.kind == QuizKind.WRITE && space >= 732.dp) {
+                        // 寫字題 with room: no scrolling (the pen writes in the squares); once answered the squares go to the left,
+                        // one under the other, and the sentences are on their right; the button at the bottom
+                        Column(Modifier.fillMaxSize().widthIn(max = 1100.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (chosen == null) Prompt(q, rom, place) else AnswerBox(q, wroteRight == true, learned.contains(q.card), rom, place)
+                            key(q.id) {
+                                WordWriteArea(q.card.h.codePoints().toArray().map { String(Character.toChars(it)) }, chosen != null, Modifier.weight(1f),
+                                    dontKnow = { wrote(q, false, again = true) }, beside = if (chosen == null || xs.isEmpty()) null else ({
+                                        Column(Modifier.dragScrollY(androidx.compose.foundation.rememberScrollState()).padding(4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                            for (s in xs) Panel { PracticeExample(s.first, s.second, own = q.card.k) }
+                                        }
+                                    })) { ok -> wrote(q, ok) }
+                            }
+                            if (chosen != null) NextButton(idx + 1 >= queue.size, next)
                         }
                     } else Column(Modifier.fillMaxSize().widthIn(max = if (q.kind == QuizKind.WRITE) 1100.dp else 640.dp).align(Alignment.TopCenter)
                         .then(if (q.kind == QuizKind.WRITE && chosen == null) Modifier else Modifier.dragScrollY(androidx.compose.foundation.rememberScrollState()))
@@ -378,7 +394,7 @@ private fun Prompt(q: Question, rom: Int, place: Int) {
 /** the meaning as a question (英文 when 華語's meanings are chosen to be English); the word itself in it is hidden (～) */
 @Composable
 private fun MeaningLine(c: Card) {
-    Prefs.zhEnglish.value
+    Prefs.zhEnglish.value; Prefs.zhMeaningPair.value
     val (p, t0) = Store.practiceMeaning(c)
     val t = if (c.h.codePointCount(0, c.h.length) > 1) t0.replace(c.h, "～") else t0
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -537,10 +553,10 @@ private fun ToneScreen(stars: StarField) {
     fun saveNow(next: Boolean = false) {
         val at = idx + if (next) 1 else 0
         if (at >= queue.size) { PracticeSave.clear("tone", Store.isZh); return }
-        PracticeSave.save("tone", Store.isZh, Store.practiceTopic, mapOf("keys" to queue.map { it.card.k }, "idx" to at, "right" to right, "wrong" to wrong))
+        PracticeSave.save("tone", Store.isZh, Store.practiceSaveScope, mapOf("keys" to queue.map { it.card.k }, "idx" to at, "right" to right, "wrong" to wrong))
     }
     fun restore(): Boolean {
-        val s = PracticeSave.load("tone", Store.isZh, Store.practiceTopic) ?: return false
+        val s = PracticeSave.load("tone", Store.isZh, Store.practiceSaveScope) ?: return false
         val at0 = PracticeSave.int(s["idx"])
         val qs = ArrayList<ToneQuestion>(); var at = 0
         for ((i, k) in PracticeSave.strings(s["keys"]).withIndex()) {
@@ -734,7 +750,7 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
     fun saveNow() {
         val ps = puzzles ?: return
         if (idx >= ps.size) { PracticeSave.clear(saveName, Store.isZh); return }
-        PracticeSave.save(saveName, Store.isZh, Store.practiceTopic, mapOf("items" to ps.map { listOf(it.card.k, it.example.h) }, "idx" to idx, "solved" to solved))
+        PracticeSave.save(saveName, Store.isZh, Store.practiceSaveScope, mapOf("items" to ps.map { listOf(it.card.k, it.example.h) }, "idx" to idx, "solved" to solved))
     }
 
     fun setUp(p: Puzzle) {
@@ -745,7 +761,7 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
     /** the round left last time, if there is one */
     @Suppress("UNCHECKED_CAST")
     fun restore(): Boolean {
-        val s = PracticeSave.load(saveName, Store.isZh, Store.practiceTopic) ?: return false
+        val s = PracticeSave.load(saveName, Store.isZh, Store.practiceSaveScope) ?: return false
         val out = ArrayList<Puzzle>()
         for (it in (s["items"] as? List<Any?>) ?: emptyList()) {
             val pair = PracticeSave.strings(it)

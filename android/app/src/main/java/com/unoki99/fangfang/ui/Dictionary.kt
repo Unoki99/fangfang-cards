@@ -569,11 +569,7 @@ fun TwPlaceRows(d: Dict, key: String, onPick: ((Int) -> Unit)? = null, picked: I
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // (the 腔 in its colour; lit with 通行 chosen, or when the place chosen is one of its)
                 val on = twLit(-2, picked ?: place) || ps.contains(picked ?: place)
-                val kc = twKindColor(k)
-                Box(Modifier.size(24.dp).background(kc.copy(alpha = if (on) 0.55f else 0.18f), CircleShape)
-                    .border(1.5.dp, kc.copy(alpha = if (on) 1f else 0.4f), CircleShape), contentAlignment = Alignment.Center) {
-                    Txt(tr(k), ff(FF.Caption), if (on) T.glyph else T.muted)
-                }
+                TwGroupBadge(k, twKindColor(k), on)
                 // (as many on a line as fit: 4 or 5 on a wide screen, fewer on a phone)
                 FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (p in ps) cell(p, Modifier.widthIn(min = 78.dp))
@@ -641,7 +637,7 @@ fun PlacesTable(d: Dict, key: String, always: Boolean = false) {
 
 // MARK: - lists of words
 
-/** one word in a list: 漢字, readings, a short meaning, and whether it's in 不熟 / 熟悉 / 收藏 */
+/** one word in a list: 漢字, readings, a short meaning, and whether it's in 不熟 / 認識 / 收藏 */
 @Composable
 fun DictRow(d: Dict, key: String, modifier: Modifier = Modifier, englishQuery: String? = null) {
     val rom = Prefs.rom.value; val place = Prefs.place.value
@@ -997,7 +993,14 @@ private fun LookupList(d: Dict) {
     /** a word Gemini gave, being saved as your own (its meaning: what was searched) */
     var addOwn by remember { mutableStateOf<Pair<String, String>?>(null) }
     addOwn?.let { (w, m) -> AddOwnWordDialog(d, w, meaning0 = m) { addOwn = null } }
+    /** …and everything found for it (searched once it's picked) */
+    var pickedMore by remember { mutableStateOf<LookupResult?>(null) }
     LaunchedEffect(query) { picked = null }
+    LaunchedEffect(picked, place) {
+        pickedMore = null
+        val w = picked?.let { result.parts.getOrNull(it) } ?: return@LaunchedEffect
+        pickedMore = withContext(Dispatchers.Default) { Lookup.run(d, w, place, Prefs, false) }
+    }
     LaunchedEffect(query, place) {
         delay(200)
         val q = query
@@ -1009,7 +1012,7 @@ private fun LookupList(d: Dict) {
     HomeCardHost(query.isEmpty()) { tilesAt ->
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
-            SearchField(query, { query = it }, tr("華語、台語漢字、羅馬字或方音"), whenEmpty = { HistoryClock(0) })
+            SearchField(query, { query = it }, tr("台語、華語、英文或羅馬字"), whenEmpty = { HistoryClock(0) })
             Spacer(Modifier.height(8.dp))
             // the order of every language: 部首查字, 依詞類列出, 單詞比較, the language's own (日語借詞), 依常用度列出
             // (a 腔口 chosen: its own words too)
@@ -1045,7 +1048,8 @@ private fun LookupList(d: Dict) {
         // several words searched at once: each word's words, then a capsule for each to see its 更多
         for ((i, w) in r.parts.withIndex()) {
             val pr = r.partResults[i]
-            keyItems(d, "「$w」", pr.exact + pr.taigi.filter { it !in pr.exact })
+            val ks = pr.exact + pr.taigi.filter { it !in pr.exact }
+            if (ks.isEmpty()) noSuchWord(w) else keyItems(d, "「$w」", ks)
         }
         if (r.parts.isNotEmpty()) item {
             Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1054,7 +1058,7 @@ private fun LookupList(d: Dict) {
             }
         }
         val pi = picked
-        if (pi != null && pi < r.partResults.size) moreItems(r.partResults[pi], r.parts[pi], nav) else moreItems(r, query, nav)
+        if (pi != null && pi < r.parts.size) pickedMore?.let { moreItems(it, r.parts[pi], nav) } else moreItems(r, query, nav)
         // (nothing found, or only your own words: what Gemini thinks was meant, after everything found)
         if (query.isNotEmpty() && (r.empty || r.onlyOwn) && searched == query && Gemini.on) item {
             // (each word Gemini gives looked up in the background: its 台語 words listed right away)
@@ -1064,6 +1068,12 @@ private fun LookupList(d: Dict) {
         item { Spacer(Modifier.height(40.dp)) }
     }
     }
+}
+
+/** a word of a longer search the dictionary doesn't have */
+internal fun LazyListScope.noSuchWord(w: String) {
+    item { SectionTitle("「$w」") }
+    item { Txt(tr("查無此詞"), ff(FF.Subheadline), T.muted, Modifier.padding(horizontal = 8.dp)) }
 }
 
 /** everything else, as a short list of pages right under 台語講法 */

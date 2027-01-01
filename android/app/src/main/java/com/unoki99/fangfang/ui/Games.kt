@@ -135,7 +135,7 @@ fun FallingGameScreen(onClose: () -> Unit) {
     val rom = Prefs.rom.value; val place = Prefs.place.value
     val cards = remember {
         // (words of 1–4 characters, so they fit as they fall)
-        (Store.practiceCards + Store.knownCards.take(200)).filter { it.h.cpCount in 1..4 }.distinctBy { it.k }.take(400)
+        (Store.practiceCards + Store.activeCards.take(200)).filter { it.h.cpCount in 1..4 }.distinctBy { it.k }.take(400)
     }
     fun reading(c: Card) = Store.cardRom(c, rom, place).plain()
     Column(Modifier.fillMaxSize()) {

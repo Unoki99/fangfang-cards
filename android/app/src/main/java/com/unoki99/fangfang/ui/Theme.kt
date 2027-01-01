@@ -147,8 +147,16 @@ object T {
     val ownEdge get() = CustomColors.c("own.e", P.now.ownEdge)
     // (single things, each chosen on its own in 按鈕與標示的顏色; unless chosen, the colour of their kind)
     private fun role(id: String, part: String, base: Color): Color = CustomColors.map["$id.$part"]?.let { hex(it) } ?: base
-    /** 熟悉 / 認識: the button, the stamp and the glow when swiping, its label */
-    val knownFill get() = role("known", "f", blue); val knownEdge get() = role("known", "e", blueEdge); val knownInk get() = role("known", "i", blueInk)
+    /** 認識: the button, the stamp and the glow when swiping, its label */
+    val knownFill get() = role("known", "f", green); val knownEdge get() = role("known", "e", greenEdge); val knownInk get() = role("known", "i", greenInk)
+    /** 熟悉: the button, the stamp and the glow when swiping down, its label */
+    val familiarFill get() = role("familiar", "f", olive); val familiarEdge get() = role("familiar", "e", oliveEdge); val familiarInk get() = role("familiar", "i", oliveInk)
+    /** a word by its mark (WordMark): green 認識, yellow 熟悉, red 不熟; null: not seen */
+    fun markInk(s: Int?): Color? = when (s) { 1 -> knownInk; 3 -> familiarInk; 2 -> unknownInk; else -> null }
+    fun markEdge(s: Int?): Color? = when (s) { 1 -> knownEdge; 3 -> familiarEdge; 2 -> unknownEdge; else -> null }
+    /** how much is known, in bars, grids and lists: 認識 blue, 熟悉 yellow, 不熟 orange */
+    val progressBlue = Color(0xFF6EAAFF); val progressYellow = Color(0xFFFFE066); val progressOrange = Color(0xFFFFA94D)
+    fun progressInk(s: Int?): Color? = when (s) { 1 -> progressBlue; 3 -> progressYellow; 2 -> progressOrange; else -> null }
     /** 不熟: the button, the stamp and the glow when swiping, its label */
     val unknownFill get() = role("unknown", "f", rust); val unknownEdge get() = role("unknown", "e", rustEdge); val unknownInk get() = role("unknown", "i", rustInk)
     /** 答對: the right answer in a quiz, "答對了" */

@@ -37,7 +37,7 @@ import java.util.Date
 // row, the last 7 days, where the words are; 要複習), in the app's bright colours
 
 object PracticeNumbers {
-    class Counts { var unknown = 0; var learning = 0; var young = 0; var mature = 0; var due = 0; var swiped = 0 }
+    class Counts { var unknown = 0; var learning = 0; var young = 0; var mature = 0; var due = 0; var swiped = 0; var familiar = 0 }
 
     fun counts(): Counts {
         val c = Counts()
@@ -46,6 +46,7 @@ object PracticeNumbers {
         for ((k, st) in p.status) {
             if (Lang.kind(k) != Store.lang) continue
             if (st == 2) { if ((p.streak[k] ?: 0) > 0) c.learning++ else c.unknown++ }
+            else if (st == WordMark.FAMILIAR) c.familiar++
             else if (st == 1) {
                 val s = p.srs[k]
                 if (s != null && s.size >= 2 && s[1] >= 1) {
@@ -242,8 +243,8 @@ fun PracticeStatsCard(due: Int, onStats: () -> Unit, onReview: (Boolean) -> Unit
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun WordSpread(c: PracticeNumbers.Counts) {
-    val parts = listOf(Triple(tr("不熟"), c.unknown, T.rustInk), Triple(tr("學習中"), c.learning, T.oliveInk), Triple(tr("複習中"), c.young, T.blueInk),
-        Triple(tr("記熟了"), c.mature, T.greenInk), Triple(tr("滑過去的熟悉"), c.swiped, T.purpleInk))
+    val parts = listOf(Triple(tr("不熟"), c.unknown, T.rustInk), Triple(tr("學習中"), c.learning, T.pinkInk), Triple(tr("熟悉"), c.familiar, T.familiarInk), Triple(tr("複習中"), c.young, T.blueInk),
+        Triple(tr("記熟了"), c.mature, T.greenInk), Triple(tr("直接滑過去的"), c.swiped, T.purpleInk))
     val total = maxOf(1, parts.sumOf { it.second })
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

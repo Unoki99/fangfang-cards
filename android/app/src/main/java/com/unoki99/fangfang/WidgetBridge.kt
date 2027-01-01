@@ -67,7 +67,7 @@ object WidgetBridge {
             place = Prefs.place.value,
             bg = Prefs.widgetBG.value.toDouble(),
             saved = Store.progress.saved.filter { it.value > 0 }.keys.sorted(),
-            known = Store.progress.status.filter { it.value == 1 }.keys.sorted(),
+            known = Store.progress.status.filter { WordMark.knows(it.value) }.keys.sorted(),
             unknown = Store.progress.status.filter { it.value == 2 }.keys.sorted(),
         )
         WidgetFiles.writeState(Store.app, st)
@@ -83,7 +83,7 @@ object WidgetBridge {
     private fun writeUnknown(keys: List<String>) {
         val place = Prefs.place.value
         val settings = "$place|${Store.zh != null}|${Store.dict != null}|${Prefs.toneSys.value}|${Prefs.toneMarks.value}|${Prefs.hongimTone1.value}${Prefs.hongimTone1Space.value}|${ToneColors.signature}|" +
-            "${Prefs.zhEnglish.value}|${Prefs.zhRom.value}|${Prefs.zhPlace.value}"
+            "${ZhMeaning.main}${ZhMeaning.pair}|${Prefs.zhRom.value}|${Prefs.zhPlace.value}"
         val stamp = "${keys.hashCode()}|$settings"
         if (stamp == unknownStamp) return
         unknownStamp = stamp
@@ -127,7 +127,7 @@ object WidgetBridge {
         val (twCards, twTopics) = Store.twDeck
         val (zhCards, zhTopics) = Store.zhDeck
         val stamp = "v3|${twCards.size}|${twCards.firstOrNull()?.k}|$place|${needsDict && Store.dict != null}|$tones|${Prefs.toneMarks.value}|${Prefs.hongimTone1.value}${Prefs.hongimTone1Space.value}|${ToneColors.signature}" +
-            "|zh${zhCards.size}|${Prefs.zhList.value}|${Prefs.zhRom.value}|${Prefs.zhPlace.value}|${Prefs.zhEnglish.value}"
+            "|zh${zhCards.size}|${Prefs.zhList.value}|${Prefs.zhRom.value}|${Prefs.zhPlace.value}|${ZhMeaning.main}${ZhMeaning.pair}"
         if (WidgetFiles.stamp(Store.app) == stamp && WidgetFiles.hasCategories(Store.app)) return
         building = true
         scope.launch {
@@ -202,7 +202,7 @@ object WidgetBridge {
             z = zd.readingPlain(syl, if (Prefs.zhRom.value == 0) 1 else 0)
             zd.entry(c.k)?.let { e ->
                 p = e.pos.joinToString("、")
-                if (Prefs.zhEnglish.value && e.enList.isNotEmpty()) m = e.enList.take(3).joinToString("; ")
+                if (ZhMeaning.main && e.enList.isNotEmpty()) m = e.foreign.take(3).joinToString("; ")
             }
         }
         return WidgetFiles.Word(

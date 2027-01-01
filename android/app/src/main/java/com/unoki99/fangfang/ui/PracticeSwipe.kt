@@ -15,8 +15,8 @@ import com.unoki99.fangfang.engine.Card
 import com.unoki99.fangfang.tr
 
 // 滑卡練習: the 新詞 cards, but for practising the 練習範圍's words (and the ones due to be reviewed).
-// A swipe doesn't put a word in 熟悉 straight away: right (會) counts as a right answer, left (不會) as a wrong one,
-// the same as in the other ways of practising. So a word goes to 熟悉 after enough right answers in a row
+// A swipe doesn't put a word in 認識 straight away: right (會) counts as a right answer, left (不會) as a wrong one,
+// the same as in the other ways of practising. So a word goes to 認識 after enough right answers in a row
 // (設定 → 答對幾次算學會), and comes back to be reviewed a few days later.
 
 @Composable
@@ -58,7 +58,8 @@ fun PracticeSwipeScreen(onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Txt(tr("{0}・剩 {1} 個", Store.practiceName, queue.size), ff(FF.Footnote), T.muted)
                 Spacer(Modifier.height(12.dp))
-                DeckArea(queue.take(4), leftLabel = tr("不會"), rightLabel = tr("會"), onSwipe = { c, ok ->
+                DeckArea(queue.take(4), leftLabel = tr("不會"), rightLabel = tr("會"), onSwipe = { c, to ->
+                    val ok = to == com.unoki99.fangfang.engine.WordMark.KNOWN
                     if (Store.answer(c, ok, goal) && ok) learned++
                     if (ok) right++ else wrong++
                     val i = queue.indexOfFirst { it.k == c.k }

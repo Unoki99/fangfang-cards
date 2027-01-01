@@ -58,8 +58,28 @@ private class CourseQuestion(
     val source: ZhEx? = null,
 ) {
     val writes get() = kind is QKind.Write
+    /** as it's kept when the round is left (PracticeSave) */
+    fun saved(): Map<String, Any?> = mapOf("p" to point.id, "full" to full, "en" to en, "typed" to typed, "again" to again, "backup" to backup,
+        "src" to source?.let { listOf(it.h, it.src, it.code) }) + when (kind) {
+        is QKind.Fill -> mapOf("k" to "fill", "a" to kind.around, "b" to kind.blanks, "o" to kind.options)
+        is QKind.Order -> mapOf("k" to "order", "a" to listOf(kind.first), "b" to kind.pieces, "o" to kind.right)
+        is QKind.Judge -> mapOf("k" to "judge", "a" to listOf(kind.right, kind.why), "b" to emptyList<String>(), "o" to kind.options)
+        is QKind.Write -> mapOf("k" to "write")
+    }
 
     companion object {
+        fun restored(p: CoursePoint, m: Map<String, Any?>): CourseQuestion? {
+            fun l(k: String) = PracticeSave.strings(m[k])
+            val kind = when (m["k"]) {
+                "fill" -> QKind.Fill(l("a"), l("b"), l("o"))
+                "order" -> QKind.Order(l("a").firstOrNull() ?: "", l("b"), l("o"))
+                "judge" -> QKind.Judge(l("o"), l("a").firstOrNull() ?: "", l("a").getOrNull(1) ?: "")
+                "write" -> QKind.Write
+                else -> return null
+            }
+            return CourseQuestion(p, kind, m["full"] as? String ?: "", m["en"] as? String ?: "", m["typed"] == true, m["again"] == true, m["backup"] == true,
+                l("src").takeIf { it.size == 3 }?.let { ZhEx(it[0], it[1], it[2]) })
+        }
         fun fill(p: CoursePoint, f: CoursePoint.Fill, typed: Boolean = false): CourseQuestion {
             val (around, blanks) = CoursePoint.cut(f.text)
             val short = blanks.size == 1 && blanks[0].length <= (if (p.lang == 5) 12 else 4)
@@ -73,7 +93,7 @@ private class CourseQuestion(
             return CourseQuestion(p, QKind.Order(o.pieces.firstOrNull() ?: "", mixed, listOf(full) + o.also), full, o.en, backup = backup)
         }
         fun judge(p: CoursePoint, x: CoursePoint.Mistake) =
-            CourseQuestion(p, QKind.Judge(listOf(x.wrong, x.right).shuffled(), x.right, if (UILang.english) x.en else x.zh), x.right, "")
+            CourseQuestion(p, QKind.Judge(listOf(x.wrong, x.right).shuffled(), x.right, if (UILang.english) x.en else UILang.zh(x.zh)), x.right, "")
 
         /** a dictionary sentence with the structure's parts taken out. (Only a structure of two parts or more: its wrong
          *  choices are wrong in any sentence; one word's might fit another sentence as well.) */
@@ -149,11 +169,49 @@ private class CourseRound(val run: CourseRun) {
     var verdict by mutableStateOf<Pair<String, String>?>(null)
     var failed by mutableStateOf<String?>(null)
 
+    // ── left half way: what's answered is counted at once; the questions still to come wait here ──
+
+    /** (each lesson its own; one review and one test a language) */
+    private val saveName = "course." + (if (run.kind == CourseRun.Kind.LESSON) "lesson." + run.points.joinToString(",") { it.id }
+        else run.kind.name.lowercase() + "." + (run.points.firstOrNull()?.lang ?: 1))
+    /** next: the question on show has been answered */
+    private fun keep(next: Boolean = false) {
+        val to = at + (if (next) 1 else 0)
+        if (to >= questions.size) { PracticeSave.clear(saveName, true); return }
+        PracticeSave.save(saveName, true, 0, mapOf("at" to to, "qs" to questions.map { it.saved() },
+            "right" to tally.mapValues { it.value.first }, "wrong" to tally.mapValues { it.value.second },
+            "finished" to finished, "helped" to helped.toList()))
+    }
+    @Suppress("UNCHECKED_CAST")
+    private fun restore(): Boolean {
+        val s = PracticeSave.load(saveName, true, 0) ?: return false
+        val qs = (s["qs"] as? List<*>)?.map { it as? Map<String, Any?> ?: return false } ?: return false
+        val to = PracticeSave.int(s["at"])
+        if (to <= 0 || to >= qs.size) return false
+        val points = run.points.associateBy { it.id }
+        // (a review or test of other points by now: a new one. What's counted already isn't asked for again)
+        if (qs.drop(to).any { it["p"] !in points }) return false
+        val out = ArrayList<CourseQuestion>(); var n = 0
+        for ((i, q) in qs.withIndex()) {
+            val made = points[q["p"]]?.let { CourseQuestion.restored(it, q) }
+            if (made == null) { if (i >= to) return false else continue }
+            if (i < to) n++
+            out += made
+        }
+        questions = out; at = n
+        val r = s["right"] as? Map<String, Any?> ?: emptyMap(); val w = s["wrong"] as? Map<String, Any?> ?: emptyMap()
+        tally = run.points.filter { it.id in r || it.id in w }.associate { it.id to (PracticeSave.int(r[it.id]) to PracticeSave.int(w[it.id])) }
+        finished = (s["finished"] as? Map<String, Any?> ?: emptyMap()).mapValues { it.value == true }
+        helped.addAll(PracticeSave.strings(s["helped"]))
+        return true
+    }
+
     val now: CourseQuestion? get() = questions.getOrNull(at)
     val done: Boolean get() = questions.isNotEmpty() && at >= questions.size
 
     suspend fun begin() {
         if (questions.isNotEmpty()) return
+        if (restore()) { reset(); return }
         val lesson = run.kind == CourseRun.Kind.LESSON
         val qs = ArrayList<CourseQuestion>()
         for (p in run.points) {
@@ -193,25 +251,32 @@ private class CourseRound(val run: CourseRun) {
         val q = now ?: return
         if (result != null) return
         result = ok
-        if (q.again) return
+        if (q.again) { keep(next = true); return }
         Store.tally(ok)
         if (ok && chances) helped.add(q.point.id)
         val t = tally[q.point.id] ?: (0 to 0)
         tally = tally + (q.point.id to if (ok) t.first + 1 to t.second else t.first to t.second + 1)
         // (a mistake: the same one comes back at the end, not in a test)
         if (!ok && run.kind != CourseRun.Kind.TEST && !q.writes) questions = questions + CourseQuestion(q.point, q.kind, q.full, q.en, again = true, source = q.source)
+        // (counted now, not at 下一題: you can leave at any time)
+        settle(q.point, at + 1)
+        keep(next = true)
     }
 
     fun next() {
         val p = now?.point ?: return
         at++
-        // a point's last question answered: where it stands now
+        settle(p, at)
+        reset()
+    }
+
+    /** a point's last question answered: where it stands now */
+    private fun settle(p: CoursePoint, from: Int) {
         val t = tally[p.id]
-        if (finished[p.id] == null && t != null && (at until questions.size).none { questions[it].point == p && !questions[it].again }) {
+        if (finished[p.id] == null && t != null && (from until questions.size).none { questions[it].point == p && !questions[it].again }) {
             finished = finished + (p.id to (t.second == 0))
             Store.courseDone(p.id, t.first, t.second, run.kind == CourseRun.Kind.TEST, p.id in helped)
         }
-        reset()
     }
 
     /** typed: right, or the choices to try once more */
@@ -441,8 +506,8 @@ private fun Summary(r: CourseRound, onClose: () -> Unit) {
 // MARK: - 終極測驗 (華語): sentences with their structures taken out. Every choice is a real structure with as many parts as
 // there are gaps, so its shape gives nothing away; after the answer, why it's this one, and what each of the others is for
 
-private fun Ultimate.use(s: String): String = uses[s]?.takeIf { it.size >= 2 }?.let { if (UILang.english) it[1] else it[0] } ?: ""
-private val UltimateQuestion.why get() = if (UILang.english) enWhy else zhWhy
+private fun Ultimate.use(s: String): String = uses[s]?.takeIf { it.size >= 2 }?.let { if (UILang.english) it[1] else UILang.zh(it[0]) } ?: ""
+private val UltimateQuestion.why get() = if (UILang.english) enWhy else UILang.zh(zhWhy)
 
 @Composable
 fun UltimatePage(onClose: () -> Unit) {

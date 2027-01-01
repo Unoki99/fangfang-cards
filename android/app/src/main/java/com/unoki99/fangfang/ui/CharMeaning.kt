@@ -20,7 +20,7 @@ import com.unoki99.fangfang.engine.plain
 import kotlin.random.Random
 
 // MARK: - 認識的漢字 → 猜字義 (the same as the iPhone app's CharMeaningGame): a character, four meanings, pick its own.
-// Just for fun: it never changes whether a character is 熟悉 or 不熟; the common characters come more often.
+// Just for fun: it never changes whether a character is 認識 or 不熟; the common characters come more often.
 
 @Composable
 fun CharMeaningScreen(onClose: () -> Unit) {
@@ -90,7 +90,7 @@ fun CharMeaningScreen(onClose: () -> Unit) {
                 if (d != null && r != null) Txt(d.reading(listOf(r.zy), Prefs.zhRom.value).plain(), lat(20f), T.readingInk)
                 ProminentButton({ next() }, Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(tr("下一題"), style = ff(FF.Headline)) }
             }
-            Txt(tr("好玩的：答對答錯都不會改字是熟悉還是不熟。常用的字出現得比較多。"), ff(FF.Caption), T.muted)
+            Txt(tr("好玩的：答對答錯都不會改字是認識還是不熟。常用的字出現得比較多。"), ff(FF.Caption), T.muted)
         }
     }
 }
