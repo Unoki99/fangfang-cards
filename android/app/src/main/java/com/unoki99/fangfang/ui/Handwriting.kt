@@ -893,7 +893,7 @@ fun KaiGhost(ch: String, alpha: Float, modifier: Modifier = Modifier.fillMaxSize
  *  one under the other */
 @Composable
 fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = Modifier, practiceOnly: Boolean = false,
-                  dontKnow: (() -> Unit)? = null, beside: (@Composable () -> Unit)? = null, grade: (Boolean) -> Unit) {
+                  dontKnow: (() -> Unit)? = null, beside: Boolean = false, sentences: @Composable () -> Unit = {}, grade: (Boolean) -> Unit) {
     val drawings = remember(chars) { chars.map { mutableStateListOf<InkStroke>() } }
     var cur by remember(chars) { mutableIntStateOf(0) }
     var checked by remember(chars) { mutableStateOf(false) }
@@ -950,12 +950,12 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
             }
         }
         // (on a tablet the big squares show the answer already, except once graded: then only the small ones stay)
-        if (show && (!wide || (answered && beside == null))) slots()
-        if (answered && !(wide && beside != null)) return@Column
+        if (show && (!wide || (answered && !beside))) slots()
+        if (answered && !(wide && beside)) return@Column
         if (wide) {
             val n = chars.size; val s = sideFor(n)
             // (the squares are the same ones all the time, only moved and scaled, so they glide there with what's written in them)
-            val g by animateFloatAsState(if (beside != null) 1f else 0f, androidx.compose.animation.core.tween(550), label = "beside")
+            val g by animateFloatAsState(if (beside) 1f else 0f, androidx.compose.animation.core.tween(550), label = "beside")
             androidx.compose.ui.layout.Layout(modifier = Modifier.fillMaxWidth(), content = {
                 for (i in chars.indices) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     pad(i, s)
@@ -965,7 +965,7 @@ fun WordWriteArea(chars: List<String>, answered: Boolean, modifier: Modifier = M
                             modifier = Modifier.size(18.dp).clickable { drawings[i].clear() })
                     }
                 }
-                if (beside != null) Box { beside() }
+                if (beside) Box { sentences() }
             }) { ms, c ->
                 val ps = ms.take(n).map { it.measure(androidx.compose.ui.unit.Constraints()) }
                 val gap = 16.dp.roundToPx(); val w0 = ps.sumOf { it.width } + gap * (n - 1); val h0 = ps.maxOfOrNull { it.height } ?: 0

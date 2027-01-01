@@ -287,11 +287,11 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
                             if (chosen == null) Prompt(q, rom, place) else AnswerBox(q, wroteRight == true, learned.contains(q.card), rom, place)
                             key(q.id) {
                                 WordWriteArea(q.card.h.codePoints().toArray().map { String(Character.toChars(it)) }, chosen != null, Modifier.weight(1f),
-                                    dontKnow = { wrote(q, false, again = true) }, beside = if (chosen == null || xs.isEmpty()) null else ({
+                                    dontKnow = { wrote(q, false, again = true) }, beside = chosen != null && xs.isNotEmpty(), sentences = {
                                         Column(Modifier.dragScrollY(androidx.compose.foundation.rememberScrollState()).padding(4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                             for (s in xs) Panel { PracticeExample(s.first, s.second, own = q.card.k) }
                                         }
-                                    })) { ok -> wrote(q, ok) }
+                                    }) { ok -> wrote(q, ok) }
                             }
                             if (chosen != null) NextButton(idx + 1 >= queue.size, next)
                         }
