@@ -519,7 +519,7 @@ fun UsagePracticeScreen(words: List<Card>, onClose: () -> Unit) {
         TopBar(tr("造句"), onClose, close = true, settings = false) {
             TextButton(onClick = { i++; sentence = ""; result = null; failed = null }, enabled = words.size > 1) { Text(tr("換一個詞"), color = T.btnInk) }
         }
-        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 680.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(680.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (!Gemini.on) Txt(tr("需要 Gemini 金鑰（設定 → 詞典）"), ff(FF.Body), T.muted)
             if (c != null) {
                 Txt(tr("造句（{0}／{1}）", i % words.size + 1, words.size), ff(FF.Caption), T.muted)

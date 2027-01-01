@@ -385,7 +385,7 @@ fun SvStudyScreen(mode: SvMode, words: List<Card>? = null, saveAs: String? = nul
             if (r.idx > 0 && r.idx < r.queue.size) IconButton(onClick = { r.start() }) { Icon(Icons.Rounded.Refresh, tr("重新開始"), tint = T.glyph) }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(r.resumed) { r.resumed = false } }
-        if (r.idx < r.queue.size) Row(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 700.dp).padding(horizontal = 16.dp),
+        if (r.idx < r.queue.size) Row(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().within(700.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PotionBar(r.idx.toDouble() / maxOf(r.queue.size, 1), 22.dp, showMarks = false, label = tr("練習進度"), modifier = Modifier.weight(1f))
             Txt(tr("{0}／{1}", r.idx + 1, r.queue.size), lat(14f), T.muted)
@@ -410,7 +410,7 @@ private fun BoxScope.SvPage(r: SvRound, q: SvQuestion) {
         if (r.mode == SvMode.GENDER && result == true) { delay(1300); if (r.queue.getOrNull(r.idx)?.id == q.id) r.advance() }
         else if (result != null) { delay(60); scroll.animateScrollTo(scroll.maxValue) }
     }
-    Column(Modifier.align(Alignment.TopCenter).fillMaxSize().widthIn(max = 640.dp).dragScrollY(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.align(Alignment.TopCenter).fillMaxSize().within(640.dp).dragScrollY(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Panel { SvPrompt(r, q) }
         when {
             q.kind.typed -> SvTyping(r, q)
@@ -676,7 +676,7 @@ fun SvGenderGame(stars: StarField, onClose: () -> Unit) {
                 SoftButton({ start() }, Modifier.weight(1f)) { Text(tr("再玩一次")) }
                 ProminentButton(onClose, Modifier.weight(1f)) { Text(tr("完成")) }
             }
-        } else Column(Modifier.align(Alignment.CenterHorizontally).fillMaxSize().widthIn(max = 640.dp)) {
+        } else Column(Modifier.align(Alignment.CenterHorizontally).fillMaxSize().within(640.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(tr("分數 {0}", score), lat(16f), T.glyph, Modifier.weight(1f))
                 for (i in 0 until 3) Icon(if (i < hearts) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = Color(0xFFFF6B6B))

@@ -54,7 +54,9 @@ fun App() {
         CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * factor)) {
             MaterialTheme(colorScheme = scheme, shapes = shapes) {
                 // (a press dims a little instead of Android's ripple)
-                CompositionLocalProvider(LocalRippleConfiguration provides null, androidx.compose.foundation.LocalIndication provides PressDim) {
+                CompositionLocalProvider(LocalRippleConfiguration provides null, androidx.compose.foundation.LocalIndication provides PressDim,
+                    // (a mouse doesn't need the room a finger does around small buttons)
+                    LocalMinimumInteractiveComponentSize provides if (Desk.on) 30.dp else LocalMinimumInteractiveComponentSize.current) {
                     ProvideTextStyle(TextStyle(fontFamily = AppTheme.of(theme).fontFamily, color = T.glyph)) {
                         // (the loading screen over it while it opens: Launch.kt)
                         LaunchCover { HelpHost { Root() } }

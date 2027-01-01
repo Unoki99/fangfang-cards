@@ -253,7 +253,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
             if (idx > 0 && idx < queue.size) IconButton(onClick = { start() }) { Icon(Icons.Rounded.Refresh, tr("重新開始"), tint = T.glyph) }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ResumedNote(resumed) { resumed = false } }
-        if (queue.isNotEmpty() && idx < queue.size) Row(Modifier.fillMaxWidth().widthIn(max = 700.dp).padding(horizontal = 16.dp),
+        if (queue.isNotEmpty() && idx < queue.size) Row(Modifier.fillMaxWidth().within(700.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PotionBar(idx.toDouble() / maxOf(queue.size, 1), 22.dp, showMarks = false, label = tr("練習進度"), modifier = Modifier.weight(1f))
             Txt(tr("{0}／{1}", idx + 1, queue.size), lat(14f), T.muted)
@@ -273,7 +273,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
                     val next: () -> Unit = { chosen = null; wroteRight = null; idx++ }
                     // answered: the sentences with the word in place of the choices (none: the choices stay, coloured)
                     if (chosen != null && q.kind != QuizKind.WRITE && xs.isNotEmpty()) key(q.id) {
-                        Column(Modifier.fillMaxSize().widthIn(max = 640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.fillMaxSize().within(640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Column(Modifier.weight(1f, fill = false).dragScrollY(androidx.compose.foundation.rememberScrollState()).padding(4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 AnswerBox(q, chosen == q.card, learned.contains(q.card), rom, place, wrongPick = chosen)
                                 for (s in xs) Panel { PracticeExample(s.first, s.second, own = q.card.k) }
@@ -283,7 +283,7 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
                     } else if (q.kind == QuizKind.WRITE && space >= 732.dp) {
                         // 寫字題 with room: no scrolling (the pen writes in the squares); once answered the squares go to the left,
                         // one under the other, and the sentences are on their right; the button at the bottom
-                        Column(Modifier.fillMaxSize().widthIn(max = 1100.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.fillMaxSize().within(1100.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (chosen == null) Prompt(q, rom, place) else AnswerBox(q, wroteRight == true, learned.contains(q.card), rom, place)
                             key(q.id) {
                                 WordWriteArea(q.card.h.codePoints().toArray().map { String(Character.toChars(it)) }, chosen != null, Modifier.weight(1f),
@@ -295,8 +295,8 @@ private fun StudyScreen(blanksOnly: Boolean, stars: StarField, words: List<Card>
                             }
                             if (chosen != null) NextButton(idx + 1 >= queue.size, next)
                         }
-                    } else Column(Modifier.fillMaxSize().widthIn(max = if (q.kind == QuizKind.WRITE) 1100.dp else 640.dp).align(Alignment.TopCenter)
-                        .then(if (q.kind == QuizKind.WRITE && chosen == null) Modifier else Modifier.dragScrollY(androidx.compose.foundation.rememberScrollState()))
+                    } else Column(Modifier.fillMaxSize().within(if (q.kind == QuizKind.WRITE) 1100.dp else 640.dp).align(Alignment.TopCenter)
+                        .then(if (q.kind == QuizKind.WRITE && chosen == null) Modifier else Modifier.dragScrollY(androidx.compose.foundation.rememberScrollState(), 1100.dp))
                         .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (q.kind != QuizKind.WRITE || chosen == null) Prompt(q, rom, place)
                         // (寫字題: no scrolling, the finger writes in the square)
@@ -591,7 +591,7 @@ private fun ToneScreen(stars: StarField) {
             else {
                 val q = queue[idx]
                 LaunchedEffect(q.id) { q.card.audio?.let { Player.play(it) } }
-                Column(Modifier.fillMaxSize().widthIn(max = 640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxSize().within(640.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row { Txt("${idx + 1} / ${queue.size}", ff(FF.Footnote), T.muted, Modifier.weight(1f)); Txt(tr("答對 {0}", right), ff(FF.Footnote), T.greenInk) }
                     Panel {
                         QLabel(tr("聽音選拼法"))
@@ -836,7 +836,7 @@ private fun ScrambleScreen(reading: Boolean, stars: StarField) {
                         Player.play(Audio.examplePath(p.example.n))
                     }
                 }
-                Column(Modifier.fillMaxSize().widthIn(max = 760.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxSize().within(760.dp).align(Alignment.TopCenter).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (reading) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (done) PlayButton(Audio.examplePath(p.example.n), 34.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

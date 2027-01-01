@@ -202,7 +202,7 @@ private fun MathGame(level: Int, rom: Int) {
         if (ok) right++ else wrong++
     }
     LaunchedEffect(Unit) { if (a == 0 && b == 0) next() }
-    Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 640.dp),
+    Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(640.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Score(right, wrong)
         // the sum, all in spelling (the digits only after answering)
@@ -274,7 +274,7 @@ private fun BaiBunGame(rom: Int) {
     var wrong by remember { mutableIntStateOf(0) }
     fun next() { picked = null; val m = makeBaiBun(); q = m; choices = listOf(m.right, m.other).shuffled() }
     LaunchedEffect(Unit) { if (q == null) next() }
-    Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 640.dp),
+    Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(640.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Score(right, wrong)
         val qq = q

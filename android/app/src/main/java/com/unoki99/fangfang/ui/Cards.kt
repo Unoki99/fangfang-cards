@@ -134,7 +134,7 @@ fun NewDeckTab() {
             val sideways = landscape && maxHeight < 520.dp
             var sideButtons by Prefs.sidewaysButtons
             SideEffect { UI.hideTabs = sideways }
-            Row(Modifier.fillMaxSize().widthIn(max = if (sides) 1260.dp else 560.dp).align(Alignment.TopCenter).padding(if (small) 10.dp else 16.dp),
+            Row(Modifier.fillMaxSize().within(if (sides) 1260.dp else 560.dp, 800.dp).align(Alignment.TopCenter).padding(if (small) 10.dp else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (sides) Column(Modifier.width(sideW).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CharSideColumn(queue.first(), 0, small, Modifier.fillMaxWidth().weight(1f))
@@ -705,7 +705,7 @@ fun KnownTab() {
                 if (c != null && WordMark.knows(Store.status(c)) && !Store.isLearning(k)) cards.add(c)
                 if (cards.size == 4) break
             }
-            Column(Modifier.fillMaxSize().widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().within(560.dp, 800.dp).align(Alignment.CenterHorizontally).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Txt(if (known.isEmpty()) "" else "${minOf(pos, reviewKeys.size)} / ${reviewKeys.size}", ff(FF.Footnote), T.muted)
                 Spacer(Modifier.height(12.dp))
                 if (cards.isEmpty()) {

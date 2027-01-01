@@ -72,6 +72,8 @@ fun main(args: Array<String>) {
     com.unoki99.fangfang.ui.DesktopHooks.screenRead = { ScreenRead.toggle() }
     // (a mouse: words swell under the pointer, and the lyrics open word by word)
     com.unoki99.fangfang.ui.PointerUI.mouse = true
+    // (Windows: its own sizes and plain buttons; Desk.kt)
+    Desk.on = !Os.mac
     Store.init(DesktopContext)
     Radio.init(DesktopContext)
     // (YouTube 歌詞: the browser add-on's song, heard on this computer only)
@@ -143,11 +145,11 @@ fun main(args: Array<String>) {
                     // (P: the top card's sound; not with ⌘ / Ctrl, not while typing: a text field has the key then)
                     Key.P -> if (!e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) SwipeKeys.play() else false
                     // (⌘+ ⌘− ⌘0 / Ctrl: the app's text size bigger, smaller, back to 100%, as on the iPad and the Mac)
-                    Key.Equals, Key.Plus, Key.NumPadAdd -> if (e.isCtrlPressed || e.isMetaPressed) {
+                    Key.Equals, Key.Plus, Key.NumPadAdd -> if (e.isCtrlPressed && Desk.on) { Desk.step(1); true } else if (e.isCtrlPressed || e.isMetaPressed) {
                         Prefs.textSize.value = (Prefs.textSize.value + 1).coerceAtMost(TextSize.names.size - 1); true } else false
-                    Key.Minus, Key.NumPadSubtract -> if (e.isCtrlPressed || e.isMetaPressed) {
+                    Key.Minus, Key.NumPadSubtract -> if (e.isCtrlPressed && Desk.on) { Desk.step(-1); true } else if (e.isCtrlPressed || e.isMetaPressed) {
                         Prefs.textSize.value = (Prefs.textSize.value - 1).coerceAtLeast(0); true } else false
-                    Key.Zero, Key.NumPad0 -> if (e.isCtrlPressed || e.isMetaPressed) { Prefs.textSize.value = 0; true } else false
+                    Key.Zero, Key.NumPad0 -> if (e.isCtrlPressed && Desk.on) { Prefs.deskZoom.value = Desk.USUAL; true } else if (e.isCtrlPressed || e.isMetaPressed) { Prefs.textSize.value = 0; true } else false
                     // (⌘F / Ctrl+F: the cursor into the search field on screen)
                     Key.F -> if (e.isCtrlPressed || e.isMetaPressed) SearchFocus.focus() else false
                     // (Ctrl+⇧R: 螢幕讀字; the Mac's ⌘⇧R is its menu's)
@@ -187,7 +189,10 @@ fun main(args: Array<String>) {
             LaunchedEffect(Store.loaded, Links.version) {
                 if (Store.loaded) Links.takeAll()
             }
-            BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {
+            // (Windows: 介面大小; the window's size in the app's units goes with it)
+            val dens = androidx.compose.ui.platform.LocalDensity.current
+            val zoom = Desk.zoom()
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens.density * zoom, dens.fontScale)) { BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Initial)
@@ -206,7 +211,7 @@ fun main(args: Array<String>) {
                         Txt(t, ff(FF.Body), T.glyph)
                     }
                 }
-            }
+            } }
         }
         // 螢幕讀字: a frame over the screen's words, and the lines read from it to click (ScreenRead.kt)
         ScreenReadWindows(icon)

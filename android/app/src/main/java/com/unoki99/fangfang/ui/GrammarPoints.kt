@@ -463,7 +463,7 @@ fun GrammarPointsPage(onBack: () -> Unit) {
             }, enabled = add.isNotBlank()) { Txt(tr("加"), ff(FF.Body, FontWeight.SemiBold)) }
         }
         if (points.size > 6) {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), singleLine = true,
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().within(Desk.page).padding(horizontal = 12.dp, vertical = 6.dp), singleLine = true,
                 placeholder = { Txt(tr("找語法點"), ff(FF.Body), T.muted) })
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

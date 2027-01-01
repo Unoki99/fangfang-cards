@@ -94,7 +94,7 @@ fun SettingsScreen() {
                 Spacer(Modifier.weight(1f))
                 GlassPill(tr("完成"), Modifier.padding(end = 8.dp)) { UI.settingsOpen = false }
             }
-            Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 700.dp),
+            Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(700.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (page) {
                     null -> SettingsGrid(titles) { page = it }
@@ -434,6 +434,8 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = T.muted)
         }
         RowDivider(); SwitchRow(tr("放大指到的字"), Prefs.swellAnim)
+        // (Windows: everything bigger or smaller together; also Ctrl + and Ctrl −)
+        if (Desk.on) { RowDivider(); MenuRow(tr("介面大小"), Desk.names[Prefs.deskZoom.value.coerceIn(0, Desk.names.size - 1)], Desk.names.withIndex().map { it.index to it.value }) { Prefs.deskZoom.value = it } }
         RowDivider()
         Column(Modifier.padding(14.dp)) {
             // (while the slider moves only the sample grows; the whole app follows when it's let go)
@@ -451,7 +453,7 @@ private fun LookPage(openJa: () -> Unit, openButtons: () -> Unit, openColors: ()
                 Column(Modifier.weight(1f)) {
                     Txt(tr("放開後套用"), ff(FF.Footnote), T.muted)
                     // (the Windows / Mac program: the keys for it)
-                    if (PointerUI.mouse) Txt(tr("鍵盤：Ctrl＋、Ctrl－、Ctrl＋0（Mac：⌘＋、⌘－、⌘0）"), ff(FF.Footnote), T.muted)
+                    if (PointerUI.mouse && !Desk.on) Txt(tr("鍵盤：Ctrl＋、Ctrl－、Ctrl＋0（Mac：⌘＋、⌘－、⌘0）"), ff(FF.Footnote), T.muted)
                 }
             }
             HelpNote(tr("也會跟著手機的字型大小。"))

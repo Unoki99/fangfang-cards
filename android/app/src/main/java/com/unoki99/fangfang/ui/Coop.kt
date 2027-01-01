@@ -290,7 +290,7 @@ fun CoopScreen(onClose: () -> Unit) {
             if (link.playing && link.myTurn && myMode == 0) PenButton()
             RomButton()
         }
-        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 700.dp),
+        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(700.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             RoomBar(link, link.playing && !link.over)
             // the players, whose turn, the scores

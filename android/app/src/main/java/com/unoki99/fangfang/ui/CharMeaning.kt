@@ -65,7 +65,7 @@ fun CharMeaningScreen(onClose: () -> Unit) {
     LaunchedEffect(Unit) { if (ch.isEmpty()) next() }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("猜字義"), onClose, close = true, settings = false)
-        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 620.dp),
+        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(620.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Txt("✓ $right", ff(FF.Subheadline, FontWeight.SemiBold), T.blueInk)

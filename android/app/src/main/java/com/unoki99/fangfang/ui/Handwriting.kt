@@ -281,7 +281,7 @@ private fun HandwritingSetup(start: (List<String>) -> Unit) {
     val src = sources.firstOrNull { it.id == listID } ?: sources[0]
     val picked = src.chars.filter { it !in off }
     var menu by remember { mutableStateOf(false) }
-    LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.fillMaxSize().widthIn(max = 640.dp), contentPadding = PaddingValues(16.dp),
+    LazyVerticalGrid(GridCells.Adaptive(48.dp), Modifier.fillMaxSize().within(640.dp), contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1039,7 +1039,7 @@ fun WordWriteScreen(card: Card, onClose: () -> Unit) {
                 IconLabel(if (hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, if (hidden) tr("顯示字") else tr("藏字"), ff(FF.Subheadline), T.btnInk)
             }
         }
-        Column(Modifier.fillMaxSize().widthIn(max = 1100.dp).align(Alignment.CenterHorizontally).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().within(1100.dp).align(Alignment.CenterHorizontally).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(if (hidden) "？".repeat(card.h.codePointCount(0, card.h.length)) else card.h,
@@ -1101,7 +1101,7 @@ fun FreeWritingScreen(onClose: () -> Unit) {
                 colors = SliderDefaults.colors(thumbColor = T.btnInk, activeTrackColor = T.btnEdge, inactiveTrackColor = T.fnEdge))
             Txt("${cell.toInt()}", ff(FF.Footnote), T.muted)
         }
-        OutlinedTextField(text, { text = it; page = 0 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        OutlinedTextField(text, { text = it; page = 0 }, Modifier.fillMaxWidth().within(Desk.page).padding(horizontal = 16.dp),
             placeholder = { Text(tr("輸入要描的句子"), color = T.muted) }, singleLine = true,
             trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Rounded.Close, null, tint = T.muted) } })
         Spacer(Modifier.height(10.dp))
@@ -1217,7 +1217,7 @@ fun IdiomWriteScreen(onClose: () -> Unit) {
         val q = queue
         // (no scrolling while writing: a finger in the squares would move the page)
         val scroll = if (q == null || idx >= q.size) Modifier.dragScrollY(rememberScrollState()) else Modifier
-        Column(Modifier.fillMaxSize().then(scroll).widthIn(max = 1100.dp).align(Alignment.CenterHorizontally).padding(16.dp),
+        Column(Modifier.fillMaxSize().then(scroll).within(1100.dp).align(Alignment.CenterHorizontally).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (q == null) {
                 // ── choosing ──

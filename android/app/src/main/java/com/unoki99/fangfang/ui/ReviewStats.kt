@@ -93,7 +93,7 @@ fun ReviewStatsScreen(onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("練習統計"), onClose, close = true, settings = false)
-        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).widthIn(max = 700.dp).padding(16.dp),
+        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).within(700.dp).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             // where the words are
             val tiles = listOf(Triple(tr("要複習"), c.due, T.btnInk), Triple(tr("不熟"), c.unknown, T.rustInk),

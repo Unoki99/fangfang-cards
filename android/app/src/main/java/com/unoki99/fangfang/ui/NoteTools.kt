@@ -44,7 +44,7 @@ fun noteDate(ref: Double, time: Boolean = false): String =
 @Composable
 fun NoteSheet(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().padding(12.dp).widthIn(max = 860.dp).clip(RoundedCornerShape(20.dp)).background(T.bg).border(1.dp, T.fnEdge, RoundedCornerShape(20.dp)).padding(14.dp)) {
+        Column(Modifier.fillMaxSize().padding(12.dp).within(860.dp).clip(RoundedCornerShape(20.dp)).background(T.bg).border(1.dp, T.fnEdge, RoundedCornerShape(20.dp)).padding(14.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton(onClose) { Text(tr("完成")) }
                 Txt(title, ff(FF.Headline), T.glyph, Modifier.weight(1f).padding(start = 6.dp), maxLines = 1)

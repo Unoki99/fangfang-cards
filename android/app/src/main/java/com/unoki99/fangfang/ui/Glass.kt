@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,6 +86,12 @@ fun Modifier.pressShrink(src: MutableInteractionSource): Modifier {
 
 /** a see-through surface with a light rim: lighter at the top, as if lit from above (tint: a coloured glass) */
 fun Modifier.glass(shape: Shape, tint: Color? = null, strong: Boolean = false): Modifier {
+    // (Windows: no glass; a plain solid colour with a thin edge in the same colour: cards the panel's, buttons the key's)
+    if (Desk.on) {
+        val s = Desk.shape(shape)
+        val fill = tint?.copy(alpha = if (strong) 0.72f else 0.32f)?.compositeOver(T.bg) ?: if (strong) T.fn else T.key
+        return this.clip(s).background(fill).border(1.dp, tint ?: if (strong) T.fnEdge else T.keyEdge, s)
+    }
     val base = tint?.copy(alpha = if (strong) 0.62f else 0.30f) ?: T.fn.copy(alpha = if (strong) 0.78f else 0.55f)
     return this
         .clip(shape)
@@ -100,7 +107,7 @@ fun GlassCircle(icon: ImageVector, description: String?, modifier: Modifier = Mo
     val src = remember { MutableInteractionSource() }
     Box(
         modifier.size(size).pressShrink(src).glass(CircleShape, tint)
-            .clickable(src, PressDim, enabled = enabled, role = Role.Button, onClick = onClick).hand(),
+            .clickable(src, buttonTouch, enabled = enabled, role = Role.Button, onClick = onClick).hand(),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = if (enabled) iconTint else iconTint.copy(alpha = 0.4f), modifier = Modifier.size(size * 0.5f))
@@ -112,8 +119,8 @@ fun GlassCircle(icon: ImageVector, description: String?, modifier: Modifier = Mo
 fun GlassPill(text: String, modifier: Modifier = Modifier, prominent: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     Box(
-        modifier.heightIn(min = 38.dp).pressShrink(src).glass(CircleShape, if (prominent) T.btnEdge else null, strong = prominent)
-            .clickable(src, PressDim, enabled = enabled, role = Role.Button, onClick = onClick).hand()
+        modifier.heightIn(min = if (Desk.on) 34.dp else 38.dp).pressShrink(src).glass(CircleShape, if (prominent) T.btnEdge else null, strong = prominent)
+            .clickable(src, buttonTouch, enabled = enabled, role = Role.Button, onClick = onClick).hand()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -136,16 +143,17 @@ fun Switch(
     // (the colour a screen chose for "on", else the language's)
     val chosen = colors.checkedTrackColor
     val on = if (chosen != MaterialTheme.colorScheme.primary && chosen.alpha > 0f) chosen else T.btnEdge
-    val x by animateDpAsState(if (checked) 20.dp else 0.dp, spring(dampingRatio = 0.7f, stiffness = 700f), label = "switch")
+    val d = Desk.on
+    val x by animateDpAsState(if (checked) (if (d) 18.dp else 20.dp) else 0.dp, spring(dampingRatio = 0.7f, stiffness = 700f), label = "switch")
     val track = if (checked) on else Color.White.copy(alpha = 0.16f)
     val src = interactionSource ?: remember { MutableInteractionSource() }
-    val base = modifier.size(51.dp, 31.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+    val base = modifier.size(if (d) 42.dp else 51.dp, if (d) 24.dp else 31.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
     Box(
         (if (onCheckedChange != null) base.toggleable(checked, src, null, enabled, Role.Switch, onCheckedChange).hand() else base)
             .clip(CircleShape).background(track).padding(2.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))
+        Box(Modifier.offset(x = x).size(if (d) 20.dp else 27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))
     }
 }
 
@@ -187,6 +195,23 @@ class GlassTab(val title: String, val icon: ImageVector, val on: Boolean, val on
 
 @Composable
 fun GlassTabBar(tabs: List<GlassTab>, modifier: Modifier = Modifier) {
+    // (Windows: one low row, each tab's name beside its icon)
+    if (Desk.on) {
+        Row(modifier.padding(horizontal = 14.dp, vertical = 7.dp).widthIn(max = 640.dp).fillMaxWidth().glass(RoundedCornerShape(13.dp), strong = true).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (t in tabs) {
+                val src = remember { MutableInteractionSource() }
+                val c = if (t.on) T.btnInk else T.glyph.copy(alpha = 0.85f)
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (t.on) T.key else Color.Transparent)
+                    .clickable(src, ButtonHover, role = Role.Tab, onClick = t.onClick).hand().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(t.icon, null, tint = c, modifier = Modifier.size(19.dp))
+                    Txt(t.title, ff(FF.Footnote, FontWeight.SemiBold), c, maxLines = 1)
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 620.dp).fillMaxWidth()
             .shadow(18.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
@@ -220,6 +245,21 @@ fun ShineTile(title: String, icon: ImageVector, ink: Color, modifier: Modifier =
               enabled: Boolean = true, height: Dp = 96.dp, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val c = if (enabled) ink else T.muted
+    // (Windows: low and wide, the icon beside the name)
+    if (Desk.on) {
+        Row(modifier.heightIn(min = 58.dp).pressShrink(src).glass(RoundedCornerShape(24.dp), if (on) ink else null, strong = true)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }.tileClick(src, enabled, onLong, onClick).hand().padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).background(c.copy(alpha = 0.18f), CircleShape).border(1.dp, c.copy(alpha = 0.45f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = c, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Txt(title, ff(FF.Subheadline, FontWeight.SemiBold), if (enabled) T.glyph else T.muted, maxLines = 2)
+                if (sub != null) Txt(sub, ff(FF.Caption), T.muted, maxLines = 1)
+            }
+        }
+        return
+    }
     Column(
         modifier.heightIn(min = height).pressShrink(src).glass(RoundedCornerShape(24.dp), if (on) ink else null, strong = true)
             .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
@@ -238,8 +278,8 @@ fun ShineTile(title: String, icon: ImageVector, ink: Color, modifier: Modifier =
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Modifier.tileClick(src: MutableInteractionSource, enabled: Boolean, onLong: (() -> Unit)?, onClick: () -> Unit): Modifier =
-    if (onLong != null) this.combinedClickable(src, PressDim, enabled = enabled, role = Role.Button, onLongClick = onLong, onClick = onClick)
-    else this.clickable(src, PressDim, enabled = enabled, role = Role.Button, onClick = onClick)
+    if (onLong != null) this.combinedClickable(src, buttonTouch, enabled = enabled, role = Role.Button, onLongClick = onLong, onClick = onClick)
+    else this.clickable(src, buttonTouch, enabled = enabled, role = Role.Button, onClick = onClick)
 
 /** tiles in rows of `columns`; one left alone at the end takes the whole row */
 @Composable
@@ -260,7 +300,8 @@ fun TileRows(count: Int, columns: Int, spacing: Dp = 12.dp, tile: @Composable (I
 @Composable
 fun ShineCard(modifier: Modifier = Modifier, glow: Color = T.btnInk, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth()
+        if (Desk.on) modifier.fillMaxWidth().glass(RoundedCornerShape(26.dp), strong = true).border(1.dp, glow.copy(alpha = 0.45f), Desk.shape(RoundedCornerShape(26.dp))).padding(16.dp)
+        else modifier.fillMaxWidth()
             .shadow(16.dp, RoundedCornerShape(26.dp), ambientColor = glow.copy(alpha = 0.35f), spotColor = glow.copy(alpha = 0.35f))
             .glass(RoundedCornerShape(26.dp), strong = true)
             .border(1.5.dp, Brush.linearGradient(listOf(glow.copy(alpha = 0.7f), glow.copy(alpha = 0.1f), glow.copy(alpha = 0.45f))), RoundedCornerShape(26.dp))

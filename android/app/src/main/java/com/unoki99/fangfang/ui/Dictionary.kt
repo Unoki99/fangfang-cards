@@ -941,7 +941,9 @@ fun DictionaryTab() {
 /** a row of choices, one picked (like a segmented control) */
 @Composable
 fun <V> Segmented(options: List<Pair<V, String>>, selected: V, onSelect: (V) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(T.fn).border(1.dp, T.fnEdge, RoundedCornerShape(10.dp)).padding(2.dp)) {
+    // (Windows: in the middle, not across the whole window)
+    val row = if (Desk.on) modifier.fillMaxWidth().middle(640.dp) else modifier.fillMaxWidth()
+    Row(row.clip(RoundedCornerShape(10.dp)).background(T.fn).border(1.dp, T.fnEdge, RoundedCornerShape(10.dp)).padding(2.dp)) {
         for ((v, name) in options) {
             val on = v == selected
             Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (on) T.key else Color.Transparent).clickable { onSelect(v) }

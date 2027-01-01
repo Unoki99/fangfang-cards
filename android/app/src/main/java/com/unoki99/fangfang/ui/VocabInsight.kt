@@ -203,7 +203,7 @@ fun VocabInsightPage(onBack: () -> Unit) {
         TopBar(tr("詞彙分析"), onBack, settings = false)
         val v = a
         if (v == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = T.greenInk) }; return@Column }
-        Column(Modifier.align(Alignment.CenterHorizontally).fillMaxSize().widthIn(max = 760.dp).dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.align(Alignment.CenterHorizontally).fillMaxSize().within(760.dp).dragScrollY(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // the three kinds, in one bar
             val kinds = listOfNotNull(Triple(tr("組合詞"), v.composed, composedTint), Triple(tr("獨立的詞"), v.alone, aloneTint), if (han) Triple(tr("單字詞"), v.single, singleTint) else null)
             VocabBox {

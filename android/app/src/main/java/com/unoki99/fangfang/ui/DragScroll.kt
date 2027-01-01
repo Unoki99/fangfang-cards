@@ -66,8 +66,9 @@ fun Modifier.mouseDrag(state: ScrollableState, horizontal: Boolean = false): Mod
     }
 }
 
-/** .verticalScroll(state), and a mouse drag scrolls it too */
-fun Modifier.dragScrollY(state: ScrollState): Modifier = mouseDrag(state).verticalScroll(state)
+/** .verticalScroll(state), and a mouse drag scrolls it too. On Windows what's in it stays at most `max` wide, in the middle */
+fun Modifier.dragScrollY(state: ScrollState, max: androidx.compose.ui.unit.Dp = Desk.page): Modifier =
+    mouseDrag(state).verticalScroll(state).then(if (Desk.on) Modifier.middle(max) else Modifier)
 
 /** .horizontalScroll(state), and a mouse drag scrolls it too */
 fun Modifier.dragScrollX(state: ScrollState): Modifier = mouseDrag(state, horizontal = true).horizontalScroll(state)
@@ -83,11 +84,16 @@ fun LazyColumn(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(),
     userScrollEnabled: Boolean = true,
+    /** (song lyrics: as wide as the window, also on Windows) */
+    wide: Boolean = false,
     content: LazyListScope.() -> Unit,
-) = androidx.compose.foundation.lazy.LazyColumn(modifier = modifier.mouseDrag(state), state = state,
-    contentPadding = contentPadding, reverseLayout = reverseLayout, verticalArrangement = verticalArrangement,
-    horizontalAlignment = horizontalAlignment, flingBehavior = flingBehavior, userScrollEnabled = userScrollEnabled,
-    content = content)
+) {
+    val (m, pad) = if (wide) modifier to contentPadding else middleList(modifier, contentPadding)
+    androidx.compose.foundation.lazy.LazyColumn(modifier = m.mouseDrag(state), state = state,
+        contentPadding = pad, reverseLayout = reverseLayout, verticalArrangement = verticalArrangement,
+        horizontalAlignment = horizontalAlignment, flingBehavior = flingBehavior, userScrollEnabled = userScrollEnabled,
+        content = content)
+}
 
 /** Compose's LazyVerticalGrid, a mouse drag scrolling it too */
 @Composable
@@ -102,7 +108,10 @@ fun LazyVerticalGrid(
     flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(),
     userScrollEnabled: Boolean = true,
     content: LazyGridScope.() -> Unit,
-) = androidx.compose.foundation.lazy.grid.LazyVerticalGrid(columns = columns,
-    modifier = modifier.mouseDrag(state), state = state, contentPadding = contentPadding, reverseLayout = reverseLayout,
-    verticalArrangement = verticalArrangement, horizontalArrangement = horizontalArrangement,
-    flingBehavior = flingBehavior, userScrollEnabled = userScrollEnabled, content = content)
+) {
+    val (m, pad) = middleList(modifier, contentPadding)
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(columns = columns,
+        modifier = m.mouseDrag(state), state = state, contentPadding = pad, reverseLayout = reverseLayout,
+        verticalArrangement = verticalArrangement, horizontalArrangement = horizontalArrangement,
+        flingBehavior = flingBehavior, userScrollEnabled = userScrollEnabled, content = content)
+}

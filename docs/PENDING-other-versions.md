@@ -62,3 +62,9 @@ install/, copy them when they change), 熟悉, 華語 meanings in two languages 
 tone colours, 各地讀音 in English, grammar rounds kept when left. Different here: in the lists a word is marked 熟悉 from its
 entry (a row has one action each way). help.json is the iPhone's; ui_en.json has all the iPhone's keys and the ones only
 used here.
+
+## Windows' own look (2.65)
+
+Desk.kt: on Windows only (Desk.on), sizes at 84 % (介面大小, Ctrl + / −), pages and lists at most 900 wide in the middle, plain solid
+buttons and cards instead of glass, tabs in one low row. The Mac, tablets and phones are as before. There, a
+`.fillMaxSize().widthIn(max = …)` still does nothing on a wide screen (`.within(…)` is what works): not changed without asking.

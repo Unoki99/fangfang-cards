@@ -337,7 +337,7 @@ fun YtLyricsScreen() {
         if (UI.lyricsFloat) FloatSettings()
         LyricsTransRow(song)
         if (st.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(12.dp), color = T.btnEdge, trackColor = T.fnEdge)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, wide = true, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // (row 0: which lyrics, when there are several; yours marked)
             item {

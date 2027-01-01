@@ -90,6 +90,8 @@ object Prefs : KeyValue {
     val swellAnim = Pref("swellOn", true)
     val widgetBG = Pref("widgetBG", 0.45f)
     val textSize = Pref("textSize", 0)
+    /** 介面大小 (Windows only: Desk.zooms) */
+    val deskZoom = Pref("deskZoom", com.unoki99.fangfang.ui.Desk.USUAL)
     val syncDevices = Pref("syncDevices", true)
     val topic = Pref("topic", -1)
     val dictTab = Pref("dictTab", 0)
@@ -358,14 +360,14 @@ object Prefs : KeyValue {
     val noteReadings = Pref("noteReadings", true)
 
     private val all = listOf<Pref<*>>(rom, place, toneSys, toneMarks, hongimTone1, hongimTone1Space, hongimSpaceAll, hongimLightKeep, toneGlow, hideMeaning, autoPlay, autoPlayTimes, volume, radioVolume, goal, sessionSize,
-        audioBase, theme, swellAnim, widgetBG, textSize, syncDevices, topic, dictTab, lookupQuery, pronQuery, convText, latin,
+        audioBase, theme, swellAnim, widgetBG, textSize, deskZoom, syncDevices, topic, dictTab, lookupQuery, pronQuery, convText, latin,
         swaps, swapOff, compareA, compareB, backupFolder, lastBackup, deviceId,
         lang, zhRom, zhPlace, zhList, zhTopic, zhDictTab, zhLookupQuery, zhConvText, wordGap, courseMarks, entryBoxes, imeOn, imeCJ, imeWB, imeLiu,
         copyTpl, copyEx, copySep, copyGap, memoryPairs, practiceTw, practiceZh, practiceByLang, practiceGroups, zhEnglish, zhMeaningPair, hideReading, practiceWrite, themeMotion, motionSaver,
         zhCopyTpl, zhCopyEx, zhCopySep, handTrace, freeCell, freeText, idiomSource, idiomCount, idiomReading, lockWord, lockSource, radioStations, radioStarted, radioStartedSvEn, handList, handShuffle, handOwn, handPad, handPressure, handRainbow, handInk, handFont, handWidth, handDelay, radicalMode, zhCompareA, zhCompareB, toneColorsTw, toneColorsZh, toneColorsYue, toneColorsHak, mandRom, yueRom, hakRom, hakAccent, lastZh, convertTab, readingsQuery, simplified, pickedLanguage, sidewaysButtons, uiLanguage, jaRom, twEnglish, hakEnglish, handNumbers, handTestPad, fallingBest, numbersMode, numbersLevel, dragonBest, dragonSeconds, dragonHand, relayServer, geminiKey, geminiOn, geminiModel, customColors, aiTransLang, aiTransCache, setupDone, appIcon, bgPhotoAmount, bgPhotoVersion, coopName, coopMode, coopRounds, dailyNew, helpButton, helpX, helpY, grammarHistory, noteScript, noteMarkColor, lyricsTrans, lyricsTransLang, lyricsTransLines, songLineLangs, lrcReaction, ytLyricSource, ownRom, svGenderBest, dictFont, lyricsReadings, lyricsWord, lyricsFloatSize, lyricsFloatReadings, lyricsFloatWidth, lyricsFloatWord, songLanguages, radioAlarmOn, radioAlarmTime, radioAlarmStation, savedSongs, karaokeSize, karaokeReadings, karaokeWord, karaokeSpaced, micVolume, micEcho, lyricsBall, lyricsBallLead, svRom, enRom, enShowEn, enShowZh, enShowSv, enList, svGuessZh, svMeanings, convAnyPlace) + copyOn + copyStyle + copyPreText + jaColors + svColors + listOf<Pref<*>>(grammarExplainLang, noteReadings, deviceTag, achieveBest, achieveSeen, videoWordsCleared, videoLang, videoLinks, lyricsTools)
 
     /** 使用者 (Profiles): the settings that are a user's (all but the device's own: the backup folder, its id) */
-    fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== deviceTag && it !== syncDevices }
+    fun userPrefs(): List<Pref<*>> = all.filter { it !== backupFolder && it !== deviceId && it !== deviceTag && it !== syncDevices && it !== deskZoom }
 
     fun init(ctx: Context) {
         if (::sp.isInitialized) return

@@ -49,8 +49,10 @@ enum class FF(val size: Float, val weight: FontWeight = FontWeight.Normal) {
     Headline(17f, FontWeight.SemiBold), Title3(20f), Title2(22f), Title(28f), LargeTitle(34f)
 }
 
-fun ff(style: FF, weight: FontWeight? = null): TextStyle = TextStyle(fontSize = style.size.sp, fontWeight = weight ?: style.weight)
-fun sz(size: Float, weight: FontWeight = FontWeight.Normal): TextStyle = TextStyle(fontSize = size.sp, fontWeight = weight)
+/** (Windows: everything is smaller there, so the smallest letters are a little bigger to begin with) */
+private fun seen(size: Float): Float = if (!Desk.on || size >= 15f) size else if (size >= 13f) maxOf(size, 14f) else if (size >= 12f) 13.5f else 13f
+fun ff(style: FF, weight: FontWeight? = null): TextStyle = TextStyle(fontSize = seen(style.size).sp, fontWeight = weight ?: style.weight)
+fun sz(size: Float, weight: FontWeight = FontWeight.Normal): TextStyle = TextStyle(fontSize = (if (Desk.on) maxOf(size, 12.5f) else size).sp, fontWeight = weight)
 fun lat(size: Float): TextStyle = TextStyle(fontSize = size.sp, fontFamily = T.lat)
 
 @Composable
@@ -168,7 +170,7 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 
 /** a surface in the app's plain style */
 fun Modifier.surface(shape: Shape = RoundedCornerShape(18.dp), fill: Color = T.fn, edge: Color = T.fnEdge, width: Dp = 2.dp) =
-    this.background(fill, shape).border(width, edge, shape)
+    if (Desk.on) Desk.shape(shape).let { this.background(fill, it).border(minOf(width, 1.dp), edge, it) } else this.background(fill, shape).border(width, edge, shape)
 
 // MARK: buttons
 
@@ -189,10 +191,10 @@ fun ProminentButton(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Co
 private fun GlassButton(onClick: () -> Unit, modifier: Modifier, tint: Color?, enabled: Boolean, ink: Color, content: @Composable RowScope.() -> Unit) {
     val src = remember { MutableInteractionSource() }
     Row(
-        modifier.heightIn(min = 40.dp).pressShrink(src).glass(RoundedCornerShape(50), tint, strong = tint != null)
+        modifier.heightIn(min = if (Desk.on) 36.dp else 40.dp).pressShrink(src).glass(RoundedCornerShape(50), tint, strong = tint != null)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .clickable(src, PressDim, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).hand()
-            .padding(horizontal = 18.dp, vertical = 9.dp),
+            .clickable(src, buttonTouch, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).hand()
+            .padding(horizontal = if (Desk.on) 16.dp else 18.dp, vertical = if (Desk.on) 7.dp else 9.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides ink) {
@@ -441,6 +443,26 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     // (with a keyboard: ⌘F / Ctrl+F puts the cursor in the search field on screen)
     DisposableEffect(focus) { SearchFocus.add(focus); onDispose { SearchFocus.remove(focus) } }
+    // (Windows: one line as low as its buttons, not the phone's tall one)
+    if (Desk.on) {
+        val shape = RoundedCornerShape(9.dp)
+        androidx.compose.foundation.text.BasicTextField(value, onChange, modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = if (onSubmit != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Default),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSubmit?.invoke() }, onDone = { onSubmit?.invoke() }),
+            textStyle = TextStyle(fontSize = fontSize, color = T.glyph, fontFamily = family), cursorBrush = androidx.compose.ui.graphics.SolidColor(T.btnInk),
+            decorationBox = { inner ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(shape).background(T.fn).border(1.dp, T.fnEdge, shape).padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Icon(Icons.Rounded.Search, null, tint = T.muted, modifier = Modifier.size(20.dp))
+                    Box(Modifier.weight(1f).padding(vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(hint, color = T.muted, style = TextStyle(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        inner()
+                    }
+                    if (value.isEmpty()) whenEmpty?.invoke() else ClearIcon(value, onChange, focus)
+                }
+            })
+        return
+    }
     TextField(
         value, onChange, modifier = modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)).focusRequester(focus), singleLine = true,
         // (Enter searches, where there's a button to search with)

@@ -54,7 +54,7 @@ fun PracticeSwipeScreen(onClose: () -> Unit) {
                     SoftButton(onClick = onClose, Modifier.widthIn(min = 130.dp).heightIn(min = 44.dp)) { Txt(tr("結束"), ff(FF.Subheadline), T.glyph) }
                 }
             }
-            else -> Column(Modifier.fillMaxSize().widthIn(max = 560.dp).padding(16.dp).align(Alignment.CenterHorizontally),
+            else -> Column(Modifier.fillMaxSize().within(560.dp, 800.dp).padding(16.dp).align(Alignment.CenterHorizontally),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Txt(tr("{0}・剩 {1} 個", Store.practiceName, queue.size), ff(FF.Footnote), T.muted)
                 Spacer(Modifier.height(12.dp))

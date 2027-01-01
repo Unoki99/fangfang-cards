@@ -681,7 +681,7 @@ fun PracticeScopeMenu() {
 fun ToneColorPickerPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("選聲調顏色"), onBack, settings = false)
-        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).widthIn(max = 700.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxSize().dragScrollY(rememberScrollState()).padding(16.dp).within(700.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ToneColorPickerBody()
             Spacer(Modifier.height(40.dp))
         }
