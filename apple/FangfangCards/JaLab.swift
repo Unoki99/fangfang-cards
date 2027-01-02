@@ -54,6 +54,7 @@ struct JaWordExtras: View {
     let dict: ZhDict
     let entry: ZhEntry
     @EnvironmentObject var store: Store
+    @AppStorage(JaLook.formsKey) private var forms = 0
 
     /// the word's kanji, each once
     private var kanji: [String] {
@@ -71,7 +72,7 @@ struct JaWordExtras: View {
                 }
             }
             if case let (c, t)? = JaGrammar.classOf(entry) {
-                JaConjugationBlock(entry: entry, cls: c, text: t)
+                if forms != 2 { JaConjugationBlock(entry: entry, cls: c, text: t, folds: forms == 1) }
                 NavigationLink(value: JaLabRef(k: entry.k)) {
                     TileLabel(icon: "slider.horizontal.3", title: trs("在實驗室組合"))
                 }.tip("在實驗室組合")
@@ -123,6 +124,9 @@ struct JaConjugationBlock: View {
     let entry: ZhEntry
     let cls: JaClass
     let text: String
+    /// shown after a tap on its title
+    var folds = false
+    @State private var open = false
     @EnvironmentObject var store: Store
     @Environment(\.horizontalSizeClass) private var hsc
 
@@ -134,10 +138,18 @@ struct JaConjugationBlock: View {
         let bigs = groups.filter { $0.rows.count > 2 }
         let singles = groups.filter { $0.rows.count == 1 }
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(tr("活用")).ffFont(.caption, .bold).foregroundStyle(T.muted)
-                InfoChip.yellow(trs(cls.name))
-            }
+            if folds {
+                Button { withAnimation(.snappy) { open.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        title
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down").ffFont(.caption, .semibold).foregroundStyle(T.muted).rotationEffect(.degrees(open ? 180 : 0))
+                    }
+                    .contentShape(Rectangle())
+                }.tip("活用")
+                .buttonStyle(.fangPlain)
+            } else { HStack(spacing: 8) { title } }
+            if !folds || open {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: wide ? 2 : 1), spacing: 10) {
                 ForEach(pairs) { group($0, columns: 2) }
             }
@@ -147,10 +159,16 @@ struct JaConjugationBlock: View {
                     ForEach(singles) { group($0, columns: 1) }
                 }
             }
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(T.fn.opacity(0.55)))
+    }
+
+    @ViewBuilder private var title: some View {
+        Text(tr("活用")).ffFont(.caption, .bold).foregroundStyle(T.muted)
+        InfoChip.yellow(trs(cls.name))
     }
 
     /// a group: its name in its colour, then its forms side by side

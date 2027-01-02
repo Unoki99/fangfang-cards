@@ -1077,6 +1077,7 @@ final class ZhDict: @unchecked Sendable {
         isYue = obj["lang"] as? String == "yue"
         isHak = obj["lang"] as? String == "hak"
         isJa = obj["lang"] as? String == "ja"
+        if obj["lang"] as? String == "ja" { JaData.warm() }
         isEn = obj["lang"] as? String == "en"
         isSv = obj["lang"] as? String == "sv" || isEn
         svFinal = obj["lang"] as? String == "sv" && (obj["v"] as? Int ?? 0) >= 5
@@ -1284,6 +1285,12 @@ final class ZhDict: @unchecked Sendable {
 
     /// an entry's reading as it's shown with the word (瑞典語: with its IPA after the morphemes)
     func reading(of e: ZhEntry, _ place: Int, _ mode: Int) -> AttributedString {
+        // (日語: in the pitch's shades; none when 設定 hides it, or when it only says the word again)
+        if isJa {
+            let head = JaLook.head(e)
+            if JaLook.reading == 2 || (mode == 1 && !Self.jaHasKanji(head) && !(JaLook.pitch && JaData.accents[e.k] != nil)) { return AttributedString() }
+            return jaReadingLine(e, mode)
+        }
         let r = reading(e.syl(place), mode)
         return isSv && !isEn ? SvIpa.after(r, e.k) : r
     }
@@ -1459,6 +1466,7 @@ final class ZhDict: @unchecked Sendable {
     static let svNT = "ⁿ⁄ₜ"
     /// an entry's word as a headword: 瑞典語's -n / -t ending as one letter (ingeⁿ⁄ₜ), in the colour of the n
     func headText(_ e: ZhEntry, _ syl: [String], base: Color?) -> AttributedString {
+        if isJa { return hanText(JaLook.head(e), syl, base: base) }
         var a = hanText(e.h, syl, base: base)
         guard svHasNT(e), let last = a.characters.indices.last else { return a }
         var x = AttributedString(Self.svNT)
@@ -1654,11 +1662,18 @@ final class ZhDict: @unchecked Sendable {
             let first = e.firstLang
             defs = parts.filter { $0.0 == first }.flatMap { $0.1 } + parts.filter { $0.0 != first }.flatMap { $0.1 }
         }
+        // 日語: the languages 設定 says, in its order (a word without any written: its English)
+        if isJa {
+            let langs = e.jaLangs
+            let english = langs.contains(2) ? defs0 : defs0.map { Def(p: "", t: "", x: $0.x, sy: nil, an: nil) }.filter { !$0.x.isEmpty }
+            defs = langs.filter { $0 != 2 }.map { l in Def(p: l == 0 ? "中" : "瑞", t: e.jaMeanings(l).joined(separator: l == 0 ? "；" : "、"), x: [], sy: nil, an: nil) }
+            if langs.first == 2 { defs = english + defs } else { defs += english }
+        }
         if defs.isEmpty { defs = defs0 }
         let variant: [String: Variant]? = e.lu.map { lu in
             ["1": Variant(r: [readingPlain(lu, 0)], z: readingPlain(lu, 1))]
         }
-        return Card(k: e.k, h: Simp.show(e.h), r: [readingPlain(e.tw, 0)], z: isEn ? "" : readingPlain(e.tw, 1), a: nil, g: "", d: defs,
+        return Card(k: e.k, h: isJa ? JaLook.head(e) : Simp.show(e.h), r: [readingPlain(e.tw, 0)], z: isEn ? "" : readingPlain(e.tw, 1), a: nil, g: "", d: defs,
                     c: nil, zo: nil, v: variant, o: nil, s: nil,
                     t: e.spec == 1 ? "臺灣特有" : (e.spec == 2 ? "大陸特有" : (e.spec == Self.sichuanSpec ? "四川話" : nil)),
                     sy: nil, an: nil, cats: e.level(list) > 0 ? [e.level(list)] : nil, zs: e.tw, zl: e.lu, web: e.audio, zc: e.sc, zcKind: e.scKind)
@@ -2057,6 +2072,9 @@ final class ZhDict: @unchecked Sendable {
         var exact = (byHan[q] ?? []) + (byPlain[kana] ?? [])
         if latin { exact += byPlain[letters] ?? [] }
         f.words = take(exact)
+        // (a meaning written for the app, in Chinese or Swedish: 吃, äta)
+        // (one in plain letters: when it isn't an English word, below)
+        if !latin { f.words += take(JaData.find(q).compactMap { index[$0] }) }
         // a form of a word: its dictionary form (only words that conjugate)
         var forms: [Int] = []
         for key in Set([q, kana]) {
@@ -2094,6 +2112,7 @@ final class ZhDict: @unchecked Sendable {
         if latin && letters.count >= 1 {
             let h = englishHits(q)
             f.english = h.list
+            if h.best > 1 { f.words += take(JaData.find(q).compactMap { index[$0] }) }
             // an English word asked for (no word read that way, or a meaning that's exactly it): English first
             f.englishFirst = h.best <= 1 && (f.words.isEmpty || h.best == 0)
         }

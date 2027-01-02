@@ -1936,6 +1936,8 @@ struct SwellWords: View {
     var rubyFont: Font = .system(size: 12)
     /// (歌詞 with 英文翻譯 on: each line's English under it, in this text: the 漢字 side's, not the readings')
     var english = false
+    /// (日語's sentences: each piece cut at its kanji, their readings over them; empty: none)
+    var furigana: [[JaCell]]? = nil
     let onTap: (Int) -> Void
     @State private var frames: [Int: CGRect] = [:]
     /// which word is swollen: kept in its own object, so only the words notice when it changes
@@ -1972,7 +1974,18 @@ struct SwellWords: View {
 
     /// a piece's text, with its reading under it when there is one (歌詞)
     @ViewBuilder private func word(_ i: Int, _ t: AttributedString) -> some View {
-        if let r = ruby, i < r.count, let rt = r[i] {
+        if let f = furigana, i < f.count {
+            // (every piece as tall, so the line stays straight)
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(f[i]) { c in
+                    VStack(spacing: 0) {
+                        Text(c.over ?? AttributedString(" ")).ffFont(.caption2).lineLimit(1).fixedSize()
+                        Text(c.text)
+                    }
+                }
+            }
+            .toneGlow()
+        } else if let r = ruby, i < r.count, let rt = r[i] {
             VStack(spacing: 0) {
                 Text(t).toneGlow()
                 Text(rt).font(rubyFont).lineLimit(1).fixedSize().environment(\.noToneGlow, true)

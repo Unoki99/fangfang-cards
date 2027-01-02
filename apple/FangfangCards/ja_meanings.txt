@@ -1,0 +1,3001 @@
+# Written from JMdict's English (EDRDG, CC BY-SA 4.0), shared the same way (licenses/ja-meanings-data.txt)
+の	日の	的（表示所屬）；把動詞、形容詞變成名詞	-s (ägande), av; gör om till substantiv
+に	日に	在（地點、時間）；到、向；給	på, i, vid (plats, tid); till; för att
+は	日は	（主題助詞）…呢、…的話	(ämnespartikel) vad gäller; (kontrast)
+が	日が	（主語助詞）；但是	(subjektspartikel); men
+を	日を	把（受詞助詞）	(objektspartikel)
+で	日で	在（動作的地點）；用、以	i, på (där något sker); med, genom
+し	日し	又…又；因為	och, dessutom; eftersom
+と	日と	和、跟；一…就、如果	och, med; om, när
+な	日な	不要、別；…啊（語尾）	gör inte; (slutpartikel)
+も	日も	也；連…也	också; även
+ない	日ない	不、沒有	inte
+出	日で	出來、外出；出身	utgång, framträdande; ursprung
+だ	日だ	是	är
+か	日か	…嗎；或者	(frågepartikel); eller
+から	日から	從、自；因為	från, sedan; eftersom
+です	日です	是（禮貌）	är (artigt)
+する	日する	做；使成為	göra; göra till
+よ	日よ	…喔、…啊（語尾）	du, vet du (slutpartikel)
+無い	日ない	沒有、不存在	finns inte, saknas
+さ	日さ	…度、…性（使形容詞變名詞）；…啦	-het (bildar substantiv); (slutpartikel)
+いる	日いる	有、在（人、動物）；正在…	finnas, vara (levande); hålla på att
+ね	日ね	…吧、…對吧	visst?, eller hur?
+てる	日てる	正在…（ている的口語）	hålla på att (talspråk)
+人	日じん	…人（國籍、身分）	-are, -bo (nationalitet, grupp)
+人	日ひと	人	människa, person
+人	日にん	…個人（量詞）	(räkneord för personer)
+や	日や	…啦…啦、和（列舉）	och, sådant som (uppräkning)
+日	日ひ	日子、天；太陽	dag; sol
+日	日にち	星期日；…日、…天	söndag; dag (i månaden), antal dagar
+いい	日いい	好；可以	bra; okej
+事	日こと	事情	sak, händelse
+要る	日いる	需要	behövas
+そう	日そう	好像…、看起來…	ser ut att, verkar
+この	日この	這個	den här, detta
+って	日って	聽說、說是；即使	han säger att, sägs att; även om
+そう	日そう＊	那樣；是的	så, på det sättet; ja
+ば	日ば	如果…的話	om
+たら	日たら	如果、…的時候	om, när
+けど	日けど	但是、不過	men
+これ	日これ	這、這個	det här
+有る	日ある	有、在（東西）	finnas (om saker), ha
+或る	日ある	某個	en viss
+年	日とし	年；年齡、歲數	år; ålder
+年	日ねん	年；…年級	år; årskurs
+その	日その	那個	den där, det
+たい	日たい	想要…	vilja
+まで	日まで	到、直到；甚至	till, tills; till och med
+的	日てき	…的、…性的	-mässig, -lig
+なら	日なら	如果…的話；至於	om; vad gäller
+者	日もの	…的人	person, den som
+月	日つき	月亮；月	måne; månad
+月	日がつ	…月	månad (i datum)
+中	日なか	裡面；當中	inuti; bland, mitt i
+中	日ちゅう	中等；…之中、正在…	medel; i, under pågående
+中	日じゅう	整個…、全…	hela, genom hela
+何	日なに	什麼	vad
+それ	日それ	那、那個	det, den
+でも	日でも	但是；連…也；無論	men; även; oavsett
+何	日なん	什麼；幾…	vad; hur många
+私	日わたし	我	jag
+私	日あたし	我（女性口語）	jag (kvinnligt, vardagligt)
+時	日とき	時候、時間	tid, stund; när
+時	日じ	…點（鐘）；…時	klockan; vid, när
+わ	日わ	…呢、…啊（語尾）	(slutpartikel, känsla)
+もの	日もの	因為…嘛	för att, eftersom
+一	日いち	一	ett
+へ	日へ	往、向	till, mot
+一	日ひと	一（唸數字時）	ett (vid räkning)
+今	日いま	現在	nu
+方	日ほう	方向；…的那一邊	riktning; sidan, det ena av två
+さん	日さん	…先生、…小姐	herr, fru, fröken
+ので	日ので	因為、所以	eftersom, därför
+方	日かた	…方法；位（人，禮貌）	sätt att; person (artigt)
+あっ	日あっ	啊、哎	å, oj
+として	日として	作為、以…的身分	som, i egenskap av
+増し	日まし	更好、較好；增加	bättre; ökning
+日本	日にほん	日本	Japan
+御	日お	（敬語接頭詞）	(hövligt förled)
+自分	日じぶん	自己	själv
+様	日よう	樣子、好像；…的方法	utseende, som om; sätt
+より	日より	比；從	än; från
+俺	日おれ	我（男性口語）	jag (manligt, vardagligt)
+とか	日とか	…之類的、或什麼的	och sådant, eller något
+前	日ぜん	前…、之前的	förra, före detta
+前	日まえ	前面；以前	framför; före, sedan
+気	日き	心情；精神；意思	känsla, sinne; lust, avsikt
+時間	日じかん	時間；小時	tid; timme
+どう	日どう	怎麼樣、如何	hur
+丈	日だけ	只、只有；…的程度	bara; så mycket som
+もう	日もう	已經；快要；再	redan; snart; till, mer
+目	日め	眼睛；眼光	öga; blick
+生る	日なる	結（果實）	bära frukt
+成る	日なる	變成、成為	bli
+え	日え	咦、什麼	va?, eh?
+話	日はなし	話、談話；故事	samtal, prat; berättelse
+なり	日なり	…或者…；一…就	eller; så snart
+と言う	日という	叫做…的、所謂的	som heter, så kallad
+思う	日おもう	想、覺得	tänka, tycka
+家	日いえ	房子、家；家庭	hus, hem; familj
+家	日うち	家、我家	hem, mitt hem
+家	日け	…家（姓氏後）	familjen, huset (efter namn)
+分	日ふん	分鐘	minut
+分	日ぶん	部分；份量	del; mängd
+かも	日かも	可能、也許	kanske
+たり	日たり	又…又…（列舉動作）	än det ena, än det andra
+為	日ため	為了；因為；好處	för, till nytta för; på grund av
+円	日えん	日圓；圓	yen; cirkel
+後	日あと	後面；之後；剩下的	bakom; senare; resten
+後	日のち	後來、以後	senare, därefter
+後	日ご	…之後	efter
+蟻	日あり	螞蟻	myra
+物	日もの	東西、物品	sak, föremål
+のに	日のに	明明…卻；要是…就好了	fastän; om bara
+みたい	日みたい	好像…似的	som, liknande
+二	日に	二	två
+良い	日よい	好、優良；可以	bra; lagom
+好き	日すき	喜歡；愛	tycka om; kär
+ここ	日ここ	這裡	här
+性	日せい	性別；性質；性	kön; natur; sex
+ぞ	日ぞ	…喔、…啦（強調）	(eftertryckligt slutord)
+大	日おお	大的	stor-
+大	日だい	大、巨大；…大小	stor; lika stor som
+考え	日かんがえ	想法、考慮	tanke, idé
+回	日かい	次、回	gång
+上	日うえ	上面；以上	ovanpå, uppe; över
+上	日かみ	上游；上半部	övre lopp; övre del
+上	日じょう	在…上；上等	ur synpunkten; överklassig, bäst
+感じ	日かんじ	感覺	känsla, intryck
+数	日かず	數目	antal
+数	日すう	幾個；數量	flera; antal
+必要	日ひつよう	必要、需要	nödvändig; behov
+等	日など	等等	med mera, till exempel
+来	日らい	下一個（年、季）；…以來	nästa (år m.m.); sedan
+そんな	日そんな	那樣的；哪有	sådan; inte alls!
+万	日まん	一萬	tiotusen
+なんて	日なんて	什麼的、之類的	sådant som, något som
+世界	日せかい	世界	värld
+他	日た	其他	annan
+誰	日だれ	誰	vem
+ちょっと	日ちょっと	一點點；等一下	lite; ett ögonblick
+他	日ほか	別的、另外	annan, annat ställe
+本	日ほん	書；本（量詞）；這個	bok; denna; huvud-
+あれ	日あれ	那個（遠處）	den där (långt bort)
+第	日だい	第…	nummer (ordningstal)
+仕事	日しごと	工作	arbete
+言う	日いう	說；叫做	säga; kalla
+しか	日しか	只、只有（接否定）	bara (med nekning)
+ああ	日ああ	啊；是啊	å, ack; ja
+ああ	日ああ＊	那樣	så där
+県	日けん	縣（日本的行政區）	prefektur, län
+市	日いち	市場、市集	marknad
+市	日し	市、城市	stad
+問題	日もんだい	問題	problem, fråga
+同じ	日おなじ	一樣、相同	samma
+こんな	日こんな	這樣的	sådan här
+について	日について	關於	om, angående
+系	日けい	系統、…系	system, -grupp
+度	日たび	次、每次	gång, varje gång
+度	日ど	度；次	grad; gång
+手	日て	手；方法	hand; sätt
+ゲーム	日ゲーム	遊戲	spel
+又	日また	又、再；也	igen; också
+情報	日じょうほう	資訊、消息	information
+思い	日おもい	想法、心意；願望	tanke, känsla; önskan
+そして	日そして	然後、而且	och, sedan
+関係	日かんけい	關係	förhållande, samband
+三	日さん	三	tre
+くらい	日くらい	大約；…的程度	ungefär; så att, till den grad
+出来る	日できる	能、會；做好、完成	kunna; bli klar
+僕	日ぼく	我（男性）	jag (manligt)
+会	日かい	會議、聚會；協會	möte; förening
+くれる	日くれる	給（我）	ge (mig)
+ながら	日ながら	一邊…一邊；雖然	medan; trots att
+力	日ちから	力量、能力	kraft, förmåga
+力	日りょく	…力	-kraft
+国	日くに	國家；故鄉	land; hemort
+今日	日きょう	今天	idag
+しかし	日しかし	可是、然而	men, dock
+本当に	日ほんとうに	真的	verkligen
+可能	日かのう	可能、可以	möjlig
+子	日こ	小孩、孩子	barn
+車	日くるま	車、汽車；輪子	bil, vagn; hjul
+場合	日ばあい	情況、場合	fall, tillfälle
+以上	日いじょう	以上；既然	minst, över; eftersom nu
+多い	日おおい	多	många, mycket
+ちゃん	日ちゃん	小…（親暱稱呼）	(smeksam titel efter namn)
+金	日かね	錢；金屬	pengar; metall
+金	日きん	金、黃金；金牌	guld; guldmedalj
+子	日ね	子（鼠，地支）	råttan (zodiaken)
+男	日おとこ	男人	man
+間	日あいだ	之間、期間	mellanrum; under tiden
+あの	日あの	那個（雙方都知道的）	den där
+あの	日あの＊	那個…、請問	öh, ursäkta
+間	日ま	空隙；時間；房間	mellanrum; stund; rum
+間	日かん	期間；…之間	tidsperiod; mellan
+出来	日しゅったい	發生	händelse, inträffa
+なんか	日なんか	…什麼的、之類	något sådant som
+出来	日でき	做工、成果；成績	utförande; resultat
+所	日ところ	地方、處所	plats, ställe
+人間	日にんげん	人、人類	människa
+女	日おんな	女人	kvinna
+名	日な	名字；名聲	namn; rykte
+やる	日やる	做；給（晚輩、動物）	göra; ge (till yngre, djur)
+位	日くらい	地位、王位	rang, tron
+次	日つぎ	下一個、其次	nästa
+様	日さま	…大人、…先生、…小姐（敬稱）	herr, fru (mycket artigt)
+行く	日いく	去	gå, åka
+位	日い	第…名；位	plats, rang
+鴨	日かも	鴨子；好騙的人	and; lättlurat offer
+欲しい	日ほしい	想要	vilja ha
+女性	日じょせい	女性	kvinna
+東京	日とうきょう	東京	Tokyo
+見る	日みる	看	se, titta
+歳	日さい	…歲	år gammal
+ただ	日ただ	普通的；免費；只是	vanlig; gratis; bara
+御	日ご	（敬語接頭詞，接漢語詞）	(hövligt förled)
+意味	日いみ	意思、意義	betydelse
+べき	日べき	應該	bör, ska
+一緒	日いっしょ	一起	tillsammans
+そこ	日そこ	那裡	där
+多く	日おおく	大多數；很多	många; de flesta
+君	日きみ	你；君主	du; härskare
+君	日くん	…君（稱男性同輩或晚輩）	(titel för pojkar och yngre män)
+下さい	日ください	請…；請給我	var snäll och; ge mig
+達	日たち	…們	(bildar plural för personer)
+結果	日けっか	結果	resultat
+使用	日しよう	使用	användning
+悪い	日わるい	壞、不好；對不起	dålig, ond; ledsen
+によって	日によって	根據；由於；藉由	beroende på; genom, av
+もっと	日もっと	更、再多	mer, ännu mer
+新	日しん	新	ny-
+生	日なま	生的；現場	rå; direktsänd
+店	日みせ	店	affär, butik
+店	日てん	…店	-butik
+顔	日かお	臉；表情	ansikte
+参加	日さんか	參加	deltagande
+写真	日しゃしん	照片	foto
+内	日うち	裡面；趁…的時候	inne; medan, inom
+しまう	日しまう	做完、…掉；收起來	göra klart, råka; lägga undan
+先	日さき	前端；前方；首先	spets; framför; först
+感	日かん	…感	-känsla
+内	日ない	…內	inom, inuti
+ぜ	日ぜ	…啦、…吧（男性語氣）	(manlig slutpartikel)
+会社	日かいしゃ	公司	företag
+最近	日さいきん	最近	nyligen, på sistone
+声	日こえ	聲音（人、動物）	röst
+違う	日ちがう	不同；不對	skilja sig; vara fel
+用	日よう	事情；用途	ärende; användning
+お願い	日おねがい	請求、拜託	begäran; snälla
+だって	日だって	因為；連…也	för att; även
+時代	日じだい	時代	tidsålder
+少し	日すこし	一點、少許	lite
+十	日じゅう	十	tio
+頭	日とう	…頭（大型動物的量詞）	(räkneord för stora djur)
+頭	日あたま	頭；頭腦	huvud; hjärna
+子供	日こども	小孩	barn
+高	日たか	數量、金額	mängd, belopp
+お前	日おまえ	你（不客氣）	du (rakt, grovt)
+アメリカ	日アメリカ	美國	USA, Amerika
+心	日こころ	心、內心	hjärta, sinne
+彼	日かれ	他；男朋友	han; pojkvän
+心	日しん	內心；核心	hjärta; kärna
+何て	日なんて	多麼；什麼	vilken, så; vad
+等	日ら	…們；…等	(plural); omkring
+無料	日むりょう	免費	gratis
+名前	日なまえ	名字	namn
+神	日かみ	神；超厲害	gud; fantastisk
+版	日はん	…版	upplaga, version
+こちら	日こちら	這邊、這裡（禮貌）	hit, här (artigt)
+アニメ	日アニメ	動畫、卡通	anime, tecknad film
+サイト	日サイト	網站	webbplats
+超	日ちょう	超…、非常	super-, jätte-
+最後	日さいご	最後	sist, slutet
+場所	日ばしょ	地方、地點	plats
+元	日もと	根源；原本；基礎	ursprung; bas
+下	日もと	在…之下	under (ledning, regler)
+高い	日たかい	高；貴	hög; dyr
+下	日した	下面	under, nedanför
+部	日ぶ	部門；社團；部分	avdelning; klubb; del
+別	日べつ	區別；另外	skillnad; annan, separat
+有難う	日ありがとう	謝謝	tack
+一番	日いちばん	第一、最	nummer ett; mest, bäst
+言葉	日ことば	語言；詞、話	språk; ord
+町	日まち	城鎮；街區	stad; kvarter
+大丈夫	日だいじょうぶ	沒關係、不要緊	okej, ingen fara
+受け	日うけ	受歡迎的程度；承接	popularitet; mottagande
+出し	日だし	高湯；藉口	buljong (dashi); förevändning
+良く	日よく	好好地；經常	väl, noga; ofta
+映画	日えいが	電影	film
+点	日てん	點；分數	punkt; poäng
+氏	日し	…氏、…先生	herr, fru; ätt
+奴	日やつ	傢伙	kille, typ
+社会	日しゃかい	社會	samhälle
+最初	日さいしょ	最初、一開始	början, först
+相手	日あいて	對方；對手；夥伴	motpart; motståndare; partner
+方法	日ほうほう	方法	metod
+理由	日りゆう	理由	skäl, anledning
+貴方	日あなた	你、您；老公	du, ni; älskling (till make)
+作品	日さくひん	作品	verk
+体	日からだ	身體	kropp
+彼女	日かのじょ	她；女朋友	hon; flickvän
+駅	日えき	車站	station
+型	日かた	類型；模型	typ; form, modell
+始め	日はじめ	開始	början
+動画	日どうが	影片	video
+とても	日とても	非常	mycket, väldigt
+頃	日ころ	…的時候、左右	tid, omkring
+未だ	日まだ	還、尚未	fortfarande; inte än
+企業	日きぎょう	企業	företag
+現在	日げんざい	現在、目前	nuvarande, nu
+存在	日そんざい	存在	existens
+利用	日りよう	利用、使用	användning, utnyttjande
+曲	日きょく	曲子、歌	låt, musikstycke
+漫画	日まんが	漫畫	manga, serie
+無理	日むり	勉強；不可能	orimlig; omöjlig
+らしい	日らしい	好像；像…樣子的	verkar; typisk för
+ちゃう	日ちゃう	…掉了（てしまう的口語）	råka, göra klart (talspråk)
+ちゃう	日ちゃう＊	不對、不是（關西話）	nej, det är fel (Kansaidialekt)
+水	日みず	水	vatten
+行き	日いき	去程；開往…	ditresa; mot, till
+以外	日いがい	以外、除了	utom, förutom
+事件	日じけん	事件、案件	händelse, brottsfall
+普通	日ふつう	普通、平常	vanlig; vanligtvis
+通り	日どおり	照…、按照	enligt, som
+通り	日とおり	馬路、街道；往來	gata; trafik
+番	日ばん	號；輪到；看守	nummer; tur; vakt
+来る	日くる	來	komma
+学校	日がっこう	學校	skola
+最高	日さいこう	最棒；最高	bäst, toppen; högst
+女子	日じょし	女生、女子	flicka, kvinna
+状態	日じょうたい	狀態	tillstånd
+簡単	日かんたん	簡單	enkel, lätt
+発売	日はつばい	發售、上市	försäljning, lansering
+絶対	日ぜったい	絕對	absolut
+画像	日がぞう	圖片、影像	bild
+得	日とく	划算、好處	vinst, fördel
+約	日やく	大約；約定	ungefär; löfte
+つい	日つい	不小心、忍不住；剛剛	av misstag; alldeles nyss
+中国	日ちゅうごく	中國	Kina
+気持ち	日きもち	心情、感覺	känsla, humör
+開催	日かいさい	舉辦、召開	anordnande (av evenemang)
+実際	日じっさい	實際；其實	verklighet; faktiskt
+先生	日せんせい	老師；醫生（尊稱）	lärare; doktor (tilltal)
+確認	日かくにん	確認	bekräftelse, kontroll
+側	日そば	旁邊、附近	bredvid, nära
+まあ	日まあ	哎呀、嗯；還算	nja, tja; någorlunda
+側	日がわ	…邊、…方面	sida, part
+今回	日こんかい	這次	den här gången
+夜	日よる	晚上	kväll, natt
+全部	日ぜんぶ	全部	allt, alla
+まま	日まま	保持…的樣子、照原樣	som det är, oförändrat
+個人	日こじん	個人	individ, privat
+外	日そと	外面	ute, utanför
+結婚	日けっこん	結婚	äktenskap, giftermål
+教え	日おしえ	教導、教誨	lära, undervisning
+枚	日まい	…張、…片（薄的東西）	(räkneord för platta saker)
+テレビ	日テレビ	電視	tv
+早く	日はやく	早點；快	tidigt; snabbt
+法	日ほう	法律；方法	lag; metod
+機	日き	機會；機器、飛機	tillfälle; maskin, flygplan
+外	日がい	…外	utanför
+一つ	日ひとつ	一個；首先	en, ett; för det första
+生活	日せいかつ	生活	liv, vardagsliv
+色	日いろ	顏色	färg
+友達	日ともだち	朋友	vän, kompis
+ずっと	日ずっと	一直；…得多	hela tiden; mycket (mer)
+初めて	日はじめて	第一次	för första gången
+場	日ば	場所；場合	plats; tillfälle
+初	日はつ	第一次的、首次	första
+人気	日にんき	人氣、受歡迎	popularitet
+公開	日こうかい	公開	offentliggörande, öppen för allmänheten
+理解	日りかい	理解	förståelse
+新しい	日あたらしい	新的	ny
+区	日く	…區	stadsdel, distrikt
+どんな	日どんな	什麼樣的	vilken sorts
+のみ	日のみ	只、僅（書面）	endast
+かなり	日かなり	相當、滿	ganska, rätt så
+にて	日にて	在、於（書面）	i, på (formellt)
+何処	日どこ	哪裡	var, vart
+活動	日かつどう	活動	aktivitet, verksamhet
+状況	日じょうきょう	狀況、情況	läge, situation
+対応	日たいおう	應對、處理；對應	hantering, bemötande; motsvarighet
+内容	日ないよう	內容	innehåll
+販売	日はんばい	販賣、銷售	försäljning
+放送	日ほうそう	播放、廣播	sändning
+娘	日むすめ	女兒；年輕女孩	dotter; flicka
+音	日おと	聲音（東西的）	ljud
+登場	日とうじょう	登場、出現	entré, framträdande
+女の子	日おんなのこ	女孩子	flicka
+こう	日こう	這樣	så här
+向け	日むけ	為…設計的、面向	avsedd för
+全て	日すべて	全部、一切	allt
+大阪	日おおさか	大阪	Osaka
+音	日おん	音；音讀	ljud; sinojapansk läsning
+音	日ね	聲音、音色	ljud, klang
+技術	日ぎじゅつ	技術	teknik
+研究	日けんきゅう	研究	forskning
+特に	日とくに	特別、尤其	särskilt
+説明	日せつめい	說明、解釋	förklaring
+大変	日たいへん	辛苦、糟糕；非常	jobbig, hemsk; mycket
+夢	日ゆめ	夢；夢想	dröm
+完全	日かんぜん	完全	fullständig, perfekt
+出る	日でる	出去、離開；出現	gå ut, lämna; dyka upp
+こそ	日こそ	才是、正是	just, precis
+ネット	日ネット	網路	internet, nät
+全	日ぜん	全…	hela, alla
+とも	日とも	當然；即使	visst, förstås; även om
+過ぎ	日すぎ	超過；過度、太…	efter, över; för mycket
+道	日みち	路；道路	väg
+発表	日はっぴょう	發表、公布	presentation, tillkännagivande
+ばかり	日ばかり	只、淨是；剛剛	bara; nyss
+式	日しき	典禮；…式；公式	ceremoni; -stil; formel
+風	日かぜ	風	vind
+風	日ふう	…風格、…的樣子	stil, sätt
+せい	日せい	因為（不好的事）、…害的	på grund av (något dåligt), fel
+一般	日いっぱん	一般、普通	allmän, vanlig
+攻撃	日こうげき	攻擊	attack
+自身	日じしん	自己、本身	själv
+電話	日でんわ	電話	telefon, samtal
+部分	日ぶぶん	部分	del
+お金	日おかね	錢	pengar
+どの	日どの	哪個	vilken
+件	日けん	事、案件；…件	ärende, sak; antal fall
+イベント	日イベント	活動	evenemang
+システム	日システム	系統	system
+無	日む	無；沒有	inget; o-, utan
+程	日ほど	程度；大約	grad, omfattning; ungefär
+花	日はな	花	blomma
+戦争	日せんそう	戰爭	krig
+予定	日よてい	預定、計畫	plan, schema
+愛	日あい	愛	kärlek
+口	日くち	嘴巴；開口	mun; öppning
+全員	日ぜんいん	全體人員	alla (medlemmar)
+確か	日たしか	確實；應該是	säker; om jag minns rätt
+登録	日とうろく	登記、註冊	registrering
+紹介	日しょうかい	介紹	presentation, introduktion
+明日	日あした	明天	imorgon
+ちゃんと	日ちゃんと	好好地、確實地	ordentligt
+ニュース	日ニュース	新聞	nyheter
+直ぐ	日すぐ	馬上、立刻	genast, strax
+機能	日きのう	功能	funktion
+計画	日けいかく	計畫	plan
+重要	日じゅうよう	重要	viktig
+調査	日ちょうさ	調查	undersökning
+設定	日せってい	設定	inställning
+号	日ごう	…號；期	nummer, utgåva
+いつ	日いつ	什麼時候	när
+開発	日かいはつ	開發	utveckling
+記事	日きじ	報導、文章	artikel
+形	日かたち	形狀、樣子	form
+自由	日じゆう	自由	frihet, fri
+目的	日もくてき	目的	syfte, mål
+開始	日かいし	開始	start
+使う	日つかう	用、使用	använda
+人生	日じんせい	人生	livet
+昔	日むかし	以前、從前	förr i tiden
+際	日さい	時候、之際	tillfälle, när
+朝	日あさ	早上	morgon
+生き	日いき	活著；新鮮	levande; fräschhet
+これから	日これから	從現在起、今後	från och med nu
+に対して	日にたいして	對於、對	mot, gentemot
+チーム	日チーム	隊伍、團隊	lag, team
+員	日いん	…員	medlem, -anställd
+影響	日えいきょう	影響	påverkan, inflytande
+家族	日かぞく	家人	familj
+韓国	日かんこく	韓國	Sydkorea
+政府	日せいふ	政府	regering
+男性	日だんせい	男性	man
+部屋	日へや	房間	rum
+地	日ち	地；土地	mark, plats
+限定	日げんてい	限定	begränsning, begränsad
+うん	日うん	嗯、對	ja, mm
+まい	日まい	大概不會；決不	nog inte; tänker inte
+夏	日なつ	夏天	sommar
+管理	日かんり	管理	förvaltning, kontroll
+基本	日きほん	基本	grund, grundläggande
+期間	日きかん	期間	period
+姿	日すがた	身影、樣子	gestalt, utseende
+地域	日ちいき	地區	område, region
+英語	日えいご	英語	engelska
+注意	日ちゅうい	注意；提醒	uppmärksamhet; varning
+おい	日おい	喂	hallå där, hej
+やっぱり	日やっぱり	果然、還是	som väntat, ändå
+街	日がい	…街	-gatan, kvarter
+率	日りつ	率、比率	andel, kvot
+質問	日しつもん	問題、提問	fråga
+大学	日だいがく	大學	universitet, högskola
+撮影	日さつえい	攝影、拍攝	fotografering, filmning
+長	日ちょう	首長、領導；長處	chef, ledare; styrka
+強い	日つよい	強	stark
+だから	日だから	所以	därför, så
+カード	日カード	卡片	kort
+室	日しつ	…室	rum
+嫌	日いや	討厭、不願意	motbjudande, ogärna
+否	日いや	不、不是	nej
+安全	日あんぜん	安全	säkerhet, säker
+決定	日けってい	決定	beslut
+足	日あし	腳、腿	fot, ben
+記念	日きねん	紀念	minne, jubileum
+軍	日ぐん	軍隊	armé, trupper
+連絡	日れんらく	聯絡	kontakt
+以前	日いぜん	以前	förut, före
+王	日おう	國王	kung
+戦	日いくさ	戰爭、戰役	strid, krig
+見える	日みえる	看得見；看起來	synas; se ut som
+音楽	日おんがく	音樂	musik
+毎日	日まいにち	每天	varje dag
+違い	日ちがい	差別、不同	skillnad
+公式	日こうしき	正式、官方；公式	officiell; formel
+入り	日いり	進入；包含	ingång; innehållande
+以下	日いか	以下	högst, under; nedanstående
+大きな	日おおきな	大的	stor
+終了	日しゅうりょう	結束	avslutning, slut
+大事	日だいじ	重要；珍惜	viktig; värdefull
+はい	日はい	是、對	ja
+エロ	日エロ	色情；好色	porr, erotik; snuskig
+シリーズ	日シリーズ	系列	serie
+ライブ	日ライブ	現場演唱會；直播	livekonsert; direktsänd
+に依る	日による	由於、根據	på grund av, enligt
+過去	日かこ	過去	det förflutna
+期待	日きたい	期待	förväntan, hopp
+効果	日こうか	效果	effekt
+行動	日こうどう	行動	handling, beteende
+政治	日せいじ	政治	politik
+病院	日びょういん	醫院	sjukhus
+着	日ちゃく	到達；…件（衣服）	ankomst; (räkneord för kläder)
+結構	日けっこう	很好；夠了、不用；相當	fin; det räcker, nej tack; ganska
+寝	日ね	睡眠	sömn
+アプリ	日アプリ	應用程式	app
+マン	日マン	…人、男人	man
+モデル	日モデル	模特兒；模型；型號	modell
+個	日こ	…個	stycken
+まとめ	日まとめ	總結、整理	sammanfattning
+何時も	日いつも	總是、平常	alltid, som vanligt
+歴史	日れきし	歷史	historia
+線	日せん	線	linje
+覚え	日おぼえ	記憶；印象	minne
+どれ	日どれ	哪個（三個以上）	vilken (av flera)
+派	日は	派系、…派	grupp, falang
+米	日こめ	米	ris (okokt)
+米	日べい	美國	USA
+一部	日いちぶ	一部分	en del
+海外	日かいがい	海外、國外	utomlands
+関連	日かんれん	關聯、相關	samband, anknytning
+警察	日けいさつ	警察	polis
+最終	日さいしゅう	最後、最終	sista, slutlig
+選手	日せんしゅ	選手、運動員	idrottare, spelare
+台	日だい	台、架；…輛	ställ, bord; (räkneord för fordon, maskiner)
+評価	日ひょうか	評價	bedömning, omdöme
+犬	日いぬ	狗	hund
+実は	日じつは	其實	faktiskt, egentligen
+追加	日ついか	追加	tillägg
+楽しみ	日たのしみ	期待；樂趣	nöje; något att se fram emot
+考える	日かんがえる	想、思考	tänka, fundera
+同	日どう	同…、該…	samma
+において	日において	在、於	i, på, vid (formellt)
+イメージ	日イメージ	印象、形象	bild, intryck
+レベル	日レベル	水準、等級	nivå
+再	日さい	再…	åter-, om-
+こいつ	日こいつ	這傢伙	den här typen
+付け	日つけ	帳單；賒帳	nota, krita
+教育	日きょういく	教育	utbildning
+光	日ひかり	光	ljus
+特別	日とくべつ	特別	särskild, speciell
+番組	日ばんぐみ	節目	program
+母	日はは	母親、媽媽（自己的）	mor, mamma (ens egen)
+全国	日ぜんこく	全國	hela landet
+海	日うみ	海	hav
+希望	日きぼう	希望	hopp, önskan
+作る	日つくる	做、製作	göra, tillverka
+週間	日しゅうかん	…週	vecka
+面白い	日おもしろい	有趣；好笑	intressant; rolig
+怖い	日こわい	可怕	skrämmande, läskig
+サービス	日サービス	服務；優惠、贈送	service, tjänst; rabatt, gåva
+全く	日まったく	完全；真是的	helt; verkligen
+環境	日かんきょう	環境	miljö
+議員	日ぎいん	議員	riksdagsledamot, ledamot
+経済	日けいざい	經濟	ekonomi
+事業	日じぎょう	事業	verksamhet, företag
+事故	日じこ	事故	olycka
+千	日せん	千	tusen
+全然	日ぜんぜん	完全（不）	inte alls
+じゃあ	日じゃあ	那麼、那	men då, så
+デザイン	日デザイン	設計	design
+近く	日ちかく	附近；將近	nära, i närheten; nästan
+主	日おも	主要的	huvudsaklig
+主	日しゅ	主人；主	herre; Herren
+主	日ぬし	主人、所有人	ägare, husbonde
+主	日あるじ	主人、老闆	husbonde, innehavare
+父	日ちち	父親、爸爸（自己的）	far, pappa (ens egen)
+文化	日ぶんか	文化	kultur
+映像	日えいぞう	影像、畫面	film, bild
+専門	日せんもん	專業、專門	specialitet, fack
+成功	日せいこう	成功	framgång
+発見	日はっけん	發現	upptäckt
+持つ	日もつ	拿；擁有	hålla; ha, äga
+検索	日けんさく	搜尋、檢索	sökning
+死ぬ	日しぬ	死	dö
+ええ	日ええ	是、對；嗯	ja; öh
+データ	日データ	資料、數據	data
+ファン	日ファン	粉絲；風扇	fan, beundrare; fläkt
+メール	日メール	電子郵件	mejl
+リンク	日リンク	連結	länk
+ヶ月	日かげつ	…個月	månader
+各	日かく	各、每	varje
+最大	日さいだい	最大	störst
+程度	日ていど	程度	grad, nivå
+協力	日きょうりょく	合作、協助	samarbete
+主義	日しゅぎ	主義	-ism, princip
+本当	日ほんとう	真的	sann, verklig
+出演	日しゅつえん	演出、上（節目）	medverkan (i film, tv)
+逆	日ぎゃく	相反	motsats, omvänd
+落ち	日おち	遺漏；結局、笑點	miss; slutpoäng (i skämt)
+嘘	日うそ	謊言；不會吧	lögn; du skojar!
+色々	日いろいろ	各種	olika, alla möjliga
+量	日りょう	量	mängd
+品	日しな	東西、商品	vara, artikel
+品	日ひん	品味、氣質	elegans, stil
+契約	日けいやく	契約、合約	avtal, kontrakt
+責任	日せきにん	責任	ansvar
+代表	日だいひょう	代表	representant
+今年	日ことし	今年	i år
+絵	日え	畫、圖	bild, målning
+経験	日けいけん	經驗	erfarenhet
+話題	日わだい	話題	samtalsämne
+発生	日はっせい	發生	uppkomst, inträffande
+変更	日へんこう	變更、更改	ändring
+興味	日きょうみ	興趣	intresse
+酒	日さけ	酒；日本酒	alkohol; sake
+心配	日しんぱい	擔心	oro
+敵	日てき	敵人	fiende
+組	日くみ	班；組	klass; grupp
+難しい	日むずかしい	難	svår
+猫	日ねこ	貓	katt
+昨日	日きのう	昨天	igår
+限り	日かぎり	限度；只要	gräns; så länge som
+多分	日たぶん	大概、可能	förmodligen
+プロ	日プロ	專業人士、職業的	proffs
+メンバー	日メンバー	成員	medlem
+生まれ	日うまれ	出生；…出身	födelse; född i
+凄い	日すごい	厲害、驚人；非常	fantastisk, otrolig; väldigt
+支援	日しえん	支援	stöd
+商品	日しょうひん	商品	vara
+選挙	日せんきょ	選舉	val
+対象	日たいしょう	對象	mål, föremål
+年間	日ねんかん	…年間	under år, årsperiod
+百	日ひゃく	百	hundra
+運転	日うんてん	駕駛；運轉	köra (fordon); drift
+被害	日ひがい	受害、損害	skada
+非常	日ひじょう	緊急；非常	nödsituation; ytterst
+面	日つら	臉（粗俗）	fejs, nuna
+残念	日ざんねん	遺憾、可惜	synd, tråkig
+白	日しろ	白色；清白	vit; oskyldig
+終わり	日おわり	結束、終了	slut
+元気	日げんき	有精神、健康	pigg, frisk
+決め	日きめ	規定、約定	regel, överenskommelse
+語	日ご	…語；詞	ord; språk
+試し	日ためし	嘗試	försök, test
+入る	日はいる	進入；參加	gå in; gå med i
+可愛い	日かわいい	可愛	söt, gullig
+バス	日バス	公車；浴室	buss; bad
+ポイント	日ポイント	重點；點數	poäng, huvudpunkt
+入る	日いる	進入（固定說法）	gå in (i fasta uttryck)
+面	日おもて	臉；表面	ansikte; yta
+面	日めん	面；面具；方面	yta; mask; sida, aspekt
+ブログ	日ブログ	部落格	blogg
+小	日しょう	小；小月	liten; kort månad
+小	日こ	小…	liten, små-
+掛け	日かけ	賒帳；正在…	kredit; halvfärdig
+筈	日はず	應該、照理說	borde, ska enligt planen
+記録	日きろく	紀錄	anteckning; rekord
+報告	日ほうこく	報告	rapport
+行う	日おこなう	進行、舉行	utföra, hålla
+企画	日きかく	企畫	plan, projekt
+彼ら	日かれら	他們	de
+流れ	日ながれ	流動；流程、趨勢	flöde; förlopp
+勉強	日べんきょう	讀書、學習	studier, plugg
+移動	日いどう	移動	förflyttning
+表示	日ひょうじ	顯示、標示	visning, angivelse
+服	日ふく	衣服	kläder
+星	日ほし	星星	stjärna
+間違い	日まちがい	錯誤	fel, misstag
+使い	日つかい	跑腿；使者	ärende; budbärare
+億	日おく	億	hundra miljoner
+に対する	日にたいする	對…的	mot, gentemot (före substantiv)
+タイプ	日タイプ	類型	typ
+分かる	日わかる	懂、明白、知道	förstå, veta
+運動	日うんどう	運動	motion, rörelse
+最も	日もっとも	最	mest
+妻	日つま	妻子	hustru
+施設	日しせつ	設施	anläggning, inrättning
+全体	日ぜんたい	整體、全體	helhet
+能力	日のうりょく	能力	förmåga
+誕生	日たんじょう	誕生	födelse
+文字	日もじ	文字、字	bokstav, skrivtecken
+嫌い	日きらい	討厭	ogilla; avskydd
+配信	日はいしん	發送；線上播放	distribution; strömning
+変	日へん	奇怪	konstig
+楽しい	日たのしい	開心、快樂	rolig, trevlig
+訳	日わけ	理由；意思	skäl; mening
+秒	日びょう	秒	sekund
+スポーツ	日スポーツ	運動	sport
+チェック	日チェック	檢查；格子花紋	kontroll; rutigt mönster
+観	日かん	…觀；外觀	syn på; utseende
+かい	日かい	…嗎（語尾）	eller hur? (slutpartikel)
+一方	日いっぽう	另一方面；一方	å andra sidan; ena sidan
+調べ	日しらべ	調查；曲調	undersökning; melodi
+保護	日ほご	保護	skydd
+木	日き	樹；木頭	träd; trä
+意識	日いしき	意識	medvetande
+価値	日かち	價值	värde
+黒	日くろ	黑色；有罪	svart; skyldig
+感じる	日かんじる	感覺到	känna
+詳細	日しょうさい	詳細、詳情	detaljer, utförlig
+倍	日ばい	倍	dubbelt, gånger
+権	日けん	權利；權	rättighet
+ほぼ	日ほぼ	幾乎、大致	nästan
+認め	日みとめ	承認、認可	erkännande
+その他	日そのほか	其他	övrigt
+つつ	日つつ	一邊…一邊；雖然（書面）	medan; trots (formellt)
+もし	日もし	如果	om
+高校	日こうこう	高中	gymnasium
+時期	日じき	時期	period, tid
+組織	日そしき	組織	organisation
+山	日やま	山	berg
+精神	日せいしん	精神	ande, psyke
+担当	日たんとう	負責、擔任	ansvarig för
+展開	日てんかい	展開、發展	utveckling
+気分	日きぶん	心情；身體感覺	humör, känsla
+提供	日ていきょう	提供；贊助	tillhandahållande; sponsring
+味	日あじ	味道	smak
+失敗	日しっぱい	失敗	misslyckande
+答え	日こたえ	回答；答案	svar
+作り	日つくり	做工、構造	tillverkning, uppbyggnad
+買う	日かう	買	köpa
+解決	日かいけつ	解決	lösning
+学生	日がくせい	學生	student
+原因	日げんいん	原因	orsak
+死	日し	死	död
+中心	日ちゅうしん	中心	centrum
+運営	日うんえい	營運、經營	drift, ledning
+歌	日うた	歌	sång
+交換	日こうかん	交換	utbyte
+表現	日ひょうげん	表現、表達	uttryck
+大人	日おとな	大人	vuxen
+薬	日くすり	藥	medicin
+安心	日あんしん	安心、放心	lättnad, trygghet
+幸せ	日しあわせ	幸福	lycka, lycklig
+投稿	日とうこう	投稿、發文	inlägg, insänt bidrag
+タイトル	日タイトル	標題；頭銜	titel
+嬉しい	日うれしい	高興	glad
+しっかり	日しっかり	牢牢地；可靠	stadigt, ordentligt
+それぞれ	日それぞれ	各自、分別	var och en, respektive
+梨	日なし	梨子	(japanskt) päron
+過ぎる	日すぎる	經過、超過；過度	passera; vara för mycket
+無し	日なし	沒有；不行	utan; inte okej
+右	日みぎ	右邊	höger
+自然	日しぜん	自然	natur; naturlig
+当時	日とうじ	當時	på den tiden
+日本人	日にほんじん	日本人	japan (person)
+営業	日えいぎょう	營業	affärsverksamhet, öppet
+危険	日きけん	危險	fara, farlig
+料理	日りょうり	料理、烹飪	matlagning, maträtt
+例	日れい	例子	exempel
+感謝	日かんしゃ	感謝	tacksamhet
+しかも	日しかも	而且	dessutom
+そんなに	日そんなに	那麼（地）	så mycket
+国内	日こくない	國內	inrikes
+試合	日しあい	比賽	match
+事実	日じじつ	事實	faktum
+春	日はる	春天	vår
+大会	日たいかい	大會；比賽	stort möte; turnering
+判断	日はんだん	判斷	bedömning
+準備	日じゅんび	準備	förberedelse
+身	日み	身體；自身	kropp; en själv
+動物	日どうぶつ	動物	djur
+出す	日だす	拿出；提出；寄出	ta fram; lämna in; skicka
+記憶	日きおく	記憶	minne
+自動	日じどう	自動	automatisk
+想像	日そうぞう	想像	fantasi, föreställning
+大好き	日だいすき	非常喜歡	älska, tycka jättemycket om
+巻	日まき	捲	rulle
+きっと	日きっと	一定	säkert
+さえ	日さえ	連、甚至；只要	till och med; bara
+カメラ	日カメラ	相機	kamera
+グループ	日グループ	團體、小組	grupp
+セット	日セット	一組、套餐；設置	set, uppsättning; inställning
+未	日ひつじ	未（羊，地支）	fåret (zodiaken)
+未	日み	未…	ännu inte, o-
+現実	日げんじつ	現實	verklighet
+労働	日ろうどう	勞動	arbete, arbetskraft
+沖縄	日おきなわ	沖繩	Okinawa
+科学	日かがく	科學	vetenskap
+結局	日けっきょく	結果、到頭來	till slut, i slutändan
+今度	日こんど	這次；下次	den här gången; nästa gång
+親	日おや	父母	förälder
+大切	日たいせつ	重要；珍惜	viktig; värdefull
+未来	日みらい	未來	framtid
+用意	日ようい	準備	förberedelse
+美	日び	美	skönhet
+種	日たね	種子	frö
+銀行	日ぎんこう	銀行	bank
+仲間	日なかま	夥伴、同伴	kamrat
+島	日しま	島	ö
+日本語	日にほんご	日語	japanska
+本人	日ほんにん	本人	personen själv
+印象	日いんしょう	印象	intryck
+空	日から	空的	tom
+反応	日はんのう	反應	reaktion
+番号	日ばんごう	號碼	nummer
+裏	日うら	背面；後面	baksida
+位置	日いち	位置	läge, position
+予約	日よやく	預約	bokning
+作	日さく	…作；作品	verk
+上げ	日あげ	提高；上升	höjning
+長い	日ながい	長	lång
+少ない	日すくない	少	få, lite
+近い	日ちかい	近	nära
+アップ	日アップ	提高；上傳	ökning; uppladdning
+ガン	日ガン	槍	pistol, gevär
+ドラマ	日ドラマ	電視劇	tv-serie
+空	日そら	天空	himmel
+綺麗	日きれい	漂亮；乾淨	vacker; ren
+実施	日じっし	實施	genomförande
+地球	日ちきゅう	地球	jorden
+京都	日きょうと	京都	Kyoto
+購入	日こうにゅう	購買	inköp
+馬	日うま	馬	häst
+不明	日ふめい	不明、不清楚	oklar, okänd
+友人	日ゆうじん	友人、朋友	vän
+参考	日さんこう	參考	referens
+必ず	日かならず	一定、必定	alltid, utan undantag
+皆	日みな	大家	alla
+更新	日こうしん	更新	uppdatering, förnyelse
+階	日かい	…樓	våning
+出会い	日であい	相遇、邂逅	möte
+センター	日センター	中心	centrum
+更に	日さらに	更加；而且	ännu mer; dessutom
+何故	日なぜ	為什麼	varför
+国民	日こくみん	國民	folk, medborgare
+対策	日たいさく	對策	åtgärd
+大統領	日だいとうりょう	總統	president
+四	日し	四	fyra
+人々	日ひとびと	人們	människor
+宇宙	日うちゅう	宇宙	universum, rymden
+時点	日じてん	…的時間點	tidpunkt
+卒業	日そつぎょう	畢業	examen
+村	日むら	村子	by
+少女	日しょうじょ	少女	ung flicka
+肉	日にく	肉	kött
+周り	日まわり	周圍	omgivning
+皆さん	日みなさん	各位、大家	ni alla, allihop
+携帯	日けいたい	手機；攜帶	mobiltelefon; medförande
+正直	日しょうじき	老實、誠實；老實說	ärlig; ärligt talat
+シーン	日シーン	場景	scen
+スーパー	日スーパー	超市	stormarknad, mataffär
+どうぞ	日どうぞ	請	varsågod
+真	日しん	真、真正	sann, äkta
+多	日た	多…	fler-, mång-
+よし	日よし	好、行	okej, bra
+共	日とも	一起；都	tillsammans; båda
+価格	日かかく	價格	pris
+監督	日かんとく	導演；教練；監督	regissör; tränare; tillsyn
+経営	日けいえい	經營	företagsledning
+明らか	日あきらか	明顯、清楚	tydlig, uppenbar
+火	日ひ	火	eld
+差	日さ	差、差距	skillnad
+消費	日しょうひ	消費	konsumtion
+障害	日しょうがい	障礙；身心障礙	hinder; funktionsnedsättning
+通常	日つうじょう	通常	vanlig, normalt
+息子	日むすこ	兒子	son
+犯罪	日はんざい	犯罪	brott
+電車	日でんしゃ	電車	tåg
+船	日ふね	船	båt, skepp
+負け	日まけ	輸、敗	förlust
+良	日りょう	良好	bra, god
+読み	日よみ	讀法、讀音	läsning, uttal
+学	日がく	學問、…學	lärande, -logi
+楽	日らく	輕鬆、舒服	bekväm, lätt
+以降	日いこう	以後、之後	från och med, efter
+素晴らしい	日すばらしい	很棒、精彩	underbar
+食べる	日たべる	吃	äta
+コメント	日コメント	評論、留言	kommentar
+トップ	日トップ	頂端、第一	toppen, etta
+どちら	日どちら	哪邊、哪一個（禮貌）	vilken av två, vart (artigt)
+そう言う	日そういう	那種、那樣的	sådan
+国家	日こっか	國家	stat
+作業	日さぎょう	作業、工作	arbete, arbetsmoment
+行為	日こうい	行為	handling
+多数	日たすう	多數、許多	stort antal, majoritet
+途中	日とちゅう	途中、中途	på vägen, halvvägs
+脳	日のう	腦；頭腦	hjärna
+戦い	日たたかい	戰鬥	strid, kamp
+役	日やく	角色；職務	roll; uppgift
+疲れ	日つかれ	疲勞	trötthet
+値	日あたい	價值；數值	värde
+艦	日かん	軍艦	örlogsfartyg
+素敵	日すてき	很棒、迷人	underbar, härlig
+アイドル	日アイドル	偶像	popidol
+セックス	日セックス	性行為	sex
+ホテル	日ホテル	飯店、旅館	hotell
+よる	日よる	由於；根據	bero på; enligt
+続ける	日つづける	繼續	fortsätta med
+非	日ひ	非…；錯誤	icke-, o-; fel
+聞く	日きく	聽；問	höra, lyssna; fråga
+ロシア	日ロシア	俄羅斯	Ryssland
+不	日ふ	不…	o-, icke-
+沢山	日たくさん	很多	många, mycket
+勿論	日もちろん	當然	självklart
+国際	日こくさい	國際	internationell
+制度	日せいど	制度	system
+生産	日せいさん	生產	produktion
+地方	日ちほう	地方；鄉下	region; landsbygd
+方向	日ほうこう	方向	riktning
+取引	日とりひき	交易	affär, transaktion
+自己	日じこ	自我、自己	jaget, själv-
+少年	日しょうねん	少年	pojke
+森	日もり	森林	skog
+制限	日せいげん	限制	begränsning
+石	日こく	石（容量單位）	koku (volymmått)
+有名	日ゆうめい	有名	känd, berömd
+完成	日かんせい	完成	fullbordande
+仕方	日しかた	方法、做法	sätt, metod
+本気	日ほんき	認真、當真	allvar
+おっぱい	日おっぱい	胸部（口語）	bröst (vardagligt)
+スタッフ	日スタッフ	工作人員	personal
+石	日いし	石頭	sten
+入れる	日いれる	放入；泡（茶）	lägga in, stoppa i; brygga (te)
+ドイツ	日ドイツ	德國	Tyskland
+士	日し	…士（專業人員）	(titel för yrkeskunnig)
+委員	日いいん	委員	utskottsledamot
+会議	日かいぎ	會議	möte
+外国	日がいこく	外國	utlandet
+左	日ひだり	左邊	vänster
+北	日きた	北	norr
+北海道	日ほっかいどう	北海道	Hokkaido
+野球	日やきゅう	棒球	baseboll
+雨	日あめ	雨	regn
+健康	日けんこう	健康	hälsa, frisk
+特徴	日とくちょう	特徵	kännetecken
+食事	日しょくじ	用餐、飯	måltid
+選択	日せんたく	選擇	val
+大量	日たいりょう	大量	stor mängd
+当然	日とうぜん	當然、應該的	naturligt, självklart
+半	日はん	半	halv
+旅	日たび	旅行	resa
+平成	日へいせい	平成（年號，1989–2019）	Heisei-eran (1989–2019)
+恋	日こい	戀愛	kärlek, förälskelse
+分かり	日わかり	理解、懂	förståelse
+器	日うつわ	容器；才能	kärl, skål; kapacitet
+付き	日つき	附…的	med, inklusive
+勝手	日かって	隨便、任性	egenmäktig, som man vill
+魔法	日まほう	魔法	magi
+ドル	日ドル	美元	dollar
+意見	日いけん	意見	åsikt
+機関	日きかん	機關；引擎	organ, institution; motor
+客	日きゃく	客人	gäst, kund
+成長	日せいちょう	成長	tillväxt, utveckling
+反対	日はんたい	反對；相反	motstånd; motsatt
+採用	日さいよう	採用；錄用	antagande; anställning
+人物	日じんぶつ	人物	person, gestalt
+逮捕	日たいほ	逮捕	gripande
+弁護士	日べんごし	律師	advokat
+指定	日してい	指定	angivelse, utseende
+専用	日せんよう	專用	endast för
+発	日はつ	出發；…發	avgång
+髪	日かみ	頭髮	hår
+買い	日かい	買	köp
+箱	日はこ	盒子、箱子	låda, ask
+無駄	日むだ	浪費、白費	slöseri, lönlös
+郡	日ぐん	郡	härad, län
+若い	日わかい	年輕	ung
+に関して	日にかんして	關於	angående
+ソフト	日ソフト	軟的；軟體	mjuk; mjukvara
+製	日せい	…製	tillverkad i, av
+赤	日あか	紅色	röd
+名古屋	日なごや	名古屋	Nagoya
+医療	日いりょう	醫療	sjukvård
+今後	日こんご	今後	hädanefter
+新聞	日しんぶん	報紙	tidning
+男子	日だんし	男生、男子	pojke, man
+通信	日つうしん	通訊	kommunikation
+南	日みなみ	南	söder
+夫	日おっと	丈夫	make
+変化	日へんか	變化	förändring
+予想	日よそう	預想、預測	förväntan, förutsägelse
+編集	日へんしゅう	編輯、剪輯	redigering
+都	日みやこ	首都、京城	huvudstad
+特定	日とくてい	特定；確定	specifik; fastställande
+命	日いのち	生命	liv
+賞	日しょう	獎	pris
+読む	日よむ	讀、看（書）	läsa
+パン	日パン	麵包	bröd
+ライン	日ライン	線	linje
+ロック	日ロック	鎖	lås
+スマホ	日スマホ	智慧型手機	smartmobil
+ロック	日ロック＊	搖滾樂	rock
+現場	日げんば	現場	plats, arbetsplats
+五	日ご	五	fem
+条件	日じょうけん	條件	villkor
+新た	日あらた	新的	ny, färsk
+観光	日かんこう	觀光	turism, sightseeing
+直接	日ちょくせつ	直接	direkt
+壁	日かべ	牆壁；障礙	vägg; hinder
+耳	日みみ	耳朵	öra
+制作	日せいさく	製作	produktion, skapande
+席	日せき	座位	sittplats
+掲載	日けいさい	刊登	publicering
+妹	日いもうと	妹妹	lillasyster
+大きい	日おおきい	大	stor
+における	日における	在…的	i, på (formellt)
+オリジナル	日オリジナル	原創的	original
+カップ	日カップ	杯子	kopp, pokal
+テスト	日テスト	考試、測試	prov, test
+福岡	日ふくおか	福岡	Fukuoka
+に取って	日にとって	對…來說	för (någon)
+治療	日ちりょう	治療	behandling
+法律	日ほうりつ	法律	lag
+応援	日おうえん	加油、支持	hejande, stöd
+破壊	日はかい	破壞	förstörelse
+枠	日わく	框；範圍	ram
+種類	日しゅるい	種類	sort
+級	日きゅう	…級	grad, klass
+持ち	日もち	有、擁有	innehav
+クラス	日クラス	班級；等級	klass
+コード	日コード	程式碼；代碼	kod
+ランキング	日ランキング	排名	rankning
+けれど	日けれど	但是	men
+事務所	日じむしょ	事務所、辦公室	kontor
+州	日しゅう	州	delstat
+投票	日とうひょう	投票	röstning
+動き	日うごき	動作；動向	rörelse
+機会	日きかい	機會	tillfälle, chans
+不安	日ふあん	不安	oro, orolig
+旅行	日りょこう	旅行	resa
+年齢	日ねんれい	年齡	ålder
+小説	日しょうせつ	小說	roman
+活躍	日かつやく	活躍、表現出色	framgångsrik insats
+症	日しょう	…症	sjukdom, symtom
+趣味	日しゅみ	興趣、嗜好	hobby
+美しい	日うつくしい	美麗	vacker
+局	日きょく	局；電視台	byrå; station
+飲む	日のむ	喝；吃（藥）	dricka; ta (medicin)
+ツアー	日ツアー	旅行團、巡迴	turné, tur
+プレイ	日プレイ	遊玩；比賽	spel
+それでも	日それでも	即使如此	ändå
+なさい	日なさい	請做…（命令）	gör, var så god och (mild uppmaning)
+易い	日やすい	容易	lätt
+社長	日しゃちょう	總經理、社長	vd
+秋	日あき	秋天	höst
+都市	日とし	都市	storstad
+連続	日れんぞく	連續	i följd
+安定	日あんてい	穩定	stabilitet
+胸	日むね	胸	bröst
+広告	日こうこく	廣告	reklam
+勝利	日しょうり	勝利	seger
+装置	日そうち	裝置	anordning
+地震	日じしん	地震	jordbävning
+武器	日ぶき	武器	vapen
+複数	日ふくすう	複數、多個	flera
+代わり	日かわり	代替	ersättare, i stället för
+画面	日がめん	畫面、螢幕	skärm
+土	日つち	土、泥土	jord
+秘密	日ひみつ	秘密	hemlighet
+迎え	日むかえ	迎接	mötande, hämtning
+謎	日なぞ	謎	gåta, mysterium
+早い	日はやい	早；快	tidig; snabb
+失礼	日しつれい	失禮、不好意思	oartighet; ursäkta
+馬鹿	日ばか	笨蛋、傻瓜	idiot, dum
+テーマ	日テーマ	主題	tema
+トイレ	日トイレ	廁所	toalett
+ハイ	日ハイ	情緒高昂；高…	hög, uppspelt
+プレゼント	日プレゼント	禮物	present
+ユーザー	日ユーザー	使用者	användare
+丸	日まる	圓；整個	cirkel; hel
+おめでとう	日おめでとう	恭喜	grattis
+米国	日べいこく	美國	USA
+処理	日しょり	處理	behandling, hantering
+生徒	日せいと	學生（國高中）	elev
+例えば	日たとえば	例如	till exempel
+練習	日れんしゅう	練習	övning
+紙	日かみ	紙	papper
+常に	日つねに	經常、總是	ständigt
+満足	日まんぞく	滿足、滿意	tillfredsställelse
+食	日しょく	食物；吃	mat
+株式会社	日かぶしきがいしゃ	股份有限公司	aktiebolag
+科	日か	科；系	avdelning, institution
+受ける	日うける	接受；得到	ta emot, få
+正しい	日ただしい	正確	rätt, korrekt
+及び	日および	以及	samt
+サッカー	日サッカー	足球	fotboll
+費	日ひ	費用	kostnad
+やはり	日やはり	果然、還是	som väntat, ändå
+殆ど	日ほとんど	幾乎	nästan
+市場	日いちば	市場（賣菜的）	torgmarknad
+市場	日しじょう	市場（經濟）	marknad (ekonomi)
+団体	日だんたい	團體	grupp, organisation
+会場	日かいじょう	會場	lokal
+作戦	日さくせん	作戰；策略	operation, strategi
+主張	日しゅちょう	主張	påstående, hävdande
+電気	日でんき	電；電燈	elektricitet; lampa
+同様	日どうよう	同樣	likadan
+導入	日どうにゅう	引進、導入	införande
+横	日よこ	橫；旁邊	vågrät; bredvid
+制	日せい	…制	system
+定期	日ていき	定期	regelbunden
+物語	日ものがたり	故事	berättelse
+会話	日かいわ	對話、會話	samtal
+瞬間	日しゅんかん	瞬間	ögonblick
+電子	日でんし	電子	elektron, elektronisk
+弟	日おとうと	弟弟	lillebror
+罪	日つみ	罪	brott, synd
+様々	日さまざま	各式各樣	olika
+申し訳	日もうしわけ	歉意、藉口	ursäkt
+杯	日さかずき	酒杯	sakekopp
+ゆっくり	日ゆっくり	慢慢地	långsamt, i lugn och ro
+スタート	日スタート	開始	start
+ママ	日ママ	媽媽	mamma
+メーカー	日メーカー	製造商	tillverkare
+メッセージ	日メッセージ	訊息	meddelande
+メディア	日メディア	媒體	media
+っぽい	日っぽい	有點像…的	-aktig, lite
+余り	日あまり	剩餘；（不）太…	rest; (inte) särskilt
+市民	日しみん	市民	medborgare, stadsbo
+指導	日しどう	指導	handledning
+地元	日じもと	當地、家鄉	hemtrakt, lokal
+報道	日ほうどう	報導	nyhetsrapportering
+禁止	日きんし	禁止	förbud
+現代	日げんだい	現代	nutid, modern
+公演	日こうえん	公演	föreställning
+感覚	日かんかく	感覺	sinne, känsel
+川	日かわ	河	flod, å
+天	日てん	天；天空	himmel
+変わる	日かわる	改變	förändras
+首	日くび	脖子；解雇	hals, nacke; avsked
+操作	日そうさ	操作	manövrering, hantering
+遊び	日あそび	玩、遊戲	lek
+合	日ごう	合（容量單位）	gō (volymmått, 0,18 l)
+帰り	日かえり	回去、回程	hemkomst, hemväg
+普段	日ふだん	平常	vardag, vanligtvis
+集	日しゅう	…集	samling
+小さい	日ちいさい	小	liten
+コース	日コース	課程；路線	kurs; bana, rutt
+ビル	日ビル	大樓	höghus, byggnad
+ブラック	日ブラック	黑色；黑咖啡	svart
+総	日そう	總…	total-
+とにかく	日とにかく	總之	hur som helst
+フランス	日フランス	法國	Frankrike
+小さな	日ちいさな	小的	liten
+横浜	日よこはま	橫濱	Yokohama
+舞台	日ぶたい	舞台	scen
+平和	日へいわ	和平	fred
+八	日はち	八	åtta
+設置	日せっち	設置	inrättande, installation
+体験	日たいけん	體驗	upplevelse
+機械	日きかい	機器	maskin
+冬	日ふゆ	冬天	vinter
+雰囲気	日ふんいき	氣氛	stämning
+穴	日あな	洞	hål
+兄	日あに	哥哥（自己的）	storebror (ens egen)
+殺し	日ころし	殺人	mord
+借り	日かり	借；人情債	lån, skuld
+安い	日やすい	便宜	billig
+アクセス	日アクセス	交通方式；存取	tillträde, åtkomst
+サイズ	日サイズ	尺寸	storlek
+スタイル	日スタイル	身材；風格	figur; stil
+バンド	日バンド	樂團；帶子	band
+フリー	日フリー	自由的；免費	fri; gratis
+メイン	日メイン	主要的	huvud-
+広島	日ひろしま	廣島	Hiroshima
+維持	日いじ	維持	upprätthållande
+業界	日ぎょうかい	業界	bransch
+発言	日はつげん	發言	yttrande
+批判	日ひはん	批評	kritik
+業務	日ぎょうむ	業務	arbete, verksamhet
+雑誌	日ざっし	雜誌	tidskrift
+試験	日しけん	考試	prov, tentamen
+西	日にし	西	väster
+相談	日そうだん	商量	rådfrågning, samråd
+半分	日はんぶん	一半	hälften
+距離	日きょり	距離	avstånd
+信頼	日しんらい	信任	förtroende
+青	日あお	藍色；綠色	blå; grön
+設計	日せっけい	設計	konstruktion, design
+相当	日そうとう	相當；相當於	avsevärd; motsvarande
+解説	日かいせつ	解說	förklaring, kommentar
+感情	日かんじょう	感情、情緒	känsla
+既に	日すでに	已經	redan
+店舗	日てんぽ	店鋪	butik
+募集	日ぼしゅう	招募、徵求	rekrytering
+友	日とも	朋友	vän
+要素	日ようそ	要素	element, faktor
+勝ち	日かち	勝利	vinst
+表	日おもて	表面；正面	yta; framsida
+視聴	日しちょう	收看	tittande
+かしら	日かしら	…呢（自問）	månne, undrar om
+旧	日きゅう	舊…	gammal, före detta
+そろそろ	日そろそろ	差不多該…	snart, så smått
+なるほど	日なるほど	原來如此	jaha, jag förstår
+切れ	日きれ	片、塊	bit, skiva
+そこで	日そこで	於是、因此	därför, då
+表	日ひょう	表格	tabell
+ものの	日ものの	雖然…但是	även om
+すら	日すら	連、甚至	till och med
+身体	日しんたい	身體	kropp
+何で	日なんで	為什麼	varför
+自ら	日みずから	自己、親自	själv
+努力	日どりょく	努力	ansträngning
+東	日ひがし	東	öster
+基準	日きじゅん	標準、基準	norm, kriterium
+確実	日かくじつ	確實	säker, viss
+検査	日けんさ	檢查	kontroll, undersökning
+公園	日こうえん	公園	park
+製品	日せいひん	產品	produkt
+提案	日ていあん	提案、建議	förslag
+性格	日せいかく	個性、性格	personlighet
+唯一	日ゆいいつ	唯一	enda
+復活	日ふっかつ	復活	återuppståndelse, återkomst
+桜	日さくら	櫻花	körsbärsblom
+最新	日さいしん	最新	senaste
+城	日しろ	城堡	slott
+仕様	日しよう	規格；方法	specifikation; sätt
+終わる	日おわる	結束	ta slut
+比べ	日くらべ	比較、比賽	jämförelse, tävling
+始める	日はじめる	開始	börja med
+連れ	日つれ	同伴	sällskap
+編	日へん	…篇；編輯	del, band; redigering
+得る	日うる	可能（書面）	kunna (formellt)
+こんなに	日こんなに	這麼（地）	så här mycket
+オープン	日オープン	開幕；公開	öppning, öppen
+クラブ	日クラブ	社團；夜店	klubb
+スター	日スター	明星；星星	stjärna
+タイム	日タイム	時間	tid
+リスト	日リスト	清單	lista
+同時に	日どうじに	同時	samtidigt
+得る	日える	得到	få
+連れ	日づれ	帶著…、和…一起	tillsammans med
+詰まり	日つまり	也就是說	det vill säga
+以来	日いらい	自從…以來	sedan dess
+家庭	日かてい	家庭	hem, familj
+構造	日こうぞう	構造、結構	struktur
+目標	日もくひょう	目標	mål
+平均	日へいきん	平均	genomsnitt
+権利	日けんり	權利	rättighet
+世代	日せだい	世代	generation
+停止	日ていし	停止	stopp
+雪	日ゆき	雪	snö
+挑戦	日ちょうせん	挑戰	utmaning
+同士	日どうし	…之間、同類	mellan, sinsemellan
+余裕	日よゆう	從容、餘裕	marginal, lugn
+知識	日ちしき	知識	kunskap
+後ろ	日うしろ	後面	bakom
+指	日ゆび	手指、腳趾	finger, tå
+文	日ふみ	信、書信	brev
+年代	日ねんだい	年代	tidsålder, årtionde
+剣	日けん	劍	svärd
+古い	日ふるい	舊、古老	gammal
+逃げ	日にげ	逃跑	flykt
+どんどん	日どんどん	不斷地、越來越	mer och mer, undan för undan
+アイテム	日アイテム	物品、單品	föremål, artikel
+カラー	日カラー	顏色、彩色	färg
+ガス	日ガス	瓦斯；氣體	gas
+ボール	日ボール	球	boll
+レース	日レース	賽跑、比賽	tävling, lopp
+続く	日つづく	繼續、持續	fortsätta
+文	日ぶん	句子；文章	mening, text
+だい	日だい	…呢（語尾）	(frågande slutpartikel)
+カラー	日カラー＊	領子	krage
+先ず	日まず	首先	först
+患者	日かんじゃ	病人	patient
+規模	日きぼ	規模	omfattning
+周辺	日しゅうへん	周邊	omgivningar
+中央	日ちゅうおう	中央	centrum
+土地	日とち	土地	mark
+民	日たみ	人民	folk
+優勝	日ゆうしょう	冠軍、優勝	seger (i turnering)
+実験	日じっけん	實驗	experiment
+保険	日ほけん	保險	försäkring
+急	日きゅう	突然；緊急	plötslig; brådskande
+建物	日たてもの	建築物	byggnad
+支配	日しはい	支配、統治	styre, kontroll
+悪	日あく	惡	ondska
+字	日あざ	字（村裡的地段）	del av by
+主人公	日しゅじんこう	主角	huvudperson
+保存	日ほぞん	保存	bevarande, lagring
+魂	日たましい	靈魂	själ
+助け	日たすけ	幫助	hjälp
+闇	日やみ	黑暗	mörker
+不思議	日ふしぎ	不可思議	märklig, förunderlig
+あら	日あら	哎呀	oj då
+さっき	日さっき	剛才	nyss
+アルバム	日アルバム	專輯；相簿	album
+キー	日キー	鑰匙；鍵	nyckel; tangent
+キャラクター	日キャラクター	角色（動漫、遊戲）	karaktär, figur
+ファイル	日ファイル	檔案；檔案夾	fil; pärm
+ベース	日ベース	基礎；貝斯	bas
+マーク	日マーク	記號、標誌	märke, symbol
+ラジオ	日ラジオ	收音機	radio
+字	日じ	字	skrivtecken
+対	日たい	對、比	mot
+対	日つい	一對、一雙	par
+回復	日かいふく	恢復、康復	återhämtning
+政策	日せいさく	政策	politik, riktlinje
+総合	日そうごう	綜合	samlad, övergripande
+交通	日こうつう	交通	trafik
+戦闘	日せんとう	戰鬥	strid
+病気	日びょうき	病、疾病	sjukdom
+様子	日ようす	樣子、情況	tillstånd, läge
+殺人	日さつじん	殺人	mord
+実行	日じっこう	執行	utförande
+再生	日さいせい	播放；重生	uppspelning; pånyttfödelse
+博士	日はかせ	博士、學者	lärd person
+爆発	日ばくはつ	爆炸	explosion
+取得	日しゅとく	取得	erhållande
+他人	日たにん	別人、外人	annan person, främling
+姫	日ひめ	公主	prinsessa
+面倒	日めんどう	麻煩	besvärlig; besvär
+恋愛	日れんあい	戀愛	kärlek, romantik
+続き	日つづき	後續、接下來的部分	fortsättning
+低い	日ひくい	低	låg
+次第	日しだい	取決於；一…就	beroende på; så snart
+痛い	日いたい	痛	ont, smärtsam
+エネルギー	日エネルギー	能量、能源	energi
+チャンス	日チャンス	機會	chans
+リアル	日リアル	真實的	verklig, realistisk
+ルール	日ルール	規則	regel
+類	日るい	種類	slag
+さて	日さて	那麼、好了	nåväl
+引き	日ひき	拉；關係	dragning; kontakter
+博士	日はくし	博士（學位）	doktor (titel)
+段階	日だんかい	階段	stadium, steg
+工場	日こうじょう	工廠	fabrik
+呼ぶ	日よぶ	叫、呼叫；稱為	ropa på; kalla
+工事	日こうじ	工程、施工	byggarbete
+血	日ち	血	blod
+週	日しゅう	週	vecka
+別に	日べつに	（不）特別、沒什麼	inte särskilt
+葉	日は	葉子	blad, löv
+値段	日ねだん	價格	pris
+休み	日やすみ	休息；休假	vila; ledighet
+取る	日とる	拿、取	ta
+突然	日とつぜん	突然	plötsligt
+我慢	日がまん	忍耐	tålamod, uthållighet
+獣	日けもの	野獸	djur, best
+行い	日おこない	行為、舉止	handling, uppförande
+尻	日しり	屁股	rumpa
+にくい	日にくい	難以…	svår att
+やっと	日やっと	終於、好不容易	äntligen
+ケース	日ケース	盒子；情況	fodral; fall
+ステージ	日ステージ	舞台	scen
+バック	日バック	後面；背景；包包	baksida; bakgrund; väska
+パンツ	日パンツ	內褲；褲子	trosor, kalsonger; byxor
+ビジネス	日ビジネス	商務、生意	affärer
+プログラム	日プログラム	節目表；程式	program
+リリース	日リリース	發行	utgivning, släpp
+どうして	日どうして	為什麼；怎麼	varför; hur
+美味しい	日おいしい	好吃	god, läcker
+教授	日きょうじゅ	教授	professor
+午後	日ごご	下午	eftermiddag
+支持	日しじ	支持	stöd
+要求	日ようきゅう	要求	krav
+基地	日きち	基地	bas
+知る	日しる	知道、認識	veta, känna till
+認識	日にんしき	認識、認知	insikt, igenkänning
+残り	日のこり	剩下的	rest
+集中	日しゅうちゅう	集中、專心	koncentration
+注目	日ちゅうもく	注目、關注	uppmärksamhet
+本来	日ほんらい	本來、原本	ursprungligen
+魅力	日みりょく	魅力	charm, lockelse
+扱い	日あつかい	對待、處理	behandling
+一体	日いったい	到底、究竟；一體	egentligen, i all världen; en enhet
+女優	日じょゆう	女演員	skådespelerska
+昭和	日しょうわ	昭和（年號，1926–1989）	Showa-eran (1926–1989)
+異常	日いじょう	異常	onormal
+証明	日しょうめい	證明	bevis
+姉	日あね	姊姊（自己的）	storasyster (ens egen)
+帯	日たい	帶、地帶	bälte, zon
+無事	日ぶじ	平安、順利	välbehållen
+それら	日それら	那些	de där
+イラスト	日イラスト	插圖	illustration
+シャツ	日シャツ	襯衫	skjorta
+ストーリー	日ストーリー	故事、劇情	historia, handling
+ダンス	日ダンス	舞蹈、跳舞	dans
+バー	日バー	酒吧	bar
+ベッド	日ベッド	床	säng
+ラーメン	日ラーメン	拉麵	ramen
+まさか	日まさか	難道、怎麼可能	omöjligt, du menar inte
+帯	日おび	和服腰帶	obi, kimonobälte
+料	日りょう	…費	avgift
+かね	日かね	…嗎（語尾）	(frågande slutpartikel)
+お話	日おはなし	話；故事（禮貌）	samtal, saga (artigt)
+尚	日なお	還、更；此外	fortfarande, ännu mer; dessutom
+政権	日せいけん	政權	regeringsmakt
+立場	日たちば	立場	ståndpunkt, ställning
+検討	日けんとう	考慮、研究	övervägande
+実現	日じつげん	實現	förverkligande
+製造	日せいぞう	製造	tillverkning
+母親	日ははおや	母親	mor
+空気	日くうき	空氣；氣氛	luft; stämning
+構成	日こうせい	構成、組成	sammansättning
+魚	日さかな	魚	fisk
+刑事	日けいじ	刑警；刑事	kriminalpolis; straffrättslig
+死亡	日しぼう	死亡	dödsfall
+兄弟	日きょうだい	兄弟姊妹	syskon
+詐欺	日さぎ	詐欺	bedrägeri
+是非	日ぜひ	務必、一定	absolut, gärna
+腕	日うで	手臂；本領	arm; skicklighet
+依頼	日いらい	委託、請求	uppdrag, begäran
+本物	日ほんもの	真品、真的	äkta vara
+案内	日あんない	帶路；指南	vägledning
+園	日その	花園	trädgård
+納得	日なっとく	理解、同意	övertygad, godtagande
+完了	日かんりょう	完成	slutförande
+放題	日ほうだい	盡情…、無限…	så mycket man vill
+異なる	日ことなる	不同	skilja sig
+ブロック	日ブロック	積木；封鎖	block; blockering
+ずつ	日ずつ	每…、各…	var, åt gången
+園	日えん	園；幼稚園	park, trädgård; förskola
+積もり	日つもり	打算	avsikt, tänka
+取りあえず	日とりあえず	總之先	till att börja med
+中々	日なかなか	相當、很；（不）容易	riktigt, ganska; (inte) lätt
+将来	日しょうらい	將來	framtid
+業	日ぎょう	事業、…業	verksamhet, näring
+確保	日かくほ	確保	säkrande
+集団	日しゅうだん	集團、群體	grupp
+内部	日ないぶ	內部	insida, inre
+学園	日がくえん	學園	skola, läroanstalt
+手段	日しゅだん	手段	medel
+授業	日じゅぎょう	上課、課	lektion
+銃	日じゅう	槍	skjutvapen
+指摘	日してき	指出	påpekande
+人類	日じんるい	人類	mänskligheten
+鳥	日とり	鳥；雞肉	fågel; kyckling
+末	日すえ	末端；…之後	slut, ände; efter
+隣	日となり	隔壁、旁邊	bredvid, granne
+作成	日さくせい	製作（文件）	upprättande, skapande
+腹	日はら	肚子	mage
+毛	日け	毛；頭髮	hår, päls
+技	日わざ	技巧、招式	teknik, färdighet
+固定	日こてい	固定	fast, fixering
+到着	日とうちゃく	到達	ankomst
+守る	日まもる	保護；遵守	skydda; hålla (löfte)
+収録	日しゅうろく	收錄；錄製	inspelning
+連中	日れんちゅう	傢伙們	gäng, folk
+含む	日ふくむ	包含	innehålla
+始まる	日はじまる	開始	börja
+エンジン	日エンジン	引擎	motor
+デビュー	日デビュー	出道	debut
+末	日まつ	…底、末	slutet av
+こう言う	日こういう	這種、這樣的	sådan här
+会員	日かいいん	會員	medlem
+裁判	日さいばん	審判、官司	rättegång
+資金	日しきん	資金	kapital, medel
+捜査	日そうさ	搜查	brottsutredning
+派遣	日はけん	派遣	utsändande, bemanning
+社員	日しゃいん	公司職員	anställd
+父親	日ちちおや	父親	far
+信用	日しんよう	信用、相信	tillit, kredit
+演奏	日えんそう	演奏	framförande (musik)
+証拠	日しょうこ	證據	bevis
+調子	日ちょうし	狀況；音調	skick, form; ton
+比較	日ひかく	比較	jämförelse
+玉	日たま	球、珠子	kula, boll
+便利	日べんり	方便	praktisk, bekväm
+選	日せん	選、選拔	urval
+恋人	日こいびと	戀人、情人	pojkvän, flickvän
+始まり	日はじまり	開始	början
+地獄	日じごく	地獄	helvete
+板	日いた	板子	bräda, skiva
+誌	日し	…誌	tidskrift
+歩	日ほ	…步	steg
+便	日びん	班次、航班	flyg, avgång
+券	日けん	票、券	biljett, kupong
+一覧	日いちらん	一覽（表）	översikt
+風呂	日ふろ	洗澡、浴室	bad
+それで	日それで	所以、然後	så, och sedan
+シングル	日シングル	單一的；單曲	singel, enkel
+フル	日フル	全…、滿	full
+プロジェクト	日プロジェクト	專案、計畫	projekt
+ロボット	日ロボット	機器人	robot
+病	日やまい	疾病	sjukdom
+其のまま	日そのまま	照原樣、就這樣	som det är
+置く	日おく	放	lägga, ställa
+強化	日きょうか	加強	förstärkning
+自動車	日じどうしゃ	汽車	bil
+関西	日かんさい	關西	Kansai
+自信	日じしん	自信	självförtroende
+修正	日しゅうせい	修正	korrigering
+道路	日どうろ	道路	väg
+法人	日ほうじん	法人	juridisk person
+我々	日われわれ	我們	vi
+感染	日かんせん	感染	smitta, infektion
+深夜	日しんや	深夜	sent på natten
+年度	日ねんど	年度	räkenskapsår
+範囲	日はんい	範圍	omfång
+分析	日ぶんせき	分析	analys
+緑	日みどり	綠色	grön
+感想	日かんそう	感想	intryck, tankar
+達成	日たっせい	達成	uppnående
+熱	日ねつ	熱；發燒	värme; feber
+温泉	日おんせん	溫泉	varm källa, onsen
+自殺	日じさつ	自殺	självmord
+初期	日しょき	初期	inledningsskede
+迷惑	日めいわく	困擾、麻煩	besvär
+伝説	日でんせつ	傳說	legend
+運	日うん	運氣	tur, öde
+皆様	日みなさま	各位、大家（禮貌）	alla (artigt)
+探す	日さがす	找	leta efter
+居る	日おる	在、有（謙讓）	vara, finnas (ödmjukt)
+あんな	日あんな	那樣的	en sån där
+インターネット	日インターネット	網際網路	internet
+タイ	日タイ	領帶；平手	slips; oavgjort
+ダム	日ダム	水壩	damm
+ビデオ	日ビデオ	錄影、錄影帶	video
+ベスト	日ベスト	最好的	bästa
+ボタン	日ボタン	鈕扣；按鈕	knapp
+ミス	日ミス	錯誤、失誤	misstag
+モノ	日モノ	單聲道；東西	mono; grej
+画	日かく	筆畫	streck (i skrivtecken)
+まるで	日まるで	簡直、宛如	precis som
+千葉	日ちば	千葉	Chiba
+ベスト	日ベスト＊	背心	väst
+御免	日ごめん	對不起	förlåt
+拡大	日かくだい	擴大	utvidgning
+首相	日しゅしょう	首相	premiärminister
+出身	日しゅっしん	出身、來自	kommer från
+投資	日とうし	投資	investering
+改善	日かいぜん	改善	förbättring
+劇場	日げきじょう	劇場	teater
+資料	日しりょう	資料	material, underlag
+収入	日しゅうにゅう	收入	inkomst
+前回	日ぜんかい	上次	förra gången
+訓練	日くんれん	訓練	träning
+最低	日さいてい	最低；太差勁	lägst; usel
+事前	日じぜん	事前	på förhand
+歓迎	日かんげい	歡迎	välkomnande
+計算	日けいさん	計算	beräkning
+自転車	日じてんしゃ	腳踏車	cykel
+窓	日まど	窗戶	fönster
+暮らし	日くらし	生活	liv, uppehälle
+約束	日やくそく	約定	löfte
+草	日くさ	草	gräs
+連載	日れんさい	連載	följetong
+現れ	日あらわれ	表現、體現	uttryck, tecken
+気軽	日きがる	輕鬆、隨意	avslappnad, utan krångel
+進化	日しんか	進化	evolution, utveckling
+慣れ	日なれ	習慣、熟練	vana
+そもそも	日そもそも	說到底、本來	till att börja med, egentligen
+与える	日あたえる	給予	ge
+キス	日キス	接吻	kyss
+タイミング	日タイミング	時機	tajming
+デート	日デート	約會	dejt
+デジタル	日デジタル	數位	digital
+バイト	日バイト	打工	extrajobb
+パワー	日パワー	力量	kraft
+書く	日かく	寫	skriva
+あいつ	日あいつ	那傢伙	han där, hon där
+とく	日とく	先做好…（ておく的口語）	göra i förväg (talspråk)
+ビール	日ビール	啤酒	öl
+規制	日きせい	規定、管制	reglering
+筋	日すじ	肌肉、筋；情節；條理	sena, muskel; handling; logik
+候補	日こうほ	候選人、候補	kandidat
+七	日しち	七	sju
+六	日ろく	六	sex (tal)
+事態	日じたい	事態、情況	läge
+以内	日いない	…以內	inom
+教師	日きょうし	教師	lärare
+不足	日ふそく	不足	brist
+職場	日しょくば	工作場所	arbetsplats
+日常	日にちじょう	日常	vardag
+一切	日いっさい	一切；完全（不）	allt; inte alls
+空間	日くうかん	空間	utrymme, rum
+世紀	日せいき	世紀	århundrade
+遅れ	日おくれ	延遲、落後	försening
+確定	日かくてい	確定	fastställande
+原作	日げんさく	原作	originalverk
+久しぶり	日ひさしぶり	好久不見、隔了很久	länge sedan
+押し	日おし	推、按	tryck, knuff
+好み	日このみ	喜好	smak, förkärlek
+合う	日あう	合適、符合	passa, stämma
+掃除	日そうじ	打掃	städning
+興奮	日こうふん	興奮	upphetsning
+立ち	日たち	站立；出發	stående; avresa
+接続	日せつぞく	連接	anslutning
+辛い	日からい	辣	stark (kryddig)
+変える	日かえる	改變	ändra
+はっきり	日はっきり	清楚地	tydligt
+イギリス	日イギリス	英國	Storbritannien
+オリンピック	日オリンピック	奧運	OS, olympiska spelen
+ブランド	日ブランド	品牌、名牌	märke
+辛い	日つらい	痛苦、難受	jobbig, plågsam
+説	日せつ	學說、說法	teori
+まだまだ	日まだまだ	還、仍然；還差得遠	fortfarande; långt kvar
+かつて	日かつて	曾經	en gång, förr
+両	日りょう	兩…、雙	båda
+頁	日ページ	頁	sida
+交渉	日こうしょう	交涉、談判	förhandling
+産業	日さんぎょう	產業	industri
+住民	日じゅうみん	居民	invånare
+背景	日はいけい	背景	bakgrund
+後半	日こうはん	後半	andra hälften
+再び	日ふたたび	再次	åter, igen
+小学校	日しょうがっこう	小學	lågstadieskola, grundskola
+模様	日もよう	花紋；情況	mönster; läge
+細胞	日さいぼう	細胞	cell
+質	日しつ	品質；性質	kvalitet; natur
+実	日じつ	真實；果實	sanning; verklig
+最悪	日さいあく	最糟、最壞	värst
+所有	日しょゆう	擁有	ägande
+新作	日しんさく	新作品	nytt verk
+展示	日てんじ	展示	utställning
+近所	日きんじょ	附近（鄰居）	grannskap
+言語	日げんご	語言	språk
+肌	日はだ	皮膚	hud
+祭り	日まつり	祭典	festival
+行	日ぎょう	行	rad
+搭載	日とうさい	搭載、配備	utrustad med
+天使	日てんし	天使	ängel
+閲覧	日えつらん	瀏覽、閱覽	läsning, visning
+噂	日うわさ	傳聞、八卦	rykte
+カバー	日カバー	封面、套子；翻唱；彌補	omslag, skydd; täcka upp
+キャンペーン	日キャンペーン	促銷活動	kampanj
+シーズン	日シーズン	季節、賽季	säsong
+ストレス	日ストレス	壓力	stress
+ドラゴン	日ドラゴン	龍（西方的）	drake
+パソコン	日パソコン	個人電腦	dator
+ホーム	日ホーム	月台	perrong
+ボス	日ボス	老闆；大魔王	chef; boss
+ライト	日ライト	燈；輕的	lampa; lätt
+実	日み	果實；內容	frukt; innehåll
+ライト	日ライト＊	右外野	högerfält (baseboll)
+分野	日ぶんや	領域	område, fält
+医師	日いし	醫師	läkare
+緊急	日きんきゅう	緊急	brådskande, nöd-
+宗教	日しゅうきょう	宗教	religion
+処分	日しょぶん	處分；丟掉	bestraffning; bortskaffande
+男女	日だんじょ	男女	män och kvinnor
+伝統	日でんとう	傳統	tradition
+党	日とう	…黨	parti
+許可	日きょか	許可、允許	tillstånd
+生命	日せいめい	生命	liv
+優先	日ゆうせん	優先	prioritet
+巨大	日きょだい	巨大	enorm
+先輩	日せんぱい	前輩、學長姊	äldre skolkamrat, senior
+靴	日くつ	鞋子	sko
+高速	日こうそく	高速	hög hastighet
+鬼	日おに	鬼、妖怪	demon, troll
+図	日ず	圖	figur, diagram
+最強	日さいきょう	最強	starkast
+投げ	日なげ	投擲	kast
+示し	日しめし	示範、榜樣	förebild
+寝る	日ねる	睡覺；躺	sova; ligga
+トラック	日トラック	卡車	lastbil
+モード	日モード	模式	läge (på apparat)
+渋谷	日しぶや	澀谷	Shibuya
+モード	日モード＊	時尚	mode
+一杯	日いっぱい	一杯；滿、很多	en kopp; full, massor
+貰う	日もらう	收到、得到	få
+記者	日きしゃ	記者	journalist
+建設	日けんせつ	建設	byggande
+交流	日こうりゅう	交流	utbyte
+事情	日じじょう	情況、緣故	omständigheter
+人口	日じんこう	人口	befolkning
+調整	日ちょうせい	調整	justering
+利益	日りえき	利益、利潤	vinst
+受け入れ	日うけいれ	接受、接納	mottagande
+大臣	日だいじん	大臣、部長	minister
+地下	日ちか	地下	underjord, under jord
+物質	日ぶっしつ	物質	materia, ämne
+獲得	日かくとく	獲得	erövring, erhållande
+小学生	日しょうがくせい	小學生	skolbarn (lågstadiet)
+認定	日にんてい	認定	godkännande, certifiering
+中身	日なかみ	內容物、內在	innehåll
+宣伝	日せんでん	宣傳	reklam, propaganda
+痛み	日いたみ	疼痛	smärta
+当たり前	日あたりまえ	理所當然	självklar
+本日	日ほんじつ	今日（正式）	idag (formellt)
+正確	日せいかく	正確、準確	exakt
+ご覧	日ごらん	看（敬語）	titta (hövligt)
+帰る	日かえる	回家、回去	gå hem
+たった	日たった	只、僅僅	bara, endast
+どうも	日どうも	謝謝；你好；總覺得	tack; hej; på något vis
+キロ	日キロ	公里；公斤	kilometer; kilo
+テロ	日テロ	恐怖攻擊	terror
+ニューヨーク	日ニューヨーク	紐約	New York
+ヒット	日ヒット	熱賣、命中；安打	hit, träff
+リスク	日リスク	風險	risk
+ロー	日ロー	低	låg
+共	日ども	我們；…們（謙讓）	vi, oss (ödmjukt plural)
+相	日しょう	…大臣；相	minister
+毎	日ごと	每…	varje
+住宅	日じゅうたく	住宅	bostad
+銀	日ぎん	銀	silver
+議論	日ぎろん	議論、討論	diskussion
+増加	日ぞうか	增加	ökning
+部隊	日ぶたい	部隊	trupp
+少なくとも	日すくなくとも	至少	åtminstone
+運用	日うんよう	運用	användning, drift
+額	日がく	金額；匾額	belopp; ram
+株	日かぶ	股票；樹樁	aktie; stubbe
+継続	日けいぞく	繼續	fortsättning
+建築	日けんちく	建築	arkitektur, byggande
+資格	日しかく	資格	behörighet, kvalifikation
+手術	日しゅじゅつ	手術	operation
+章	日しょう	章；勳章	kapitel; medalj
+単位	日たんい	單位；學分	enhet; högskolepoäng
+笑顔	日えがお	笑容	leende
+心理	日しんり	心理	psykologi
+生きる	日いきる	活、生存	leva
+角	日かど	轉角、角落	hörn
+世	日よ	世上、社會；時代	världen; tidsålder
+書籍	日しょせき	書籍	bok
+次元	日じげん	次元、維度	dimension
+美人	日びじん	美女	vacker kvinna
+邪魔	日じゃま	打擾、妨礙	hinder, i vägen
+無視	日むし	無視	ignorerande
+優しい	日やさしい	溫柔、體貼	snäll, mild
+深い	日ふかい	深	djup
+駄目	日だめ	不行；沒用	går inte; värdelös
+いきなり	日いきなり	突然	plötsligt
+お腹	日おなか	肚子	mage
+インタビュー	日インタビュー	採訪、訪談	intervju
+ダイエット	日ダイエット	減肥	bantning
+パーティー	日パーティー	派對；隊伍	fest; grupp
+角	日かく	角度；方形	vinkel; kvadrat
+角	日つの	角（動物的）	horn
+額	日ひたい	額頭	panna
+びっくり	日びっくり	嚇一跳	bli överraskad
+求める	日もとめる	尋求、要求	söka, begära
+状	日じょう	…狀、形狀	form, -formad
+副	日ふく	副…	vice-
+めっちゃ	日めっちゃ	超、非常（口語）	jätte-, asbra (slang)
+何と	日なんと	多麼；竟然	så, vad; faktiskt
+掛かる	日かかる	花費（時間、金錢）；掛著	ta (tid), kosta; hänga
+罹る	日かかる	罹患（疾病）	få (en sjukdom)
+業者	日ぎょうしゃ	業者	företagare, handlare
+台湾	日たいわん	臺灣	Taiwan
+核	日かく	核；核心	kärna
+座	日ざ	座位；…座	säte; teater
+発展	日はってん	發展	utveckling
+演出	日えんしゅつ	演出、導演手法	regi, iscensättning
+出版	日しゅっぱん	出版	utgivning
+中止	日ちゅうし	中止、取消	inställande
+太陽	日たいよう	太陽	sol
+新規	日しんき	新的、新增	ny
+得意	日とくい	擅長；得意	bra på; stolt
+分け	日わけ	分開、劃分	delning
+優秀	日ゆうしゅう	優秀	utmärkt
+卵	日たまご	蛋	ägg
+牛	日うし	牛	ko, nötkreatur
+翻訳	日ほんやく	翻譯	översättning
+思い出	日おもいで	回憶	minne
+速度	日そくど	速度	hastighet
+両方	日りょうほう	兩邊、兩者	båda
+記載	日きさい	記載	uppgift (i text)
+悪魔	日あくま	惡魔	djävul
+送料	日そうりょう	運費	frakt
+厳しい	日きびしい	嚴格、嚴厲	sträng, hård
+残る	日のこる	留下、剩下	bli kvar
+話す	日はなす	說話、談	tala, prata
+弱い	日よわい	弱	svag
+エリア	日エリア	區域	område
+サポート	日サポート	支援	stöd
+ショー	日ショー	秀、表演	show
+バランス	日バランス	平衡	balans
+レッド	日レッド	紅色	röd
+和	日わ	和；和平；日本的	summa; harmoni; japansk
+埼玉	日さいたま	埼玉	Saitama
+又は	日または	或者	eller
+午前	日ごぜん	上午	förmiddag
+自宅	日じたく	自己家	ens hem
+疑問	日ぎもん	疑問	tvivel, fråga
+傾向	日けいこう	傾向	tendens
+二つ	日ふたつ	兩個	två
+選ぶ	日えらぶ	選、挑	välja
+巨人	日きょじん	巨人	jätte
+大型	日おおがた	大型	storskalig, stor
+抵抗	日ていこう	抵抗	motstånd
+毎年	日まいとし	每年	varje år
+経	日きょう	經、佛經	sutra
+前後	日ぜんご	前後；大約	före och efter; omkring
+王子	日おうじ	王子	prins
+苦手	日にがて	不擅長；怕	dålig på; svårt för
+繰り返し	日くりかえし	重複	upprepning
+使い方	日つかいかた	用法	hur man använder
+鼻	日はな	鼻子	näsa
+制御	日せいぎょ	控制	styrning
+魔	日ま	惡魔、魔	demon
+比	日ひ	比例	förhållande, proportion
+では	日では	那麼	nå, då
+アジア	日アジア	亞洲	Asien
+カレー	日カレー	咖哩	curry
+ブルー	日ブルー	藍色；憂鬱	blå; nedstämd
+マスター	日マスター	精通；主人、老闆	behärska; mästare, barägare
+臭い	日くさい	臭	illaluktande
+働く	日はたらく	工作	arbeta
+振り	日ぶり	隔了…；樣子	efter så lång tid; sätt
+危機	日きき	危機	kris
+体制	日たいせい	體制	system, ordning
+防衛	日ぼうえい	防衛	försvar
+監視	日かんし	監視	övervakning
+独自	日どくじ	獨自、獨特	egen, unik
+発行	日はっこう	發行	utgivning
+兵器	日へいき	兵器	vapen
+野菜	日やさい	蔬菜	grönsak
+生物	日せいぶつ	生物	levande varelse; biologi
+注文	日ちゅうもん	訂購、點餐	beställning
+神経	日しんけい	神經	nerv
+診断	日しんだん	診斷	diagnos
+職	日しょく	職業、工作	yrke
+身長	日しんちょう	身高	kroppslängd
+当たり	日あたり	命中；中獎	träff
+確率	日かくりつ	機率	sannolikhet
+段	日だん	階梯；段	trappsteg; nivå
+待ち	日まち	等待	väntan
+妄想	日もうそう	妄想	vanföreställning, fantasi
+悲しい	日かなしい	悲傷	ledsen, sorglig
+目指す	日めざす	以…為目標	sikta mot
+やり方	日やりかた	做法	sätt att göra
+オンライン	日オンライン	線上	online
+スト	日スト	罷工	strejk
+バージョン	日バージョン	版本	version
+バイク	日バイク	機車	motorcykel
+ミニ	日ミニ	迷你	mini-
+リーダー	日リーダー	領導者	ledare
+だが	日だが	但是（書面）	men (formellt)
+ノー	日ノー	不；無	nej; utan
+因みに	日ちなみに	順帶一提	förresten
+宜しく	日よろしく	請多指教、拜託	tack på förhand, hälsa
+憲法	日けんぽう	憲法	grundlag
+現地	日げんち	當地、現場	på platsen
+職員	日しょくいん	職員	anställd, personal
+共通	日きょうつう	共通、共同	gemensam
+当選	日とうせん	當選；中獎	inval; vinst
+負担	日ふたん	負擔	börda
+崩壊	日ほうかい	崩潰、崩塌	kollaps
+強制	日きょうせい	強制	tvång
+具体	日ぐたい	具體	konkret
+本格	日ほんかく	正式、道地	äkta, fullskalig
+きっかけ	日きっかけ	契機、起因	anledning, upprinnelse
+骨	日ほね	骨頭	ben (skelett)
+指示	日しじ	指示	anvisning
+特殊	日とくしゅ	特殊	speciell
+涙	日なみだ	眼淚	tår
+台風	日たいふう	颱風	tyfon
+お母さん	日おかあさん	媽媽、母親	mamma
+汗	日あせ	汗	svett
+教会	日きょうかい	教會、教堂	kyrka
+橋	日はし	橋	bro
+歯	日は	牙齒	tand
+否定	日ひてい	否定	förnekande
+感動	日かんどう	感動	rörd
+将軍	日しょうぐん	將軍	general, shogun
+装備	日そうび	裝備	utrustning
+塩	日しお	鹽	salt
+回転	日かいてん	旋轉	rotation
+別れ	日わかれ	離別、分手	avsked
+乳	日ちち	奶；乳房	mjölk; bröst
+炎	日ほのお	火焰	låga
+上手	日じょうず	擅長、高明	skicklig
+術	日じゅつ	技術、…術	teknik, konst
+だらけ	日だらけ	滿是…	full av (något dåligt)
+イタリア	日イタリア	義大利	Italien
+ケーキ	日ケーキ	蛋糕	tårta, kaka
+コンビニ	日コンビニ	便利商店	närbutik
+スーツ	日スーツ	西裝	kostym
+ドア	日ドア	門	dörr
+ワイン	日ワイン	葡萄酒	vin
+動く	日うごく	動、移動	röra sig
+酷い	日ひどい	過分、糟糕	hemsk, grym
+がる	日がる	覺得…（描述他人感受）	visa tecken på att känna
+貴方	日あんた	你（隨便的說法）	du (vardagligt)
+神戸	日こうべ	神戶	Kobe
+これ等	日これら	這些	dessa
+どう言う	日どういう	什麼樣的	vad för slags
+違反	日いはん	違反	överträdelse
+空港	日くうこう	機場	flygplats
+共同	日きょうどう	共同	gemensam
+戦略	日せんりゃく	戰略	strategi
+食品	日しょくひん	食品	livsmedel
+床	日とこ	床鋪	säng, bädd
+怒り	日いかり	憤怒	ilska
+命令	日めいれい	命令	order
+体重	日たいじゅう	體重	kroppsvikt
+当日	日とうじつ	當天	själva dagen
+理想	日りそう	理想	ideal
+上司	日じょうし	上司	chef
+一生	日いっしょう	一生	hela livet
+都合	日つごう	方便；情況	omständigheter, hur det passar
+袋	日ふくろ	袋子	påse
+去年	日きょねん	去年	förra året
+豚	日ぶた	豬	gris
+奴隷	日どれい	奴隸	slav
+鍵	日かぎ	鑰匙；關鍵	nyckel
+今夜	日こんや	今晚	ikväll
+甘い	日あまい	甜；天真、寬鬆	söt; släpphänt
+ご飯	日ごはん	飯	kokt ris, mat
+やばい	日やばい	糟了；超讚（俗）	illa; asbra (slang)
+オタク	日オタク	宅、御宅族	otaku, nörd
+オフィス	日オフィス	辦公室	kontor
+カー	日カー	汽車	bil
+カット	日カット	剪、切；削減	klippning; nedskärning
+カフェ	日カフェ	咖啡廳	kafé
+クリスマス	日クリスマス	聖誕節	jul
+グッズ	日グッズ	周邊商品	prylar, souvenirer
+パターン	日パターン	模式	mönster
+案	日あん	方案	plan, förslag
+関東	日かんとう	關東	Kanto
+床	日ゆか	地板	golv
+どうしても	日どうしても	無論如何	till varje pris, hur som helst
+見た目	日みため	外表	utseende
+関心	日かんしん	關心、興趣	intresse
+協会	日きょうかい	協會	förening
+金融	日きんゆう	金融	finans
+独立	日どくりつ	獨立	självständighet
+解放	日かいほう	解放	befrielse
+拒否	日きょひ	拒絕	vägran
+積極	日せっきょく	積極	aktiv, positiv
+困難	日こんなん	困難	svårighet
+素材	日そざい	素材、材料	material
+単純	日たんじゅん	單純、簡單	enkel
+理論	日りろん	理論	teori
+輪	日わ	圈、環	ring
+鏡	日かがみ	鏡子	spegel
+赤ちゃん	日あかちゃん	嬰兒	bebis
+虫	日むし	蟲、昆蟲	insekt
+適当	日てきとう	適當；隨便	lämplig; slarvig
+人数	日にんずう	人數	antal personer
+真実	日しんじつ	真相、真實	sanning
+性能	日せいのう	性能	prestanda
+許し	日ゆるし	原諒	förlåtelse
+見かけ	日みかけ	外觀	yttre
+会う	日あう	見面、遇到	träffa
+匂い	日におい	氣味	lukt
+それとも	日それとも	還是	eller
+ゲスト	日ゲスト	來賓	gäst
+ジャンル	日ジャンル	類型	genre
+ダウンロード	日ダウンロード	下載	nedladdning
+モンスター	日モンスター	怪物	monster
+垢	日あか	污垢	smuts
+札幌	日さっぽろ	札幌	Sapporo
+新潟	日にいがた	新潟	Niigata
+点く	日つく	亮、點著	tändas
+吐く	日つく	吐（氣）、說（謊）	andas ut; fara med (lögn)
+流石	日さすが	不愧是	som man kan vänta sig
+課題	日かだい	課題	uppgift, problem
+会長	日かいちょう	會長	ordförande
+役割	日やくわり	職責、角色	roll
+予算	日よさん	預算	budget
+九	日きゅう	九	nio
+革命	日かくめい	革命	revolution
+作家	日さっか	作家	författare
+取材	日しゅざい	採訪	intervju, research
+容疑	日ようぎ	嫌疑	misstanke
+学習	日がくしゅう	學習	inlärning
+決して	日けっして	絕不	aldrig någonsin
+肩	日かた	肩膀	axel
+災害	日さいがい	災害	katastrof
+上位	日じょうい	上位、前幾名	hög placering
+正義	日せいぎ	正義	rättvisa
+保証	日ほしょう	保證	garanti
+兵	日へい	士兵	soldat
+匹	日ひき	…隻（小動物）	(räkneord för små djur)
+衝撃	日しょうげき	衝擊	chock, stöt
+避難	日ひなん	避難	evakuering
+不可能	日ふかのう	不可能	omöjlig
+列	日れつ	隊伍、列	rad, kö
+面白	日おもしろ	有趣	rolig
+備え	日そなえ	準備、防備	beredskap
+挨拶	日あいさつ	打招呼、問候	hälsning
+後悔	日こうかい	後悔	ånger
+困る	日こまる	困擾、為難	få problem
+真面目	日まじめ	認真	allvarlig, seriös
+サイド	日サイド	旁邊、側面	sida
+ニュー	日ニュー	新的	ny
+マイ	日マイ	我的	min, egen
+ランク	日ランク	等級	rang
+ロード	日ロード	道路	väg
+公	日おおやけ	公開的、官方	offentlig
+トン	日トン	噸	ton
+完璧	日かんぺき	完美	perfekt
+ロード	日ロード＊	載入	inläsning
+地区	日ちく	地區	område
+解散	日かいさん	解散	upplösning
+芸術	日げいじゅつ	藝術	konst
+整備	日せいび	整備、維修	underhåll, iordningställande
+有効	日ゆうこう	有效	giltig, effektiv
+勤務	日きんむ	上班、任職	tjänstgöring
+高校生	日こうこうせい	高中生	gymnasieelev
+車両	日しゃりょう	車輛	fordon
+標準	日ひょうじゅん	標準	standard
+影	日かげ	影子	skugga
+何とか	日なんとか	總算、設法	på något sätt
+育成	日いくせい	培養	fostran, träning
+恐怖	日きょうふ	恐懼	skräck
+天気	日てんき	天氣	väder
+同意	日どうい	同意	samtycke
+特集	日とくしゅう	特輯	specialreportage
+頼む	日たのむ	拜託、委託	be om
+驚き	日おどろき	驚訝	förvåning
+天才	日てんさい	天才	geni
+医	日い	醫學	medicin, läkekonst
+流し	日ながし	流理台	diskho
+暇	日ひま	空閒	ledig tid
+向こう	日むこう	對面；對方	andra sidan; motparten
+白い	日しろい	白色的	vit
+実況	日じっきょう	實況	livekommentar
+決める	日きめる	決定	bestämma
+寒い	日さむい	冷（天氣）	kall (väder)
+コーナー	日コーナー	角落、專區	hörna, avdelning
+コピー	日コピー	影印、複製	kopia
+サイン	日サイン	簽名；暗號	autograf; tecken
+トーク	日トーク	談話	prat
+プレイヤー	日プレイヤー	玩家	spelare
+ロンドン	日ロンドン	倫敦	London
+あらゆる	日あらゆる	所有的	alla möjliga
+奴ら	日やつら	那些傢伙	de där typerna
+幾つ	日いくつ	幾個；幾歲	hur många; hur gammal
+辺り	日あたり	附近、一帶	trakten
+一時	日いちじ	一點鐘；一時	klockan ett; en tid
+審査	日しんさ	審查	granskning
+義務	日ぎむ	義務	plikt
+教室	日きょうしつ	教室	klassrum
+職業	日しょくぎょう	職業	yrke
+複雑	日ふくざつ	複雜	komplicerad
+両親	日りょうしん	雙親	föräldrar
+植物	日しょくぶつ	植物	växt
+波	日なみ	波浪	våg
+加工	日かこう	加工	bearbetning
+看護	日かんご	護理	omvårdnad
+今週	日こんしゅう	這週	den här veckan
+招待	日しょうたい	邀請、招待	inbjudan
+一瞬	日いっしゅん	一瞬間	ett ögonblick
+殺す	日ころす	殺	döda
+世の中	日よのなか	世間、社會	världen, samhället
+働き	日はたらき	工作；作用	arbete; funktion
+売り	日うり	賣；賣點	försäljning; säljargument
+運命	日うんめい	命運	öde
+殺害	日さつがい	殺害	mord
+妊娠	日にんしん	懷孕	graviditet
+食べ物	日たべもの	食物	mat
+毎回	日まいかい	每次	varje gång
+参戦	日さんせん	參戰	deltagande i krig, tävling
+赤い	日あかい	紅色的	röd
+反	日はん	反…	anti-
+特典	日とくてん	特典、優惠	förmån, bonus
+戦う	日たたかう	戰鬥	slåss, kämpa
+通	日つう	行家、內行	kännare
+起きる	日おきる	起床；發生	gå upp; hända
+元々	日もともと	原本	från början
+スペース	日スペース	空間	utrymme
+スペシャル	日スペシャル	特別的；特別節目	special
+ダメージ	日ダメージ	傷害、損傷	skada
+ポスト	日ポスト	郵筒；職位	brevlåda; post
+マシン	日マシン	機器	maskin
+流	日りゅう	…流派、方式	skola, stil
+世界中	日せかいじゅう	全世界	hela världen
+史	日し	…史	historia
+可笑しい	日おかしい	奇怪；好笑	konstig; rolig
+珈琲	日コーヒー	咖啡	kaffe
+お早う	日おはよう	早安	god morgon
+摂る	日とる	攝取、吃	äta, inta
+改正	日かいせい	修正（法律）	ändring (av lag)
+行政	日ぎょうせい	行政	förvaltning
+国会	日こっかい	國會	riksdag, parlament
+姿勢	日しせい	姿勢；態度	hållning; attityd
+宣言	日せんげん	宣言	förklaring, deklaration
+方針	日ほうしん	方針	riktlinje
+基礎	日きそ	基礎	grund
+現状	日げんじょう	現狀	nuläge
+若者	日わかもの	年輕人	ungdom
+上昇	日じょうしょう	上升	stigning
+数字	日すうじ	數字	siffra
+不満	日ふまん	不滿	missnöje
+機器	日きき	器材、設備	utrustning
+緊張	日きんちょう	緊張	spänning, nervositet
+思想	日しそう	思想	idéer, tänkande
+周囲	日しゅうい	周圍	omgivning
+勝負	日しょうぶ	勝負、比賽	kamp, match
+限界	日げんかい	界限、極限	gräns
+列車	日れっしゃ	列車	tåg
+形式	日けいしき	形式	form
+芸能	日げいのう	演藝	underhållning
+整理	日せいり	整理	ordnande
+発電	日はつでん	發電	elproduktion
+飯	日めし	飯（粗俗）	mat, käk
+買い物	日かいもの	購物	shopping
+衣装	日いしょう	服裝	kostym, dräkt
+計	日けい	計畫；…計	plan; mätare
+時計	日とけい	時鐘、手錶	klocka
+進行	日しんこう	進行	framskridande
+仲	日なか	關係、交情	relation
+売る	日うる	賣	sälja
+発射	日はっしゃ	發射	avfyring
+荷物	日にもつ	行李	bagage
+著作	日ちょさく	著作	författarskap, skrift
+駐車	日ちゅうしゃ	停車	parkering
+入手	日にゅうしゅ	取得、到手	anskaffning
+起こる	日おこる	發生	hända
+司令	日しれい	司令	befäl
+遅い	日おそい	慢；晚	långsam; sen
+忙しい	日いそがしい	忙	upptagen
+増える	日ふえる	增加	öka
+向かう	日むかう	朝向、前往	vara på väg mot
+進む	日すすむ	前進、進展	gå framåt
+グリーン	日グリーン	綠色	grön
+コミック	日コミック	漫畫	serietidning
+ショップ	日ショップ	商店	butik
+タグ	日タグ	標籤	etikett, tagg
+トラブル	日トラブル	糾紛、問題	problem
+パリ	日パリ	巴黎	Paris
+リア	日リア	後面的	bakre
+描く	日えがく	畫、描寫	rita, måla; skildra
+組み合わせ	日くみあわせ	組合、搭配	kombination
+静岡	日しずおか	靜岡	Shizuoka
+本部	日ほんぶ	總部	högkvarter
+恐れ	日おそれ	恐懼、擔憂	rädsla
+名誉	日めいよ	名譽	ära, heder
+明確	日めいかく	明確	tydlig
+現象	日げんしょう	現象	fenomen
+向上	日こうじょう	提升	förbättring
+差別	日さべつ	歧視	diskriminering
+手紙	日てがみ	信	brev
+伸び	日のび	成長；伸展	tillväxt; sträckning
+効率	日こうりつ	效率	effektivitet
+昼	日ひる	中午；白天	middag (kl. 12); dag
+鉄	日てつ	鐵	järn
+日々	日ひび	每天、日子	dagarna, dagligen
+喜び	日よろこび	喜悅	glädje
+血液	日けつえき	血液	blod
+示す	日しめす	表示、顯示	visa
+神社	日じんじゃ	神社	shintohelgedom
+文章	日ぶんしょう	文章	text
+傷	日きず	傷、傷口	sår
+信号	日しんごう	號誌、紅綠燈；信號	trafikljus; signal
+送る	日おくる	寄、送；度過	skicka; tillbringa
+音声	日おんせい	語音、聲音	ljud, tal
+覚悟	日かくご	覺悟、心理準備	beredd på det värsta
+結婚式	日けっこんしき	婚禮	bröllop
+詳しい	日くわしい	詳細；熟悉	utförlig; kunnig
+一応	日いちおう	大致、姑且	i stort sett, för säkerhets skull
+語る	日かたる	談、講述	berätta
+徒歩	日とほ	步行	till fots
+永遠	日えいえん	永遠	evighet
+辺	日へん	一帶、附近	trakt, omkring
+嵐	日あらし	暴風雨	storm
+初心者	日しょしんしゃ	初學者	nybörjare
+水着	日みずぎ	泳衣	baddräkt
+入力	日にゅうりょく	輸入	inmatning
+共有	日きょうゆう	共享	delning
+当て	日あて	目標；依靠	mål; stöd
+お客様	日おきゃくさま	客人（敬稱）	gäst, kund (artigt)
+どうせ	日どうせ	反正	ändå, i vilket fall
+アナ	日アナ	主播	nyhetsankare
+コスト	日コスト	成本	kostnad
+ショック	日ショック	打擊、震驚	chock
+ダウン	日ダウン	下降；倒下	nedgång
+ネットワーク	日ネットワーク	網路	nätverk
+パパ	日パパ	爸爸	pappa
+ホール	日ホール	大廳、會館	sal, hall
+ボックス	日ボックス	盒子、箱	låda
+ヨーロッパ	日ヨーロッパ	歐洲	Europa
+リング	日リング	戒指；擂台	ring
+お気に入り	日おきにいり	喜歡的、最愛	favorit
+英	日えい	英國；英語	England; engelska
+ホール	日ホール＊	洞	hål
+上げる	日あげる	舉起、提高；給	höja, lyfta; ge
+何れ	日いずれ	遲早；哪一個	förr eller senare; vilken
+事務	日じむ	事務、行政工作	kontorsarbete
+推進	日すいしん	推進、推動	främjande
+統一	日とういつ	統一	enhet, enande
+民間	日みんかん	民間	privat (ej statlig)
+公共	日こうきょう	公共	offentlig
+成立	日せいりつ	成立	bildande
+料金	日りょうきん	費用	avgift
+学者	日がくしゃ	學者	forskare, lärd
+児童	日じどう	兒童	barn
+電力	日でんりょく	電力	elkraft
+燃料	日ねんりょう	燃料	bränsle
+有	日ゆう	有	existens, innehav
+解消	日かいしょう	消除；取消	upphävande
+源	日みなもと	源頭	källa
+暴力	日ぼうりょく	暴力	våld
+引退	日いんたい	退休、引退	pensionering, tillbakadragande
+人形	日にんぎょう	娃娃、人偶	docka
+速報	日そくほう	快報	nyhetsflash
+遺産	日いさん	遺產	arv
+可	日か	可以、及格	tillåten, godkänd
+修理	日しゅうり	修理	reparation
+背中	日せなか	背（身體）	rygg
+配置	日はいち	配置	placering
+坂	日さか	斜坡	backe
+素人	日しろうと	外行人	amatör
+知り合い	日しりあい	認識的人	bekant
+財布	日さいふ	錢包	plånbok
+放置	日ほうち	放著不管	försummelse, lämna som det är
+上記	日じょうき	上述	ovanstående
+当たる	日あたる	打中、碰到；中獎	träffa; vinna
+喧嘩	日けんか	吵架、打架	gräl, slagsmål
+旦那	日だんな	丈夫；主人	make; husbonde
+アート	日アート	藝術	konst
+コントロール	日コントロール	控制	kontroll
+ジャンプ	日ジャンプ	跳躍	hopp
+スピード	日スピード	速度	fart
+ソロ	日ソロ	獨自、獨唱	solo
+ピン	日ピン	別針、大頭針	nål
+ピンク	日ピンク	粉紅色	rosa
+プラス	日プラス	加；正面	plus; positiv
+リーグ	日リーグ	聯盟	liga
+原	日はら	原野	fält, slätt
+ピン	日ピン＊	第一、單獨	ensam, etta
+幾ら	日いくら	多少錢	hur mycket (kostar)
+回答	日かいとう	回答、答覆	svar
+航空	日こうくう	航空	flyg, luftfart
+設備	日せつび	設備	utrustning
+態度	日たいど	態度	attityd
+直後	日ちょくご	…之後馬上	direkt efter
+幅	日はば	寬度	bredd
+一定	日いってい	一定、固定	fast, viss
+応募	日おうぼ	報名、應徵	ansökan
+規定	日きてい	規定	bestämmelse
+指揮	日しき	指揮	ledning, dirigering
+就職	日しゅうしょく	就業、找到工作	få anställning
+場面	日ばめん	場面、情景	scen, situation
+中学	日ちゅうがく	國中	högstadium
+鉄道	日てつどう	鐵路	järnväg
+谷	日たに	山谷	dal
+圧倒的	日あっとうてき	壓倒性的	överväldigande
+回収	日かいしゅう	回收	insamling, återtagande
+季節	日きせつ	季節	årstid
+高級	日こうきゅう	高級	lyxig, högklassig
+腰	日こし	腰	midja, ländrygg
+正	日せい	正；正確	rätt; positiv
+製作	日せいさく	製作、製造	tillverkning
+適用	日てきよう	適用	tillämpning
+見事	日みごと	精彩、漂亮	strålande
+地図	日ちず	地圖	karta
+報酬	日ほうしゅう	報酬	ersättning
+規則	日きそく	規則	regel
+変わり	日かわり	變化	förändring
+共に	日ともに	一起、共同	tillsammans
+男の子	日おとこのこ	男孩子	pojke
+筋肉	日きんにく	肌肉	muskel
+選択肢	日せんたくし	選項	alternativ
+送り	日おくり	送行；寄送	avsked; sändning
+扉	日とびら	門	dörr
+平日	日へいじつ	平日	vardag
+味方	日みかた	同伴、自己人	allierad, på ens sida
+純	日じゅん	純潔；純…	ren, oskuldsfull
+再現	日さいげん	重現	återskapande
+美容	日びよう	美容	skönhetsvård
+戦士	日せんし	戰士	krigare
+変換	日へんかん	轉換	omvandling
+乗る	日のる	搭乘、騎	åka med, kliva på
+改めて	日あらためて	重新、再次	på nytt
+麺	日めん	麵	nudlar
+起動	日きどう	啟動	start, uppstart
+チケット	日チケット	票	biljett
+プール	日プール	游泳池	simbassäng
+ルート	日ルート	路線	rutt
+レビュー	日レビュー	評論	recension
+ローン	日ローン	貸款	lån
+掲示板	日けいじばん	布告欄、留言板	anslagstavla
+わざわざ	日わざわざ	特地	särskilt, ta sig besväret
+スペイン	日スペイン	西班牙	Spanien
+或いは	日あるいは	或者	eller
+大手	日おおて	大公司	storföretag
+長官	日ちょうかん	長官	generaldirektör, chef
+内閣	日ないかく	內閣	regering, kabinett
+来年	日らいねん	明年	nästa år
+福祉	日ふくし	福利	välfärd
+夫婦	日ふうふ	夫妻	gift par
+文書	日ぶんしょ	文件	dokument
+解除	日かいじょ	解除	upphävande
+高齢	日こうれい	高齡	hög ålder
+申請	日しんせい	申請	ansökan
+全力	日ぜんりょく	全力	för fullt
+普及	日ふきゅう	普及	spridning
+九州	日きゅうしゅう	九州	Kyushu
+人工	日じんこう	人工	konstgjord
+同僚	日どうりょう	同事	arbetskamrat
+犯人	日はんにん	犯人	gärningsman
+免許	日めんきょ	執照	körkort, licens
+お茶	日おちゃ	茶	te
+活用	日かつよう	活用、利用	utnyttjande
+全身	日ぜんしん	全身	hela kroppen
+離婚	日りこん	離婚	skilsmässa
+奥	日おく	深處、裡面	innersta
+実家	日じっか	老家、娘家	föräldrahem
+乗り	日のり	搭乘；興致	åktur; stämning
+文句	日もんく	怨言、抱怨	klagomål
+歌詞	日かし	歌詞	sångtext
+切り	日きり	段落、限度；只有	slut, gräns; bara
+毒	日どく	毒	gift
+直し	日なおし	修改、修理	rättning, lagning
+策	日さく	對策、計策	plan, åtgärd
+初回	日しょかい	第一次、首回	första gången
+上がる	日あがる	上升、上去；緊張	gå upp, stiga; bli nervös
+恐ろしい	日おそろしい	可怕	fruktansvärd
+盤	日ばん	盤、棋盤；唱片	bräde, skiva
+笑う	日わらう	笑	skratta, le
+飽き	日あき	厭倦	leda, att tröttna
+戻る	日もどる	回去、返回	återvända
+ほら	日ほら	你看、喏	titta!, där ser du
+サブ	日サブ	副的、替補	reserv, under-
+ドライブ	日ドライブ	兜風；（電腦）磁碟機	biltur; hårddisk
+ニーズ	日ニーズ	需求	behov
+ハート	日ハート	心、愛心	hjärta
+ハウス	日ハウス	房子；溫室	hus; växthus
+パック	日パック	包、盒；面膜	förpackning; ansiktsmask
+一気に	日いっきに	一口氣	i ett svep
+当初	日とうしょ	當初、最初	till en början
+意思	日いし	意思、意願	vilja, avsikt
+関	日せき	關卡、關口	spärr, tullstation
+表情	日ひょうじょう	表情	ansiktsuttryck
+老人	日ろうじん	老人	gammal människa
+勢い	日いきおい	氣勢、勢頭	kraft, fart
+提出	日ていしゅつ	提交	inlämning
+所属	日しょぞく	所屬	tillhörighet
+笑い	日わらい	笑、笑聲	skratt
+合格	日ごうかく	合格、及格	godkänd
+静か	日しずか	安靜	tyst, lugn
+必死	日ひっし	拚命	desperat, för allt man är värd
+給料	日きゅうりょう	薪水	lön
+週末	日しゅうまつ	週末	helg
+多少	日たしょう	多少、稍微	lite, något
+勇気	日ゆうき	勇氣	mod
+参照	日さんしょう	參照、參考	hänvisning
+対処	日たいしょ	處理、應對	hantering
+落ちる	日おちる	掉落；落榜	falla; bli underkänd
+回し	日まわし	轉動；相撲腰帶	snurrande; sumobälte
+削除	日さくじょ	刪除	radering
+同じく	日おなじく	同樣地	likaså
+学ぶ	日まなぶ	學習	lära sig
+短い	日みじかい	短	kort
+さあ	日さあ	來吧、好了	nå, kom igen
+ギター	日ギター	吉他	gitarr
+コミュニティ	日コミュニティ	社群	gemenskap
+ピアノ	日ピアノ	鋼琴	piano
+メートル	日メートル	公尺	meter
+ユニット	日ユニット	單位；組合	enhet; grupp
+ようやく	日ようやく	終於	äntligen
+伝える	日つたえる	傳達、告訴	förmedla, framföra
+色んな	日いろんな	各種的	olika
+倶楽部	日クラブ	俱樂部、社團	klubb
+且つ	日かつ	並且	och dessutom
+訪問	日ほうもん	拜訪	besök
+相互	日そうご	相互	ömsesidig
+江戸	日えど	江戶（東京舊稱）	Edo (Tokyos gamla namn)
+合計	日ごうけい	合計	summa
+受賞	日じゅしょう	得獎	att få pris
+中学生	日ちゅうがくせい	國中生	högstadieelev
+悪化	日あっか	惡化	försämring
+意外	日いがい	意外	oväntad
+化学	日かがく	化學	kemi
+松	日まつ	松樹	tall
+悩み	日なやみ	煩惱	bekymmer
+野	日の	原野	fält
+願い	日ねがい	願望、請求	önskan
+医者	日いしゃ	醫生	läkare
+外部	日がいぶ	外部	utsida, extern
+高度	日こうど	高度	höjd; avancerad
+左右	日さゆう	左右	höger och vänster
+帝国	日ていこく	帝國	kejsardöme, imperium
+日記	日にっき	日記	dagbok
+一言	日ひとこと	一句話	ett ord
+具合	日ぐあい	狀況、情況	skick, tillstånd
+集合	日しゅうごう	集合	samling
+絶望	日ぜつぼう	絕望	förtvivlan
+定義	日ていぎ	定義	definition
+神様	日かみさま	神、老天爺	Gud
+走る	日はしる	跑；行駛	springa; köra
+同人	日どうじん	同好；同一人	likasinnad; samma person
+正解	日せいかい	正確答案	rätt svar
+芸人	日げいにん	藝人、諧星	komiker, artist
+抱え	日かかえ	一抱（的量）	famn, famnfull
+姉さん	日ねえさん	姊姊、大姊	storasyster
+恥ずかしい	日はずかしい	害羞、丟臉	pinsam, blyg
+アーティスト	日アーティスト	藝人、藝術家	artist
+アクション	日アクション	動作	action
+プレミアム	日プレミアム	高級、附加價值	premium
+ホワイト	日ホワイト	白色	vit
+レス	日レス	回覆（網路）	svar (på nätet)
+軍事	日ぐんじ	軍事	militär
+自衛隊	日じえいたい	自衛隊	Japans självförsvarsstyrkor
+雇用	日こよう	雇用、就業	anställning
+考え方	日かんがえかた	想法、思考方式	tänkesätt
+混乱	日こんらん	混亂	förvirring, kaos
+新人	日しんじん	新人	nykomling
+費用	日ひよう	費用	kostnad
+前半	日ぜんはん	前半	första hälften
+期限	日きげん	期限	tidsfrist
+貴重	日きちょう	貴重、珍貴	värdefull
+強力	日きょうりょく	強力	kraftfull
+項目	日こうもく	項目	punkt, post
+心臓	日しんぞう	心臟	hjärta
+縁	日ふち	邊緣	kant
+休日	日きゅうじつ	假日、休假日	ledig dag
+本体	日ほんたい	本體、主機	själva enheten, huvuddel
+順	日じゅん	順序	ordning
+流行	日りゅうこう	流行	mode, trend
+幼稚園	日ようちえん	幼稚園	förskola
+時々	日ときどき	有時候	ibland
+王国	日おうこく	王國	kungarike
+創作	日そうさく	創作	skapande
+奇跡	日きせき	奇蹟	mirakel
+群	日ぐん	群	grupp, flock
+出現	日しゅつげん	出現	framträdande
+大分	日だいぶ	相當、很	ganska mycket
+刀	日かたな	刀、武士刀	svärd
+下手	日へた	不擅長、笨拙	dålig på
+充電	日じゅうでん	充電	laddning
+攻略	日こうりゃく	攻略、攻下	erövring; spelguide
+平気	日へいき	不在乎、冷靜	oberörd, lugn
+見せる	日みせる	給…看	visa
+冊	日さつ	…本（書的量詞）	(räkneord för böcker)
+キング	日キング	國王	kung
+チーズ	日チーズ	起司	ost
+ナンバー	日ナンバー	號碼	nummer
+ノート	日ノート	筆記本；筆電	anteckningsbok; bärbar dator
+ヒーロー	日ヒーロー	英雄	hjälte
+ファッション	日ファッション	時尚	mode
+プロフィール	日プロフィール	個人簡介	profil
+ペット	日ペット	寵物	husdjur
+ポケット	日ポケット	口袋	ficka
+下手	日したて	謙遜、低姿態	ödmjuk hållning
+糞	日くそ	可惡；大便	jävlar; skit
+やる気	日やるき	幹勁	motivation
+仙台	日せんだい	仙台	Sendai
+競技	日きょうぎ	競技、比賽	tävling
+実績	日じっせき	實績、業績	resultat, meriter
+受験	日じゅけん	應考	att göra (inträdes)prov
+方式	日ほうしき	方式	metod, system
+路線	日ろせん	路線	linje, rutt
+原発	日げんぱつ	核電廠	kärnkraftverk
+現金	日げんきん	現金	kontanter
+低下	日ていか	下降、降低	sänkning
+仕組み	日しくみ	構造、機制	mekanism, uppbyggnad
+入学	日にゅうがく	入學	inskrivning i skola
+抑え	日おさえ	壓住、控制	tryck, kontroll
+気温	日きおん	氣溫	lufttemperatur
+出発	日しゅっぱつ	出發	avresa
+書類	日しょるい	文件	handlingar
+図書館	日としょかん	圖書館	bibliotek
+任務	日にんむ	任務	uppdrag
+概念	日がいねん	概念	begrepp
+睡眠	日すいみん	睡眠	sömn
+不要	日ふよう	不需要	onödig
+艦隊	日かんたい	艦隊	flotta
+思考	日しこう	思考	tänkande
+制服	日せいふく	制服	uniform
+嫁	日よめ	媳婦、老婆	svärdotter, hustru
+物理	日ぶつり	物理	fysik
+受付	日うけつけ	櫃台、受理	reception
+酸	日さん	酸	syra
+余計	日よけい	多餘的	överflödig
+把握	日はあく	掌握	grepp, förståelse
+惑星	日わくせい	行星	planet
+黒い	日くろい	黑色的	svart
+重い	日おもい	重	tung
+危ない	日あぶない	危險	farlig
+住む	日すむ	住	bo
+あそこ	日あそこ	那裡（遠處）	där borta
+きちんと	日きちんと	好好地、整齊地	ordentligt
+さっさと	日さっさと	趕快	raskt
+キャリア	日キャリア	職涯、資歷	karriär
+スマート	日スマート	苗條；聰明俐落	smal; smart
+セール	日セール	特賣	rea
+ソース	日ソース	醬汁	sås
+チャレンジ	日チャレンジ	挑戰	utmaning
+ハード	日ハード	艱難；硬體	hård; hårdvara
+バッグ	日バッグ	包包	väska
+ブック	日ブック	書	bok
+各種	日かくしゅ	各種	av alla slag
+まとも	日まとも	正經、像樣	anständig, vettig
+やや	日やや	稍微、有點	något, lite
+キャリア	日キャリア＊	帶原者；電信業者	bärare; operatör
+今日は	日こんにちは	你好	hej, god dag
+暫く	日しばらく	暫時、一會兒	en stund
+但し	日ただし	但是（但書）	dock, med förbehåll
+部門	日ぶもん	部門	avdelning
+民主	日みんしゅ	民主	demokrati
+輸入	日ゆにゅう	進口	import
+研究所	日けんきゅうじょ	研究所	forskningsinstitut
+市長	日しちょう	市長	borgmästare
+資産	日しさん	資產	tillgångar
+成果	日せいか	成果	resultat
+長期	日ちょうき	長期	långvarig
+天皇	日てんのう	天皇	Japans kejsare
+減少	日げんしょう	減少	minskning
+住所	日じゅうしょ	地址	adress
+請求	日せいきゅう	請求、請款	krav, fakturering
+手法	日しゅほう	手法	teknik
+油	日あぶら	油	olja
+介護	日かいご	照護	omsorg
+回数	日かいすう	次數	antal gånger
+犠牲	日ぎせい	犧牲	offer
+中継	日ちゅうけい	轉播	direktsändning
+抜き	日ぬき	去掉、不含	utan
+苦労	日くろう	辛苦、勞苦	möda, slit
+出来事	日できごと	事件、發生的事	händelse
+単に	日たんに	只是、僅僅	bara, helt enkelt
+無線	日むせん	無線	trådlös
+依存	日いぞん	依賴	beroende
+回避	日かいひ	迴避、避免	undvikande
+店員	日てんいん	店員	expedit
+有料	日ゆうりょう	收費	avgiftsbelagd
+方々	日かたがた	各位（敬稱）	personer (artigt)
+氷	日こおり	冰	is
+返事	日へんじ	回答、回覆	svar
+領域	日りょういき	領域	territorium, område
+披露	日ひろう	展示、發表	uppvisning
+電源	日でんげん	電源	strömkälla
+端末	日たんまつ	終端、裝置	terminal, enhet
+勧め	日すすめ	推薦、建議	rekommendation
+像	日ぞう	雕像；形象	staty, bild
+早	日はや	已經	redan
+極	日ごく	極為、非常	ytterst
+想定	日そうてい	假定、設想	antagande
+思い出す	日おもいだす	想起	minnas, komma ihåg
+送信	日そうしん	傳送	sändning
+狼	日おおかみ	狼	varg
+渡し	日わたし	渡船；交付	färja; överlämnande
+懐かしい	日なつかしい	懷念的	nostalgisk, kär (av minnen)
+騎士	日きし	騎士	riddare
+そいつ	日そいつ	那傢伙	den typen
+ガラス	日ガラス	玻璃	glas
+コンピュータ	日コンピュータ	電腦	dator
+ゴルフ	日ゴルフ	高爾夫	golf
+センス	日センス	品味、天分	smak, känsla
+ドライバー	日ドライバー	司機；螺絲起子	förare; skruvmejsel
+ニコニコ	日ニコニコ	笑咪咪	med ett leende
+ミサイル	日ミサイル	飛彈	missil
+ラブ	日ラブ	愛	kärlek
+ルーム	日ルーム	房間	rum
+レストラン	日レストラン	餐廳	restaurang
+遠く	日とおく	遠處	långt borta
+弱	日じゃく	弱；不到…	svag; knappt
+方々	日ほうぼう	到處	här och var
+勢	日ぜい	勢力、一群人	styrka, grupp
+正に	日まさに	正是	just, precis
+同時	日どうじ	同時	samtidig
+北朝鮮	日きたちょうせん	北韓	Nordkorea
+延長	日えんちょう	延長	förlängning
+競争	日きょうそう	競爭	konkurrens
+貢献	日こうけん	貢獻	bidrag
+主催	日しゅさい	主辦	arrangemang
+承認	日しょうにん	承認、批准	godkännande
+狙い	日ねらい	目標、用意	mål, syfte
+訴訟	日そしょう	訴訟	rättsprocess
+防止	日ぼうし	防止	förhindrande
+軸	日じく	軸	axel
+新幹線	日しんかんせん	新幹線	Shinkansen, snabbtåg
+門	日もん	門	port
+移行	日いこう	過渡、轉移	övergång
+遺伝子	日いでんし	基因	gen
+球	日きゅう	球；球體	boll, klot
+金属	日きんぞく	金屬	metall
+底	日そこ	底	botten
+飛行	日ひこう	飛行	flygning
+復帰	日ふっき	回歸、復出	återkomst
+里	日り	里（距離單位）	ri (längdmått, ca 3,9 km)
+羽	日わ	…隻（鳥、兔）	(räkneord för fåglar och kaniner)
+爆弾	日ばくだん	炸彈	bomb
+飛行機	日ひこうき	飛機	flygplan
+世間	日せけん	世間、社會	folk, samhället
+先日	日せんじつ	前幾天	häromdagen
+素直	日すなお	坦率、聽話	uppriktig, foglig
+道具	日どうぐ	道具、工具	verktyg
+数学	日すうがく	數學	matematik
+散歩	日さんぽ	散步	promenad
+自慢	日じまん	炫耀、自豪	skryt, stolthet
+配布	日はいふ	分發	utdelning
+振り	日ふり	擺動；假裝	svängning; låtsas
+熱い	日あつい	燙、熱	het
+訪れ	日おとずれ	到訪、來臨	besök, ankomst
+羽	日はね	羽毛；翅膀	fjäder; vinge
+真剣	日しんけん	認真	allvarlig
+勘違い	日かんちがい	誤會、搞錯	missförstånd
+遠い	日とおい	遠	avlägsen, långt bort
+パートナー	日パートナー	夥伴、伴侶	partner
+パス	日パス	通過；傳球；票卡	godkänt; passning; kort
+ポール	日ポール	竿子	stång
+メモ	日メモ	筆記、便條	anteckning
+リード	日リード	領先	ledning
+開く	日ひらく	打開；舉辦	öppna; hålla
+開く	日あく	開	öppnas
+もう一度	日もういちど	再一次	en gång till
+丁度	日ちょうど	剛好、正好	precis
+付ける	日つける	附上、裝上	sätta på, fästa
+点ける	日つける	點（火）、開（燈）	tända, slå på
+０	日ゼロ	零	noll
+従来	日じゅうらい	以往、從前	hittills
+民族	日みんぞく	民族	folk, etnisk grupp
+権力	日けんりょく	權力	makt
+国立	日こくりつ	國立	statlig
+出場	日しゅつじょう	出場、參賽	deltagande (i tävling)
+前提	日ぜんてい	前提	förutsättning
+総理	日そうり	首相、總理	premiärminister
+材料	日ざいりょう	材料	material, ingrediens
+付近	日ふきん	附近	närhet
+明治	日めいじ	明治（年號，1868–1912）	Meiji-eran (1868–1912)
+警備	日けいび	警備、保全	bevakning
+充実	日じゅうじつ	充實	rikt innehåll, fullhet
+予測	日よそく	預測	prognos
+解釈	日かいしゃく	解釋	tolkning
+先行	日せんこう	先行、領先	föregående
+棒	日ぼう	棒子	stav, pinne
+毎週	日まいしゅう	每週	varje vecka
+違法	日いほう	違法	olaglig
+機種	日きしゅ	機型	modell (av apparat)
+作者	日さくしゃ	作者	författare, skapare
+次回	日じかい	下次	nästa gång
+茶	日ちゃ	茶	te
+票	日ひょう	票	röst
+香り	日かおり	香味	doft
+対戦	日たいせん	對戰	match (mot)
+了解	日りょうかい	了解	uppfattat, förståelse
+上がり	日あがり	上升；完成	ökning; färdig
+冗談	日じょうだん	玩笑	skämt
+正規	日せいき	正規	reguljär
+冒険	日ぼうけん	冒險	äventyr
+風俗	日ふうぞく	風俗；色情行業	seder; sexbranschen
+考慮	日こうりょ	考慮	hänsyn
+大体	日だいたい	大致、大概	i stort sett
+匿名	日とくめい	匿名	anonym
+告白	日こくはく	告白；坦白	kärleksförklaring; bekännelse
+証	日あかし	證明、證據	bevis, tecken
+立つ	日たつ	站立	stå, ställa sig
+激しい	日はげしい	激烈	häftig, våldsam
+珍しい	日めずらしい	稀奇、少見	ovanlig
+寿司	日すし	壽司	sushi
+比較的	日ひかくてき	比較、相對地	jämförelsevis
+キャスト	日キャスト	演員陣容	rollista
+コンサート	日コンサート	演唱會、音樂會	konsert
+ゴール	日ゴール	終點；進球	mål
+ツール	日ツール	工具	verktyg
+パート	日パート	部分；計時人員	del; deltidsanställd
+フィギュア	日フィギュア	公仔	samlarfigur
+マスク	日マスク	口罩；面具	munskydd; mask
+メイク	日メイク	化妝	smink
+メニュー	日メニュー	菜單；選單	meny
+ラン	日ラン	跑	löpning
+ランド	日ランド	土地、樂園	land
+怪我	日けが	受傷	skada
+ホームページ	日ホームページ	網頁、首頁	hemsida
+たる	日たる	作為…的	som är (formellt)
+お客	日おきゃく	客人	gäst, kund
+市内	日しない	市內	inom staden
+勢力	日せいりょく	勢力	inflytande, makt
+大幅	日おおはば	大幅	kraftig, omfattande
+需要	日じゅよう	需求	efterfrågan
+対立	日たいりつ	對立	motsättning
+直前	日ちょくぜん	…之前（馬上）	precis före
+民主党	日みんしゅとう	民主黨	Demokratiska partiet
+供給	日きょうきゅう	供給	tillgång, försörjning
+塾	日じゅく	補習班	privat kvällsskola
+大半	日たいはん	大半	större delen
+地上	日ちじょう	地上	ovan jord
+俳優	日はいゆう	演員	skådespelare
+廃止	日はいし	廢止	avskaffande
+視点	日してん	觀點、視角	synvinkel
+症状	日しょうじょう	症狀	symtom
+半年	日はんとし	半年	halvår
+格好	日かっこう	外型、打扮；帥氣	utseende, klädsel; snygg
+意図	日いと	意圖	avsikt
+公表	日こうひょう	公布	offentliggörande
+息	日いき	呼吸、氣息	andedräkt
+閉鎖	日へいさ	關閉、封鎖	stängning
+女王	日じょおう	女王	drottning
+欄	日らん	欄	spalt, fält
+漢字	日かんじ	漢字	kinesiskt tecken, kanji
+晩	日ばん	晚上	kväll
+観察	日かんさつ	觀察	iakttagelse
+休憩	日きゅうけい	休息	paus
+皮	日かわ	皮	skinn, skal
+作用	日さよう	作用	verkan
+洗濯	日せんたく	洗衣服	tvätt
+田舎	日いなか	鄉下、故鄉	landsbygd, hembygd
+動作	日どうさ	動作	rörelse
+判明	日はんめい	查明、得知	klarläggande
+引用	日いんよう	引用	citat
+待つ	日まつ	等	vänta
+戻り	日もどり	返回	återkomst
+通販	日つうはん	郵購、網購	postorder, näthandel
+暑い	日あつい	熱（天氣）	varm (väder)
+クロス	日クロス	十字；交叉	kors; korsning
+コイン	日コイン	硬幣	mynt
+コマ	日コマ	彗髮；昏迷	koma
+コレクション	日コレクション	收藏	samling
+ジム	日ジム	健身房	gym
+ジャパン	日ジャパン	日本	Japan
+テーブル	日テーブル	桌子	bord
+ドレス	日ドレス	洋裝、禮服	klänning
+バン	日バン	包子頭（髮型）	hårknut
+パーツ	日パーツ	零件	del, komponent
+メキシコ	日メキシコ	墨西哥	Mexiko
+ロゴ	日ロゴ	標誌	logotyp
+ワールド	日ワールド	世界	värld
+英国	日えいこく	英國	Storbritannien
+歩く	日あるく	走路	gå
+もっとも	日もっとも	話雖如此；有道理	visserligen; rimlig
+クロス	日クロス＊	布；桌巾；壁紙	duk, tyg; tapet
+Ｈ	日エッチ	色色的；性行為	snuskig; sex
+済みません	日すみません	對不起、不好意思	förlåt, ursäkta
+連合	日れんごう	聯合	förbund, allians
+連邦	日れんぽう	聯邦	federation
+自民党	日じみんとう	自民黨	Liberaldemokratiska partiet (LDP)
+衛星	日えいせい	衛星	satellit
+朝鮮	日ちょうせん	朝鮮	Korea
+武装	日ぶそう	武裝	beväpning
+要請	日ようせい	請求、要求	begäran
+設立	日せつりつ	設立	grundande
+多様	日たよう	多樣	mångfaldig
+微妙	日びみょう	微妙、不太好說	hårfin; tveksam
+補助	日ほじょ	補助、輔助	stöd, bidrag
+一致	日いっち	一致	överensstämmelse
+財産	日ざいさん	財產	egendom
+不正	日ふせい	不正當、舞弊	oegentlighet, fusk
+直	日じき	馬上、不久	snart
+競馬	日けいば	賽馬	hästkapplöpning
+形成	日けいせい	形成	bildning, formande
+池	日いけ	池塘	damm
+収集	日しゅうしゅう	收集	insamling
+缶	日かん	罐子、罐頭	burk
+立派	日りっぱ	出色、氣派	ståtlig, utmärkt
+暗殺	日あんさつ	暗殺	lönnmord
+英雄	日えいゆう	英雄	hjälte
+脱出	日だっしゅつ	逃脫	flykt
+弁当	日べんとう	便當	matlåda, bento
+岩	日いわ	岩石	klippa
+出力	日しゅつりょく	輸出	utmatning
+姉妹	日しまい	姊妹	systrar
+釣り	日つり	釣魚	fiske
+族	日ぞく	族	stam, folkgrupp
+軽	日けい	輕…	lätt
+我	日われ	我	jag (litterärt)
+仲良く	日なかよく	感情好、和睦地	som goda vänner
+要	日かなめ	關鍵、要點	kärnpunkt
+楽しむ	日たのしむ	享受	njuta av
+才	日さい	才能	talang
+済む	日すむ	結束；解決	bli klar; ordna sig
+イオン	日イオン	離子	jon
+ウイルス	日ウイルス	病毒	virus
+サンプル	日サンプル	樣本	prov, exempel
+スタジオ	日スタジオ	攝影棚、錄音室	studio
+タクシー	日タクシー	計程車	taxi
+ライフ	日ライフ	生活、人生	liv
+直	日ちょく	直接	direkt
+眼	日まなこ	眼睛	öga
+若しくは	日もしくは	或者（書面）	eller (formellt)
+改革	日かいかく	改革	reform
+五輪	日ごりん	奧運	OS, olympiska spelen
+実質	日じっしつ	實質	faktisk, i realiteten
+構築	日こうちく	構築、建構	uppbyggnad
+港	日みなと	港口	hamn
+先週	日せんしゅう	上週	förra veckan
+訴え	日うったえ	控訴；訴訟	klagan, stämning
+連携	日れんけい	合作、協作	samverkan
+化粧	日けしょう	化妝	smink
+刺激	日しげき	刺激	stimulans
+屋根	日やね	屋頂	tak
+体調	日たいちょう	身體狀況	hälsotillstånd
+突破	日とっぱ	突破	genombrott
+不良	日ふりょう	不良；流氓	dålig; ligist
+創造	日そうぞう	創造	skapande
+相変わらず	日あいかわらず	還是老樣子	som vanligt
+通知	日つうち	通知	meddelande
+天然	日てんねん	天然	naturlig
+才能	日さいのう	才能	talang
+若干	日じゃっかん	若干、一些	några, något
+吸収	日きゅうしゅう	吸收	upptagning
+霊	日れい	靈魂	ande, själ
+中古	日ちゅうこ	二手	begagnad
+認知	日にんち	認知；承認	kognition; erkännande
+正体	日しょうたい	真面目	sann identitet
+貸し	日かし	借出；人情	utlåning; tjänst att återgälda
+乳首	日ちくび	乳頭	bröstvårta
+アイデア	日アイデア	點子、主意	idé
+キリスト	日キリスト	基督	Kristus
+クール	日クール	冷靜、酷	sval, cool
+クリック	日クリック	點擊	klick
+コート	日コート	大衣	rock, kappa
+セキュリティ	日セキュリティ	安全、保全	säkerhet
+セクシー	日セクシー	性感	sexig
+ブーム	日ブーム	熱潮	trend, boom
+マス	日マス	大眾；質量	massa
+ラスト	日ラスト	最後	sista
+繋がり	日つながり	連繫、關聯	koppling
+生まれる	日うまれる	出生、誕生	födas
+関わる	日かかわる	有關、牽涉	ha att göra med
+もしか	日もしか	萬一	om möjligen
+コート	日コート＊	球場	tennisbana, plan
+オール	日オール	全部；槳	alla; åra
+泰	日タイ	泰國	Thailand
+鯛	日タイ	鯛魚	havsruda, braxen
+菅	日すげ	薹草	starr (växt)
+外交	日がいこう	外交	diplomati
+判決	日はんけつ	判決	dom
+部長	日ぶちょう	部長、經理	avdelningschef
+決勝	日けっしょう	決賽	final
+東北	日とうほく	東北	nordost, Tohoku
+講師	日こうし	講師	föreläsare
+代理	日だいり	代理	ombud
+管	日かん	管子	rör
+拡散	日かくさん	擴散	spridning
+重視	日じゅうし	重視	stor vikt vid
+説得	日せっとく	說服	övertalning
+統計	日とうけい	統計	statistik
+経過	日けいか	經過	förlopp
+現役	日げんえき	現役	i aktiv tjänst
+主人	日しゅじん	丈夫；主人	make; husbonde
+温度	日おんど	溫度	temperatur
+近年	日きんねん	近年	på senare år
+古代	日こだい	古代	forntiden
+騒動	日そうどう	騷動	uppståndelse
+金持ち	日かねもち	有錢人	rik person
+部下	日ぶか	部下	underordnad
+保管	日ほかん	保管	förvaring
+素	日す	本色、素顏	naturlig, osminkad
+具	日ぐ	工具；配料	verktyg; ingrediens
+新品	日しんぴん	全新品	helt ny vara
+嬢	日じょう	小姐	fröken
+浮気	日うわき	外遇、劈腿	otrohet
+軽い	日かるい	輕	lätt (vikt)
+認める	日みとめる	承認、認可	erkänna
+お菓子	日おかし	點心、零食	godis, kakor
+どんなに	日どんなに	無論多麼	hur mycket än
+カップル	日カップル	情侶	par
+ジャケット	日ジャケット	外套、夾克	jacka
+タン	日タン	舌頭（牛舌）	tunga (mat)
+テニス	日テニス	網球	tennis
+パー	日パー	標準桿；同價	par (golf); pari
+ファンタジー	日ファンタジー	奇幻	fantasy
+ベル	日ベル	鈴、鐘	klocka
+メイド	日メイド	女僕	tjänsteflicka
+極めて	日きわめて	極其	ytterst
+パー	日パー＊	布（猜拳）	påse (sten, sax, påse)
+奈良	日なら	奈良	Nara
+管	日くだ	管子	rör, slang
+ＩＮ	日イン	在…內	in
+解く	日とく	解開、解答	lösa (upp)
+会見	日かいけん	會見、記者會	presskonferens, möte
+戦後	日せんご	戰後	efterkrigstiden
+正式	日せいしき	正式	formell
+輸送	日ゆそう	運輸	transport
+逆転	日ぎゃくてん	逆轉	omkastning, vändning
+金額	日きんがく	金額	belopp
+体育	日たいいく	體育	idrott
+支払い	日しはらい	付款	betalning
+工作	日こうさく	勞作；暗中活動	slöjd; manipulation
+広い	日ひろい	寬廣	vid, rymlig
+表面	日ひょうめん	表面	yta
+攻め	日せめ	進攻	anfall
+接触	日せっしょく	接觸	kontakt
+日曜	日にちよう	星期日	söndag
+謝罪	日しゃざい	道歉	ursäkt
+付き合い	日つきあい	交往、來往	umgänge, förhållande
+階段	日かいだん	樓梯	trappa
+柄	日がら	花紋；體格	mönster; kroppsbyggnad
+受信	日じゅしん	接收	mottagning
+検証	日けんしょう	驗證	verifiering
+背	日せい	身高	längd (kropp)
+翼	日つばさ	翅膀、機翼	vinge
+稼ぎ	日かせぎ	收入、賺的錢	förtjänst
+切る	日きる	切、剪；關掉	skära, klippa; stänga av
+鍋	日なべ	鍋子；火鍋	gryta
+表記	日ひょうき	標記、寫法	skrivsätt
+待機	日たいき	待命	beredskap
+猿	日さる	猴子	apa
+探偵	日たんてい	偵探	detektiv
+発揮	日はっき	發揮	visa (förmåga)
+格	日かく	地位、格	rang, kasus
+必須	日ひっす	必須、必備	nödvändig
+椅子	日いす	椅子	stol
+倒れ	日たおれ	倒下	kollaps
+爪	日つめ	指甲、爪子	nagel, klo
+勝つ	日かつ	贏	vinna
+汚い	日きたない	髒	smutsig
+真似	日まね	模仿	imitation
+至る	日いたる	到達、至	nå fram till
+クーポン	日クーポン	優惠券	kupong
+シート	日シート	座位	säte
+ペン	日ペン	筆	penna
+ホモ	日ホモ	男同性戀（貶）	homo (ofta nedsättande)
+マッチ	日マッチ	火柴；比賽	tändsticka; match
+マルチ	日マルチ	多…	multi-
+ミッション	日ミッション	任務、使命	uppdrag
+各地	日かくち	各地	olika platser
+柄	日え	把手、柄	skaft
+うどん	日うどん	烏龍麵	udonnudlar
+背	日せ	背；背面	rygg
+長崎	日ながさき	長崎	Nagasaki
+シート	日シート＊	紙張；薄片；墊子	ark, blad
+掛ける	日かける	掛；打（電話）；花費	hänga; ringa; lägga (tid)
+烏賊	日イカ	烏賊、魷魚	bläckfisk
+遂に	日ついに	終於	till slut
+議会	日ぎかい	議會	parlament
+今月	日こんげつ	這個月	den här månaden
+通貨	日つうか	貨幣	valuta
+圧力	日あつりょく	壓力	tryck
+劇	日げき	戲劇	pjäs, drama
+再開	日さいかい	重新開始	återupptagande
+兵士	日へいし	士兵	soldat
+司法	日しほう	司法	rättsväsen
+人材	日じんざい	人才	kompetent personal
+滞在	日たいざい	停留、逗留	vistelse
+退職	日たいしょく	退休、離職	avgång från arbetet
+適切	日てきせつ	適當	lämplig
+論文	日ろんぶん	論文	uppsats, avhandling
+呼吸	日こきゅう	呼吸	andning
+体力	日たいりょく	體力	fysisk styrka
+冷静	日れいせい	冷靜	lugn, sansad
+通過	日つうか	通過、經過	passage
+庭	日にわ	庭院	trädgård
+矢	日や	箭	pil
+来週	日らいしゅう	下週	nästa vecka
+陽	日よう	陽	yang; positiv
+お父さん	日おとうさん	爸爸、父親	pappa
+加	日か	加	addition
+成人	日せいじん	成人	vuxen
+妙	日みょう	奇妙、奇怪	märklig
+届	日とどけ	申報、申請書	anmälan
+実感	日じっかん	切身感受	verklig känsla
+割引	日わりびき	折扣	rabatt
+紫	日むらさき	紫色	lila
+消滅	日しょうめつ	消失、消滅	försvinnande
+発信	日はっしん	發送、傳播	utsändning
+表紙	日ひょうし	封面	omslag
+亀	日かめ	烏龜	sköldpadda
+録画	日ろくが	錄影	inspelning (video)
+起こす	日おこす	叫醒；引起	väcka; orsaka
+箇所	日かしょ	地方、處	ställe
+狩り	日かり	狩獵	jakt
+美女	日びじょ	美女	vacker kvinna
+予告	日よこく	預告	förhandsbesked, trailer
+外れ	日はずれ	沒中；郊外	miss, nit; utkant
+乙	日おつ	乙、第二	B, den andra
+膝	日ひざ	膝蓋	knä
+いらっしゃい	日いらっしゃい	歡迎	välkommen
+サークル	日サークル	社團	klubb, krets
+スイッチ	日スイッチ	開關	strömbrytare
+ダイヤ	日ダイヤ	鑽石	diamant
+ダブル	日ダブル	雙倍、雙重	dubbel
+テープ	日テープ	膠帶；錄音帶	tejp; band
+パフォーマンス	日パフォーマンス	表演	framträdande
+ラボ	日ラボ	實驗室	labb
+引く	日ひく	拉；減；查（字典）	dra; subtrahera; slå upp
+驚く	日おどろく	驚訝	bli förvånad
+日曜日	日にちようび	星期日	söndag
+にかけて	日にかけて	到…為止	fram till
+ダイヤ	日ダイヤ＊	時刻表	tågtidtabell
+一人	日ひとり	一個人	en person, ensam
+開放	日かいほう	開放	öppnande
+結論	日けつろん	結論	slutsats
+史上	日しじょう	史上	genom tiderna
+人事	日じんじ	人事	personalärenden
+前日	日ぜんじつ	前一天	dagen före
+組合	日くみあい	工會、合作社	fackförening
+過程	日かてい	過程	process
+京	日きょう	京城；京都	huvudstad; Kyoto
+資本	日しほん	資本	kapital
+部品	日ぶひん	零件	reservdel
+週刊	日しゅうかん	週刊	veckotidning
+対抗	日たいこう	對抗	motstånd, kamp mot
+翌日	日よくじつ	隔天	nästa dag
+竜	日りゅう	龍	drake
+常識	日じょうしき	常識	sunt förnuft, allmänbildning
+損	日そん	損失、吃虧	förlust
+電波	日でんぱ	電波、訊號	radiovåg, mottagning
+岐阜	日ぎふ	岐阜	Gifu
+雲	日くも	雲	moln
+実用	日じつよう	實用	praktiskt bruk
+節	日せつ	時候；節	tillfälle; avsnitt
+経由	日けいゆ	經由	via
+誤解	日ごかい	誤會	missförstånd
+上映	日じょうえい	上映	filmvisning
+信仰	日しんこう	信仰	tro
+丁寧	日ていねい	禮貌；仔細	artig; noggrann
+録音	日ろくおん	錄音	ljudinspelning
+汚れ	日よごれ	污垢、髒污	smuts, fläck
+通じ	日つうじ	排便；心領神會	tarmrörelse; förståelse
+下着	日したぎ	內衣褲	underkläder
+舌	日した	舌頭	tunga
+発達	日はったつ	發達、發展	utveckling
+侵入	日しんにゅう	入侵	intrång
+豆	日まめ	豆子	böna
+扱う	日あつかう	處理、對待	hantera
+通る	日とおる	通過、經過	passera
+逃げる	日にげる	逃跑	fly
+歌う	日うたう	唱歌	sjunga
+替え	日かえ	替換	byte
+楽曲	日がっきょく	樂曲	musikstycke
+魔女	日まじょ	魔女、女巫	häxa
+現れる	日あらわれる	出現	dyka upp
+青い	日あおい	藍色的	blå
+たとえ	日たとえ	即使	även om
+挿入	日そうにゅう	插入	infogning
+寂しい	日さびしい	寂寞	ensam, ödslig
+見つける	日みつける	找到、發現	hitta

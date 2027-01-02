@@ -2913,5 +2913,15 @@
  "資料來源・瑞典語": "Sources · Swedish",
  "詞條、英文解釋、例句": "Words, English meanings, examples",
  "IPA": "IPA",
- "Braxen 1.0（© 2025 Myndigheten för tillgängliga medier、Språkbanken Tal，Apache 2.0）、NST（Språkbanken, Nasjonalbiblioteket，CC0），轉寫成 IPA": "Braxen 1.0 (© 2025 Myndigheten för tillgängliga medier, Språkbanken Tal; Apache 2.0) and NST (Språkbanken, Nasjonalbiblioteket; CC0), written in IPA"
+ "Braxen 1.0（© 2025 Myndigheten för tillgängliga medier、Språkbanken Tal，Apache 2.0）、NST（Språkbanken, Nasjonalbiblioteket，CC0），轉寫成 IPA": "Braxen 1.0 (© 2025 Myndigheten för tillgängliga medier, Språkbanken Tal; Apache 2.0) and NST (Språkbanken, Nasjonalbiblioteket; CC0), written in IPA",
+ "高低音": "Pitch",
+ "常用假名的詞寫假名": "Kana words in kana",
+ "資料來源・日語": "Sources · Japanese",
+ "中文、瑞典文解釋": "Chinese and Swedish meanings",
+ "漢字上面": "Over the kanji",
+ "收合": "Folded",
+ "JMdict、KANJIDIC2（EDRDG，CC BY-SA 4.0）；例句來自 Tatoeba（CC BY 2.0 FR）": "JMdict and KANJIDIC2 (EDRDG, CC BY-SA 4.0); example sentences from Tatoeba (CC BY 2.0 FR)",
+ "照 JMdict 的英文解釋寫的（AI），以 CC BY-SA 4.0 授權": "Written from JMdict's English (AI), under CC BY-SA 4.0",
+ "UniDic 2.1.2（© 2011-2017 The UniDic Consortium，BSD）": "UniDic 2.1.2 (© 2011-2017 The UniDic Consortium, BSD)",
+ "中文、瑞典文：方方詞卡照 JMdict 寫的（AI），CC BY-SA 4.0": "Chinese, Swedish: written for 方方詞卡 from JMdict (AI), CC BY-SA 4.0"
 }

@@ -14,9 +14,13 @@ struct WordCard: View {
     @AppStorage(ZhMeaning.pairKey) private var pair = 0
     @AppStorage(ZhMeaning.twKey) private var twEnglish = false
     @AppStorage(ZhMeaning.hakKey) private var hakEnglish = false
+    @AppStorage(JaLook.readingKey) private var jaReading = 0
+    @AppStorage(JaLook.pitchKey) private var jaPitch = true
     @State private var revealed = false
     @State private var showDetail = false
     @EnvironmentObject var store: Store
+    /// 日語: the word's entry (not a kanji card)
+    private var ja: ZhEntry? { store.lang == 4 && Lang.charOf(card.k) == nil ? store.zh?.entry(card.k) : nil }
 
     /// the characters' size: big, smaller for longer words
     @Environment(\.compactCard) private var compact
@@ -56,7 +60,8 @@ struct WordCard: View {
                             let m = card.svColumns
                             MeaningsOverview(zh: m.zh.prefix(n).enumerated().map { (n: $0.offset + 1, t: $0.element) },
                                              zhLabel: m.zhLabel,
-                                             en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)))
+                                             en: Array(m.en.prefix(n)), sv: Array(m.sv.prefix(n)),
+                                             svFirst: ja != nil && card.d.first?.p == "瑞", zhLast: ja != nil && card.d.first?.p != "中")
                         } else {
                             let n = compact ? 2 : 4
                             ForEach(Array(card.d.prefix(n).enumerated()), id: \.offset) { i, d in
@@ -80,13 +85,19 @@ struct WordCard: View {
             // the word, big in the middle, and how it's read
             Spacer(minLength: 0)
             VStack(spacing: compact ? 4 : 10) {
-                Text(store.cardHan(card, place, base: T.linkInk)).toneGlow()
-                    .scaledFont(hanSize, weight: .medium)
-                    .lineLimit(1).minimumScaleFactor(0.3)
-                if hideReading && !revealed {
+                let hidden = (hideReading || (ja != nil && jaReading == 2)) && !revealed
+                if let ja, let d = store.zh {
+                    // 日語: its reading over the kanji when 設定 says so (or when it was hidden, once tapped)
+                    JaCardWord(cells: d.jaHeadCells(ja, base: T.linkInk, over: jaReading != 0 && !hidden, mode: store.zhRom), size: hanSize).toneGlow()
+                } else {
+                    Text(store.cardHan(card, place, base: T.linkInk)).toneGlow()
+                        .scaledFont(hanSize, weight: .medium)
+                        .lineLimit(1).minimumScaleFactor(0.3)
+                }
+                if hidden {
                     // 設定 → 卡片上不顯示讀音: tap the card to see it
                     Text(tr("顯示讀音")).ffFont(.subheadline).foregroundStyle(T.muted)
-                } else {
+                } else if ja == nil || jaReading == 0 {
                     Text(store.cardRom(card, rom, place)).latFont(compact ? 22 : 34).toneGlow().foregroundStyle(T.readingInk)
                         // (瑞典語: a long word's morphemes and IPA on two lines)
                         .lineLimit(store.lang == 5 ? 2 : 1).multilineTextAlignment(.center).minimumScaleFactor(0.5)
@@ -141,7 +152,7 @@ extension WordCard {
     }
     /// 瑞典語 / 英語 with a Chinese meaning (or 英語's Swedish words): shown side by side with the English
     var svSplit: Bool {
-        store.isSv && Lang.charOf(card.k) == nil && card.d.contains { $0.p == "中" || $0.p == "中≈" || $0.p == "瑞" }
+        (store.isSv || store.isJa) && Lang.charOf(card.k) == nil && card.d.contains { $0.p == "中" || $0.p == "中≈" || $0.p == "瑞" }
     }
 }
 

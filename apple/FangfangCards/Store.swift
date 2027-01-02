@@ -1662,6 +1662,7 @@ final class Store: ObservableObject {
     /// a card's reading, with syllables guessed for the place in red
     func cardRom(_ card: Card, _ rom: Int, _ place: Int) -> AttributedString {
         if let s = card.zhSyl(Lang.zhPlace), let d = zh {
+            if d.isJa, Lang.charOf(card.k) == nil, let e = d.entry(card.k) { return d.reading(of: e, 0, Lang.zhRom) }
             let r = d.reading(s, Lang.zhRom)
             return d.isSv && !d.isEn ? SvIpa.after(r, card.k) : r
         }

@@ -2776,5 +2776,21 @@
  "IPA": {
   "t": "在瑞典語的詞旁邊顯示國際音標。ˈ 是第一聲調（anden 鴨子），² 是第二聲調（anden 精神），ˌ 是複合詞後面那個重音。",
   "e": "Shows a Swedish word's pronunciation in IPA. ˈ is accent 1 (anden, the duck), ² accent 2 (anden, the spirit), and ˌ the second stress of a compound."
+ },
+ "日語讀音": {
+  "t": "日語的讀音放在哪裡：詞下面、漢字上面（振り仮名），或先藏起來，點了才顯示。",
+  "e": "Where Japanese readings go: under the word, over the kanji (furigana), or hidden until you tap."
+ },
+ "高低音": {
+  "t": "用亮暗表示東京腔的高低音：亮的念高，暗的念低。",
+  "e": "Shows the Tokyo pitch in the reading: bright is high, dark is low."
+ },
+ "常用假名的詞寫假名": {
+  "t": "平常寫假名的詞用假名顯示，例如「有難う」顯示成「ありがとう」。漢字在詞條裡還看得到。",
+  "e": "Words usually written in kana are shown in kana: 有難う becomes ありがとう. The entry still shows the kanji."
+ },
+ "活用": {
+  "t": "動詞和形容詞的各種變化。在設定可以展開、收合或不顯示。",
+  "e": "The forms of a verb or adjective. In settings they can be open, folded or hidden."
  }
 }

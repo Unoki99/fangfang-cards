@@ -1,0 +1,6 @@
+日語 words' Chinese and Swedish (FangfangCards/ja_meanings.txt) and the words usually written in kana (ja_kana.txt)
+
+The meanings were written for this app with AI (Claude) from the English of JMdict, by the Electronic Dictionary Research
+and Development Group (https://www.edrdg.org/), used in conformance with the Group's licence. JMdict is licensed
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), and so are both files: they can be shared and changed under
+the same licence, naming JMdict / EDRDG and saying they were changed.

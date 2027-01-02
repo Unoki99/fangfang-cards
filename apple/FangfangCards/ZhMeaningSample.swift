@@ -11,6 +11,8 @@ struct MeaningSampleCard<Corner: View>: View {
     let reading: AttributedString
     /// 台語: the 方音 line
     var under: AttributedString? = nil
+    /// 日語: the word with its reading over it, in the word's place
+    var large: AnyView? = nil
     /// the ones shown, the first one first (one only: the other is 不顯示)
     let langs: [Int]
     /// the ones that can be chosen
@@ -38,7 +40,7 @@ struct MeaningSampleCard<Corner: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(word).toneGlow().scaledFont(46, weight: .medium)
+                    if let large { large.toneGlow() } else { Text(word).toneGlow().scaledFont(46, weight: .medium) }
                     if !reading.characters.isEmpty { Text(reading).latFont(20).toneGlow().foregroundStyle(T.readingInk) }
                     if let under, !under.characters.isEmpty { Text(under).latFont(17).toneGlow().foregroundStyle(T.readingInk) }
                 }

@@ -1,0 +1,5 @@
+日語 words' pitch (FangfangCards/ja_pitch.txt)
+
+The accent of each word (the mora after which the pitch falls), from UniDic 2.1.2, Copyright (c) 2011-2017, The UniDic
+Consortium. Used under its BSD license: UniDic-BSD.txt. Read from unidic-lite 1.0.8 by tools/unidic_accents.py and matched
+to the app's words by tools/build_ja_extra.py.

@@ -417,6 +417,10 @@ struct ZhWordRow: View {
                     Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
                 }
             }
+        } else if dict.isJa && !(query != nil && english) {
+            // (日語: the meaning in the language 設定 puts first)
+            let l = entry.jaLangs[0]
+            Text(entry.jaMeanings(l).prefix(3).joined(separator: l == 0 ? "；" : "; ")).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2)
         } else if dict.isSv && !(query != nil && english) {
             // (瑞典語, 英語: the meaning in the language 設定 puts first)
             let m = entry.firstLine
@@ -652,6 +656,17 @@ struct ZhEntryBody: View {
                             Text(tr("由「\(v.zh)」經英文（\(v.en)）推測，僅供參考")).ffFont(.caption).foregroundStyle(T.muted)
                         }
                     }
+                } else if dict.isJa {
+                    // 日語: the word, its reading over it or under it, its pitch in light and dark
+                    HStack(alignment: .top, spacing: 12) {
+                        JaEntryHead(dict: dict, entry: entry, mode: store.zhRom).id(entry.k)
+                        Spacer(minLength: 0)
+                        FrequencyBadge(key: entry.k)
+                    }
+                    HStack(alignment: .center, spacing: 12) {
+                        play
+                        tags(flex: true)
+                    }
                 } else {
                 // tap a character to see it on its own (the entry with the same reading); the reading chosen (讀音 and
                 // spelling) right next to the word, or under it when they don't fit side by side (a long word on a
@@ -757,7 +772,7 @@ struct ZhEntryBody: View {
                 // a single character: its character card too
                 if entry.h.count == 1 && !dict.isSv { ZhCharCardRow(dict: dict, ch: entry.h) }
                 // the other reading system, small (四川話 too: 四川話拼音 and 注音)
-                if !dict.isSv {
+                if !dict.isSv && !dict.isJa {
                     Text(dict.reading(syl, store.zhRom == 0 ? 1 : 0)).ffFont(.subheadline).foregroundStyle(T.purpleInk).textSelection(.enabled)
                 }
                 // 客語: how the other accents say it
@@ -777,10 +792,10 @@ struct ZhEntryBody: View {
                     if !multi.isEmpty { MultiReadingBox(dict: dict, items: multi) }
                 }
                 // 粵語: the 華語 word(s) with the same meaning
-                if !entry.eq.isEmpty && !dict.isSv {
+                if !alsoWritten.isEmpty && !dict.isSv {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Chip(text: dict.isJa ? tr("也寫") : tr("華"), fill: T.blue, edge: T.blueEdge, ink: T.blueInk)
-                        Text(entry.eq.joined(separator: "、")).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
+                        Text(alsoWritten.joined(separator: "、")).ffFont(.body).foregroundStyle(T.glyph).textSelection(.enabled)
                     }
                 }
                 // (the word itself is a grammar point you don't know yet)
@@ -842,7 +857,10 @@ struct ZhEntryBody: View {
             if !entry.svZh.isEmpty { l.append(EntrySources.own(trs("中文意思：維基詞典（CC BY-SA）"))) }
             return l
         }
-        if dict.isJa { return [EntrySources.english("JMdict（EDRDG，CC BY-SA 4.0）")] }
+        if dict.isJa {
+            return [EntrySources.english("JMdict（EDRDG，CC BY-SA 4.0）")]
+                + (entry.jaLangs.contains { $0 != 2 } ? [EntrySources.own(trs("中文、瑞典文：方方詞卡照 JMdict 寫的（AI），CC BY-SA 4.0"))] : [])
+        }
         if dict.isYue { return [EntrySources.english(trs("CC-Canto、CC-CEDICT、維基詞典（CC BY-SA）"))] }
         var l = [EntrySources.own(dict.isHak ? trs("教育部《臺灣客語辭典》（CC BY-ND 3.0 TW）") : entry.moe ? moe : trs("中華文化總會《兩岸常用詞典》（CC BY-NC-ND）"))]
         if entry.extra { l = [] }
@@ -929,10 +947,18 @@ struct ZhEntryBody: View {
             }
             // 日語: the meanings small and numbered (like the English ones), not as boxes
             if dict.isJa {
+                let langs = entry.jaLangs
+                if langs.first != 2 { jaWritten(langs) }
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(entry.senses, id: \.n) { s in jaSense(s) }
+                    ForEach(entry.senses, id: \.n) { s in
+                        // (without English: only the sentences)
+                        if langs.contains(2) { jaSense(s) } else if !s.ex.isEmpty {
+                            ForEach(Array(s.ex.enumerated()), id: \.offset) { _, x in ZhExampleBlock(dict: dict, ex: x) }
+                        }
+                    }
                 }
                 .sourcesGoHere()
+                if langs.first == 2 { jaWritten(langs) }
             } else {
                 // (華語, Swedish and English: the 中文 meanings left out, only those with sentences kept)
                 ForEach(shown.filter { !noZh || !$0.s.ex.isEmpty }, id: \.s.n) { x in sense(x.s, no: x.no) }
@@ -1024,6 +1050,17 @@ struct ZhEntryBody: View {
     }
 
     /// 日語: one meaning, a small number in front of it, its examples under it
+    private func jaWritten(_ langs: [Int]) -> some View {
+        MeaningsOverview(zh: (langs.contains(0) ? entry.jaMeanings(0) : []).enumerated().map { (n: $0.offset + 1, t: $0.element) }, zhLabel: trs("中"),
+                         en: [], sv: langs.contains(1) ? entry.jaMeanings(1) : [],
+                         svFirst: (langs.firstIndex(of: 1) ?? 9) < (langs.firstIndex(of: 0) ?? 9))
+    }
+    /// other ways to write the word (日語: its kanji too, when it's shown in kana)
+    private var alsoWritten: [String] {
+        guard dict.isJa else { return entry.eq }
+        let h = JaLook.head(entry)
+        return ([entry.h] + entry.eq).filter { $0 != h }
+    }
     private func jaSense(_ s: ZhSense) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             EnNum(n: s.n)
@@ -1092,6 +1129,7 @@ struct ZhExampleBlock: View {
     @AppStorage("wordGap") private var gap = true
     @Environment(\.courseMarks) private var marksHere
     @AppStorage(CourseMarks.key) private var marksOn = true
+    @AppStorage(JaLook.readingKey) private var jaReading = 0
 
     /// the course's points in it you don't know, and each piece with their places underlined
     private var marks: [CoursePoint] { marksHere && marksOn ? CourseMarks.unknown(ex, store) : [] }
@@ -1127,7 +1165,8 @@ struct ZhExampleBlock: View {
                     let keys = ps.map { p in p.tw != nil ? dict.entry(for: p)?.k : nil }
                     let ink = inked(ps, marks)
                     SwellWords(pieces: ps.indices.map { i in (ink[i], keys[i] != nil, false, 0) },
-                               lineSpacing: -4, vPad: 7) { i in
+                               lineSpacing: -4, vPad: jaReading == 1 ? 4 : 7,
+                               furigana: jaReading == 1 ? ps.indices.map { dict.jaPieceCells(ps[$0], ink[$0], mode: store.zhRom) } : nil) { i in
                         if let k = keys[i] { open(k) }
                     }
                     .ffFont(.body)

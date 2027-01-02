@@ -457,6 +457,10 @@ private struct LanguageSettings: View {
     @AppStorage(Lang.yueRomKey) private var yueRomSaved = 0
     @AppStorage(Lang.hakRomKey) private var hakRomSaved = 0
     @AppStorage(Lang.jaRomKey) private var jaRomSaved = 1
+    @AppStorage(JaLook.readingKey) private var jaReading = 0
+    @AppStorage(JaLook.pitchKey) private var jaPitch = true
+    @AppStorage(JaLook.kanaKey) private var jaKana = false
+    @AppStorage(JaLook.formsKey) private var jaForms = 0
     @AppStorage(Lang.svRomKey) private var svRomSaved = 0
     @AppStorage(SvIpa.key) private var svIpa = true
     @AppStorage(SvGuess.key) private var svGuess = true
@@ -568,12 +572,30 @@ private struct LanguageSettings: View {
                 Text(tr("客語"))
             }
             Section {
+                JaMeaningSample()
                 Picker(tr("拼寫"), selection: $jaRomSaved) {
                     Text(trs("假名")).tag(1)
                     Text(trs("羅馬字")).tag(0)
                 }.tip("拼寫")
                 .fitSegments()
                 .onChange(of: jaRomSaved) { if store.lang == 4 { store.zhRom = jaRomSaved } }
+                Picker(tr("讀音"), selection: $jaReading) {
+                    Text(trs("詞下面")).tag(0)
+                    Text(trs("漢字上面")).tag(1)
+                    Text(trs("不顯示")).tag(2)
+                }.tip("日語讀音")
+                .fitSegments()
+                .onChange(of: jaReading) { store.objectWillChange.send() }
+                Toggle(tr("高低音"), isOn: $jaPitch).tip("高低音")
+                    .onChange(of: jaPitch) { store.objectWillChange.send() }
+                Toggle(tr("常用假名的詞寫假名"), isOn: $jaKana).tip("常用假名的詞寫假名")
+                    .onChange(of: jaKana) { if store.lang == 4 { store.simplifiedChanged() } }
+                Picker(tr("活用"), selection: $jaForms) {
+                    Text(trs("展開")).tag(0)
+                    Text(trs("收合")).tag(1)
+                    Text(trs("不顯示")).tag(2)
+                }.tip("活用")
+                .fitSegments()
             } header: {
                 Text(tr("日語"))
             }
@@ -1010,6 +1032,11 @@ private struct AboutSettings: View {
                     credit(tr("詞條、六腔讀音、意思、例句"), "教育部《臺灣客語辭典》（創用CC 姓名標示-禁止改作 3.0 臺灣）。資料在自己的電腦上下載、整理，不另外散布。")
                     credit(tr("英文解釋"), "CC-CEDICT（CC BY-SA 4.0）：華語寫法相同的詞的英文解釋，客語的意思可能不完全一樣")
                     credit(tr("注音"), "照臺灣客家語拼音方案由拼音轉寫")
+                }
+                InfoGrid(title: tr("資料來源・日語"), icon: "j.circle", tint: T.muted) {
+                    credit(tr("詞條、英文解釋、例句"), "JMdict、KANJIDIC2（EDRDG，CC BY-SA 4.0）；例句來自 Tatoeba（CC BY 2.0 FR）")
+                    credit(tr("中文、瑞典文解釋"), "照 JMdict 的英文解釋寫的（AI），以 CC BY-SA 4.0 授權")
+                    credit(tr("高低音"), "UniDic 2.1.2（© 2011-2017 The UniDic Consortium，BSD）")
                 }
                 InfoGrid(title: tr("資料來源・瑞典語"), icon: "s.circle", tint: T.muted) {
                     credit(tr("詞條、英文解釋、例句"), "Folkets lexikon（KTH，CC BY-SA 2.5）")

@@ -145,9 +145,10 @@ struct HomeCardFace: View {
     private var columns: (zh: [String], zhLabel: String, en: [String], sv: [String]) {
         // 瑞典語 / 英語: the card's own meanings are in two or three languages: each in its column (the English ones
         // the short ones the entry shows, unless 設定 leaves them out)
-        if store.isSv && Lang.charOf(card.k) == nil {
+        // (日語 with Chinese or Swedish meanings too)
+        if (store.isSv || (store.isJa && card.d.contains { $0.p == "中" || $0.p == "瑞" })) && Lang.charOf(card.k) == nil {
             var m = card.svColumns
-            if !m.en.isEmpty, let short = store.allEnglish(card) { m.en = short }
+            if store.isSv, !m.en.isEmpty, let short = store.allEnglish(card) { m.en = short }
             return m
         }
         // (a word only the English dictionary has: its "Chinese" meanings are that English again, shown once, on
