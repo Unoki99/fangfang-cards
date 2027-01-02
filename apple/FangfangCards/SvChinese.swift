@@ -3,7 +3,7 @@ import Foundation
 // MARK: - 瑞典語's Chinese, written for the app
 //
 // sv_zh.txt: "word<tab>class (瑞nn)<tab>意思、意思（註）": written from the Swedish word, its English and its examples in Folkets
-// lexikon (CC BY-SA), the most common words first. Used instead of Wiktionary's and the ones guessed from the English;
+// lexikon (CC BY-SA), every word of it. Used instead of Wiktionary's and the ones guessed from the English;
 // the guessed words that share a character with them stay as 更多.
 
 enum SvChinese {
@@ -21,6 +21,7 @@ enum SvChinese {
 
     /// "東西、事物、（法院的）庭期" → its parts (a 、 in brackets doesn't divide)
     static func parts(_ s: String) -> [String] {
+        if !s.contains("（") { return s.components(separatedBy: "、") }
         var out: [String] = [], cur = "", depth = 0
         for c in s {
             if c == "（" { depth += 1 }
@@ -52,6 +53,11 @@ enum SvChinese {
         for i in out.indices {
             guard let z = t[out[i].k] else { continue }
             let mine = parts(z)
+            // (most words have no guessed ones to choose from)
+            guard out[i].jp.contains(where: { $0.hasPrefix("＋") }) else {
+                out[i].jp = mine
+                continue
+            }
             var letters = Set<Character>()
             for m in mine { letters.formUnion(plain(m)) }
             letters.subtract(small)

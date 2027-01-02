@@ -62,7 +62,7 @@ var FF_DICTS = (() => {
                 ["CC-CEDICT", "CC BY-SA 4.0", "https://cc-cedict.org/wiki/"]],
         },
         {
-            id: "sv", name: "瑞典語", script: "swedish", fn: "buildSwedish", outs: ["sv"], mb: 100, ver: 12,
+            id: "sv", name: "瑞典語", script: "swedish", fn: "buildSwedish", outs: ["sv"], mb: 100, ver: 13,
             bundled: { svzh: "install/sv_zh.txt" },
             sources: [{ file: "folkets.xml", url: g + "antonlisq/convert-dict/main/folkets_sv_en_public.xml", arg: "folkets2", optional: true },
                 { file: "folkets_kth.xml", url: "http://folkets-lexikon.csc.kth.se/folkets/folkets_sv_en_public.xml", arg: "folkets", optional: true, unless: "folkets.xml", noMirror: true },

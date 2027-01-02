@@ -76,7 +76,7 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 
 ## From iOS 2.77 (todo on Android and desktop)
 
-- 瑞典語: Chinese meanings written for the app (sv_zh.txt, licenses/sv-zh-data.txt), used instead of Wiktionary's and the ones guessed from the English: SvChinese.swift (fill, after the dictionary is read; plain in the Chinese search and in SvDrill.alikeInMeaning). The file grows: the rest of the words are being written.
+- 瑞典語: Chinese meanings written for the app (sv_zh.txt, licenses/sv-zh-data.txt), used instead of Wiktionary's and the ones guessed from the English: SvChinese.swift (fill, after the dictionary is read; plain in the Chinese search and in SvDrill.alikeInMeaning). 2.78: every word of the dictionary has its Chinese (50,898 in the file and the 1,701 in swedish.js).
 
 ## From iOS 2.76 (todo on Android and desktop, with 2.70's Swedish search)
 
