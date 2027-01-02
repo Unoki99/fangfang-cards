@@ -1944,6 +1944,7 @@ extension ZhEntry {
     var firstLang: Int? { MeaningOrder.langs(en: isEnWord).first { !meanings(in: $0).isEmpty } }
     /// … its meanings on one line, for lists
     var firstLine: String {
+        if own { return senses.first?.text ?? "" }
         guard let l = firstLang else { return enList.first ?? senses.first?.text ?? "" }
         var m = meanings(in: l)
         if l == 0 {

@@ -14,7 +14,8 @@ enum ZhOwnWords {
         let tw: [String]
         let meaning: String
         let example: String
-        let en: String
+        /// the language the meaning is written in: OwnMeaning's number (-1: no meaning)
+        let lang: Int
     }
     nonisolated(unsafe) private static var words: [Int: [Word]] = [:]
     private static let lock = NSLock()
@@ -80,6 +81,32 @@ enum ZhOwnWords {
     private static func matches(_ pattern: String, _ s: String) -> [String] {
         guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
         return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range, in: s).map { String(s[$0]) } }
+    }
+}
+
+/// the language an own word's meaning is written in, chosen when it's added (ownInfo's third text: "zh", "sv", "en")
+enum OwnMeaning {
+    static let codes = ["zh", "sv", "en"]
+    static let names = ["中文", "瑞典文", "英文"]
+    /// what it looks like: 漢字 中文, å ä ö 瑞典文; nil: another with plain letters
+    static func look(_ s: String) -> Int? {
+        if s.unicodeScalars.contains(where: Zhuyin.isHan) { return 0 }
+        return s.lowercased().contains { "åäö".contains($0) } ? 1 : nil
+    }
+    /// a word's: the one chosen; one from before it could be chosen: what it looks like
+    static func of(_ info: [String]) -> Int {
+        guard let m = info.first, !m.isEmpty else { return -1 }
+        if info.count > 2, let i = codes.firstIndex(of: info[2]) { return i }
+        return look(m) ?? 2
+    }
+}
+
+extension ZhEntry {
+    /// a word of your own with a meaning: the meaning under its language's label
+    var ownMeanings: [String] {
+        guard own, ownIn >= 0 else { return [] }
+        return (senses.first?.text ?? "").components(separatedBy: CharacterSet(charactersIn: ";；\n"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 }
 
@@ -203,6 +230,7 @@ struct ZhOwnPane: View {
     @State private var adding = false
     @State private var shareItem: ShareItem?
     @State private var message: String?
+    @State private var editing: ZhKey?
 
     var body: some View {
         let keys = store.zhOwnKeys(dict.lang)
@@ -234,6 +262,7 @@ struct ZhOwnPane: View {
                         }
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) { withAnimation { store.removeOwn(k) } } label: { Label(tr("刪除"), systemImage: "trash") }
+                            Button { editing = ZhKey(k: k) } label: { Label(tr("編輯"), systemImage: "pencil") }.tint(T.ownEdge)
                         }
                     }
                 } header: {
@@ -244,6 +273,7 @@ struct ZhOwnPane: View {
         }
         .scrollContentBackground(.hidden)
         .sheet(isPresented: $adding) { AddZhOwnSheet(dict: dict).environmentObject(store) }
+        .sheet(item: $editing) { e in AddZhOwnSheet(dict: dict, editing: e.k).environmentObject(store) }
         .sheet(item: $shareItem) { ShareSheet(url: $0.url) }
     }
 
@@ -271,8 +301,15 @@ struct AddZhOwnSheet: View {
     var word0 = ""
     var reading0 = ""
     var meaning0 = ""
+    /// one of your words: its meaning, the meaning's language and its sentence changed
+    var editing: String? = nil
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    /// the meaning's language (OwnMeaning): follows what's written until it's picked; the last one picked of 瑞典文 and
+    /// 英文 kept for the next word
+    @State private var meaningIn = 0
+    @State private var pickedIn = false
+    @AppStorage("ownMeaningIn") private var lastIn = 2
     @State private var word = ""
     @State private var reading = ""
     @State private var meaning = ""
@@ -309,9 +346,11 @@ struct AddZhOwnSheet: View {
         NavigationStack {
             Form {
                 Section(lang >= 5 ? tr("詞") : tr("漢字")) {
-                    TextField(lang == 6 ? tr("例：doomscroll") : lang == 5 ? tr("例：fika") : tr("例：吃飯"), text: $word).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    if editing != nil { Text(word).foregroundStyle(T.ownInk) } else {
+                        TextField(lang == 6 ? tr("例：doomscroll") : lang == 5 ? tr("例：fika") : tr("例：吃飯"), text: $word).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    }
                 }
-                if lang != 5 {
+                if lang != 5 && editing == nil {
                     Section {
                         TextField(readingHint, text: $reading).autocorrectionDisabled().textInputAutocapitalization(.never)
                         if let r = parsed {
@@ -319,21 +358,48 @@ struct AddZhOwnSheet: View {
                         }
                     } header: { Text(tr("讀音")) }
                 }
-                Section(tr("意思（選填）")) { ComposeField(tr("意思"), text: $meaning) }
+                Section(tr("意思（選填）")) {
+                    Picker(tr("意思的語言"), selection: Binding(get: { meaningIn }, set: { i in
+                        meaningIn = i; pickedIn = true
+                        if i != 0 { lastIn = i }
+                    })) {
+                        ForEach(0..<OwnMeaning.names.count, id: \.self) { Text(trs(OwnMeaning.names[$0])).tag($0) }
+                    }.tip("意思的語言")
+                    .fitSegments()
+                    ComposeField(tr("意思"), text: $meaning)
+                }
                 Section(tr("例句（選填）")) { ComposeField(tr("例句"), text: $example) }
                 if let problem { Text(problem).foregroundStyle(T.rustInk) }
             }
             .scrollContentBackground(.hidden)
             .appBackground()
-            .navigationTitle(tr("新增詞"))
+            .navigationTitle(editing == nil ? tr("新增詞") : tr("編輯"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() }.barTip("取消") }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("加入")) { add() }.barTip("加入").disabled(word.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button(editing == nil ? tr("加入") : tr("完成")) { add() }.barTip(editing == nil ? "加入" : "完成").disabled(word.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
-        .onAppear { if word.isEmpty { word = word0; reading = reading0; meaning = meaning0; fillReading() } }
-        .onChange(of: word) { fillReading() }
+        .onAppear {
+            guard word.isEmpty else { return }
+            if let k = editing {
+                let i = store.ownInfo(k)
+                word = ZhOwnWords.han(k); meaning = i.meaning; example = i.example
+                let l = store.ownMeaningIn(k)
+                if l >= 0 { meaningIn = l; pickedIn = true }
+            } else {
+                word = word0; reading = reading0; meaning = meaning0
+                followMeaning()
+                fillReading()
+            }
+        }
+        .onChange(of: word) { if editing == nil { fillReading() } }
+        .onChange(of: meaning) { followMeaning() }
+    }
+
+    private func followMeaning() {
+        guard !pickedIn, !meaning.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        meaningIn = OwnMeaning.look(meaning) ?? (lastIn == 1 ? 1 : 2)
     }
 
     private var parsed: [String]? {
@@ -343,11 +409,15 @@ struct AddZhOwnSheet: View {
     }
 
     private func add() {
+        if let k = editing {
+            store.addZhOwn(k, meaning: meaning, example: example, lang: OwnMeaning.codes[meaningIn])
+            dismiss(); return
+        }
         let w = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let tw = parsed else { problem = tr("讀音格式不符：") + readingHint; return }
         let key = ZhOwnWords.key(lang, w, tw)
         if store.isOwn(key) { problem = tr("自訂詞已有此詞"); return }
-        store.addZhOwn(key, meaning: meaning, example: example)
+        store.addZhOwn(key, meaning: meaning, example: example, lang: OwnMeaning.codes[meaningIn])
         dismiss()
     }
 }

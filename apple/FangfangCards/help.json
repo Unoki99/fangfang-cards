@@ -2792,5 +2792,9 @@
  "活用": {
   "t": "動詞和形容詞的各種變化。在設定可以展開、收合或不顯示。",
   "e": "The forms of a verb or adjective. In settings they can be open, folded or hidden."
+ },
+ "意思的語言": {
+  "t": "意思是用哪種語言寫的。詞條和卡片會把它放在那種語言下面。",
+  "e": "The language you wrote the meaning in. Entries and cards show it under that language."
  }
 }

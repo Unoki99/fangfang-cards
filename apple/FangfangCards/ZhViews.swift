@@ -834,7 +834,7 @@ struct ZhEntryBody: View {
             // 《重編國語辭典修訂本》 (a character's)
             moeChar
             // (where each part of the entry comes from: the very bottom)
-            EntrySources(list: sourceList, note: sourceNote)
+            if !entry.own { EntrySources(list: sourceList, note: sourceNote) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(item: $tapped) { k in ZhEntrySheet(dict: dict, key: k.k).environmentObject(store) }
@@ -882,7 +882,8 @@ struct ZhEntryBody: View {
     /// 華語's Swedish meanings, when 設定 shows them
     private var swedish: [String] { dict.lang == 1 && pair != 0 ? entry.svList : [] }
     /// 華語 in Swedish and English: no 中文 meanings (as long as it has others)
-    private var noZh: Bool { dict.lang == 1 && pair == 2 && !entry.enList.isEmpty }
+    /// (a word of your own: its meaning is in the box above, under its language)
+    private var noZh: Bool { !entry.ownMeanings.isEmpty || dict.lang == 1 && pair == 2 && !entry.enList.isEmpty }
 
     /// two pages, 解釋 and 組成・相關詞
     private var paged: Bool { ZhComponentsPage.shows(dict, entry) }
@@ -917,7 +918,14 @@ struct ZhEntryBody: View {
         let zhShort = dict.lang == 1 && pair == 2 ? [] : shortMeanings
         // (英語: its Swedish words a third column, when 設定 shows them)
         let svs = dict.isEn ? entry.enSv : swedish
-        if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
+        let mine = entry.ownMeanings
+        if !mine.isEmpty {
+            // (a word of your own: its meaning under the language you wrote it in; 日語 shows its own below)
+            if !dict.isJa {
+                MeaningsOverview(zh: entry.ownIn == 0 ? mine.enumerated().map { (n: $0.offset + 1, t: $0.element) } : [], zhLabel: trs("中"),
+                                 en: entry.ownIn == 2 ? mine : [], sv: entry.ownIn == 1 ? mine : [])
+            }
+        } else if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
             let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
             MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.isEn ? MeaningOrder.langs(en: true).first == 1 : dict.lang == 1 && ZhMeaning.swedish, zhLast: dict.isSv ? MeaningOrder.langs(en: dict.isEn).first != 0 : dict.lang == 1 && pair != 2 && ZhMeaning.english, more: dict.isSv ? entry.svZhMore : [], links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })

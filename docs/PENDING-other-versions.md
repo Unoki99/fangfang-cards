@@ -74,6 +74,10 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 - 遊戲 → 量詞練習 (華語): MeasureQuiz.swift, measure_zh.txt (own sentences) and measure_dict.txt (which of the dictionary's sentences; no text of theirs); both can be shared as they are, help.json's 量詞練習.
 - 查詞's boxes, 台語: the word and its reading on the first line when they fit, 方音 always on the second (EntryBoxLayout.lines).
 
+## From iOS 2.74 (todo on Android and desktop)
+
+- 自訂 (not 台語's): the language the meaning is written in (中文 / 瑞典文 / 英文) chosen when a word is added, kept as ownInfo's third text ("zh", "sv", "en"; older words: guessed by OwnMeaning.look, Android leaves it as it is when syncing); entries and cards show the meaning under that language. An added word's meaning, language and sentence can be edited (swipe → 編輯).
+
 ## From iOS 2.73 (todo on Android and desktop)
 
 - 日語 (JaExtra.swift; data: ja_pitch.txt, ja_kana.txt, ja_meanings.txt from tools/build_ja_extra.py and ja_kana.js): the reading under the word, over the kanji (in entries, on cards, over the sentences' words) or hidden until tapped; the pitch in the reading's shades (bright high, dark low); words usually written in kana in kana; 活用 open, folded or hidden; meanings in 中文 / 瑞典文 / 英文 (two of them, their order), searched too (吃, äta).

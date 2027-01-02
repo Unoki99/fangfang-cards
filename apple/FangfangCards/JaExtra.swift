@@ -82,12 +82,15 @@ enum JaData {
 extension ZhEntry {
     /// 日語: the meanings in one language
     func jaMeanings(_ lang: Int) -> [String] {
+        // (a word of your own: as you wrote it)
+        if own { return ownIn < 0 ? [senses.first?.text ?? ""] : lang == ownIn ? ownMeanings : [] }
         if lang == 2 { return enList }
         guard let m = JaData.meanings[k] else { return [] }
         return lang == 0 ? m.zh.components(separatedBy: "；") : m.sv.components(separatedBy: "; ")
     }
     /// 日語: the languages shown that the word has (none of them: English)
     var jaLangs: [Int] {
+        if own { return [ownIn < 0 ? 2 : ownIn] }
         let l = JaLook.langs.filter { !jaMeanings($0).isEmpty }
         return l.isEmpty ? [2] : l
     }

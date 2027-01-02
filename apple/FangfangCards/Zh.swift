@@ -633,6 +633,8 @@ struct ZhEntry {
     var jp: [String] = []
     /// a word you added yourself (詞典 → 自訂), not from the dictionary
     var own = false
+    /// … the language its meaning is written in (OwnMeaning; -1: no meaning)
+    var ownIn = -1
     /// (read from the dictionary's SQLite copy: where its meanings are, how many, and whether they're all 參見)
     var sql: ZhSQL? = nil
     var row: Int32 = -1
@@ -1066,12 +1068,12 @@ final class ZhDict: @unchecked Sendable {
         for w in ZhOwnWords.of(ownLang) where !w.h.isEmpty && !w.tw.isEmpty {
             let ex = w.example.isEmpty ? [] : [ZhEx(h: w.example, src: "", code: "")]
             // (瑞典語, 英語: a meaning in Chinese is the word's Chinese meaning, so searching it in Chinese finds it)
-            let zhMeaning = ownLang >= 5 && w.meaning.unicodeScalars.contains(where: Zhuyin.isHan)
+            let zhMeaning = ownLang >= 5 && w.lang == 0
             var e = ZhEntry(k: w.key, h: w.h, tw: w.tw, lu: nil, spec: 0, alt: nil,
                             sensesMem: [ZhSense(n: 1, text: w.meaning.isEmpty ? "（自己加的詞）" : w.meaning, ex: ex)])
             if zhMeaning { e.jp = [w.meaning] }
-            if !w.en.isEmpty { e.en = w.en }
             e.own = true
+            e.ownIn = w.lang
             out.append(e)
         }
         isYue = obj["lang"] as? String == "yue"
@@ -1668,6 +1670,10 @@ final class ZhDict: @unchecked Sendable {
             let english = langs.contains(2) ? defs0 : defs0.map { Def(p: "", t: "", x: $0.x, sy: nil, an: nil) }.filter { !$0.x.isEmpty }
             defs = langs.filter { $0 != 2 }.map { l in Def(p: l == 0 ? "中" : "瑞", t: e.jaMeanings(l).joined(separator: l == 0 ? "；" : "、"), x: [], sy: nil, an: nil) }
             if langs.first == 2 { defs = english + defs } else { defs += english }
+        }
+        if (isSv || isJa) && e.own && e.ownIn >= 0, let d = defs0.first {
+            // (a word of your own: its meaning, in the language you wrote it in)
+            defs = [Def(p: ["中", "瑞", ""][e.ownIn], t: d.t, x: d.x, sy: nil, an: nil)]
         }
         if defs.isEmpty { defs = defs0 }
         let variant: [String: Variant]? = e.lu.map { lu in

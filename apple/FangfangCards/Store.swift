@@ -1572,6 +1572,10 @@ final class Store: ObservableObject {
     func zhColumns(_ c: Card) -> (zh: [String], en: [String], sv: [String], svLabel: String, own: Bool)? {
         guard Lang.kind(c.k) == 1, zh?.lang == 1 else { return nil }
         let e = zhEntry(c), pair = ZhMeaning.pair
+        // (a word of your own: its meaning in the column of the language you wrote it in)
+        if let m = e?.ownMeanings, !m.isEmpty, let l = e?.ownIn {
+            return (l == 0 ? m : [], l == 2 ? m : [], l == 1 ? m : [], trs("瑞"), false)
+        }
         let sv = pair == 0 ? [] : e?.svList ?? []
         let en = pair == 1 && !sv.isEmpty ? [] : e?.enList ?? []
         let zh = pair == 2 && !(en.isEmpty && sv.isEmpty) ? [] : c.d.map(\.t)
@@ -1811,8 +1815,9 @@ final class Store: ObservableObject {
         progress.own.filter { $0.value > 0 && ZhOwnWords.isOwn($0.key) && Lang.kind($0.key) == lang }.sorted { $0.value > $1.value }.map { $0.key }
     }
     /// add one (華語 …): the dictionary is read again with it
-    func addZhOwn(_ key: String, meaning: String = "", example: String = "") {
-        addOwn([(key, meaning, example)])
+    /// (lang: the meaning's language, "zh", "sv" or "en")
+    func addZhOwn(_ key: String, meaning: String = "", example: String = "", lang: String = "") {
+        addOwn([(key, meaning, example)], lang: lang)
     }
     /// what ZhDict reads your own words from
     func zhOwnSnapshot() -> [Int: [ZhOwnWords.Word]] {
@@ -1820,7 +1825,7 @@ final class Store: ObservableObject {
         for (k, t) in progress.own where t > 0 && ZhOwnWords.isOwn(k) {
             let i = ownInfo(k)
             m[Lang.kind(k), default: []].append(ZhOwnWords.Word(key: k, h: ZhOwnWords.han(k), tw: ZhOwnWords.syllables(k),
-                                                               meaning: i.meaning, example: i.example, en: ""))
+                                                               meaning: i.meaning, example: i.example, lang: ownMeaningIn(k)))
         }
         return m
     }
@@ -1830,13 +1835,13 @@ final class Store: ObservableObject {
         addOwn([(key, meaning, example)])
     }
     /// several at once (加入 CSV 檔): one save
-    func addOwn(_ words: [(key: String, meaning: String, example: String)]) {
+    func addOwn(_ words: [(key: String, meaning: String, example: String)], lang: String = "") {
         let now = Date().timeIntervalSince1970
         var p = progress
         for (i, w) in words.enumerated() {
             p.own[w.key] = now + Double(i) * 0.001       // (the file's order, newest last)
             let m = w.meaning.trimmingCharacters(in: .whitespacesAndNewlines), x = w.example.trimmingCharacters(in: .whitespacesAndNewlines)
-            if m.isEmpty && x.isEmpty { p.ownInfo[w.key] = nil } else { p.ownInfo[w.key] = [m, x] }
+            if m.isEmpty && x.isEmpty { p.ownInfo[w.key] = nil } else { p.ownInfo[w.key] = lang.isEmpty || m.isEmpty ? [m, x] : [m, x, lang] }
         }
         progress = p
         save()
@@ -1847,6 +1852,8 @@ final class Store: ObservableObject {
         let i = progress.ownInfo[key] ?? []
         return (i.first ?? "", i.count > 1 ? i[1] : "")
     }
+    /// the language its meaning is written in (OwnMeaning; -1: no meaning)
+    func ownMeaningIn(_ key: String) -> Int { OwnMeaning.of(progress.ownInfo[key] ?? []) }
     func removeOwn(_ key: String) {
         progress.own[key] = -Date().timeIntervalSince1970
         save()
@@ -1859,9 +1866,9 @@ final class Store: ObservableObject {
         dict?.setUserWords(keys)
         // (華語 …: the dictionary in use read again when its own words changed)
         let snap = zhOwnSnapshot()
-        let old = (1..<7).map { ZhOwnWords.of($0).map { $0.key + "\u{1}" + $0.meaning + "\u{1}" + $0.example } }
+        let old = (1..<7).map { ZhOwnWords.of($0).map { $0.key + "\u{1}" + $0.meaning + "\u{1}" + $0.example + "\u{1}\($0.lang)" } }
         ZhOwnWords.set(snap)
-        let new = (1..<7).map { (snap[$0] ?? []).map { $0.key + "\u{1}" + $0.meaning + "\u{1}" + $0.example } }
+        let new = (1..<7).map { (snap[$0] ?? []).map { $0.key + "\u{1}" + $0.meaning + "\u{1}" + $0.example + "\u{1}\($0.lang)" } }
         if let z = zh, Set(old[z.lang - 1]) != Set(new[z.lang - 1]) { dictionaryChanged(z.lang) }
     }
 
