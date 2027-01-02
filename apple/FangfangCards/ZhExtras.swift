@@ -154,6 +154,8 @@ struct MeaningsOverview: View {
     /// 英語: each one's word class, a tag over it
     var zhPos: [String] = []
     var zhLabel: String = "華"
+    /// 瑞典語: the 華語 words whose Swedish it is, under the numbered ones
+    var zhAlso: [String] = []
     let en: [String]
     var enNote: String? = nil
     /// where the English is from (TwEnglish's letter)
@@ -161,6 +163,8 @@ struct MeaningsOverview: View {
     /// 英語: its Swedish words, a third column (numbered, one under the other, as the others)
     var sv: [String] = []
     var svLabel: String = trs("瑞")
+    /// 華語: the Swedish words that mean it, under the numbered ones
+    var svAlso: [String] = []
     /// (華語, Swedish and English with Swedish first)
     var svFirst = false
     /// (華語 with its other language first: 中文 on the right)
@@ -215,6 +219,10 @@ struct MeaningsOverview: View {
                     }
                     .senseLit(links.sv.indices.contains(i) ? links.sv[i] : [], T.svEdge, from: "v")
                 }
+                if !svAlso.isEmpty {
+                    SeeText(text: svAlso.joined(separator: ", "), latin: 5, find: { _ in nil }, open: { _ in })
+                        .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.75)).textSelection(.enabled)
+                }
             }
         }
     }
@@ -236,6 +244,10 @@ struct MeaningsOverview: View {
                         }
                     }
                     .senseLit(to, T.oliveEdge, from: "z")
+                }
+                if !zhAlso.isEmpty {
+                    SeeText(text: zhAlso.joined(separator: "、"), find: { _ in nil }, open: { _ in })
+                        .ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.75)).textSelection(.enabled)
                 }
                 if expanded {
                     SeeText(text: more.joined(separator: "、"), find: { _ in nil }, open: { _ in }).ffFont(.subheadline).foregroundStyle(T.glyph.opacity(0.9)).textSelection(.enabled)

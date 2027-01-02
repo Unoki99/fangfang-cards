@@ -670,6 +670,8 @@ struct ZhEntry {
 
     /// 華語: its Swedish meanings (none: not written yet)
     var svList: [String] { ZhSwedish.meanings(k) }
+    /// 華語: more Swedish words, the ones that mean it in the 瑞典語 dictionary
+    var svAlso: [String] { ZhSwedish.also(k) }
     /// what's shown where the main meaning isn't the 中文 one: the Swedish when 設定 says so (the English when the word
     /// has no Swedish), else the English
     var foreign: [String] {
@@ -2017,7 +2019,11 @@ final class ZhDict: @unchecked Sendable {
                 if e.svZhAll.contains(where: { $0 == q || SvChinese.plain($0) == q || $0.components(separatedBy: CharacterSet(charactersIn: "、，,；;")).contains { bare($0) == q } }) { exact.append(i) } else if inside.count < 200 { inside.append(i) }
             }
             // (瑞典語: the words it's one of the further synonyms of, 更多, after the ones that mean it first of all)
-            if isSv && !isEn { for (i, e) in entries.enumerated() where e.svZhMore.contains(q) { more.append(i) } }
+            if isSv && !isEn {
+                for (i, e) in entries.enumerated() where e.svZhMore.contains(q) { more.append(i) }
+                // (… and the ones whose word is its Swedish in the 華語 dictionary)
+                for k in SvChinese.keys(also: q) { if let i = index[k] { more.append(i) } }
+            }
             f.english = take(exact) + take(more) + take(inside)
             f.englishFirst = true
             // 華語 → English → 瑞典語 (汽車 → car → bil): marked as guessed

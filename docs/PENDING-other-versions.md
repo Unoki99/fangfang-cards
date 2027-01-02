@@ -74,6 +74,10 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 - 遊戲 → 量詞練習 (華語): MeasureQuiz.swift, measure_zh.txt (own sentences) and measure_dict.txt (which of the dictionary's sentences; no text of theirs); both can be shared as they are, help.json's 量詞練習.
 - 查詞's boxes, 台語: the word and its reading on the first line when they fit, 方音 always on the second (EntryBoxLayout.lines).
 
+## From iOS 2.79 (todo on Android and desktop)
+
+- 華語 and 瑞典語 fill each other: zh_sv_more.txt (巴結: fjäska) and sv_zh_more.txt (fjäska: 奉承), made by tools/build_fill.py (run it again when zh_sv.txt or sv_zh.txt changes); under the numbered meanings in entries (MeaningsOverview svAlso, zhAlso), searched both ways, and counted as the same meaning in Swedish practice. Not in the add-on.
+
 ## From iOS 2.77 (todo on Android and desktop)
 
 - 瑞典語: Chinese meanings written for the app (sv_zh.txt, licenses/sv-zh-data.txt), used instead of Wiktionary's and the ones guessed from the English: SvChinese.swift (fill, after the dictionary is read; plain in the Chinese search and in SvDrill.alikeInMeaning). 2.78: every word of the dictionary has its Chinese (50,898 in the file and the 1,701 in swedish.js).

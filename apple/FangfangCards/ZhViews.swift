@@ -427,7 +427,7 @@ struct ZhWordRow: View {
             if !m.isEmpty { Text(m).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(2) }
         } else if let q = query, swedish {
             // found by its Swedish: the Swedish (the meanings with the word first), then the other meaning
-            Text(ZhSwedish.first(entry.svList, q).prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
+            Text(ZhSwedish.first(entry.svList + entry.svAlso, q).prefix(3).joined(separator: "; ")).ffFont(.footnote).foregroundStyle(T.glyph.opacity(0.85)).lineLimit(2)
             let other = ZhMeaning.showZh ? entry.shownSenses.first?.s.text : entry.enList.prefix(3).joined(separator: "; ")
             if let other, !other.isEmpty { Text(other).ffFont(.footnote).foregroundStyle(T.muted).lineLimit(1) }
         } else if let q = query, english {
@@ -926,8 +926,12 @@ struct ZhEntryBody: View {
                                  en: entry.ownIn == 2 ? mine : [], sv: entry.ownIn == 1 ? mine : [])
             }
         } else if !ens.isEmpty || !zhShort.isEmpty || !svs.isEmpty {
+            // (the two dictionaries' words for each other)
+            let svMore: [String] = swedish.isEmpty ? [] : entry.svAlso
+            let zhMore: [String] = dict.isSv && !zhShort.isEmpty ? entry.zhAlso : []
+            let guessed: [String] = dict.isSv ? entry.svZhMore.filter { !zhMore.contains($0) } : []
             let to = MeaningLinks.of(dict, entry, zh: zhShort, zhPos: enLines.map(\.pos), en: ens, sv: svs)
-            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svFirst: dict.isEn ? MeaningOrder.langs(en: true).first == 1 : dict.lang == 1 && ZhMeaning.swedish, zhLast: dict.isSv ? MeaningOrder.langs(en: dict.isEn).first != 0 : dict.lang == 1 && pair != 2 && ZhMeaning.english, more: dict.isSv ? entry.svZhMore : [], links: to,
+            MeaningsOverview(zh: zhShort, zhPos: enLines.map(\.pos), zhLabel: dict.isSv ? (entry.svZhGuessed ? tr("中（推測）") : tr("中")) : tr(dict.isHak ? "客" : "華"), zhAlso: zhMore, en: ens, enFrom: ownEnglish ? "h" : "w", sv: svs, svLabel: dict.lang == 1 && ZhSwedish.guessed(entry.k) ? tr("瑞（推測）") : trs("瑞"), svAlso: svMore, svFirst: dict.isEn ? MeaningOrder.langs(en: true).first == 1 : dict.lang == 1 && ZhMeaning.swedish, zhLast: dict.isSv ? MeaningOrder.langs(en: dict.isEn).first != 0 : dict.lang == 1 && pair != 2 && ZhMeaning.english, more: guessed, links: to,
                              me: entry.h, find: dict.isSv ? nil : { dict.seeKey($0) }, open: { tapped = ZhKey(k: $0) })
         }
     }

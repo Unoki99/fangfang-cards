@@ -19,6 +19,18 @@ enum SvChinese {
         return t
     }()
 
+    /// key → the 華語 words whose Swedish is this word and that aren't among its own meanings (fjäska: 奉承), 、 between them:
+    /// sv_zh_more.txt, made by tools/build_fill.py
+    private static let filled: [String: [String]] = ZhSwedish.table("sv_zh_more", 9_000).mapValues { $0.components(separatedBy: "、") }
+    static func also(_ key: String) -> [String] { filled[key] ?? [] }
+    /// 華語 word → the keys it was added to, for searching
+    private static let filledBy: [String: [String]] = {
+        var t: [String: [String]] = [:]
+        for (k, l) in filled { for z in l { t[z, default: []].append(k) } }
+        return t
+    }()
+    static func keys(also z: String) -> [String] { filledBy[z] ?? [] }
+
     /// "東西、事物、（法院的）庭期" → its parts (a 、 in brackets doesn't divide)
     static func parts(_ s: String) -> [String] {
         if !s.contains("（") { return s.components(separatedBy: "、") }

@@ -1965,6 +1965,8 @@ extension ZhEntry {
         guard !isEnWord, SvGuess.on else { return [] }
         return jp.compactMap { $0.hasPrefix("＋") ? String($0.dropFirst()) : nil }
     }
+    /// 瑞典語: the 華語 words whose Swedish is this word, besides its own meanings
+    var zhAlso: [String] { isEnWord || SvGuess.show == 2 ? [] : SvChinese.also(k) }
     /// 瑞典語: the Chinese meanings shown (none: 設定 says English only). 英語: when 設定 → 英語 shows 中文
     var svZh: [String] {
         if isEnWord {

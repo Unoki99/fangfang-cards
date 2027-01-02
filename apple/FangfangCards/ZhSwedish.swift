@@ -8,17 +8,24 @@ import SwiftUI
 
 enum ZhSwedish {
     /// key → Swedish, "; " between the meanings (read the first time it's asked for)
-    private static let written: [String: String] = {
-        guard let url = Bundle.main.url(forResource: "zh_sv", withExtension: "txt"),
+    private static let written: [String: String] = table("zh_sv", 72_000)
+    /// key → the Swedish words that mean it in the 瑞典語 dictionary and aren't among its own (巴結: fjäska), ", " between
+    /// them: zh_sv_more.txt, made by tools/build_fill.py
+    private static let filled: [String: String] = table("zh_sv_more", 8_000)
+    static func also(_ key: String) -> [String] { filled[key]?.components(separatedBy: ", ") ?? [] }
+
+    /// a file of "key<tab>text" lines (the key may have a tab of its own)
+    static func table(_ name: String, _ size: Int) -> [String: String] {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
         var t: [String: String] = [:]
-        t.reserveCapacity(72_000)
+        t.reserveCapacity(size)
         for line in text.split(separator: "\n") where !line.hasPrefix("#") {
             guard let i = line.lastIndex(of: "\t") else { continue }
             t[String(line[..<i])] = String(line[line.index(after: i)...])
         }
         return t
-    }()
+    }
 
     // MARK: looking words up in Swedish
 
@@ -39,7 +46,10 @@ enum ZhSwedish {
             var x: [String: [Int32]] = [:]
             for (k, s) in written {
                 guard let i = place(k) else { continue }
-                let low = s.enFold
+                // (the words from the 瑞典語 dictionary after its own: a later meaning)
+                var full = s
+                if let m = filled[k] { full += "; " + m }
+                let low = full.enFold
                 let n = Int32(t.count)
                 t.append((i, low))
                 for p in low.split(whereSeparator: { !$0.isLetter }) {

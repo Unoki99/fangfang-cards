@@ -34,7 +34,7 @@ final class SvBank {
 
     func item(_ i: Int, sentences: Bool = false) -> SvItem {
         let e = d.entries[i]
-        var s = SvItem(k: e.k, h: e.h, pos: e.pos, forms: e.eq, zh: e.svZhAll + e.svZhMore, en: e.enList, syn: e.syn,
+        var s = SvItem(k: e.k, h: e.h, pos: e.pos, forms: e.eq, zh: e.svZhAll + SvChinese.also(e.k) + e.svZhMore, en: e.enList, syn: e.syn,
                        parts: SvMorpheme.parse(e.tw).map { (text: $0.text, kind: $0.kind.rawValue) })
         if sentences { s.ex = e.senses.flatMap(\.ex).map { (h: $0.h, z: $0.src) } }
         s.rank = i

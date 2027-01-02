@@ -5,3 +5,6 @@ KTH Royal Institute of Technology (Viggo Kann, Joachim Hollman), http://folkets-
 CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/). The file is a changed version (a translation) of part of it,
 and is shared under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/): it can be shared and changed under the
 same licence, naming Folkets lexikon (KTH) and saying it was changed.
+
+FangfangCards/sv_zh_more.txt and zh_sv_more.txt (the two dictionaries' words for each other) are made by tools/build_fill.py from
+sv_zh.txt and zh_sv.txt (a translation of CC-CEDICT, https://cc-cedict.org, CC BY-SA 4.0), and are shared under CC BY-SA 4.0 too.
