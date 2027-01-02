@@ -4,6 +4,7 @@
 #   bash ~/Downloads/fangfang-cards-main/install.sh ios      only iPhone/iPad
 #   bash ~/Downloads/fangfang-cards-main/install.sh mac      only Mac (the iPad app on the Mac; needs an Apple chip)
 #   bash ~/Downloads/fangfang-cards-main/install.sh ipa      an app file (FangfangCards.ipa on the Desktop) to install with Sideloadly
+#   bash ~/Downloads/fangfang-cards-main/install.sh prep     only the project in ~/FangfangCards made ready, nothing built
 #   … nosafari (after any of the above, e.g. "install.sh ipa nosafari"): skips the Safari pop-up's words.
 #   The app downloads and makes each language's dictionary itself (設定 → 詞典資料); the only data put in it is
 #   Wiktionary's, which the app can't make on its own: 華語's 四川話 readings and 台語 words' English (zh_sc.json, tw_en.json).
@@ -26,6 +27,7 @@ mkdir -p "$HOME/Library/Logs"
 OFF=""
 finish() {
   [ -n "$OFF" ] && [ -n "$OFF_IN" ] && rm -rf "$OFF"
+  [ "$WHAT" = "prep" ] && return
   if [ -f "$HERE/tidy-space.sh" ]; then echo; bash "$HERE/tidy-space.sh"; fi
 }
 trap finish EXIT
@@ -233,6 +235,8 @@ if grep -q 'DEVELOPMENT_TEAM = "";' "$DEST/FangfangCards.xcodeproj/project.pbxpr
             -e "s/DEVELOPMENT_TEAM = \"\";/DEVELOPMENT_TEAM = $TEAM;/" "$DEST/FangfangCards.xcodeproj/project.pbxproj"
 fi
 
+
+if [ "$WHAT" = "prep" ]; then echo "✓ 專案準備好了"; exit 0; fi
 
 # Build with signing (three identifiers: the app, its Safari extension and its Dynamic Island lyrics)
 build_signed() {
