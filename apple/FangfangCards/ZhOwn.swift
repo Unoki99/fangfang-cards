@@ -16,6 +16,8 @@ enum ZhOwnWords {
         let example: String
         /// the language the meaning is written in: OwnMeaning's number (-1: no meaning)
         let lang: Int
+        /// all of it as one text, to see whether anything changed
+        var stamp: String { [key, meaning, example, String(lang)].joined(separator: "\u{1}") }
     }
     nonisolated(unsafe) private static var words: [Int: [Word]] = [:]
     private static let lock = NSLock()
