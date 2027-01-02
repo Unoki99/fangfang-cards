@@ -80,12 +80,19 @@ struct HomeWordCard: View {
     }
 }
 
+/// where the tiles are on the screen. In an object of its own, which only the card's place watches: kept in the page, the
+/// whole page (every result in it) was made again at each step of a scroll for as long as the tiles were on the screen
+final class TilesBox: ObservableObject {
+    @Published var frame: CGRect = .zero
+}
+
 /// where the card goes: under the tiles (their place on the screen), as wide as they are, down to the tab bar —
 /// what's left of the screen, never more (the keyboard coming up doesn't change it: it goes over the card)
 struct HomeCardArea: View {
-    let tiles: CGRect
+    @ObservedObject var box: TilesBox
     var body: some View {
         GeometryReader { g in
+            let tiles = box.frame
             let f = g.frame(in: .global)
             let top = tiles.maxY - f.minY + 14
             // (the reader stops above the tab bar already)

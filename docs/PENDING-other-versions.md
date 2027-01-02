@@ -74,6 +74,10 @@ buttons and cards instead of glass, tabs in one low row. The Mac, tablets and ph
 - 遊戲 → 量詞練習 (華語): MeasureQuiz.swift, measure_zh.txt (own sentences) and measure_dict.txt (which of the dictionary's sentences; no text of theirs); both can be shared as they are, help.json's 量詞練習.
 - 查詞's boxes, 台語: the word and its reading on the first line when they fit, 方音 always on the second (EntryBoxLayout.lines).
 
+## From iOS 2.76 (todo on Android and desktop, with 2.70's Swedish search)
+
+- 查詞, 華語: forms of Swedish adjectives found as the adjective (noggrant as noggrann): sv_adj.txt (tools/build_sv_adj.py), Look.hits' `lead` and its new endings, Found.swedishWord (the meanings with that word first).
+
 ## From iOS 2.74 (todo on Android and desktop)
 
 - 自訂 (not 台語's): the language the meaning is written in (中文 / 瑞典文 / 英文) chosen when a word is added, kept as ownInfo's third text ("zh", "sv", "en"; older words: guessed by OwnMeaning.look, Android leaves it as it is when syncing); entries and cards show the meaning under that language. An added word's meaning, language and sentence can be edited (swipe → 編輯).

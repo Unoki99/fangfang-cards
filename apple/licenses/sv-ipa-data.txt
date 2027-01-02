@@ -13,3 +13,6 @@ syllable (ˈ accent 1, ² accent 2), the second stress kept only where a compoun
 2. NST Pronunciation Lexicon for Swedish (the words Braxen doesn't have), Nordisk språkteknologi, published by
    Språkbanken, Nasjonalbiblioteket: https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-22/
    CC0 (from the copy in https://github.com/stts-se/wikispeech-lexdata).
+
+FangfangCards/sv_adj.txt (which form is which adjective's, for the 華語 dictionary's Swedish search) is made by
+tools/build_sv_adj.py from Braxen 1.0's word classes: same copyright and license as 1.

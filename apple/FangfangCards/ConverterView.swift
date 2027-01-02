@@ -2546,7 +2546,7 @@ enum Lookup {
 struct LookupPane: View {
     @FocusState private var typing: Bool
     /// the card under the tiles: where the tiles are on the screen
-    @State private var tilesBox: CGRect = .zero
+    @State private var tilesBox = TilesBox()
     let dict: Dict
     @EnvironmentObject var store: Store
     @AppStorage("lookupQuery") private var query = ""
@@ -2636,7 +2636,7 @@ struct LookupPane: View {
             } header: {
                 TileGrid(tiles: tiles)
                 .padding(.vertical, 4)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tilesBox = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tilesBox.frame = $0 }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
@@ -2709,7 +2709,7 @@ struct LookupPane: View {
         }
         // nothing searched: a new word to swipe, in the room left under the tiles and above the tab bar (over the
         // list, not in it: so it's never bigger than the screen, and its squares fly over the whole page)
-        .overlay { if query.isEmpty { HomeCardArea(tiles: tilesBox) } }
+        .overlay { if query.isEmpty { HomeCardArea(box: tilesBox) } }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .onAppear {

@@ -93,7 +93,7 @@ struct ZhDictTabs: View {
 struct ZhLookupPane: View {
     @FocusState private var typing: Bool
     /// the card under the tiles: where the tiles are on the screen
-    @State private var tilesBox: CGRect = .zero
+    @State private var tilesBox = TilesBox()
     @AppStorage(SearchOrder.key) private var searchOrder = ""
     let dict: ZhDict
     @EnvironmentObject var store: Store
@@ -202,7 +202,7 @@ struct ZhLookupPane: View {
             } header: {
                 TileGrid(tiles: tiles)
                 .padding(.vertical, 4)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tilesBox = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tilesBox.frame = $0 }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
@@ -270,7 +270,7 @@ struct ZhLookupPane: View {
         }
         // nothing searched: a new word to swipe, in the room left under the tiles and above the tab bar (over the
         // list, not in it: so it's never bigger than the screen, and its squares fly over the whole page)
-        .overlay { if query.isEmpty { HomeCardArea(tiles: tilesBox) } }
+        .overlay { if query.isEmpty { HomeCardArea(box: tilesBox) } }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .onAppear {
@@ -299,11 +299,11 @@ struct ZhLookupPane: View {
             Section(title) {
                 let shown = list.prefix(english ? 250 : 500).filter { $0 < dict.entries.count }
                 EntryBoxes(items: shown, value: { AnyHashable(ZhKey(k: dict.entries[$0].k)) }) { i in
-                    ZhWordRow(dict: dict, entry: dict.entries[i], english: english, query: english || swedish ? query : nil, swedish: swedish)
+                    ZhWordRow(dict: dict, entry: dict.entries[i], english: english, query: swedish ? found.swedishWord : english ? query : nil, swedish: swedish)
                 } rows: {
                     ForEach(shown, id: \.self) { i in
                         let e = dict.entries[i]
-                        EntryLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e, english: english, query: english || swedish ? query : nil, swedish: swedish) }
+                        EntryLink(value: ZhKey(k: e.k)) { ZhWordRow(dict: dict, entry: e, english: english, query: swedish ? found.swedishWord : english ? query : nil, swedish: swedish) }
                             .swipeActions(edge: .leading) {
                                 Button { store.toggleUnknown(e.k) } label: { Label(tr("不熟"), systemImage: "star") }.tint(T.rustEdge)
                             }

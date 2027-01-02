@@ -1694,6 +1694,7 @@ final class ZhDict: @unchecked Sendable {
         var defs: [Int] = []           // meanings that mention it
         var english: [Int] = []        // English meanings with the word
         var swedish: [Int] = []        // 華語: Swedish meanings with the word
+        var swedishWord = ""           // … and the word they were found by (noggrant: noggrann)
         var swedishPlace = 2           // … shown 0 above everything else, 1 after the words themselves, 2 after the English
         var mandarin: [Int] = []       // 粵語: the words for this 華語 word (華語 → 粵語)
         var englishFirst = false       // the English meanings shown before the readings
@@ -1931,6 +1932,7 @@ final class ZhDict: @unchecked Sendable {
             if lang == 1 {
                 let s = swedishLook.hits(q)
                 f.swedish = s.list
+                f.swedishWord = s.word
                 if s.exact, ZhMeaning.showSv || !f.englishFirst { f.swedishPlace = f.words.isEmpty ? 0 : 1 }
             }
         }

@@ -75,7 +75,25 @@ enum ZhSwedish {
             ("men", ""), ("ade", "a"), ("dde", ""), ("de", "a"), ("te", "a"), ("ten", "t"), ("en", ""), ("et", ""), ("n", ""), ("na", ""), ("na", "a"),
             ("ar", ""), ("ar", "e"), ("or", "a"), ("er", ""), ("er", "a"), ("r", ""), ("at", "a"), ("ad", "a"), ("it", "a"),
             ("tt", ""), ("t", ""), ("a", ""), ("s", ""),
+            // adjectives: sant → sann, blint → blind, rött → röd, vitt → vit; vackra → vacker, enkla → enkel, öppna → öppen;
+            // noggrannare, noggrannast
+            ("nt", "nn"), ("nt", "nd"), ("tt", "d"), ("tt", "t"), ("ra", "er"), ("la", "el"), ("na", "en"), ("ma", ""),
+            ("are", ""), ("ast", ""), ("aste", ""), ("rare", "er"), ("rast", "er"), ("lare", "el"), ("last", "el"),
         ]
+        /// the forms of adjectives → their word (noggrant → noggrann, vitt → vit, not vid): sv_adj.txt, made
+        /// by tools/build_sv_adj.py
+        private static let adjectives: [String: String] = {
+            guard let url = Bundle.main.url(forResource: "sv_adj", withExtension: "txt"),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
+            var t: [String: String] = [:]
+            for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+                let c = line.split(separator: "\t")
+                if c.count == 2 { t[String(c[0])] = String(c[1]) }
+            }
+            return t
+        }()
+        /// how many words have `w` in their Swedish
+        private func uses(_ w: String) -> Int { at[w]?.count ?? 0 }
         /// the words `q` may be a form of (bilarna → bil, allvarligt → allvarlig)
         private func bases(_ q: String) -> [String] {
             var out: [String] = []
@@ -101,16 +119,27 @@ enum ZhSwedish {
         }
 
         /// (exact: a meaning is just the word, or the word it's a form of)
-        func hits(_ q0: String) -> (list: [Int], exact: Bool) {
+        /// word: the one the meanings were found by (noggrant: noggrann)
+        func hits(_ q0: String) -> (list: [Int], exact: Bool, word: String) {
             var q = q0.enFold.trimmingCharacters(in: .whitespaces)
             if q.hasPrefix("att ") { q = String(q.dropFirst(4)) }
-            guard q.count >= 2 || q == "ö" || q == "å" else { return ([], false) }
+            guard q.count >= 2 || q == "ö" || q == "å" else { return ([], false, q) }
             // the word itself, then (when no meaning is just it) the words it may be a form of
             // (allvarligt, roligt, tyska: a meaning can be just that and still be meant as allvarlig, rolig, tysk)
-            let forms = words.contains(q) ? bases(q).filter { $0.hasSuffix("ig") || $0.hasSuffix("sk") } : bases(q)
+            let own = words.contains(q)
+            let known = Self.adjectives[q]
+            let forms: [String]
+            if let known, words.contains(known) { forms = [known] }
+            else if own { forms = bases(q).filter { $0.hasSuffix("ig") || $0.hasSuffix("sk") } }
+            else { forms = bases(q) }
+            // (a form few words have as their meaning, of an adjective many have: as if the adjective was asked for)
+            var lead = q
+            if own {
+                if let a = known, uses(a) >= 3 * uses(q) { lead = a }
+            } else if let a = forms.max(by: { uses($0) < uses($1) }) { lead = a }
             var best: [Int: Double] = [:]
-            for (n, w) in ([q] + forms).enumerated() {
-                let form = n == 0 ? 0.0 : 1.0
+            for w in [q] + forms {
+                let form = w == lead ? 0.0 : 1.0
                 let places = w.split(whereSeparator: { !$0.isLetter }).first.flatMap { at[String($0)] } ?? []
                 for p in places {
                     let (i, text) = texts[Int(p)]
@@ -133,7 +162,7 @@ enum ZhSwedish {
                     }
                 }
             }
-            let exact = words.contains(q) || !forms.isEmpty
+            let exact = own || !forms.isEmpty
             // (still being typed: the meanings that start with it)
             if best.isEmpty, q.count >= 4 {
                 for (i, text) in texts where text.contains(q) {
@@ -149,7 +178,7 @@ enum ZhSwedish {
                     }
                 }
             }
-            return (best.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(150).map(\.key), exact)
+            return (best.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(150).map(\.key), exact, lead)
         }
     }
 
