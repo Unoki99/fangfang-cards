@@ -1063,6 +1063,7 @@ final class ZhDict: @unchecked Sendable {
         if mandarin { DictOpenInfo.record("zhExtra", secs: Date().timeIntervalSince(tExtra), sql: false) }
         cardCount = obj["nc"] as? Int ?? out.count
         if obj["lang"] == nil { ZhEnglishMore.fill(&out) }
+        if obj["lang"] as? String == "sv" { SvChinese.fill(&out) }
         // your own words (詞典 → 自訂), after the dictionary's (so they're never study cards)
         let ownLang = ["yue": 2, "hak": 3, "ja": 4, "sv": 5, "en": 6][obj["lang"] as? String ?? ""] ?? 1
         for w in ZhOwnWords.of(ownLang) where !w.h.isEmpty && !w.tw.isEmpty {
@@ -2013,7 +2014,7 @@ final class ZhDict: @unchecked Sendable {
                 return cls.stringByReplacingMatches(in: t, range: NSRange(t.startIndex..., in: t), withTemplate: "")
             }
             for (i, e) in entries.enumerated() where e.svZhAll.contains(where: { $0.contains(q) }) {
-                if e.svZhAll.contains(where: { $0 == q || $0.components(separatedBy: CharacterSet(charactersIn: "、，,；;")).contains { bare($0) == q } }) { exact.append(i) } else if inside.count < 200 { inside.append(i) }
+                if e.svZhAll.contains(where: { $0 == q || SvChinese.plain($0) == q || $0.components(separatedBy: CharacterSet(charactersIn: "、，,；;")).contains { bare($0) == q } }) { exact.append(i) } else if inside.count < 200 { inside.append(i) }
             }
             // (瑞典語: the words it's one of the further synonyms of, 更多, after the ones that mean it first of all)
             if isSv && !isEn { for (i, e) in entries.enumerated() where e.svZhMore.contains(q) { more.append(i) } }

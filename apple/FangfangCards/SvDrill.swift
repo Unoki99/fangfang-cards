@@ -309,7 +309,7 @@ enum SvDrill {
             }
             return out
         }
-        return !bits(a.zh).isDisjoint(with: bits(b.zh)) || !bits(a.en).isDisjoint(with: bits(b.en))
+        return !bits(a.zh.map(SvChinese.plain)).isDisjoint(with: bits(b.zh.map(SvChinese.plain))) || !bits(a.en).isDisjoint(with: bits(b.en))
     }
 
     /// how alike two words look, for hearing one and choosing its spelling: 0 the same; less is closer

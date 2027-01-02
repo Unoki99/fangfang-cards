@@ -136,7 +136,7 @@ if [ "$SAFARI" = "1" ]; then
   SM="$DEST/FangfangSafari/d-meta.json"
   NEED_SAFARI=0
   [ -f "$SM" ] || NEED_SAFARI=1
-  for f in dict.json zh.json zh_sc.json tw_en.json sv.json en.json; do
+  for f in dict.json zh.json zh_sc.json tw_en.json sv.json en.json sv_zh.txt; do
     [ -f "$DEST/FangfangCards/$f" ] && [ "$DEST/FangfangCards/$f" -nt "$SM" ] && NEED_SAFARI=1
   done
   [ "$DEST/tools/build_safari.py" -nt "$SM" ] && NEED_SAFARI=1

@@ -1040,6 +1040,7 @@ private struct AboutSettings: View {
                 }
                 InfoGrid(title: tr("資料來源・瑞典語"), icon: "s.circle", tint: T.muted) {
                     credit(tr("詞條、英文解釋、例句"), "Folkets lexikon（KTH，CC BY-SA 2.5）")
+                    credit(tr("中文解釋"), "照 Folkets lexikon 寫的（AI），以 CC BY-SA 4.0 授權")
                     credit("IPA", "Braxen 1.0（© 2025 Myndigheten för tillgängliga medier、Språkbanken Tal，Apache 2.0）、NST（Språkbanken, Nasjonalbiblioteket，CC0），轉寫成 IPA")
                 }
                 InfoGrid(title: tr("資料來源・電台與音樂"), icon: "radio", tint: T.muted) {

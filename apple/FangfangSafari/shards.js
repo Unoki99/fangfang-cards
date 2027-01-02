@@ -371,6 +371,16 @@ var ffShards = (() => {
     }
 
     // ── 瑞典語 (sv.json, Folkets lexikon): by the word and each of its forms, in small letters ──
+    /// 瑞典語: the Chinese written for the app (sv_zh.txt) instead of Wiktionary's and the guessed (as SvChinese.swift)
+    function svChinese(sv, text) {
+        const mine = new Map();
+        for (const l of text.split("\n")) {
+            const i = l.lastIndexOf("\t");
+            if (i > 0 && l[0] !== "#") mine.set(l.slice(0, i), l.slice(i + 1).trim().replace(/、(?=[^（）]*）)/g, "，").split("、"));
+        }
+        for (const e of sv.e || []) if (mine.has(e.k)) e.jp = mine.get(e.k);
+    }
+
     function buildSv(sv, add) {
         const es = sv.e || [];
         // (v 5 on: each word's morphemes were worked out whole by the converter; these corrections of the older way would
@@ -617,6 +627,6 @@ var ffShards = (() => {
         return files;
     }
 
-    return { build, merge, pinyin, SHARDS };
+    return { build, merge, pinyin, svChinese, SHARDS };
 })();
 if (typeof module !== "undefined") module.exports = ffShards;

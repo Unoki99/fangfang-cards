@@ -14,5 +14,6 @@ PY
 for l in cantonese common english hakka mandarin swedish taigi; do cp "$A/FangfangCards/Install/$l.js" "$T/x/install/"; done
 cp "$A/FangfangCards/Install/twown.json" "$T/x/install/"
 cp "$A/tools/tw_en_addon.tsv" "$T/x/install/tw_en.tsv"
+cp "$A/FangfangCards/sv_zh.txt" "$T/x/install/"
 (cd "$T/x" && zip -qr -X "$T/out.xpi" .)
 mv -f "$T/out.xpi" "$OUT"

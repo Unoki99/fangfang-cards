@@ -13,6 +13,8 @@ for (const [lang, names] of Object.entries(want)) {
     const data = {};
     for (const n of names) data[n] = load(n);
     if (!data[names[0]]) continue;
+    const zh = path.join(__dirname, "..", "FangfangCards", "sv_zh.txt");
+    if (lang === "sv") ffShards.svChinese(data.sv, fs.readFileSync(zh, "utf8"));
     const r = ffShards.build(lang, data, t => console.error(t));
     parts[lang] = { en: r.en, meta: r.meta };
     Object.assign(files, r.files);

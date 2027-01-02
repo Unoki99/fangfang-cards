@@ -1,0 +1,7 @@
+瑞典語 words' Chinese (FangfangCards/sv_zh.txt)
+
+Written for this app with AI (Claude) from the Swedish words, their English meanings and examples in Folkets lexikon,
+KTH Royal Institute of Technology (Viggo Kann, Joachim Hollman), http://folkets-lexikon.csc.kth.se/folkets/, licensed
+CC BY-SA 2.5 (https://creativecommons.org/licenses/by-sa/2.5/). The file is a changed version (a translation) of part of it,
+and is shared under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/): it can be shared and changed under the
+same licence, naming Folkets lexikon (KTH) and saying it was changed.

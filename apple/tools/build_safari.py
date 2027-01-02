@@ -309,6 +309,16 @@ sv_count = 0
 sv = load("sv.json")
 if sv:
     es = sv.get("e", [])
+    # (the Chinese written for the app, sv_zh.txt, instead of Wiktionary's and the guessed: as SvChinese.swift)
+    mine = {}
+    p = os.path.join(SRC, "sv_zh.txt")
+    if os.path.exists(p):
+        for l in open(p, encoding="utf8"):
+            if l[0] != "#":
+                k, _, z = l.rstrip("\n").rpartition("\t")
+                mine[k] = re.sub(r"、(?=[^（）]*）)", "，", z).split("、")
+    for e in es:
+        if e.get("k") in mine: e["jp"] = mine[e["k"]]
     # (the same as the app's ZhDict.svFix: -are / -ast(e) on an adjective or adverb is its comparative or superlative,
     # an ending, not -are of a person; a phrase (hitta på) is its words' morphemes with a space ("_:w") between them)
     by_plain = {}

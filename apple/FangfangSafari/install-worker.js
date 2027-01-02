@@ -138,6 +138,7 @@ async function install(dict, bufs, bundled) {
         written.delete(OUT + "/" + o + ".json");
     }
     if (dict.id === "tw" && bundled.twen && data.dict) data.tw_en = await twEnglish(data.dict, bundled.twen);
+    if (dict.id === "sv" && bundled.svzh && data.sv) ffShards.svChinese(data.sv, bundled.svzh);
     const r = ffShards.build(dict.id, data);
     say(0.85, "存起來…");
     await ffDB.putLang(dict.id, r.files, { en: r.en, meta: r.meta, at: Date.now(), ver: dict.ver || 0 });
